@@ -364,6 +364,10 @@ tr.is-rival td { background: var(--accent-soft); }
 .xptable th small { display: block; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
 .xptable th.xnext { color: var(--accent-text); }
 .xptable th .btn.xs { margin-left: 6px; padding: 1px 6px; font-size: 11px; min-height: 0; }
+
+@media (pointer: coarse) {
+  .xptable th .btn.xs { min-width: 40px; min-height: 40px; padding: 0 8px; margin-left: 2px; }
+}
 .xptable .xplayer { display: flex; align-items: center; gap: 8px; }
 .xptable .xplayer .shirt { width: 26px; height: auto; flex: none; }
 .xptable .xwho { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
