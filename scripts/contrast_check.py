@@ -23,7 +23,10 @@ from collections import defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from layout_check import LIVE_VARIANTS, SITE, VARIANTS, check_live_view, live_matchday_variant, serve, views  # noqa: E402
+from layout_check import (  # noqa: E402
+    FLAG_VARIANTS, LIVE_VARIANTS, SITE, VARIANTS,
+    check_flagged_view, check_live_view, flagged_squad_variant, live_matchday_variant, serve, views,
+)
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 MIN_PX = 11
@@ -125,25 +128,32 @@ def main():
         print(f"contrast_check: site/{', site/'.join(missing)} missing; build first (python3 build.py TEAM_ID site/data.json)")
         sys.exit(2)
     vs = views()
-    live_body = json.dumps(live_matchday_variant(json.loads((SITE / "data.json").read_text())))
+    raw_data = json.loads((SITE / "data.json").read_text())
+    live_body = json.dumps(live_matchday_variant(raw_data))
+    flag_body = json.dumps(flagged_squad_variant(raw_data))
     httpd, url = serve()
     # (theme, kind) -> {colour pair or size: [(screen, selector, text, detail)]}
     found, checked = defaultdict(lambda: defaultdict(list)), 0
     with sync_playwright() as p:
         browser = p.chromium.launch()
         blank = browser.new_page()
-        targets = ([(v, None, False) for v in vs]
-                   + [(x[0], x, False) for x in VARIANTS if x[0] in vs]
-                   + [(x[0], x, True) for x in LIVE_VARIANTS if x[0] in vs])
+        targets = ([(v, None, None) for v in vs]
+                   + [(x[0], x, None) for x in VARIANTS if x[0] in vs]
+                   + [(x[0], x, "live") for x in LIVE_VARIANTS if x[0] in vs]
+                   + [(x[0], x, "flag") for x in FLAG_VARIANTS if x[0] in vs])
         for theme in THEMES:
             for size, (w, h) in WIDTHS.items():
                 ctx = browser.new_context(viewport={"width": w, "height": h}, service_workers="block", reduced_motion="reduce")
-                for v, var, use_live in targets:
+                for v, var, mode in targets:
                     page = ctx.new_page()
-                    if use_live:
+                    if mode == "live":
                         page.route("**/data.json*", lambda r: r.fulfill(status=200, content_type="application/json", body=live_body))
+                    elif mode == "flag":
+                        page.route("**/data.json*", lambda r: r.fulfill(status=200, content_type="application/json", body=flag_body))
                     page.add_init_script(f"localStorage.setItem('fpl.theme', {theme!r})")
-                    if var:
+                    if mode == "flag" and v == "week":
+                        page.add_init_script("localStorage.setItem('fpl.home', JSON.stringify('next'))")
+                    if var and var[2]:
                         page.add_init_script(f"localStorage.setItem({var[2]!r}, JSON.stringify({json.dumps(var[3])}))")
                     name = v if not var else f"{v}-{var[1]}"
                     page.goto(f"{url}#{v}")
@@ -152,8 +162,10 @@ def main():
                     except Exception:
                         print(f"contrast_check: {name} never rendered in {theme} at {w}px")
                         sys.exit(2)
-                    if use_live:
+                    if mode == "live":
                         check_live_view(page, v)
+                    elif mode == "flag":
+                        check_flagged_view(page, v)
                     page.wait_for_timeout(800)
                     # one tall viewport, measured and photographed as it is: a full-page screenshot re-lays the page
                     # out (fixed bars move), so the boxes measured before it wouldn't line up with its pixels

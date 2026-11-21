@@ -30,6 +30,42 @@ WIDTHS = {"phone": (390, 844), "desktop": (1280, 900), "wide": (1440, 900)}  # w
 VARIANTS = [("week", "current", "fpl.home", "current"), ("planner", "paths", "fpl.pview", "compare"), ("week", "kits", "fpl.lineup", "kits")]
 # FL-241: synthetic live-matchday states tested by contrast_check.py and tap_check.py even between gameweeks
 LIVE_VARIANTS = [("week", "live-matchday", "fpl.home", "current"), ("xptable", "live-matchday", "fpl.xlive", False)]
+# FL-245: synthetic flagged-squad states tested by contrast_check.py even when no squad player is flagged live
+FLAG_VARIANTS = [
+    ("week", "flagged-cards", "fpl.lineup", "cards"),
+    ("week", "flagged-kits", "fpl.lineup", "kits"),
+    ("planner", "flagged", "fpl.pview", "edit"),
+    ("players", "flagged", None, None),
+]
+FLAG_STATES = [
+    ("d", 75, "Knock - 75% chance of playing"),
+    ("d", 50, "Hamstring - 50% chance of playing"),
+    ("d", 25, "Ankle - 25% chance of playing"),
+    ("i", 0, "Knee injury - Expected back next month"),
+    ("s", 0, "Suspended for 1 match"),
+    ("u", 0, "Unavailable - on loan"),
+    ("n", None, "Ineligible to face parent club"),
+]
+
+
+def flagged_squad_variant(data):
+    """Return a copy of data.json with every CSS flag state (d 75/50/25%, i, s, u, n) applied to squad players
+    and cur_finished=True (so Home opens Next GW), ensuring contrast_check.py always measures every flag pill
+    on Cards, Kits, Planner and Players even when nobody in the live squad is flagged."""
+    d = json.loads(json.dumps(data))
+    if d.get("meta"):
+        d["meta"]["cur_finished"] = True
+    if d.get("live"):
+        d["live"]["finished"] = True
+        d["live"]["in_play"] = False
+    squad_ids = [s["id"] for s in (d.get("squad") or [])]
+    by_id = {p["id"]: p for p in (d.get("players") or [])}
+    for pid, (st, ch, news) in zip(squad_ids, FLAG_STATES):
+        if pid in by_id:
+            by_id[pid]["status"] = st
+            by_id[pid]["chance"] = ch
+            by_id[pid]["news"] = news
+    return d
 
 
 def live_matchday_variant(data):
@@ -70,6 +106,13 @@ def check_live_view(page, view):
     # Fail if the page loaded but the live controls we intended to measure are missing.
     selector = {"week": ".live-panel .lv-bench .lv-toplay", "xptable": 'button[data-xlive="1"]'}[view]
     page.locator(selector).first.wait_for(state="visible", timeout=5000)
+
+
+def check_flagged_view(page, view):
+    # FL-245: fail loudly if the synthetic flagged squad didn't render every CSS flag state (d, i, s, u, n).
+    if view in ("week", "planner"):
+        for st in ("d", "i", "s", "u", "n"):
+            page.locator(f".flag.{st}").first.wait_for(state="visible", timeout=5000)
 
 
 def views():
