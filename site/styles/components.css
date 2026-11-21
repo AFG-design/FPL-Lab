@@ -373,7 +373,9 @@ svg text { fill: var(--muted); font-family: var(--font); font-size: 11px; }
 .legend i { display: inline-block; width: 12px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
 .s1 { stroke: var(--accent-text); background: var(--accent-text); }
 .s2 { stroke: var(--info); background: var(--info); }   /* FL-228: --info blue separates series 2 from --accent without implying captain/deadline */
-.s3 { stroke: var(--info); background: var(--info); }
+.s3 { stroke: var(--warn); background: var(--warn); }
+.chart polyline.s3 { stroke-dasharray: 5 3; }
+.legend i.s3 { background: repeating-linear-gradient(to right, var(--warn) 0 5px, transparent 5px 8px); }
 .s4 { stroke: var(--bad); background: var(--bad); }
 .gwbars { display: flex; gap: 5px; align-items: flex-end; height: 96px; }
 .gwbars div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; height: 100%; font-size: 11px; color: var(--muted); }
