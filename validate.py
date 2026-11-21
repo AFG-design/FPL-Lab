@@ -888,7 +888,7 @@ def main(path):
                       f"old counts ({mm.get('xmins', 0)} used xMins, {mm.get('no_history', 0)} had no history)")
     if mm and mm.get("no_history") is not None:
         nh = mm["no_history"]
-        if not isinstance(nh, int) or nh < 0:
+        if isinstance(nh, bool) or not isinstance(nh, int) or nh < 0:
             errors.append(f"minutes_model.no_history must be a non-negative int, got {nh!r}")
         elif mm.get("fixture_players") is not None and mm.get("xmins", 0) + nh + mm.get("counts", 0) != mm["fixture_players"]:
             errors.append(f"minutes_model counts don't add up: xmins {mm.get('xmins', 0)} + no_history {nh} + "

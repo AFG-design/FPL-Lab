@@ -189,6 +189,18 @@ class Gw1BuildAndValidateTest(unittest.TestCase):
         self.assertTrue(any("fell back to the old counts" in e for e in out["health"]["errors"]),
                         out["health"]["errors"])
 
+    def test_boolean_no_history_rejected(self):
+        bad = json.loads((self.repo / "site" / "data.json").read_text())
+        bad["meta"]["minutes_model"]["no_history"] = True
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "data.json"
+            p.write_text(json.dumps(bad))
+            rc = validate.main(str(p))
+            out = json.loads(p.read_text())
+        self.assertEqual(rc, 1)
+        self.assertTrue(any("minutes_model.no_history must be a non-negative int" in e for e in out["health"]["errors"]),
+                        out["health"]["errors"])
+
 
 if __name__ == "__main__":
     unittest.main()
