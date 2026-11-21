@@ -32,12 +32,45 @@ Missing, late or ambiguous:
 - during a live gameweek the league totals include points so far, but that gameweek's unplayed matches aren't simulated
   (the projections start next gameweek); the page says so.
 """
+import math
 import numpy as np
 
 import fplmodel
 
 RUNS = 2000        # simulated seasons. P(1st) to about +/-1 point (1 s.e.); 2000 keeps the whole step to a few seconds
 MIN_LEGAL = {"DEF": 3, "MID": 2, "FWD": 1}
+Z_95 = 1.96
+
+
+def captain_noise(wins_by_opt):
+    """FL-243: test whether captain options' P(1st) differ by more than paired common-random-number simulation noise.
+
+    Because league_odds() evaluates every captain option on the exact same fixture draws, player draws and tie jitter,
+    each pair (a, b) is paired run-by-run: d = wins[a] - wins[b] in {-1, 0, +1}. Its 95% paired margin of error is
+    1.96 * std(d, ddof=1) / sqrt(n). Returns (distinguishable, margin), where distinguishable is True iff at least one
+    pair exceeds its 95% margin of error, and margin is the 95% margin of error of the widest-apart pair (0.0 if < 2
+    options or < 2 runs).
+    """
+    keys = list(wins_by_opt)
+    if len(keys) < 2:
+        return False, 0.0
+    distinguishable = False
+    widest_diff, widest_moe = -1.0, 0.0
+    for i in range(len(keys)):
+        wa = np.asarray(wins_by_opt[keys[i]], dtype=float)
+        n = len(wa)
+        if n < 2:
+            return False, 0.0
+        for j in range(i + 1, len(keys)):
+            wb = np.asarray(wins_by_opt[keys[j]], dtype=float)
+            d = wa - wb
+            diff = abs(float(d.mean()))
+            moe = Z_95 * float(d.std(ddof=1)) / math.sqrt(n)
+            if diff > moe:
+                distinguishable = True
+            if diff > widest_diff or (diff == widest_diff and moe > widest_moe):
+                widest_diff, widest_moe = diff, moe
+    return distinguishable, widest_moe
 
 
 def _fixture_goals(upcoming, gws, runs, cs_k):
@@ -195,12 +228,15 @@ def league_odds(leagues, picks_of, totals_of, pos, proj, upcoming, gws, scoring,
         res["rows"] = rows
         if mine:
             mi = ids.index(me)
-            caps = []
+            caps, wins = [], {}
             for c in cap_opts:
                 m2 = mat.copy()
                 m2[mi] = cap_extra[c]
-                caps.append({"id": c, "xp": round(xp_g(gws[0])(c), 2), "p1": round(float((finish(m2)[mi] == 0).mean()), 4)})
-            res["captain"] = {"gw": gws[0], "options": caps}
+                w_ = finish(m2)[mi] == 0
+                wins[c] = w_
+                caps.append({"id": c, "xp": round(xp_g(gws[0])(c), 2), "p1": round(float(w_.mean()), 4)})
+            dist, moe = captain_noise(wins)
+            res["captain"] = {"gw": gws[0], "options": caps, "distinguishable": dist, "margin": round(moe, 4)}
         out[lg["id"]] = res
     g0 = gws[0]
     means = {str(el): [round(float(v[g0][0].mean()), 2), round((proj.get(el) or {}).get("xp", {}).get(g0, 0.0), 2)]
