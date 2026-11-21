@@ -19,7 +19,7 @@ Files from other sites (e.g. kit images) are not this check's business; their fa
 
 Needs Python Playwright: pip install playwright && python3 -m playwright install chromium
 """
-import argparse, functools, http.server, re, socketserver, sys, threading
+import argparse, functools, http.server, json, re, socketserver, sys, threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -28,6 +28,48 @@ SITE = ROOT / "site"
 WIDTHS = {"phone": (390, 844), "desktop": (1280, 900), "wide": (1440, 900)}  # wide: FL-203, big monitors
 # extra states to open, set through localStorage before the page loads: (view, name, localStorage key, value)
 VARIANTS = [("week", "current", "fpl.home", "current"), ("planner", "paths", "fpl.pview", "compare"), ("week", "kits", "fpl.lineup", "kits")]
+# FL-241: synthetic live-matchday states tested by contrast_check.py and tap_check.py even between gameweeks
+LIVE_VARIANTS = [("week", "live-matchday", "fpl.home", "current"), ("xptable", "live-matchday", "fpl.xlive", False)]
+
+
+def live_matchday_variant(data):
+    """Return a copy of data.json forced into a live-matchday state (matches in play & still to play),
+    so contrast_check.py and tap_check.py always exercise Yet-to-play pills, bench rows and the xP-table
+    live-column toggle regardless of whether the build ran mid-matchday or between gameweeks."""
+    d = json.loads(json.dumps(data))
+    if d.get("meta"):
+        d["meta"]["cur_finished"] = False
+    if d.get("crowd"):
+        d["crowd"]["in_play"] = True
+    L = d.get("live")
+    if L:
+        L["finished"] = False
+        L["in_play"] = True
+        if d.get("meta") and d["meta"].get("cur_gw"):
+            L["gw"] = d["meta"]["cur_gw"]
+        rows = L.get("rows") or []
+        # Ensure at least the bench rows' clubs have an unstarted fixture so .lv-st.lv-toplay and .lv-bench render
+        L["chip"] = None  # The synthetic case needs a bench even in a Bench Boost week.
+        bench = [r for r in rows if r["pos"] > 11]
+        bench_teams = {r["team"] for r in bench}
+        for i, f in enumerate(L.get("fixtures") or ()):
+            if f.get("h") in bench_teams or f.get("a") in bench_teams or i >= len(L["fixtures"]) // 2:
+                f["started"] = False
+                f["done"] = False
+            else:
+                f["started"] = True
+                f["done"] = i == 0
+        for r in bench:
+            r["mins"] = 0
+            r["pts"] = 0
+            r["state"] = "to play"
+    return d
+
+
+def check_live_view(page, view):
+    # Fail if the page loaded but the live controls we intended to measure are missing.
+    selector = {"week": ".live-panel .lv-bench .lv-toplay", "xptable": 'button[data-xlive="1"]'}[view]
+    page.locator(selector).first.wait_for(state="visible", timeout=5000)
 
 
 def views():
