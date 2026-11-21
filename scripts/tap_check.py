@@ -19,7 +19,7 @@ from collections import defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from layout_check import LIVE_VARIANTS, SITE, VARIANTS, live_matchday_variant, serve, views  # noqa: E402
+from layout_check import LIVE_VARIANTS, SITE, VARIANTS, check_live_view, live_matchday_variant, serve, views  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 MIN_PX = 40
@@ -89,7 +89,7 @@ def main():
             if use_live:
                 page.route("**/data.json*", lambda r: r.fulfill(status=200, content_type="application/json", body=live_body))
             if var:
-                page.add_init_script(f"localStorage.setItem({var[2]!r}, JSON.stringify({var[3]!r}))")
+                page.add_init_script(f"localStorage.setItem({var[2]!r}, JSON.stringify({json.dumps(var[3])}))")
             name = v if not var else f"{v}-{var[1]}"
             page.goto(f"{url}#{v}")
             try:
@@ -97,6 +97,8 @@ def main():
             except Exception:
                 print(f"tap_check: {name} never rendered")
                 sys.exit(2)
+            if use_live:
+                check_live_view(page, v)
             page.wait_for_timeout(800)
             if not page.evaluate("matchMedia('(pointer: coarse)').matches"):
                 print("tap_check: the phone emulation doesn't report a coarse pointer, so touch styles weren't tested")

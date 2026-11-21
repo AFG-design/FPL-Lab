@@ -49,7 +49,9 @@ def live_matchday_variant(data):
             L["gw"] = d["meta"]["cur_gw"]
         rows = L.get("rows") or []
         # Ensure at least the bench rows' clubs have an unstarted fixture so .lv-st.lv-toplay and .lv-bench render
-        bench_teams = {r.get("team") for r in rows[11:] if r.get("team")}
+        L["chip"] = None  # The synthetic case needs a bench even in a Bench Boost week.
+        bench = [r for r in rows if r["pos"] > 11]
+        bench_teams = {r["team"] for r in bench}
         for i, f in enumerate(L.get("fixtures") or ()):
             if f.get("h") in bench_teams or f.get("a") in bench_teams or i >= len(L["fixtures"]) // 2:
                 f["started"] = False
@@ -57,11 +59,17 @@ def live_matchday_variant(data):
             else:
                 f["started"] = True
                 f["done"] = i == 0
-        for r in rows[11:]:
+        for r in bench:
             r["mins"] = 0
             r["pts"] = 0
             r["state"] = "to play"
     return d
+
+
+def check_live_view(page, view):
+    # Fail if the page loaded but the live controls we intended to measure are missing.
+    selector = {"week": ".live-panel .lv-bench .lv-toplay", "xptable": 'button[data-xlive="1"]'}[view]
+    page.locator(selector).first.wait_for(state="visible", timeout=5000)
 
 
 def views():
