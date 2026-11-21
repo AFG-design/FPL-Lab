@@ -153,6 +153,10 @@ def check_league_odds(D, errors, warnings):
         cap = o.get("captain")
         if cap and (len(cap.get("options") or []) > 3 or any(not (0 <= c.get("p1", -1) <= 1) for c in cap["options"])):
             errors.append(f"{tag}: captain comparison has more than 3 options or a chance outside 0-100%")
+        if cap and "distinguishable" in cap and not isinstance(cap["distinguishable"], bool):
+            errors.append(f"{tag}: captain distinguishable must be a bool")
+        if cap and "margin" in cap and (isinstance(cap["margin"], bool) or not isinstance(cap["margin"], (int, float)) or not (0 <= cap["margin"] <= 1)):
+            errors.append(f"{tag}: captain margin {cap['margin']!r} outside 0-1")
         if o.get("left_out"):
             warnings.append(f"{tag}: {len(o['left_out'])} of {o.get('m')} managers left out "
                             f"({', '.join(sorted({x['why'] for x in o['left_out']}))})")

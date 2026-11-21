@@ -77,8 +77,51 @@ class LeagueSimTests(unittest.TestCase):
         self.assertAlmostEqual(sum(r["p1"] for r in o["rows"]), 1, places=3)
         self.assertAlmostEqual(sum(r["plast"] for r in o["rows"]), 1, places=3)
         self.assertEqual(len(o["captain"]["options"]), 3)
+        self.assertIsInstance(o["captain"]["distinguishable"], bool)
+        self.assertGreaterEqual(o["captain"]["margin"], 0.0)
+        self.assertLessEqual(o["captain"]["margin"], 1.0)
         self.assertFalse(odds[2]["ok"])                  # part-sampled league: no odds, a reason
         self.assertIn("too big", odds[2]["why"])
+
+    def test_captain_noise_distinguishable_and_indistinguishable(self):
+        n = 2000
+        base = np.zeros(n, dtype=bool)
+        base[:1360] = True                                # 68.0%
+        # Option B flips 20 wins to losses and 15 losses to wins -> 67.75% (diff 0.25pp, paired MoE ~0.58pp -> noise)
+        noisy = base.copy()
+        noisy[:20] = False
+        noisy[1360:1375] = True
+        dist, moe = league_sim.captain_noise({1: base, 2: noisy})
+        self.assertFalse(dist)
+        self.assertGreater(moe, 0.0025)
+
+        # Option C wins 160 extra runs cleanly -> 76.0% (diff 8.0pp, paired MoE ~1.2pp -> clearly distinguishable)
+        clear = base.copy()
+        clear[1360:1520] = True
+        dist2, moe2 = league_sim.captain_noise({1: base, 2: noisy, 3: clear})
+        self.assertTrue(dist2)
+        self.assertLess(moe2, 0.08)
+
+        # Identical options -> indistinguishable, 0.0 margin
+        self.assertEqual(league_sim.captain_noise({1: base, 2: base.copy()}), (False, 0.0))
+
+    def test_league_odds_captain_noise_end_to_end(self):
+        p, pos = self._squad()
+        picks = {100: (p, None), 200: (p, None)}
+        lgs = [{"id": 1, "size": 2, "members": [100, 200]}]
+        # Indistinguishable: 3 symmetric FWD captains (9, 10, 11) with identical xP and fixture inputs
+        proj_eq = {i: {"xp": {5: 6.0 if i in (9, 10, 11) else 2.0},
+                       "fx": {5: [fx(pos[i], 1, 2, True)]}} for i in range(1, 16)}
+        o_eq, _ = league_sim.league_odds(lgs, picks.get, lambda l, e: 500, pos, proj_eq, self.upcoming, [5], SCORING,
+                                         DEFAULTS, 100, 4, False, runs=1000)
+        self.assertFalse(o_eq[1]["captain"]["distinguishable"])
+
+        # Distinguishable: player 9 has much higher xP than players 10 and 11
+        proj_hi = {i: {"xp": {5: 12.0 if i == 9 else (6.0 if i in (10, 11) else 2.0)},
+                       "fx": {5: [fx(pos[i], 1, 2, True, g90=1.2 if i == 9 else 0.3)]}} for i in range(1, 16)}
+        o_hi, _ = league_sim.league_odds(lgs, picks.get, lambda l, e: 500, pos, proj_hi, self.upcoming, [5], SCORING,
+                                         DEFAULTS, 100, 4, False, runs=1000)
+        self.assertTrue(o_hi[1]["captain"]["distinguishable"])
 
 
 if __name__ == "__main__":

@@ -222,8 +222,16 @@ function rvOdds(C, lg) {
   const co = O.captain?.options || [];
   if (co.length) {
     const spread = Math.max(...co.map(c => c.p1)) - Math.min(...co.map(c => c.p1));
-    cap = `<p class="rv-odds-cap"><b>Your captain for GW${O.captain.gw}:</b> ${co.map(c => `${esc(P[c.id]?.name || "Player " + c.id)} (${f1(c.xp)} xP) ${oddsPct(c.p1)}`).join(" · ")} <span class="muted">chance you finish 1st</span></p>
-      ${spread < 0.01 ? `<p class="note">Under 1 percentage point apart, which is within the simulation's margin: next week's captain barely moves your title chances.</p>` : ""}`;
+    const dist = typeof O.captain.distinguishable === "boolean" ? O.captain.distinguishable : spread >= 0.01;
+    const fmt = list => list.map(c => `${esc(P[c.id]?.name || "Player " + c.id)} (${f1(c.xp)} xP) ${oddsPct(c.p1)}`).join(" · ");
+    if (!dist) {
+      const moeTxt = typeof O.captain.margin === "number" ? ` (±${(O.captain.margin * 100).toFixed(1)} pp)` : "";
+      cap = `<p class="rv-odds-cap"><b>Your captain for GW${O.captain.gw}:</b> no real difference — ${fmt(co)} <span class="muted">chance you finish 1st</span></p>
+        <p class="note">Within the ${O.runs.toLocaleString("en-GB")}-run simulation margin${moeTxt}: next week's captain barely moves your title chances.</p>`;
+    } else {
+      const ranked = co.slice().sort((a, b) => b.p1 - a.p1 || b.xp - a.xp);
+      cap = `<p class="rv-odds-cap"><b>Your captain for GW${O.captain.gw}:</b> ${fmt(ranked)} <span class="muted">chance you finish 1st</span></p>`;
+    }
   }
   const left = O.left_out?.length ? `<p class="note">Left out: ${O.left_out.map(x => `${esc(by[x.entry]?.player || "Manager " + x.entry)} (${esc(x.why)})`).join("; ")}. The odds are among the other ${O.n}.</p>` : "";
   const notes = [`Chances from ${O.runs.toLocaleString("en-GB")} simulated rest-of-seasons (GW${O.gws[0]}–${O.gws[1]}) from today's league totals, using each player's projected points (xP), with team-mates and opponents sharing each match's scoreline.`,
