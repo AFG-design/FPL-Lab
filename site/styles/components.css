@@ -172,7 +172,7 @@ a.btn { text-decoration: none; }
 }
 .badge.v { background: var(--fg); color: var(--bg); }
 .flag { position: absolute; top: -6px; left: -5px; min-width: 18px; height: 18px; border-radius: 9px; padding: 0 4px; font-size: 11px; font-weight: 700; line-height: 18px; color: #fff; box-shadow: 0 0 0 2px var(--surface); }
-.flag.d { background: var(--warn); color: #1d1300; }
+.flag.d { background: var(--warn); color: var(--surface); }
 .flag.i, .flag.s, .flag.u, .flag.n { background: var(--f5); }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -668,7 +668,8 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
 .lv-playing { color: var(--good); }
 .lv-toplay { color: var(--info); }
 .lv-blank { color: var(--bad); }
-.lv-bench td { opacity: .6; }
+.lv-bench td { color: var(--muted); background: var(--sunk); }
+.lv-bench .pname { color: var(--muted); }
 .lv-fx { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; font-size: var(--fs-xs); }
 .lv-fx span { padding: 3px 8px; border-radius: 999px; background: var(--sunk); color: var(--muted); }
 .lv-fx span.on { color: var(--good); font-weight: 600; }
