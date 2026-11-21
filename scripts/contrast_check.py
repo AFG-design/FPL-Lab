@@ -18,12 +18,12 @@ exempts them, disabled controls and hidden text (display:none, visibility, close
 Missing input fails loudly: no site/data.json or site/data-extra.json exits 2, as layout_check.py does; a screen that
 never renders exits 2 too.
 """
-import argparse, base64, sys
+import argparse, base64, json, sys
 from collections import defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from layout_check import SITE, VARIANTS, serve, views  # noqa: E402
+from layout_check import LIVE_VARIANTS, SITE, VARIANTS, live_matchday_variant, serve, views  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 MIN_PX = 11
@@ -125,17 +125,23 @@ def main():
         print(f"contrast_check: site/{', site/'.join(missing)} missing; build first (python3 build.py TEAM_ID site/data.json)")
         sys.exit(2)
     vs = views()
+    live_body = json.dumps(live_matchday_variant(json.loads((SITE / "data.json").read_text())))
     httpd, url = serve()
     # (theme, kind) -> {colour pair or size: [(screen, selector, text, detail)]}
     found, checked = defaultdict(lambda: defaultdict(list)), 0
     with sync_playwright() as p:
         browser = p.chromium.launch()
         blank = browser.new_page()
+        targets = ([(v, None, False) for v in vs]
+                   + [(x[0], x, False) for x in VARIANTS if x[0] in vs]
+                   + [(x[0], x, True) for x in LIVE_VARIANTS if x[0] in vs])
         for theme in THEMES:
             for size, (w, h) in WIDTHS.items():
                 ctx = browser.new_context(viewport={"width": w, "height": h}, service_workers="block", reduced_motion="reduce")
-                for v, var in [(v, None) for v in vs] + [(x[0], x) for x in VARIANTS if x[0] in vs]:
+                for v, var, use_live in targets:
                     page = ctx.new_page()
+                    if use_live:
+                        page.route("**/data.json*", lambda r: r.fulfill(status=200, content_type="application/json", body=live_body))
                     page.add_init_script(f"localStorage.setItem('fpl.theme', {theme!r})")
                     if var:
                         page.add_init_script(f"localStorage.setItem({var[2]!r}, JSON.stringify({var[3]!r}))")

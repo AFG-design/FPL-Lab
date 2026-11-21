@@ -668,7 +668,8 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
 .lv-playing { color: var(--good); }
 .lv-toplay { color: var(--info); }
 .lv-blank { color: var(--bad); }
-.lv-bench td { opacity: .6; }
+.lv-bench td { color: var(--muted); background: var(--sunk); }
+.lv-bench .pname { color: var(--muted); }
 .lv-fx { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; font-size: var(--fs-xs); }
 .lv-fx span { padding: 3px 8px; border-radius: 999px; background: var(--sunk); color: var(--muted); }
 .lv-fx span.on { color: var(--good); font-weight: 600; }
