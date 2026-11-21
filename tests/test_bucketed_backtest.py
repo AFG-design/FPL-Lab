@@ -175,5 +175,105 @@ class BucketedBacktestTest(unittest.TestCase):
         self.assertIsNone(res["xp"]["top50_spearman"])
 
 
+class CollectBucketedSeasonFixtureTest(unittest.TestCase):
+    """FL-244: fixture-based tests for collect_bucketed_season(), including DGW fx_cs/used matching and error path."""
+
+    def _make_fixture(self):
+        sc = {
+            "goals_scored": {"GKP": 10, "DEF": 6, "MID": 5, "FWD": 4},
+            "assists": 3,
+            "clean_sheets": {"GKP": 4, "DEF": 4, "MID": 1, "FWD": 0},
+        }
+        # GW4 is a double gameweek for team 1 (two home games vs team 2: 1-0 CS and 1-2 no CS -> tests fx_cs/used),
+        # while team 3 plays a single home game vs team 4 (2-0 CS).
+        fixtures = [
+            {"event": 4, "team_h": 1, "team_a": 2, "team_h_score": 1, "team_a_score": 0},
+            {"event": 4, "team_h": 1, "team_a": 2, "team_h_score": 1, "team_a_score": 2},
+            {"event": 4, "team_h": 3, "team_a": 4, "team_h_score": 2, "team_a_score": 0},
+        ]
+        elements = {
+            10: {"id": 10, "element_type": 2, "team": 1},  # DEF on DGW team 1
+            30: {"id": 30, "element_type": 2, "team": 3},  # DEF on single-GW team 3
+            40: {"id": 40, "element_type": 4, "team": 4},  # FWD on single-GW team 4 (CS points = 0)
+        }
+        # All 3 players played in GW3 so _in_pool(..., k=4) is True
+        pstats = {
+            10: {3: {"minutes": 90}, 4: {"minutes": 180, "clean_sheets": 1, "goals_scored": 0, "assists": 0}},
+            30: {3: {"minutes": 90}, 4: {"minutes": 90, "clean_sheets": 1, "goals_scored": 1, "assists": 0}},
+            40: {3: {"minutes": 60}, 4: {"minutes": 45, "clean_sheets": 0, "goals_scored": 0, "assists": 1}},
+        }
+        pts_gw = {10: {4: 10}, 30: {4: 12}, 40: {4: 4}}
+        ctx = {"scoring": sc, "fixtures": fixtures, "elements": elements, "pstats": pstats, "pts_gw": pts_gw}
+        proj = {
+            "upcoming": {
+                1: {4: [(2, True, 1.5, 0.8, 3), (2, True, 1.4, 1.2, 3)]},
+                2: {4: [(1, False, 0.8, 1.5, 3), (1, False, 1.2, 1.4, 3)]},
+                3: {4: [(4, True, 1.6, 0.9, 2)]},
+                4: {4: [(3, False, 0.9, 1.6, 4)]},
+            },
+            "players": {
+                10: {"xp": {4: 8.5}, "detail": {4: {"cs": 3.0, "goals": 0.6, "assists": 0.3}},
+                     "start_next": 0.9, "sub_next": 0.05, "p60_next": 0.85, "xmin": 160.0},
+                30: {"xp": {4: 5.5}, "detail": {4: {"cs": 1.6, "goals": 0.6, "assists": 0.3}},
+                     "start_next": 0.8, "sub_next": 0.1, "p60_next": 0.75, "xmin": 78.0},
+                40: {"xp": {4: 3.2}, "detail": {4: {"cs": 0.0, "goals": 1.2, "assists": 0.6}},
+                     "start_next": 0.6, "sub_next": 0.2, "p60_next": 0.5, "xmin": 62.0},
+            },
+        }
+        return ctx, proj
+
+    def test_collect_bucketed_season_dgw_team_cs_and_single_fixture_filtering(self):
+        import bench
+        from unittest import mock
+        from fplmodel import DEFAULTS
+
+        ctx, proj = self._make_fixture()
+        with mock.patch.object(bench, "_season", return_value=(ctx, lambda pid, gw: ctx["elements"][pid]["team"])), \
+             mock.patch.object(bench, "_xg_at", return_value={}), \
+             mock.patch.object(backtest, "project", return_value=proj):
+            obs = backtest.collect_bucketed_season("2025-26", gws=[4])
+
+        # Team CS: 6 projected team-fixture sides (2 for team 1 vs 2, 2 for team 2 vs 1, 1 for team 3, 1 for team 4)
+        self.assertEqual(len(obs["team_cs"]), 6)
+        cs_k = DEFAULTS["cs_k"]
+        # First two entries are team 1's two home games vs team 2: 1-0 (y=1.0) and 1-2 (y=0.0) matched in order via used
+        self.assertAlmostEqual(obs["team_cs"][0][0], math.exp(-cs_k * 0.8))
+        self.assertEqual(obs["team_cs"][0][1], 1.0)
+        self.assertAlmostEqual(obs["team_cs"][1][0], math.exp(-cs_k * 1.2))
+        self.assertEqual(obs["team_cs"][1][1], 0.0)
+        # Team 3 kept CS (2-0 -> 1.0), team 4 did not (0.0)
+        self.assertEqual(obs["team_cs"][4][1], 1.0)
+        self.assertEqual(obs["team_cs"][5][1], 0.0)
+
+        # Total xP includes all 3 pool players (including DGW pid 10)
+        self.assertEqual(sorted(pid for pid, _, _ in obs["xp_by_gw"][4]), [10, 30, 40])
+        # Single-fixture areas (minutes, ga) exclude DGW pid 10 -> only pid 30 and pid 40
+        self.assertEqual(len(obs["minutes"]), 2)
+        self.assertAlmostEqual(obs["minutes"][0][0], 0.9)   # pid 30: start_next 0.8 + sub_next 0.1
+        self.assertAlmostEqual(obs["minutes"][1][0], 0.8)   # pid 40: start_next 0.6 + sub_next 0.2
+        # Player CS only scores positions with clean_sheets > 0 -> pid 30 (DEF) only, not pid 40 (FWD)
+        self.assertEqual(len(obs["player_cs"]), 1)
+        self.assertAlmostEqual(obs["player_cs"][0][0], 1.6 / 4.0)
+        self.assertEqual(obs["player_cs"][0][1], 1.0)
+        # Goals & assists: pid 30 (eg=0.1, ag=1, ea=0.1, aa=0), pid 40 (eg=0.3, ag=0, ea=0.2, aa=1)
+        self.assertEqual(len(obs["ga"]), 2)
+        self.assertAlmostEqual(obs["ga"][0][0], 0.1)
+        self.assertAlmostEqual(obs["ga"][1][0], 0.3)
+
+    def test_collect_bucketed_season_raises_when_play_prob_missing(self):
+        import bench
+        from unittest import mock
+
+        ctx, proj = self._make_fixture()
+        proj["players"][30]["start_next"] = None
+        proj["players"][30]["sub_next"] = None
+        with mock.patch.object(bench, "_season", return_value=(ctx, lambda pid, gw: ctx["elements"][pid]["team"])), \
+             mock.patch.object(bench, "_xg_at", return_value={}), \
+             mock.patch.object(backtest, "project", return_value=proj):
+            with self.assertRaises(ValueError) as cm:
+                backtest.collect_bucketed_season("2025-26", gws=[4])
+        self.assertIn("missing p_play_next and start_next/sub_next", str(cm.exception))
+
+
 if __name__ == "__main__":
     unittest.main()

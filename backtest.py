@@ -770,7 +770,7 @@ def collect_bucketed_season(season, params=None, gws=range(4, 39)):
             elif r.get("start_next") is not None and r.get("sub_next") is not None:
                 p_play = min(1.0, max(0.0, r["start_next"] + r["sub_next"]))
             else:
-                p_play = min(1.0, max(0.0, r.get("p_start", 0.0) + r.get("p_sub", 0.0)))
+                raise ValueError(f"GW{k} player {pid}: projection missing p_play_next and start_next/sub_next")
             y_play = 1.0 if s["minutes"] > 0 else 0.0
             p60 = min(1.0, max(0.0, r["p60_next"]))
             y60 = 1.0 if s["minutes"] >= 60 else 0.0
