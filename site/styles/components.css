@@ -120,6 +120,8 @@ a.btn { text-decoration: none; }
 /* ---------- PitchView and PlayerCard ---------- */
 .pitchwrap { border-radius: var(--r); overflow: hidden; border: 1px solid var(--line); background: var(--sunk); }
 .pitch {
+  --focus: var(--armband); /* These turf surfaces stay dark in both themes. */
+
   position: relative; display: grid; gap: 14px; padding: 22px 8px 16px;
   background:
     radial-gradient(120% 60% at 50% -10%, var(--floodlight), transparent 60%),

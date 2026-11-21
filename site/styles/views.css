@@ -305,6 +305,8 @@ tr.is-rival td { background: var(--accent-soft); }
 
 /* ---------- This week: hero (a pitch panel; the turf is dark green in both themes) ---------- */
 .hero {
+  --focus: var(--armband); /* These turf surfaces stay dark in both themes. */
+
   position: relative; display: grid; gap: 12px; justify-items: start; overflow: hidden; isolation: isolate;
   padding: 26px 20px 20px; border-radius: 16px; color: var(--on-turf);
   background:
