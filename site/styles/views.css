@@ -855,7 +855,7 @@ tr.is-rival td { background: var(--accent-soft); }
 .lu-kits .pitch .lvc-playing .lu-sub { color: var(--on-turf-good); }
 .lu-kits .pitch .lvc-dnp .lu-sub { color: var(--on-turf-bad); }
 .lu-kits .pitch .pc.sel { outline-offset: 2px; }
-.lu-kits .pitch .lu-in { color: #04140b; }
+.lu-kits .pitch .lu-x { color: var(--on-turf-muted); }
 
 @container (max-width: 84px) {
   .lu-kits .pitch .lu-txt { padding: 2px 4px 3px; }

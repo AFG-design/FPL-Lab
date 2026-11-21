@@ -151,6 +151,8 @@ def main():
                     elif mode == "flag":
                         page.route("**/data.json*", lambda r: r.fulfill(status=200, content_type="application/json", body=flag_body))
                     page.add_init_script(f"localStorage.setItem('fpl.theme', {theme!r})")
+                    if mode == "flag" and v == "week":
+                        page.add_init_script("localStorage.setItem('fpl.home', JSON.stringify('next'))")
                     if var and var[2]:
                         page.add_init_script(f"localStorage.setItem({var[2]!r}, JSON.stringify({json.dumps(var[3])}))")
                     name = v if not var else f"{v}-{var[1]}"

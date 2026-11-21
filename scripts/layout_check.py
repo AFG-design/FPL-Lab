@@ -32,7 +32,7 @@ VARIANTS = [("week", "current", "fpl.home", "current"), ("planner", "paths", "fp
 LIVE_VARIANTS = [("week", "live-matchday", "fpl.home", "current"), ("xptable", "live-matchday", "fpl.xlive", False)]
 # FL-245: synthetic flagged-squad states tested by contrast_check.py even when no squad player is flagged live
 FLAG_VARIANTS = [
-    ("week", "flagged-cards", "fpl.home", "next"),
+    ("week", "flagged-cards", "fpl.lineup", "cards"),
     ("week", "flagged-kits", "fpl.lineup", "kits"),
     ("planner", "flagged", "fpl.pview", "edit"),
     ("players", "flagged", None, None),
