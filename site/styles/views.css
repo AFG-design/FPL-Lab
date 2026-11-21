@@ -55,7 +55,7 @@
 .ptsbars > div { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; }
 .ptsbars b { font-size: var(--fs-xs); font-weight: 650; }
 .ptsbars i { display: block; width: min(100%, 40px); background: var(--accent); border-radius: 3px 3px 0 0; }
-.ptsbars i.haul { background: var(--hi); }
+.ptsbars i.haul { background: var(--good); }
 .ptsbars i.blank { background: var(--line-strong); }
 .ptsbars > div > span { font-size: 11px; color: var(--muted); height: 14px; }
 .pb-avg { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--faint); pointer-events: none; }
@@ -266,7 +266,7 @@ tr.sel td.sticky-col { background: color-mix(in srgb, var(--accent) 12%, var(--s
 .mv { font-size: var(--fs-xs); font-weight: 600; justify-self: start; }
 .mv.same { color: var(--faint); }
 .lg-team { font-size: var(--fs-xs); }
-td.lg-best { color: var(--hi-text); font-weight: 700; }
+td.lg-best { color: var(--good); font-weight: 700; }
 tr.is-rival td { background: var(--accent-soft); }
 
 /* ---------- AFG suggestion ---------- */
@@ -382,7 +382,7 @@ tr.is-rival td { background: var(--accent-soft); }
 .xptable td.xc .xfx { display: flex; gap: 2px; justify-content: center; align-items: center; }
 .xptable td.xc .xv { display: block; font-size: var(--fs-md); font-variant-numeric: tabular-nums; margin-top: 3px; color: var(--fg); }
 .xptable td.xc .xv.asm { color: var(--fg); font-style: italic; text-decoration: underline dotted; text-underline-offset: 3px; } /* muted grey fails AA on the darker heat steps */
-.xptable .xdgw { font-size: 11px; font-weight: 700; color: var(--hi-text); }
+.xptable .xdgw { font-size: 11px; font-weight: 700; color: var(--info); }
 .xptable td.h0 { background: var(--heat-0); }
 .xptable td.h1 { background: var(--heat-1); }
 .xptable td.h2 { background: var(--heat-2); }
@@ -477,7 +477,7 @@ tr.is-rival td { background: var(--accent-soft); }
 .leaders td { padding-top: 9px; padding-bottom: 9px; vertical-align: middle; }
 .ld-player { display: grid; grid-template-columns: 30px 4px minmax(0, 1fr); gap: 10px; align-items: center; min-width: 190px; }
 .ld-rank { font-family: var(--display); font-weight: 700; font-size: 26px; line-height: 1; text-align: right; color: var(--faint); font-variant-numeric: tabular-nums; }
-.ld-rank.first { color: var(--hi-text); }
+.ld-rank.first { color: var(--gold-fg); }
 .ld-edge { align-self: stretch; min-height: 34px; background: var(--club); border-radius: 0; }
 .ld-nm { display: grid; gap: 2px; line-height: 1.25; min-width: 0; }
 .ld-nm > * { overflow: hidden; text-overflow: ellipsis; }
@@ -564,7 +564,7 @@ tr.is-rival td { background: var(--accent-soft); }
 .hp-gw:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 
 @media (hover: hover) and (pointer: fine) { .hp-gw:hover { border-color: var(--line-strong); } }
-.hp-note { margin: 0; padding: 8px 12px; font-size: var(--fs-sm); color: var(--fg); background: var(--hi-soft); border-radius: var(--r-sm); }
+.hp-note { margin: 0; padding: 8px 12px; font-size: var(--fs-sm); color: var(--fg); background: color-mix(in srgb, var(--info) 14%, var(--surface)); border-radius: var(--r-sm); }
 .hp-note .linkish { color: var(--accent-text); font-weight: 600; }
 .dc-body { display: grid; gap: 8px; align-content: start; min-width: 0; }
 .dc-do { margin: 0; font-size: 17px; font-weight: 650; }

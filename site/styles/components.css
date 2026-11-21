@@ -21,7 +21,7 @@ section.view { display: grid; gap: 20px; }
 .stat dd.stat-sub { font-size: var(--fs-xs); font-weight: 500; color: var(--muted); letter-spacing: 0; }
 .stat dd.up { color: var(--good); }
 .stat dd.down { color: var(--bad); }
-.stat dd.accent { color: var(--hi-text); }
+.stat dd.accent { color: var(--accent-text); }
 .stat.big dd:first-of-type { font-size: var(--fs-num); }
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
 .kpis.kpis-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -374,8 +374,10 @@ svg text { fill: var(--muted); font-family: var(--font); font-size: 11px; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: var(--fs-sm); }
 .legend i { display: inline-block; width: 12px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
 .s1 { stroke: var(--accent-text); background: var(--accent-text); }
-.s2 { stroke: var(--hi-text); background: var(--hi-text); }   /* --hi-text: the same yellow in dark, 5.7:1 on white in light (--hi was 1.4:1) */
-.s3 { stroke: var(--info); background: var(--info); }
+.s2 { stroke: var(--info); background: var(--info); }   /* FL-228: --info blue separates series 2 from --accent without implying captain/deadline */
+.s3 { stroke: var(--warn); background: var(--warn); }
+.chart polyline.s3 { stroke-dasharray: 5 3; }
+.legend i.s3 { background: repeating-linear-gradient(to right, var(--warn) 0 5px, transparent 5px 8px); }
 .s4 { stroke: var(--bad); background: var(--bad); }
 .gwbars { display: flex; gap: 5px; align-items: flex-end; height: 96px; }
 .gwbars div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; height: 100%; font-size: 11px; color: var(--muted); }
@@ -644,11 +646,11 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
 .sm-goal { fill: rgb(255 255 255 / 70%); }
 .sm-dot { fill: rgb(255 255 255 / 60%); }
 .sm-shot { stroke-width: 1.4; }
-.sm-g { fill: var(--hi); stroke: var(--hi); }
+.sm-g { fill: var(--good); stroke: var(--good); }
 .sm-s { fill: rgb(255 255 255 / 55%); stroke: #fff; }
 .sm-b, .sm-m { fill: rgb(0 0 0 / 25%); stroke: rgb(255 255 255 / 70%); }
 .sm-key { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin: 0 4px 0 8px; vertical-align: -1px; border: 1.4px solid; }
-.sm-key.sm-g { background: var(--hi); border-color: var(--hi); }
+.sm-key.sm-g { background: var(--good); border-color: var(--good); }
 .sm-key.sm-s { background: #bbb; border-color: #888; }
 .sm-key.sm-m { background: transparent; border-color: var(--muted); }
 
