@@ -273,7 +273,7 @@ tr.mine td:first-child { box-shadow: inset 3px 0 0 var(--hi-text); } /* FL-181: 
 .pvcards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .pvcard { display: grid; gap: 6px; align-content: start; min-width: 0; padding: 14px 16px; text-align: left; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); cursor: pointer; transition: border-color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease); }
 .pvcard:active { transform: scale(.98); }
-.pvcard:focus-visible { outline: 2px solid var(--hi); outline-offset: -4px; }   /* inside the card: the scrolling row clipped a ring drawn outside it (FL-208) */
+.pvcard:focus-visible { outline: 2px solid var(--focus); outline-offset: -4px; }   /* inside the card: the scrolling row clipped a ring drawn outside it (FL-208) */
 .pvc-name { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 650; }
 .pvc-g { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
 .pvc-gain { font-family: var(--display); font-size: 34px; font-weight: 700; line-height: 1; }
@@ -391,7 +391,7 @@ details[open] summary::before { transform: rotate(45deg) translateY(-3px); }
 
 /* tap-to-explain */
 .term { all: unset; cursor: help; border-bottom: 1px dotted currentcolor; }
-.term:focus-visible { outline: 2px solid var(--hi); outline-offset: 2px; }
+.term:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 #tip { position: fixed; z-index: 50; max-width: 320px; background: var(--raised); color: var(--fg); border: 1px solid var(--line-strong); border-radius: var(--r); padding: 11px 13px; box-shadow: var(--shadow); font-size: var(--fs-sm); line-height: 1.5; }
 #tip b { display: block; margin-bottom: 4px; }
 #tip p { margin: 0; color: var(--muted); }
@@ -711,6 +711,7 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
 .mc-team { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; }
 .mc-club { all: unset; display: flex; align-items: center; gap: 10px; min-width: 0; cursor: pointer; font-weight: 600; }
 .mc-club span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mc-club:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--r-sm); }
 
 @media (hover: hover) and (pointer: fine) { .mc-club:hover span { text-decoration: underline; text-underline-offset: 3px; } }
 .mc-sc { font-size: 22px; font-variant-numeric: tabular-nums; line-height: 1; min-width: 1ch; text-align: right; }
@@ -723,6 +724,7 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
 .mc-red { margin: 4px 0 0; color: var(--bad); }
 .mc-mine { display: flex; flex-wrap: wrap; gap: 4px; }
 .mc-p { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 999px; background: var(--sunk); font-size: 11.5px; font-weight: 600; }
+.mc-p:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .mc-p b { color: var(--accent-text); font-variant-numeric: tabular-nums; }
 
 @media (prefers-reduced-motion: no-preference) {

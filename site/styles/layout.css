@@ -32,7 +32,7 @@ footer { margin-top: auto; padding: 0 16px 32px; font-size: var(--fs-xs); color:
   }
 
   @media (hover: hover) and (pointer: fine) { #sidenav button:hover { background: var(--raised); color: var(--fg); } }
-  #sidenav button:focus-visible { outline: 2px solid var(--hi); outline-offset: 0; }
+  #sidenav button:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
   #sidenav button[aria-current="page"] { background: var(--accent-soft); color: var(--fg); box-shadow: inset 2px 0 0 var(--accent-text); }
   #sidenav button[aria-current="page"] .ic { color: var(--accent-text); }
   .side-foot { margin-top: auto; display: grid; gap: 8px; }
@@ -69,7 +69,7 @@ footer { margin-top: auto; padding: 0 16px 32px; font-size: var(--fs-xs); color:
 .dlpill { flex: none; }
 .dlpill .deadline { display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-radius: 12px; cursor: pointer;
   background: var(--hi-soft); border: 1px solid color-mix(in srgb, var(--hi) 40%, transparent); }
-.dlpill .deadline:focus-visible { outline: 2px solid var(--hi); outline-offset: 2px; }
+.dlpill .deadline:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .dl-cd { font-family: var(--display); font-size: 28px; font-weight: 700; line-height: 1; white-space: nowrap; color: var(--hi-text); }
 .dl-txt { display: grid; gap: 2px; }
 .dl-l { font-size: var(--fs-label); font-weight: 600; letter-spacing: var(--ls-label); text-transform: uppercase; color: var(--fg); }
@@ -172,7 +172,7 @@ footer { margin-top: auto; padding: 0 16px 32px; font-size: var(--fs-xs); color:
   .bottomnav .ic { width: 22px; height: 22px; }
   .bottomnav button[aria-current="page"] { color: var(--accent-text); }
   .bottomnav button[aria-current="page"] .ic { stroke-width: 2.2; }
-  .bottomnav button:focus-visible { outline: 2px solid var(--hi); outline-offset: -2px; }
+  .bottomnav button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
   #app { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
   footer { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 }
@@ -189,7 +189,7 @@ footer { margin-top: auto; padding: 0 16px 32px; font-size: var(--fs-xs); color:
 .sheetbody .ic { grid-row: span 2; width: 20px; height: 20px; color: var(--muted); }
 .sheetbody b { font-weight: 600; }
 .sheetbody span { font-size: var(--fs-sm); color: var(--muted); }
-.sheetbody button:focus-visible { background: var(--raised); }
+.sheetbody button:focus-visible { background: var(--raised); outline: 2px solid var(--focus); outline-offset: -2px; }
 
 @media (hover: hover) and (pointer: fine) { .sheetbody button:hover { background: var(--raised); } }
 .sheetbody [aria-current="page"] b, .sheetbody [aria-current="page"] .ic { color: var(--accent-text); }
