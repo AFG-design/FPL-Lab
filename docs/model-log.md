@@ -32,7 +32,7 @@ What has been tested on the projection model, with results, so ideas aren't re-t
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
 
-## 21 Nov 2026 — FL-237 follow-up: `assist_mult` recalibration — pre-registered
+## 21 Nov 2026 — FL-237 follow-up: `assist_mult` recalibration (Don't adopt)
 
 - **Hypothesis:** `assist_mult = 1.2` is too low (under-projecting FPL assists by `4.7%` in 2024/25 and `9.1%` in 2025/26);
   raising it improves Assists Poisson deviance and 5-GW picks with no no-harm trips.
@@ -49,12 +49,39 @@ from odds/archive/ since PR #24, 31 Oct 2026).
 - **Evaluation:** `bench.py` and `backtest.py --compare` on every season available (`2026/27` current, `2025-26`,
   `2024-25`), with and without status log. Paired bootstrap 95% CIs vs `A0`, pooled (`2024-25` + `2025-26`) and per
   season, on every metric in `CLAUDE.md`'s decision table.
-- **Holdout:** `2023-24` is **not** available in `bench.py` and has no archive odds in `odds/archive/` (only `2024-25.json`
-  and `2025-26.json` exist). The `2024-25` + `2025-26` bench result is therefore **in-sample** (since `~1.28` was spotted
-  on those seasons). We will also check `2023-24` odds-free from the `vaastav` archive as a supplementary out-of-sample
-  sanity check if it loads cleanly, while deciding strictly on `CLAUDE.md`'s decision table.
+- **Holdout:** `2023-24` is **not** in `bench.py`'s default pool and has no archive odds in `odds/archive/` (only
+  `2024-25.json` and `2025-26.json` exist). The pooled `2024-25` + `2025-26` bench result is therefore **in-sample**
+  (since `~1.28` was spotted on those seasons). `2023-24` was also run odds-free via `bench.compare(..., seasons=("2023-24",))`
+  as an out-of-sample holdout check.
 - **Decision rule:** apply `CLAUDE.md`'s decision table as written. Among the variants that pass, the winner is the one
   with the best pooled 5-GW picks. If none pass, the verdict is Don't adopt. Pick at most one winner.
+- **Results (`bench.py`, candidate − `A0 1.20`; all other part scores `+0.00000`):**
+
+| Metric / Season | `A0 (1.20)` | `A1 (1.25)` | `A2 (1.28)` | `A3 (1.32)` |
+|---|---:|---:|---:|---:|
+| **Pooled 5-GW picks** (60 origins, **in-sample**) | — | `+0.022 [+0.002, +0.045]` | **`+0.029 [+0.004, +0.056]`** | `+0.022 [−0.014, +0.057] ~0` |
+| **Pooled Assists dev.** (`n = 25,471`, **in-sample**) | — | `−0.00041 [−0.00065, −0.00016]` better | `−0.00055 [−0.00094, −0.00016]` better | `−0.00063 [−0.00120, −0.00005]` better |
+| 2025/26 5-GW picks (30 origins) | `19.08` | `19.12` (`+0.04 [+0.00, +0.08]`) | `19.13` (`+0.05 [+0.01, +0.09]`) | `19.13` (`+0.05 [+0.02, +0.10]`) |
+| 2025/26 1-GW picks / Top-5 / Cap | `4.46 / 5.57 / 5.91` | `+0.00 [−0.01, +0.02]` / `+0.03` / `+0.00` | `−0.01 [−0.05, +0.01]` / `−0.00` / `+0.00` | `−0.02 [−0.06, +0.02]` / `+0.01` / `−0.14 [−0.43, +0.00]` |
+| 2025/26 Assists dev. (`n = 12,657`) | `0.3323` | `−0.00052 [−0.00085, −0.00016]` better | `−0.00073 [−0.00125, −0.00016]` better | `−0.00090 [−0.00167, −0.00007]` better |
+| 2024/25 5-GW picks (30 origins) | `19.16` | `19.17` (`+0.01 [−0.01, +0.03] ~0`) | `19.17` (`+0.01 [−0.02, +0.05] ~0`) | `19.15` (`−0.01 [−0.07, +0.05] ~0`) |
+| 2024/25 1-GW picks / Top-5 / Cap | `4.25 / 6.84 / 9.66` | `−0.02 [−0.04, +0.00]` / `+0.00` / `+0.00` | `−0.02 [−0.04, +0.00]` / `+0.00` / `+0.00` | `−0.02 [−0.04, +0.00]` / `−0.03 [−0.09, +0.00]` / `+0.00` |
+| 2024/25 Assists dev. (`n = 12,814`) | `0.3271` | `−0.00030 [−0.00062, +0.00006] ~0` | `−0.00037 [−0.00089, +0.00020] ~0` | `−0.00036 [−0.00112, +0.00048] ~0` |
+| 2026/27 (current) 5-GW picks (4 origins) | `18.56` | `18.59` (`+0.04 [−0.08, +0.20] ~0`) | `18.59` (`+0.04 [−0.08, +0.20] ~0`) | `18.67` (`+0.11 [−0.06, +0.28] ~0`) |
+| 2026/27 (current) 1-GW picks / Top-5 / Cap | `4.40 / 6.05 / 6.50` | `+0.03 [−0.01, +0.08]` / `−0.20 [−0.60, +0.00]` / `+0.00` | `+0.03 [−0.01, +0.08]` / `−0.20 [−0.60, +0.00]` / `+0.00` | `+0.03 [−0.01, +0.08]` / `+0.00 [−0.60, +0.60]` / `+0.00` |
+| 2026/27 (current) Assists dev. (`n = 3,050`) | `0.3063` | `−0.00010 [−0.00087, +0.00055] ~0` | `−0.00007 [−0.00129, +0.00095] ~0` | `+0.00008 [−0.00173, +0.00157] ~0` |
+| **2023/24 holdout (OOS, odds-free)** 5-GW picks (30 origins) | `18.44` | `18.42` (`−0.02 [−0.07, +0.02] ~0`) | `18.42` (`−0.02 [−0.08, +0.03] ~0`) | `18.42` (`−0.02 [−0.08, +0.03] ~0`) |
+| **2023/24 holdout (OOS, odds-free)** 1-GW picks / Top-5 / Cap | `4.31 / 6.53 / 7.83` | `+0.00 [−0.01, +0.01]` / `+0.01` / `+0.00` | `+0.01 [−0.01, +0.03]` / `+0.01` / `+0.00` | `+0.02 [−0.01, +0.04]` / `+0.05` / `+0.00` |
+| **2023/24 holdout (OOS, odds-free)** Assists dev. (`n = 12,245`) | `0.3528` | `−0.00134 [−0.00170, −0.00098]` better | `−0.00203 [−0.00260, −0.00147]` better | `−0.00283 [−0.00367, −0.00199]` better |
+| `bench.py` no-harm trips (any season, CI wholly < 0) | — | None | None | None |
+
+- **`backtest.py --compare` (`2026/27` GW3–10, `n = 3,050`, without and with status log):**
+  - **All three variants fail `--compare`** on `Top 30 projected / top 30 each GW (MAE worse)`:
+    - `A1 (1.25)`: no SL `ΔMAE +0.060, Δbias −0.058`; with SL `ΔMAE +0.060, Δbias −0.058`. Headline MAE `+0.0021 / +0.0020`, Assists real/proj `1.01→0.97` / `1.04→1.00`.
+    - `A2 (1.28)`: no SL `ΔMAE +0.054, Δbias −0.058`; with SL `ΔMAE +0.058, Δbias −0.054`. Headline MAE `+0.0034 / +0.0031`, Assists real/proj `1.01→0.95` / `1.04→0.98`.
+    - `A3 (1.32)`: no SL `ΔMAE +0.068, Δbias −0.097`; with SL `ΔMAE +0.069, Δbias −0.076`. Headline MAE `+0.0051 / +0.0047`, Assists real/proj `1.01→0.92` / `1.04→0.95`.
+  - In `2026/27` GW3–10, `A0 (1.20)` is already calibrated overall (`1.01` no SL / `1.04` with SL), with `DEF` and `MID` slightly over-projected (`0.93 / 0.96`) and only `FWD` under-projected (`2.17 / 2.21`).
+- **Decision-table row:** `Any segment trips --compare` (all 3 variants fail `Top 30 projected` both without and with status log; moreover, the 5-GW pick gain did not replicate on the out-of-sample `2023/24` odds-free holdout: `−0.02 [−0.08, +0.03] ~0` across all three) → **Don't adopt.** `fplmodel.py` left unchanged (`assist_mult = 1.2`).
 
 ## 21 Nov 2026 — FL-175: Guard xMins against zero-history all-NaN inputs (Adopt as Marginal — fixes a known error)
 
