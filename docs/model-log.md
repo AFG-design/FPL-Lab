@@ -32,6 +32,30 @@ What has been tested on the projection model, with results, so ideas aren't re-t
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
 
+## 21 Nov 2026 — FL-237 follow-up: `assist_mult` recalibration — pre-registered
+
+- **Hypothesis:** `assist_mult = 1.2` is too low (under-projecting FPL assists by `4.7%` in 2024/25 and `9.1%` in 2025/26);
+  raising it improves Assists Poisson deviance and 5-GW picks with no no-harm trips.
+- **Variants (fixed before running; no others may be added after results are seen):**
+  - `A0`: baseline `1.20`
+  - `A1`: `1.25`
+  - `A2`: `1.28`
+  - `A3`: `1.32`
+  - `A4` (season-aware `1.25` pre-2025/26, `1.32` from 2025/26): **skipped.** Official Premier League rules *did* relax
+    the Fantasy assist definition for 2025/26 (18 Jul 2025 announcement: removing "intended target" inside the penalty
+    box after ≤1 defensive touch, unforced handballs, and non-pass defensive errors — ~41 extra assists on 2024/25 data,
+    ~+4.5%, consistent with the `−4.7% → −9.1%` shift). However, `CLAUDE.md` caps each item at **at most 3 variants**
+    and overrides any prompt conflict, and `A1`/`A2`/`A3` already fill the 3-variant cap.
+- **Evaluation:** `bench.py` and `backtest.py --compare` on every season available (`2026/27` current, `2025-26`,
+  `2024-25`), with and without status log. Paired bootstrap 95% CIs vs `A0`, pooled (`2024-25` + `2025-26`) and per
+  season, on every metric in `CLAUDE.md`'s decision table.
+- **Holdout:** `2023-24` is **not** available in `bench.py` and has no archive odds in `odds/archive/` (only `2024-25.json`
+  and `2025-26.json` exist). The `2024-25` + `2025-26` bench result is therefore **in-sample** (since `~1.28` was spotted
+  on those seasons). We will also check `2023-24` odds-free from the `vaastav` archive as a supplementary out-of-sample
+  sanity check if it loads cleanly, while deciding strictly on `CLAUDE.md`'s decision table.
+- **Decision rule:** apply `CLAUDE.md`'s decision table as written. Among the variants that pass, the winner is the one
+  with the best pooled 5-GW picks. If none pass, the verdict is Don't adopt. Pick at most one winner.
+
 ## 21 Nov 2026 — FL-175: Guard xMins against zero-history all-NaN inputs (Adopt as Marginal — fixes a known error)
 
 - **Known error (recorded before fixing; originally spotted in issue #194 `diag_deep`):**
