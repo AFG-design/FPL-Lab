@@ -122,6 +122,12 @@ test('FL-243 league odds captain line: indistinguishable says no real difference
   assert.match(flat, /±1\.4 pp/);
   assert.ok(flat.indexOf('Haaland') < flat.indexOf('Salah') && flat.indexOf('Salah') < flat.indexOf('Palmer'));
 
+  const legacy = ctx.rvOdds({ gw: 11 }, baseLg({
+    gw: 12, options: [{ id: 1, xp: 6.8, p1: 0.67 }, { id: 2, xp: 6.5, p1: 0.679 }],
+  }));
+  assert.doesNotMatch(legacy, /no real difference|simulation margin/);
+  assert.match(legacy, /Haaland.*67%.*Salah.*68%/);
+
   const clear = ctx.rvOdds({ gw: 11 }, baseLg({
     gw: 12, distinguishable: true, margin: 0.018,
     options: [{ id: 1, xp: 6.8, p1: 0.60 }, { id: 2, xp: 6.5, p1: 0.72 }, { id: 3, xp: 6.4, p1: 0.65 }],

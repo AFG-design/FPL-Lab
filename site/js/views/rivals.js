@@ -221,15 +221,15 @@ function rvOdds(C, lg) {
   let cap = "";
   const co = O.captain?.options || [];
   if (co.length) {
-    const spread = Math.max(...co.map(c => c.p1)) - Math.min(...co.map(c => c.p1));
-    const dist = typeof O.captain.distinguishable === "boolean" ? O.captain.distinguishable : spread >= 0.01;
+    // Older builds have percentages only. Preserve their order without claiming a paired result.
+    const dist = O.captain.distinguishable;
     const fmt = list => list.map(c => `${esc(P[c.id]?.name || "Player " + c.id)} (${f1(c.xp)} xP) ${oddsPct(c.p1)}`).join(" · ");
-    if (!dist) {
+    if (dist === false) {
       const moeTxt = typeof O.captain.margin === "number" ? ` (±${(O.captain.margin * 100).toFixed(1)} pp)` : "";
       cap = `<p class="rv-odds-cap"><b>Your captain for GW${O.captain.gw}:</b> no real difference — ${fmt(co)} <span class="muted">chance you finish 1st</span></p>
         <p class="note">Within the ${O.runs.toLocaleString("en-GB")}-run simulation margin${moeTxt}: next week's captain barely moves your title chances.</p>`;
     } else {
-      const ranked = co.slice().sort((a, b) => b.p1 - a.p1 || b.xp - a.xp);
+      const ranked = dist === true ? co.slice().sort((a, b) => b.p1 - a.p1 || b.xp - a.xp) : co;
       cap = `<p class="rv-odds-cap"><b>Your captain for GW${O.captain.gw}:</b> ${fmt(ranked)} <span class="muted">chance you finish 1st</span></p>`;
     }
   }
