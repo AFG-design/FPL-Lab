@@ -113,6 +113,22 @@ from odds/archive/ since PR #24, 31 Oct 2026).
   to regular attackers overrated them. Tavernier, Palmer, Watkins and Trossard each gained 0.4 to 0.6 xP.
 - **Verdict: Don't adopt.** When team and player goal totals disagreed, the player totals were the better guide.
   Keep the player shares and address any discrepancy in the team totals.
+- **Follow-up diagnosis (why PR #256 failed, 4 causes):**
+  1. `atk` already contains fixture odds (`mu_f`), so renormalising to `mu_f` just swaps bottom-up player xG for top-down
+     `rating[tid]["att"]`. In 2024/25, bottom-up was the better predictor of team player goals (corr `0.342` vs `0.335`,
+     RMSE `1.127` vs `1.140`).
+  2. Target miscalibration: `mu_f` runs `+5.1%` (2024/25) / `+2.7%` (2025/26) above actual team goals, and own/unscored
+     goals take another `~3%`. Default `sum(eg)` was already within `1–2%` of actual player goals. Forcing `1.00 * mu_f`
+     inflated player goals by `+8.2%` / `+4.6%`.
+  3. Injury-transfer bug: with the status log, flagged-out starters' xG was dumped onto remaining starters (e.g. BRE
+     `+73%`, CHE `+43%` in GW11).
+  4. Scaling-up asymmetry: strong teams undershoot (`eg/mu` `0.81–0.88`), so scaling them up inflates established Big-6
+     stars by `15–25%` and trips Top-5 no-harm in every damped goals variant.
+- **Diagnostic summary (pooled 2024/25 + 2025/26, paired bootstrap 95% CIs):** PR #256 5-GW picks `−0.118 [−0.212, −0.024]`;
+  cap-only goals (never scale up) `+0.021 [−0.043, +0.088]`, no trips; flat `assist_mult ~1.28` `+0.029 [+0.005, +0.057]`,
+  Assists dev `−0.00056 [−0.00095, −0.00014]`, no trips.
+- **Finding:** default `assist_mult = 1.2` under-projects assists by `4.7%` (2024/25) and `9.1%` (2025/26). Follow-up:
+  pre-registered `assist_mult` recalibration experiment below. Cap-only goals guardrail parked as a separate backlog item.
 
 ## 20 Nov 2026 — FL-236: 3-bucket minutes model (Don't adopt as default — parked opt-in)
 
