@@ -496,6 +496,12 @@ def audit_week(gw, squad, bank, ft, xi, bench, cap, pl, moved, chip_id, chip_poo
     return errs
 
 
+def gw_solve_ft(gw, ft):
+    """FT count passed to optimise.solve/strategy_plans at GW `gw`: 0 in GW1 so rolling GW1 accrues
+    exactly 1 FT entering GW2 (matching FPL's rule; GW1 itself has week1_moves=0)."""
+    return 0 if gw == 1 else min(ft, 5)
+
+
 def solve_mode_plan(m, pl, squad, sell, bank, ft, gws, eo, pick, balanced_hit_margin=None, time_limit=5):
     """Solve one strategy's regular (non-chip) plan for GW gws[0]."""
     m_base, _, hw = m.partition("@")
@@ -504,14 +510,15 @@ def solve_mode_plan(m, pl, squad, sell, bank, ft, gws, eo, pick, balanced_hit_ma
         optimise.STRATEGY["chase"]["haul_w"] = float(hw)
     try:
         is_gw1 = bool(gws) and gws[0] == 1
+        ft_solve = gw_solve_ft(gws[0], ft) if gws else min(ft, 5)
         if is_gw1:
-            # FPL rule: initial GW1 squad is fixed (no transfers/hits in GW1); still pick strategy XI & captain
+            # FPL rule: initial GW1 squad is fixed (no transfers/hits in GW1) and manager enters GW2 with 1 FT
             opts = [("roll", 0)]
         elif pick == "app":
             opts = [("best", None), ("roll", 0), ("one", 1), ("two", 2)] + ([("three", 3)] if ft >= 3 else [])
         else:
             opts = [("best", None)]
-        plans, _ = optimise.strategy_plans(pl, squad, sell, bank, min(ft, 5), gws, opts,
+        plans, _ = optimise.strategy_plans(pl, squad, sell, bank, ft_solve, gws, opts,
                                            eo=eo, modes=("balanced", m_base), time_limit=time_limit)
         if is_gw1:
             key = "roll" if m_base == "balanced" else f"{m_base}_roll"
@@ -523,7 +530,7 @@ def solve_mode_plan(m, pl, squad, sell, bank, ft, gws, eo, pick, balanced_hit_ma
             key = "best" if m_base == "balanced" else f"{m_base}_best"
             r = plans.get(key) or plans.get("best")
         if not r:
-            r = optimise.solve(pl, squad, sell, bank, min(ft, 5), gws, week1_moves=0, freeze_after=0)
+            r = optimise.solve(pl, squad, sell, bank, ft_solve, gws, week1_moves=0, freeze_after=0)
         # FL-230 Lever 3c: selective 1 hit/GW for Balanced when 5-GW gain > 4 + margin (never in GW1)
         if not is_gw1 and m_base == "balanced" and balanced_hit_margin is not None:
             r_hit = optimise.solve(pl, squad, sell, bank, min(ft, 5), gws, max_hits=1, time_limit=time_limit)
@@ -851,12 +858,13 @@ def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
             if greedy_hindsight:
                 # Part 4 GREEDY WEEKLY HINDSIGHT DIAGNOSTIC (not a ceiling): solve all 3 strategies from the same
                 # current squad, pick the one with highest THIS-WEEK real points (after hits)
+                ft_solve = gw_solve_ft(k, t["ft"])
                 if k == 1:
                     opts = [("roll", 0)]
                 else:
                     opts = ([("best", None), ("roll", 0), ("one", 1), ("two", 2)] + ([("three", 3)] if t["ft"] >= 3 else [])
                             if pick == "app" else [("best", None)])
-                all_plans, _ = optimise.strategy_plans(pl, t["squad"], sell, t["bank"], min(t["ft"], 5), gws, opts,
+                all_plans, _ = optimise.strategy_plans(pl, t["squad"], sell, t["bank"], ft_solve, gws, opts,
                                                        eo=eo, modes=MODES, time_limit=5)
                 fallback_r = None
                 best_choice = None
@@ -872,7 +880,7 @@ def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
                         base_r = all_plans.get(key) or all_plans.get("best")
                     if not base_r:
                         if fallback_r is None:
-                            fallback_r = optimise.solve(pl, t["squad"], sell, t["bank"], min(t["ft"], 5), gws,
+                            fallback_r = optimise.solve(pl, t["squad"], sell, t["bank"], ft_solve, gws,
                                                         week1_moves=0, freeze_after=0)
                         base_r = fallback_r
                     c_id, c_plan = choose_chip(chips, k, pl, gws, t["squad"], sell, t["bank"], t["ft"], base_r,

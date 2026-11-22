@@ -382,6 +382,51 @@ class TestChipRulesAndAudit(unittest.TestCase):
         self.assertEqual(t["rolls"], 0)
         self.assertEqual(t["violations"], [])
 
+    def test_gw1_plan_forecast_enforces_single_free_transfer_in_gw2(self):
+        """GW1 plan forecast must enter GW2 with exactly 1 FT (never 2 free GW2 moves) in both regular and greedy paths."""
+        import optimise
+        gws = [1, 2, 3]
+        pl, squad = _dummy_players(gws)
+        # Add two attractive same-price MID replacements (ids 30, 31) and drop two held MIDs (9, 10) to 0 xP in GW2-3
+        for pid in (9, 10):
+            pl[pid]["xp"] = {1: 4.0, 2: 0.0, 3: 0.0}
+        for i, pid in enumerate((30, 31)):
+            pl[pid] = {
+                "pos": "MID", "team": 19 + i, "price": pl[9]["price"],
+                "xp": {1: 4.0, 2: 8.0, 3: 8.0}, "ok": True,
+                "p10": {1: 0.1, 2: 0.35, 3: 0.35}, "nailed": 1, "name": f"STAR{pid}",
+            }
+        sell = {i: pl[i]["price"] for i in squad}
+        eo = {i: 0.15 for i in pl}
+        self.assertEqual(sr.gw_solve_ft(1, 1), 0)
+        self.assertEqual(sr.gw_solve_ft(2, 1), 1)
+
+        # 1. Regular strategy path (solve_mode_plan) for Balanced, Play safe, and Chase rank
+        for mode in ("balanced", "safe", "chase"):
+            plan = sr.solve_mode_plan(mode, pl, squad, sell, 0.5, 1, gws, eo, pick="app", time_limit=5)
+            self.assertIsNotNone(plan, f"{mode}: expected GW1 plan")
+            w1, w2 = plan["weeks"][0], plan["weeks"][1]
+            self.assertEqual(len(w1["in"]), 0, f"{mode}: GW1 must make 0 moves")
+            self.assertEqual(w1["hits"], 0, f"{mode}: GW1 must take 0 hits")
+            free_gw2 = len(w2["in"]) - w2["hits"]
+            self.assertLessEqual(free_gw2, 1, f"{mode}: GW2 forecast used {free_gw2} free moves (in={len(w2['in'])}, hits={w2['hits']})")
+            if mode in ("balanced", "safe"):
+                self.assertEqual(w2["hits"], 0, f"{mode}: must not take a hit in GW2 forecast")
+                self.assertLessEqual(len(w2["in"]), 1, f"{mode}: GW2 forecast made {len(w2['in'])} free moves")
+
+        # 2. Greedy-hindsight path (strategy_plans with gw_solve_ft(1, 1) and opts=[("roll", 0)])
+        all_plans, _ = optimise.strategy_plans(pl, squad, sell, 0.5, sr.gw_solve_ft(1, 1), gws,
+                                               [("roll", 0)], eo=eo, modes=sr.MODES, time_limit=5)
+        for mode in sr.MODES:
+            key = "roll" if mode == "balanced" else f"{mode}_roll"
+            plan = all_plans.get(key) or all_plans.get("roll")
+            self.assertIsNotNone(plan, f"greedy {mode}: expected GW1 plan")
+            w1, w2 = plan["weeks"][0], plan["weeks"][1]
+            self.assertEqual(len(w1["in"]), 0)
+            self.assertEqual(w1["hits"], 0)
+            self.assertLessEqual(len(w2["in"]) - w2["hits"], 1,
+                                 f"greedy {mode}: GW2 forecast used >1 free move (in={len(w2['in'])}, hits={w2['hits']})")
+
     def test_approx_rank_anchors(self):
         """Log-linear rank interpolation matches official FPL anchors."""
         self.assertEqual(sr.approx_rank("2024-25", 2810), 1)
