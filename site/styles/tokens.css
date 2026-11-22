@@ -28,6 +28,7 @@
   --hi-fg: #1d1600;
   --hi-text: #ffd23f;
   --hi-soft: rgb(255 210 63 / 14%);
+  --focus: #ffd23f;
 
   /* status */
   --good: #4fcf8a;
@@ -129,6 +130,7 @@
   --hi-fg: #1d1600;
   --hi-text: #856000;
   --hi-soft: rgb(255 210 63 / 28%);
+  --focus: #856000;
   --good: #0f6a3a;
   --warn: #875200;
   --bad: #b02f26;

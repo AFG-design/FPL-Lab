@@ -153,6 +153,10 @@ def check_league_odds(D, errors, warnings):
         cap = o.get("captain")
         if cap and (len(cap.get("options") or []) > 3 or any(not (0 <= c.get("p1", -1) <= 1) for c in cap["options"])):
             errors.append(f"{tag}: captain comparison has more than 3 options or a chance outside 0-100%")
+        if cap and "distinguishable" in cap and not isinstance(cap["distinguishable"], bool):
+            errors.append(f"{tag}: captain distinguishable must be a bool")
+        if cap and "margin" in cap and (isinstance(cap["margin"], bool) or not isinstance(cap["margin"], (int, float)) or not (0 <= cap["margin"] <= 1)):
+            errors.append(f"{tag}: captain margin {cap['margin']!r} outside 0-1")
         if o.get("left_out"):
             warnings.append(f"{tag}: {len(o['left_out'])} of {o.get('m')} managers left out "
                             f"({', '.join(sorted({x['why'] for x in o['left_out']}))})")
@@ -881,10 +885,18 @@ def main(path):
                         f"(e.g. {', '.join(off_total[:3])})")
 
     # minutes model: if xMins is on, every player with a next-GW fixture must have been projected by it
+    # (except zero-history players guarded by FL-175, min_src="no_history", who intentionally bypass xMins)
     mm = D["meta"].get("minutes_model")
     if mm and mm.get("xmins_on") and mm.get("counts"):
         errors.append(f"xMins minutes model is on but {mm['counts']} players with a GW{g} fixture fell back to the "
-                      f"old counts ({mm.get('xmins', 0)} used xMins)")
+                      f"old counts ({mm.get('xmins', 0)} used xMins, {mm.get('no_history', 0)} had no history)")
+    if mm and mm.get("no_history") is not None:
+        nh = mm["no_history"]
+        if isinstance(nh, bool) or not isinstance(nh, int) or nh < 0:
+            errors.append(f"minutes_model.no_history must be a non-negative int, got {nh!r}")
+        elif mm.get("fixture_players") is not None and mm.get("xmins", 0) + nh + mm.get("counts", 0) != mm["fixture_players"]:
+            errors.append(f"minutes_model counts don't add up: xmins {mm.get('xmins', 0)} + no_history {nh} + "
+                          f"counts {mm.get('counts', 0)} != fixture_players {mm['fixture_players']}")
 
     # selling-informed xMins (selling.py): coverage and ranges; warnings while it is a shadow, errors once it is live
     if mm and "sell" in mm:

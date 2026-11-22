@@ -22,6 +22,11 @@ Re-run each with `bench.py` at the stated time, candidate = the old value agains
 - **dc_blend 15 (FL-224)** (adopted 20 Nov 2026, entry below). Re-check at season end. Old value to test against:
   `{"dc_blend": 4}`. Targeted change (DefCon part): adopted at pooled DC part −0.00037 [−0.00054, −0.00021] better and
   pooled 5-GW +0.045 [−0.010, +0.098]. Revert if the DC part gain has gone.
+- **xmins_no_hist_guard (FL-175)** (proposed 21 Nov 2026, entry below). Re-check at season end. Old value to test against:
+  `{"xmins_no_hist_guard": false}`. Fixes a known error (zero-history players sent all-NaN history to XGBoost `start_model`,
+  producing ~0.94 start chance for unused bench players); pooled 5-GW picks `+0.000 [+0.000, +0.000]` (in-pool players
+  untouched), no-history start-chance Brier `−0.047` to `−0.161` better across all four test slices. Revert only if the
+  no-history calibration gain has gone, not on 5-GW picks alone.
 
 What has been tested on the projection model, with results, so ideas aren't re-tried blindly.
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
@@ -152,6 +157,206 @@ Cut-offs bracketed from official `fantasy.premierleague.com` entry-history table
   2. **Underlying projection & DGW/captaincy accuracy (FL-053, FL-134, FL-021, FL-229)** — *measured context:* earlier model-log changes moved 5-GW picks by only about `+0.1 to +0.5` points, so small tweaks alone won't close a ~180–290 pt gap, though DGW under-projection (FL-053) compounds directly with chip weeks.
   3. **Start-chance & live team news (FL-174, FL-175, FL-199, FL-131)** — *not testable in this replay (`use_flags=False`)*.
   4. **Skip / do not build:** automated strategy switching (Lever 3b lost on proxy field; re-test only if per-GW real averages are added for past seasons) and selective Balanced hits (Lever 3c lost pooled across both margins).
+
+## 21 Nov 2026 — FL-237 follow-up: `assist_mult` recalibration (Don't adopt)
+
+- **Hypothesis:** `assist_mult = 1.2` is too low (under-projecting FPL assists by `4.7%` in 2024/25 and `9.1%` in 2025/26);
+  raising it improves Assists Poisson deviance and 5-GW picks with no no-harm trips.
+- **Variants (fixed before running; no others may be added after results are seen):**
+  - `A0`: baseline `1.20`
+  - `A1`: `1.25`
+  - `A2`: `1.28`
+  - `A3`: `1.32`
+  - `A4` (season-aware `1.25` pre-2025/26, `1.32` from 2025/26): **skipped.** Official Premier League rules *did* relax
+    the Fantasy assist definition for 2025/26 (18 Jul 2025 announcement: removing "intended target" inside the penalty
+    box after ≤1 defensive touch, unforced handballs, and non-pass defensive errors — ~41 extra assists on 2024/25 data,
+    ~+4.5%, consistent with the `−4.7% → −9.1%` shift). However, `CLAUDE.md` caps each item at **at most 3 variants**
+    and overrides any prompt conflict, and `A1`/`A2`/`A3` already fill the 3-variant cap.
+- **Evaluation:** `bench.py` and `backtest.py --compare` on every season available (`2026/27` current, `2025-26`,
+  `2024-25`), with and without status log. Paired bootstrap 95% CIs vs `A0`, pooled (`2024-25` + `2025-26`) and per
+  season, on every metric in `CLAUDE.md`'s decision table.
+- **Holdout:** `2023-24` is **not** in `bench.py`'s default pool and has no archive odds in `odds/archive/` (only
+  `2024-25.json` and `2025-26.json` exist). The pooled `2024-25` + `2025-26` bench result is therefore **in-sample**
+  (since `~1.28` was spotted on those seasons). `2023-24` was also run odds-free via `bench.compare(..., seasons=("2023-24",))`
+  as an out-of-sample holdout check.
+- **Decision rule:** apply `CLAUDE.md`'s decision table as written. Among the variants that pass, the winner is the one
+  with the best pooled 5-GW picks. If none pass, the verdict is Don't adopt. Pick at most one winner.
+- **Results (`bench.py`, candidate − `A0 1.20`; all other part scores `+0.00000`):**
+
+| Metric / Season | `A0 (1.20)` | `A1 (1.25)` | `A2 (1.28)` | `A3 (1.32)` |
+|---|---:|---:|---:|---:|
+| **Pooled 5-GW picks** (60 origins, **in-sample**) | — | `+0.022 [+0.002, +0.045]` | **`+0.029 [+0.004, +0.056]`** | `+0.022 [−0.014, +0.057] ~0` |
+| **Pooled Assists dev.** (`n = 25,471`, **in-sample**) | — | `−0.00041 [−0.00065, −0.00016]` better | `−0.00055 [−0.00094, −0.00016]` better | `−0.00063 [−0.00120, −0.00005]` better |
+| 2025/26 5-GW picks (30 origins) | `19.08` | `19.12` (`+0.04 [+0.00, +0.08]`) | `19.13` (`+0.05 [+0.01, +0.09]`) | `19.13` (`+0.05 [+0.02, +0.10]`) |
+| 2025/26 1-GW picks / Top-5 / Cap | `4.46 / 5.57 / 5.91` | `+0.00 [−0.01, +0.02]` / `+0.03` / `+0.00` | `−0.01 [−0.05, +0.01]` / `−0.00` / `+0.00` | `−0.02 [−0.06, +0.02]` / `+0.01` / `−0.14 [−0.43, +0.00]` |
+| 2025/26 Assists dev. (`n = 12,657`) | `0.3323` | `−0.00052 [−0.00085, −0.00016]` better | `−0.00073 [−0.00125, −0.00016]` better | `−0.00090 [−0.00167, −0.00007]` better |
+| 2024/25 5-GW picks (30 origins) | `19.16` | `19.17` (`+0.01 [−0.01, +0.03] ~0`) | `19.17` (`+0.01 [−0.02, +0.05] ~0`) | `19.15` (`−0.01 [−0.07, +0.05] ~0`) |
+| 2024/25 1-GW picks / Top-5 / Cap | `4.25 / 6.84 / 9.66` | `−0.02 [−0.04, +0.00]` / `+0.00` / `+0.00` | `−0.02 [−0.04, +0.00]` / `+0.00` / `+0.00` | `−0.02 [−0.04, +0.00]` / `−0.03 [−0.09, +0.00]` / `+0.00` |
+| 2024/25 Assists dev. (`n = 12,814`) | `0.3271` | `−0.00030 [−0.00062, +0.00006] ~0` | `−0.00037 [−0.00089, +0.00020] ~0` | `−0.00036 [−0.00112, +0.00048] ~0` |
+| 2026/27 (current) 5-GW picks (4 origins) | `18.56` | `18.59` (`+0.04 [−0.08, +0.20] ~0`) | `18.59` (`+0.04 [−0.08, +0.20] ~0`) | `18.67` (`+0.11 [−0.06, +0.28] ~0`) |
+| 2026/27 (current) 1-GW picks / Top-5 / Cap | `4.40 / 6.05 / 6.50` | `+0.03 [−0.01, +0.08]` / `−0.20 [−0.60, +0.00]` / `+0.00` | `+0.03 [−0.01, +0.08]` / `−0.20 [−0.60, +0.00]` / `+0.00` | `+0.03 [−0.01, +0.08]` / `+0.00 [−0.60, +0.60]` / `+0.00` |
+| 2026/27 (current) Assists dev. (`n = 3,050`) | `0.3063` | `−0.00010 [−0.00087, +0.00055] ~0` | `−0.00007 [−0.00129, +0.00095] ~0` | `+0.00008 [−0.00173, +0.00157] ~0` |
+| **2023/24 holdout (OOS, odds-free)** 5-GW picks (30 origins) | `18.44` | `18.42` (`−0.02 [−0.07, +0.02] ~0`) | `18.42` (`−0.02 [−0.08, +0.03] ~0`) | `18.42` (`−0.02 [−0.08, +0.03] ~0`) |
+| **2023/24 holdout (OOS, odds-free)** 1-GW picks / Top-5 / Cap | `4.31 / 6.53 / 7.83` | `+0.00 [−0.01, +0.01]` / `+0.01` / `+0.00` | `+0.01 [−0.01, +0.03]` / `+0.01` / `+0.00` | `+0.02 [−0.01, +0.04]` / `+0.05` / `+0.00` |
+| **2023/24 holdout (OOS, odds-free)** Assists dev. (`n = 12,245`) | `0.3528` | `−0.00134 [−0.00170, −0.00098]` better | `−0.00203 [−0.00260, −0.00147]` better | `−0.00283 [−0.00367, −0.00199]` better |
+| `bench.py` no-harm trips (any season, CI wholly < 0) | — | None | None | None |
+
+- **`backtest.py --compare` (`2026/27` GW3–10, `n = 3,050`, without and with status log):**
+  - **All three variants fail `--compare`** on `Top 30 projected / top 30 each GW (MAE worse)`:
+    - `A1 (1.25)`: no SL `ΔMAE +0.060, Δbias −0.058`; with SL `ΔMAE +0.060, Δbias −0.058`. Headline MAE `+0.0021 / +0.0020`, Assists real/proj `1.01→0.97` / `1.04→1.00`.
+    - `A2 (1.28)`: no SL `ΔMAE +0.054, Δbias −0.058`; with SL `ΔMAE +0.058, Δbias −0.054`. Headline MAE `+0.0034 / +0.0031`, Assists real/proj `1.01→0.95` / `1.04→0.98`.
+    - `A3 (1.32)`: no SL `ΔMAE +0.068, Δbias −0.097`; with SL `ΔMAE +0.069, Δbias −0.076`. Headline MAE `+0.0051 / +0.0047`, Assists real/proj `1.01→0.92` / `1.04→0.95`.
+  - In `2026/27` GW3–10, `A0 (1.20)` is already calibrated overall (`1.01` no SL / `1.04` with SL), with `DEF` and `MID` slightly over-projected (`0.93 / 0.96`) and only `FWD` under-projected (`2.17 / 2.21`).
+- **Decision-table row:** `Any segment trips --compare` (all 3 variants fail `Top 30 projected` both without and with status log; moreover, the 5-GW pick gain did not replicate on the out-of-sample `2023/24` odds-free holdout: `−0.02 [−0.08, +0.03] ~0` across all three) → **Don't adopt.** `fplmodel.py` left unchanged (`assist_mult = 1.2`).
+
+## 21 Nov 2026 — FL-175: Guard xMins against zero-history all-NaN inputs (Adopt as Marginal — fixes a known error)
+
+- **Known error (recorded before fixing; originally spotted in issue #194 `diag_deep`):**
+  - When a player has no current-season match rows (`history_gws == 0`), `xmins.features()` leaves all 13 history
+    features (`gap_prev_gw`, `last_minutes`, `last_starts`, `last_played`, `minutes_avg_3/5/10`, `starts_avg_3/5/10`,
+    `played_avg_3/5/10`) as `np.nan`.
+  - The pre-trained XGBoost `start_model` routes `NaN` down its starter default branch, outputting `p_start` of
+    `0.928–0.962` (`GKP 0.957–0.962`, `DEF 0.928–0.936`, `MID 0.952–0.958`, `FWD 0.954–0.957`) for unused players who
+    have never played a minute this season.
+  - `FL-030` (`ARRIVAL_START`) only overwrites `p_start` when the player has no prior (`not pr`). Any zero-history player
+    who carries a Premier League prior keeps `~0.93–0.97` start chance.
+  - **Reproduction:**
+    - `2026/27` GW1 (`raw/`): `459 / 672` zero-history players got `p_start > 0.5` (`~0.925`, including backup keepers
+      Walton, Valdimarsson, Travers, Steele).
+    - `2026/27` GW2–4 (`raw/`): exact issue #194 players — Harwood-Bellis (GW3: `p_start 0.932`, `xMin 80.1`, `xP 3.18`,
+      did not start), Nunes (GW3: `0.955`, `xP 3.77`; GW4: `0.953`, `xP 3.17`, did not start), plus Flemming, Chilwell,
+      Bentley, Diouf, Wan-Bissaka.
+    - `2026/27` GW11 (live `raw/`): `0` players currently have `history_gws == 0` (`63` have `n_hist == 0`, all flagged
+      unavailable with `p_start <= 0.015`, `xMin 0`, `xP 0`; `213` have 0 minutes this season, `0` with `p_start > 0.5`).
+      The bug recurs every GW1 and whenever a player with a PL prior joins mid-season.
+    - Archives GW4–38 (`history_gws == 0` with `p_start > 0.5`): `2024/25` had `118` rows (e.g. Hennessey `0.968`,
+      Willian `0.965`) with **0/118 starts (0.0%)**; `2025/26` had `167` rows (e.g. Mheuka `0.965`, `xP 6.42` in DGW33)
+      with **3/167 starts (1.8%)**.
+- **Fix (`xmins_no_hist_guard`, default `True`; `False` reproduces old behaviour bit-for-bit):**
+  - `xmins.py`: added `require_history=False` and `skipped_no_hist=None` to `features()`, `predict()` and
+    `predict_sell()`. When `True` and `not rows` (`history_gws == 0`), the player is omitted from the feature matrix
+    and recorded in `skipped_no_hist` so XGBoost never scores an all-NaN history vector.
+  - `fplmodel.py`: added `DEFAULTS["xmins_no_hist_guard"] = True` (strict `bool` validation). Passes
+    `require_history=use_nhg, skipped_no_hist=xm_no_hist` to `xmins.predict()`. The prior fallback runs **only** for
+    `pid in xm_no_hist` (using `pr.get("start_rate", min(1.0, pr.get("mins", 0) / 3230))` clamped `[0, 1]`, or `0.0`
+    when `not pr`, flowing into `FL-030` `ARRIVAL_START`) and tags them `min_src = "no_history"`. Players with any
+    history rows (even if all excluded as out-weeks) and counts-only runs (`xmins=False`) are untouched.
+  - `build.py` & `validate.py`: surface `meta.minutes_model.no_history` and accept intentional `"no_history"` bypasses
+    while still failing unexpected `"counts"` fallbacks when xMins is on.
+  - Unit tests: `tests/test_xmins_no_hist_guard.py` (including GW1 build-to-validator and counts-only/out-weeks tests).
+- **Results (new `xmins_no_hist_guard=True` vs old `False`):**
+  - **No-history players (`history_gws == 0`) start-chance Brier & calibration (`pred − act`):**
+    - `2024/25` GW4–38 (`n = 134`, act `0.075`): Brier `0.1165 → 0.0695` (**−0.0470**), cal `+0.0617 → +0.0171`.
+    - `2025/26` GW4–38 (`n = 128`, act `0.094`): Brier `0.1191 → 0.0695` (**−0.0497**), cal `+0.0903 → +0.0278`.
+    - `2026/27` GW1 (`n = 610`, act `0.361`): Brier `0.3509 → 0.1899` (**−0.1610**), cal `+0.2746 → −0.0358`.
+    - `2026/27` GW2–10 (`n = 62`, act `0.032`): Brier `0.1390 → 0.0732` (**−0.0658**), cal `+0.1902 → +0.1320`.
+  - **`bench.py` (`2025/26`, `2024/25`, `current`, including FL-163 second pool):**
+    - Pooled 5-GW picks (60 origins): **`+0.000 [+0.000, +0.000] ~0`** (`2025/26` `19.08`, `2024/25` `19.16`, `current`
+      `18.56`).
+    - All pooled part scores (`n = 25,471` / `22,561` CS) and all FL-163 second-pool metrics (`n = 14,456` / `14,573`):
+      **`+0.00000 [+0.00000, +0.00000] ~0`** (every player in both pools has `history_gws >= 1`, so untouched).
+    - Outside pool (`bench.py` `all players`): `2024/25` MAE `1.417 → 1.416` (`n = 660`); `2025/26` MAE `1.536 → 1.538`
+      (`n = 636`); `current` MAE `1.380 → 1.396` (`n = 153`, because `all players` in `bench.py` only evaluates players
+      who actually played, whereas the bug's main error is false positives on players who never play).
+  - **`backtest.py --compare` (`2026/27` GW3–10, both without and with status log):**
+    - **0 segments past limits**; all pool segments `+0.00000`.
+    - All players (`n = 5,326`, with SL): `xMin MAE 12.30 → 12.25 (−0.05)`, `RMSE 20.89 → 20.82`, `Brier start 0.0739 → 0.0734 (−0.0005)`,
+      `Brier 60+ 0.0826 → 0.0823` (same gains without SL).
+    - Not in pool, played (`n = 153`, with SL): `xMin MAE 26.74 → 26.23 (−0.51)`, `RMSE 39.09 → 38.59`,
+      `Brier start 0.2177 → 0.2081 (−0.0096)`, `Brier 60+ 0.1930 → 0.1876 (−0.0054)`.
+  - **`backtest.py --bucketed` (2024/25, 2025/26, pooled):** identical to every printed digit (`>0 cal +0.0707 → +0.0707`).
+    **Explains `0.0000` of the `+7.1pt` `P(mins > 0)` overestimate** in `docs/experiments/bucketed-backtest-baseline.md`,
+    because `--bucketed` grades the a-priori pool (played in last 3 GWs, so always `history_gws >= 1`). That `+7.1pt`
+    overestimate comes from `p_sub = min(xc, 1 - xs)` in `fplmodel.py` (see FL-236).
+  - **Interaction with FL-174 (returning regulars):** none today, because returning regulars (e.g. Saliba, Mitoma) have
+    `history_gws >= 1` (0-minute rows while injured). If FL-174 later enables `xmins_skip_out=True` and strips out-weeks
+    for a player injured from GW1 onward, leaving `history_gws == 0`, FL-175's guard will cleanly fall back to
+    `pr["start_rate"]` (still multiplied by `return_ramp`) instead of hitting `~0.94`.
+- **Decision-table row:** `CI includes zero, the change fixes a known error, and no segment worse` → **Adopt as Marginal**
+  (re-check at season end).
+
+## 21 Nov 2026 — FL-237: Goal-sum fix (Don't adopt)
+
+- **Tested:** the opt-in `--goal-sum-fix` allocated each team's expected goals in proportion to minutes × `xg90`
+  and expected assists in proportion to minutes × `xa90`. Player projections then summed exactly to the respective
+  team totals. The fix used no odds or set-piece data. [Draft PR #256](https://github.com/AFG-design/FPL-Lab/pull/256)
+- **Gap before the fix:** summed player goals were 14.7% below team totals in GW11 of 2026/27. The full-season gap
+  was −6.4% in 2024/25 and −1.7% in 2025/26. Some teams overshot their totals, including WOL (+29%) and WHU (+19%).
+- **Results:** on `bench.py`, pooled 5-GW picks fell by 0.110 (candidate − main: −0.110, 95% CI [−0.213, −0.009]),
+  with the whole interval below zero. In 2024/25, 5-GW picks fell by 0.29 (95% CI [−0.45, −0.15]) and Top-5
+  tripped the no-harm rule. xP MAE rose from 1.8135 to 1.8199. Top-50 Spearman fell from 0.1948 to 0.1716 in
+  2024/25. With the status log, `--compare` failed on the top 30 (ΔMAE +0.098).
+- **Cause:** own goals and goals by players outside the pool explain part of the gap. Allocating that shortfall
+  to regular attackers overrated them. Tavernier, Palmer, Watkins and Trossard each gained 0.4 to 0.6 xP.
+- **Verdict: Don't adopt.** When team and player goal totals disagreed, the player totals were the better guide.
+  Keep the player shares and address any discrepancy in the team totals.
+- **Follow-up diagnosis (why PR #256 failed, 4 causes):**
+  1. `atk` already contains fixture odds (`mu_f`), so renormalising to `mu_f` just swaps bottom-up player xG for top-down
+     `rating[tid]["att"]`. In 2024/25, bottom-up was the better predictor of team player goals (corr `0.342` vs `0.335`,
+     RMSE `1.127` vs `1.140`).
+  2. Target miscalibration: `mu_f` runs `+5.1%` (2024/25) / `+2.7%` (2025/26) above actual team goals, and own/unscored
+     goals take another `~3%`. Default `sum(eg)` was already within `1–2%` of actual player goals. Forcing `1.00 * mu_f`
+     inflated player goals by `+8.2%` / `+4.6%`.
+  3. Injury-transfer bug: with the status log, flagged-out starters' xG was dumped onto remaining starters (e.g. BRE
+     `+73%`, CHE `+43%` in GW11).
+  4. Scaling-up asymmetry: strong teams undershoot (`eg/mu` `0.81–0.88`), so scaling them up inflates established Big-6
+     stars by `15–25%` and trips Top-5 no-harm in every damped goals variant.
+- **Diagnostic summary (pooled 2024/25 + 2025/26, paired bootstrap 95% CIs):** PR #256 5-GW picks `−0.118 [−0.212, −0.024]`;
+  cap-only goals (never scale up) `+0.021 [−0.043, +0.088]`, no trips; flat `assist_mult ~1.28` `+0.029 [+0.005, +0.057]`,
+  Assists dev `−0.00056 [−0.00095, −0.00014]`, no trips.
+- **Finding:** default `assist_mult = 1.2` under-projects assists by `4.7%` (2024/25) and `9.1%` (2025/26). Follow-up:
+  pre-registered `assist_mult` recalibration experiment below. Cap-only goals guardrail parked as a separate backlog item.
+
+## 20 Nov 2026 — FL-236: 3-bucket minutes model (Don't adopt as default — parked opt-in)
+
+- **Why:** the bucketed backtest baseline (`FL-235`, `docs/experiments/bucketed-backtest-baseline.md`) showed the default
+  model over-estimates `P(mins > 0)` by **+7.1 percentage points** in both past seasons (`+0.0710` in 2024/25, `+0.0703`
+  in 2025/26), because `fplmodel.py` combines `xmins`'s conditional `cameo_model` as `p_sub = min(xc, 1 - xs)` rather
+  than `(1 - xs) * xc`. Extends FL-162 (which retrained the existing 4 boosters without changing the representation) by
+  testing a nested 3-bucket probability structure directly.
+- **What was tested (`--minutes-model=3bucket`, draft PR #254, kept opt-in; default bit-for-bit unchanged):**
+  - Nested probabilities per player per fixture: `0 <= p_90 <= p_60 <= p_play <= 1` (`P(mins>0)`, `P(mins>=60)`,
+    `P(mins>=85)`), with appearance points and clean sheet eligibility coming straight from `p_play` and `p_60`, keeper
+    European turnaround cut barely applied (`0.99` vs `eu_cut = 0.93` for outfield), pre-deadline injury/doubt flags
+    (no hindsight), and the returning-from-absence ramp.
+  - **Per-player play-chance fix:** `p_play = p_start + (1 - p_start) * min(1, 1.12 * xc)` plus a 30% blend toward
+    recent appearance rate (capped at `0.95`) for fit regular starters (`st/wsum >= 0.85`, `p_start >= 0.65`, `>= 3`
+    recent club games).
+  - **`cal_int` refit (3bucket only):** cross-season fits gave `0.4814` (2024/25; OOS 2025/26 bias `−0.0339`) and
+    `0.5262` (2025/26; OOS 2024/25 bias `+0.0337`), midpoint `0.50`, then re-aligned to `0.45` after the play-chance
+    lift to hold pooled xP bias within `±0.02`. **Caveat:** the final `cal_int = 0.45` was adjusted using both seasons.
+  - **Per-player 60–84 minute bucket mean:** replaced the fixed 74-minute mean with a recency-weighted player mean
+    shrunk (`w = 0.25`) toward positional priors (`75/75/74/74`).
+- **Wins (part probabilities):**
+  - **Player CS log-loss:** `−0.01676 [−0.02196, −0.01169]` **better** pooled (`0.3952 → 0.3784`, `n = 22,561`; both
+    seasons clear of zero).
+  - **60+ minutes Brier:** `−0.00244 [−0.00284, −0.00204]` **better** pooled (`0.1598 → 0.1574`, `n = 25,471`; both
+    seasons clear of zero).
+  - **`>0` mins Brier & calibration:** pooled Brier `0.1420 → 0.1347`; overall calibration `+0.0707 → +0.0069`, calibrated
+    within `~2pt` in every `p_start` band (`0.0–0.2`: `+0.018`, `0.2–0.5`: `+0.001`, `0.5–0.8`: `+0.004`, `0.8–0.9`:
+    `+0.007`, `0.9–1.0`: `+0.003` at `0.952` vs actual `0.949`).
+- **No gain where it counts:**
+  - **Bucketed total xP (pooled 2024/25 + 2025/26, `n = 25,850`):** RMSE `2.6626 → 2.6637`, MAE `1.8135 → 1.8152`,
+    bias `−0.0043 → −0.0028` (`+0.0141` in 2024/25, `−0.0200` in 2025/26), **Top-50 Spearman `0.1501 → 0.1463`**
+    (`0.1948 → 0.1692` in 2024/25, `0.1053 → 0.1233` in 2025/26).
+  - **`bench.py` pooled 5-GW picks (60 origins):** **`−0.057 [−0.149, +0.032] ~0`** (2025/26 `19.08 → 19.05`,
+    `−0.03 [−0.14, +0.08]`; 2024/25 `19.16 → 19.08`, `−0.09 [−0.23, +0.06]`).
+  - **No-harm trip:** 2024/25 1-GW picks `4.25 → 4.20`, **`−0.05 [−0.09, −0.01]`** (CI wholly below zero). Pooled
+    Goals Poisson dev. (`+0.00092`) and Bonus sq. error (`+0.00048`) also slightly worse.
+  - **`backtest.py --compare` (2026/27 GW3–10, without & with status log):** **fails on `Top 30 projected / top 30
+    each GW`** (`ΔMAE +0.148`, `Δbias −0.139` with status log).
+- **Decision-table row:** `Any segment trips --compare` (plus 2024/25 1-GW picks no-harm trip) → **Don't adopt as
+  default; parked as opt-in (`--minutes-model=3bucket`)**. Rating: **Coin flip / No-go for default**.
+- **Lesson:** better minutes and clean-sheet probabilities did not improve picks or top-50 ranking; fixing the `+7pt`
+  play-chance bias mostly reshuffled rotation players and pulled some regularly-subbed attackers slightly down relative
+  to 90-minute keepers without improving squad selection.
+
+## 20 Nov 2026 — Style-matchup 3-channel probe (No-Go, read-only)
+
+- **Why:** Test whether splitting a team's projected attacking xP across its players by style matchup adds signal the fixture odds don't price. Channels: `aerial_cross` (open-play headers, 184 shots), `half_space` (open-play non-headers, X ≥ 0.78, Y ∈ [0.20, 0.38) ∪ (0.62, 0.80], 606 shots), `set_piece` (corners, set pieces, direct free kicks, 599 shots). Transition dropped (no usable signal).
+- **Method:** `/tmp` script, using only data from before each gameweek. Team defensive leak z-scores (EWMA λ = 0.85, last 10 matches, shrinkage k = 5) dotted with player channel shares (shrinkage k = 5, normalised to 1). Zero-sum: centred on the team's expected starters, then rescaled to keep each team's baseline xP total. Tested on 2026/27 GW4–9 (n = 2,309 player-GWs). 2024-25 and 2025-26 have no shot-level data.
+- **Results:** Baseline RMSE 2.6187. Zero-sum α 0.03–0.15: ΔRMSE −0.0000 to +0.0003, all 95% CIs cross zero. 2/6 GWs improved. G+A Spearman .2150 → .2137. Top-1 captain unchanged. Differentials (<10% current ownership, n = 2,099, almost the whole pool) show no difference. Non-zero-sum α = 0.06: +0.0021 [−0.0004, +0.0046], trends worse, consistent with odds already pricing team matchups.
+- **Decision:** No-Go. Not worth collecting historical shot archives. The `sp_match` result points the same way.
 
 ## 20 Nov 2026 — FL-224: DefCon shrinkage `dc_blend` 15 (Adopt as Marginal — targeted change, DC part)
 

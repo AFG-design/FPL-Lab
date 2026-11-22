@@ -216,6 +216,7 @@ function bind() {
   if (S.view === "fixtures" || S.view === "stats") scrollStrips("#app .seg");
   if (S.view === "planner" && S.pview === "mine") scrollStrips("#app .pvcards");
   if (S.view === "fixtures") bindFixtures();
+  if (S.view === "quiz") bindQuiz();
 }
 
 /* Rivals: tabs (arrow keys move between them, as the Planner's and Home's), the remembered league, head-to-head with a

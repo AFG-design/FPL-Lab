@@ -21,7 +21,7 @@ section.view { display: grid; gap: 20px; }
 .stat dd.stat-sub { font-size: var(--fs-xs); font-weight: 500; color: var(--muted); letter-spacing: 0; }
 .stat dd.up { color: var(--good); }
 .stat dd.down { color: var(--bad); }
-.stat dd.accent { color: var(--hi-text); }
+.stat dd.accent { color: var(--accent-text); }
 .stat.big dd:first-of-type { font-size: var(--fs-num); }
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
 .kpis.kpis-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -120,6 +120,8 @@ a.btn { text-decoration: none; }
 /* ---------- PitchView and PlayerCard ---------- */
 .pitchwrap { border-radius: var(--r); overflow: hidden; border: 1px solid var(--line); background: var(--sunk); }
 .pitch {
+  --focus: var(--armband); /* These turf surfaces stay dark in both themes. */
+
   position: relative; display: grid; gap: 14px; padding: 22px 8px 16px;
   background:
     radial-gradient(120% 60% at 50% -10%, var(--floodlight), transparent 60%),
@@ -172,7 +174,7 @@ a.btn { text-decoration: none; }
 }
 .badge.v { background: var(--fg); color: var(--bg); }
 .flag { position: absolute; top: -6px; left: -5px; min-width: 18px; height: 18px; border-radius: 9px; padding: 0 4px; font-size: 11px; font-weight: 700; line-height: 18px; color: #fff; box-shadow: 0 0 0 2px var(--surface); }
-.flag.d { background: var(--warn); color: #1d1300; }
+.flag.d { background: var(--warn); color: var(--surface); }
 .flag.i, .flag.s, .flag.u, .flag.n { background: var(--f5); }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -273,7 +275,7 @@ tr.mine td:first-child { box-shadow: inset 3px 0 0 var(--hi-text); } /* FL-181: 
 .pvcards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .pvcard { display: grid; gap: 6px; align-content: start; min-width: 0; padding: 14px 16px; text-align: left; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); cursor: pointer; transition: border-color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease); }
 .pvcard:active { transform: scale(.98); }
-.pvcard:focus-visible { outline: 2px solid var(--hi); outline-offset: -4px; }   /* inside the card: the scrolling row clipped a ring drawn outside it (FL-208) */
+.pvcard:focus-visible { outline: 2px solid var(--focus); outline-offset: -4px; }   /* inside the card: the scrolling row clipped a ring drawn outside it (FL-208) */
 .pvc-name { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 650; }
 .pvc-g { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
 .pvc-gain { font-family: var(--display); font-size: 34px; font-weight: 700; line-height: 1; }
@@ -372,8 +374,10 @@ svg text { fill: var(--muted); font-family: var(--font); font-size: 11px; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: var(--fs-sm); }
 .legend i { display: inline-block; width: 12px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
 .s1 { stroke: var(--accent-text); background: var(--accent-text); }
-.s2 { stroke: var(--hi-text); background: var(--hi-text); }   /* --hi-text: the same yellow in dark, 5.7:1 on white in light (--hi was 1.4:1) */
-.s3 { stroke: var(--info); background: var(--info); }
+.s2 { stroke: var(--info); background: var(--info); }   /* FL-228: --info blue separates series 2 from --accent without implying captain/deadline */
+.s3 { stroke: var(--warn); background: var(--warn); }
+.chart polyline.s3 { stroke-dasharray: 5 3; }
+.legend i.s3 { background: repeating-linear-gradient(to right, var(--warn) 0 5px, transparent 5px 8px); }
 .s4 { stroke: var(--bad); background: var(--bad); }
 .gwbars { display: flex; gap: 5px; align-items: flex-end; height: 96px; }
 .gwbars div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; height: 100%; font-size: 11px; color: var(--muted); }
@@ -391,7 +395,7 @@ details[open] summary::before { transform: rotate(45deg) translateY(-3px); }
 
 /* tap-to-explain */
 .term { all: unset; cursor: help; border-bottom: 1px dotted currentcolor; }
-.term:focus-visible { outline: 2px solid var(--hi); outline-offset: 2px; }
+.term:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 #tip { position: fixed; z-index: 50; max-width: 320px; background: var(--raised); color: var(--fg); border: 1px solid var(--line-strong); border-radius: var(--r); padding: 11px 13px; box-shadow: var(--shadow); font-size: var(--fs-sm); line-height: 1.5; }
 #tip b { display: block; margin-bottom: 4px; }
 #tip p { margin: 0; color: var(--muted); }
@@ -642,11 +646,11 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
 .sm-goal { fill: rgb(255 255 255 / 70%); }
 .sm-dot { fill: rgb(255 255 255 / 60%); }
 .sm-shot { stroke-width: 1.4; }
-.sm-g { fill: var(--hi); stroke: var(--hi); }
+.sm-g { fill: var(--good); stroke: var(--good); }
 .sm-s { fill: rgb(255 255 255 / 55%); stroke: #fff; }
 .sm-b, .sm-m { fill: rgb(0 0 0 / 25%); stroke: rgb(255 255 255 / 70%); }
 .sm-key { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin: 0 4px 0 8px; vertical-align: -1px; border: 1.4px solid; }
-.sm-key.sm-g { background: var(--hi); border-color: var(--hi); }
+.sm-key.sm-g { background: var(--good); border-color: var(--good); }
 .sm-key.sm-s { background: #bbb; border-color: #888; }
 .sm-key.sm-m { background: transparent; border-color: var(--muted); }
 
@@ -668,7 +672,8 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
 .lv-playing { color: var(--good); }
 .lv-toplay { color: var(--info); }
 .lv-blank { color: var(--bad); }
-.lv-bench td { opacity: .6; }
+.lv-bench td { color: var(--muted); background: var(--sunk); }
+.lv-bench .pname { color: var(--muted); }
 .lv-fx { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; font-size: var(--fs-xs); }
 .lv-fx span { padding: 3px 8px; border-radius: 999px; background: var(--sunk); color: var(--muted); }
 .lv-fx span.on { color: var(--good); font-weight: 600; }
@@ -711,6 +716,7 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
 .mc-team { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; }
 .mc-club { all: unset; display: flex; align-items: center; gap: 10px; min-width: 0; cursor: pointer; font-weight: 600; }
 .mc-club span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mc-club:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--r-sm); }
 
 @media (hover: hover) and (pointer: fine) { .mc-club:hover span { text-decoration: underline; text-underline-offset: 3px; } }
 .mc-sc { font-size: 22px; font-variant-numeric: tabular-nums; line-height: 1; min-width: 1ch; text-align: right; }
@@ -723,6 +729,7 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
 .mc-red { margin: 4px 0 0; color: var(--bad); }
 .mc-mine { display: flex; flex-wrap: wrap; gap: 4px; }
 .mc-p { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 999px; background: var(--sunk); font-size: 11.5px; font-weight: 600; }
+.mc-p:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .mc-p b { color: var(--accent-text); font-variant-numeric: tabular-nums; }
 
 @media (prefers-reduced-motion: no-preference) {
