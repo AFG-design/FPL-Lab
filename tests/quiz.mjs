@@ -1,5 +1,6 @@
-// Football Quiz (#quiz): dataset validation, guess matching (normalisation, duplicates,
-// ambiguous surnames, wrong guesses), end states (win, loss revealing missed answers) and share summary.
+// Football Quiz (#quiz): 50-question daily dataset validation, daily scheduling,
+// localStorage board & stats persistence, 80-point scoring, streak/win-% math,
+// Past Questions Archive isolation, guess matching and Copy Result formatting.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -12,7 +13,11 @@ function quizApp() {
     setTimeout,
     addEventListener: () => {},
     matchMedia: () => ({ matches: false, addEventListener: () => {} }),
-    localStorage: { getItem: k => local.get(k) ?? null, setItem: (k, v) => local.set(k, v) },
+    localStorage: {
+      getItem: k => local.get(k) ?? null,
+      setItem: (k, v) => local.set(k, String(v)),
+      removeItem: k => local.delete(k),
+    },
     document: { querySelectorAll: () => [], querySelector: () => null, addEventListener: () => {}, getElementById: () => null },
     fetch: () => Promise.resolve({ ok: false, status: 500 }),
   });
@@ -21,27 +26,41 @@ function quizApp() {
   }
   vm.runInContext("render = () => {};", ctx);
   return {
+    local,
     ctx,
     run: expr => vm.runInContext(expr, ctx),
   };
 }
 
-test("site/data/quiz_questions.json contains 5 valid top-5 trivia questions", () => {
+test("site/data/quiz_questions.json contains 50 consecutive scheduled top-5 questions", () => {
   const raw = JSON.parse(readFileSync(new URL("../site/data/quiz_questions.json", import.meta.url), "utf8"));
   assert.ok(Array.isArray(raw));
-  assert.equal(raw.length, 5);
+  assert.equal(raw.length, 50);
+  assert.equal(raw[0].date, "2026-11-23");
+  assert.equal(raw[49].date, "2027-01-11");
+
   const ids = new Set();
-  for (const q of raw) {
+  const dates = new Set();
+  for (let i = 0; i < raw.length; i++) {
+    const q = raw[i];
     assert.equal(typeof q.id, "string");
     assert.ok(!ids.has(q.id), `duplicate id: ${q.id}`);
     ids.add(q.id);
+    assert.match(q.date, /^\d{4}-\d{2}-\d{2}$/);
+    assert.ok(!dates.has(q.date), `duplicate date: ${q.date}`);
+    dates.add(q.date);
+    if (i > 0) {
+      const prev = new Date(raw[i - 1].date + "T00:00:00Z");
+      const curr = new Date(q.date + "T00:00:00Z");
+      assert.equal((curr - prev) / 86400000, 1, `dates must be consecutive at index ${i}`);
+    }
     assert.equal(typeof q.category, "string");
     assert.equal(typeof q.question, "string");
     assert.ok(Array.isArray(q.answers) && q.answers.length === 5);
     const ranks = q.answers.map(a => a.rank).sort((a, b) => a - b);
     assert.deepEqual(ranks, [1, 2, 3, 4, 5]);
     for (const a of q.answers) {
-      assert.equal(typeof a.name, "string");
+      assert.equal(typeof a.display, "string");
       assert.equal(typeof a.stat, "string");
       assert.ok(Array.isArray(a.aliases) && a.aliases.length >= 1);
     }
@@ -53,100 +72,157 @@ test("quizNormalize lowercases, trims, collapses whitespace and strips diacritic
   assert.equal(run('quizNormalize("  Gerd   Müller ")'), "gerd muller");
   assert.equal(run('quizNormalize("Cesc Fàbregas")'), "cesc fabregas");
   assert.equal(run('quizNormalize("Petr Čech")'), "petr cech");
-  assert.equal(run('quizNormalize("Barça")'), "barca");
+  assert.equal(run('quizNormalize("Sergio Agüero")'), "sergio aguero");
+  assert.equal(run('quizNormalize("Luka Modrić")'), "luka modric");
+  assert.equal(run('quizNormalize("Raúl")'), "raul");
 });
 
-test("ambiguous surname warns without deducting a life and resolves once one is guessed", () => {
+test("daily scheduling selects exact date or falls back cleanly outside range", () => {
   const { run } = quizApp();
+  const data = JSON.parse(readFileSync(new URL("../site/data/quiz_questions.json", import.meta.url), "utf8"));
+  run(`const qs = ${JSON.stringify(data)};`);
+
+  const exact = run('quizSelectDaily(qs, "2026-12-05")');
+  assert.equal(exact.question.date, "2026-12-05");
+  assert.equal(exact.dayNumber, 13);
+  assert.equal(exact.isExact, true);
+
+  const after = run('quizSelectDaily(qs, "2027-03-01")');
+  assert.equal(after.question.date, "2027-01-11");
+  assert.equal(after.dayNumber, 50);
+  assert.equal(after.isExact, false);
+
+  const before = run('quizSelectDaily(qs, "2026-11-22")');
+  assert.equal(before.question.date, "2026-11-23");
+  assert.equal(before.dayNumber, 1);
+  assert.equal(before.isExact, false);
+});
+
+test("80-point scoring, streak calendar-day math, win percentage and life distribution", () => {
+  const { run } = quizApp();
+  assert.equal(run('quizCalcPoints(5, 3, "won")'), 80);
+  assert.equal(run('quizCalcPoints(5, 2, "won")'), 70);
+  assert.equal(run('quizCalcPoints(5, 1, "won")'), 60);
+  assert.equal(run('quizCalcPoints(3, 0, "lost")'), 30);
+  assert.equal(run('quizCalcPoints(0, 0, "lost")'), 0);
+
+  // Default stats -> 0% win rate
+  assert.equal(run("quizWinPct(quizDefaultStats())"), 0);
+
+  // Day 1 win with 3 lives -> streak 1, max 1
+  run('let st = quizDefaultStats(); st = quizApplyDailyResult(st, "2026-11-23", true, 3, 80);');
+  assert.equal(run("st.played"), 1);
+  assert.equal(run("st.won"), 1);
+  assert.equal(run("st.currentStreak"), 1);
+  assert.equal(run("st.maxStreak"), 1);
+  assert.equal(run("st.totalPoints"), 80);
+  assert.equal(run('st.lifeDistribution["3"]'), 1);
+
+  // Day 2 consecutive win with 2 lives -> streak 2, max 2
+  run('st = quizApplyDailyResult(st, "2026-11-24", true, 2, 70);');
+  assert.equal(run("st.currentStreak"), 2);
+  assert.equal(run("st.maxStreak"), 2);
+  assert.equal(run("quizWinPct(st)"), 100);
+  assert.equal(run("quizAvgPoints(st)"), 75);
+
+  // Skipped Day 3 -> Day 4 win resets streak to 1, keeps max 2
+  run('st = quizApplyDailyResult(st, "2026-11-26", true, 1, 60);');
+  assert.equal(run("st.currentStreak"), 1);
+  assert.equal(run("st.maxStreak"), 2);
+
+  // Day 5 loss with 3 answers -> streak 0, max still 2, lifeDistribution["0"] = 1
+  run('st = quizApplyDailyResult(st, "2026-11-27", false, 0, 30);');
+  assert.equal(run("st.played"), 4);
+  assert.equal(run("st.won"), 3);
+  assert.equal(run("st.currentStreak"), 0);
+  assert.equal(run("st.maxStreak"), 2);
+  assert.equal(run("quizWinPct(st)"), 75);
+  assert.equal(run("quizAvgPoints(st)"), 60);
+  assert.equal(run('st.lifeDistribution["0"]'), 1);
+});
+
+test("daily persistence restores board on refresh and archive practice never affects daily stats", () => {
+  const { local, run } = quizApp();
+  const data = JSON.parse(readFileSync(new URL("../site/data/quiz_questions.json", import.meta.url), "utf8"));
   run(`
-    const q = {
-      id: "cole-test",
-      category: "Premier League",
-      question: "Test ambiguous surnames",
-      answers: [
-        { rank: 1, name: "Andy Cole", stat: "187 goals", aliases: ["Andy Cole"] },
-        { rank: 2, name: "Ashley Cole", stat: "385 apps", aliases: ["Ashley Cole"] },
-        { rank: 3, name: "Alan Shearer", stat: "260 goals", aliases: ["Shearer"] },
-        { rank: 4, name: "Wayne Rooney", stat: "208 goals", aliases: ["Rooney"] },
-        { rank: 5, name: "Harry Kane", stat: "213 goals", aliases: ["Kane"] },
-      ],
-    };
     QUIZ.loaded = true;
-    QUIZ.questions = [q];
-    quizStartQuestion(q);
+    QUIZ.questions = ${JSON.stringify(data)};
+    QUIZ.today = "2026-11-24";
+    const picked = quizSelectDaily(QUIZ.questions, QUIZ.today);
+    QUIZ.dailyQuestion = picked.question;
+    QUIZ.dailyNumber = picked.dayNumber;
+    quizLoadDailyIntoBoard();
   `);
 
-  run('quizHandleSubmit("Cole")');
-  assert.equal(run("QUIZ.lives"), 3, "ambiguous surname must not deduct a life");
-  assert.equal(run("QUIZ.feedback"), "Be more specific!");
-  assert.equal(run("QUIZ.guessed.size"), 0);
+  // Guess all 5 on Day 2 (2026-11-24: PL assists)
+  for (const g of ["Giggs", "KDB", "Fabregas", "Rooney", "Lampard"]) {
+    run(`quizHandleSubmit(${JSON.stringify(g)})`);
+  }
+  assert.equal(run("QUIZ.status"), "won");
+  assert.equal(run("QUIZ.pointsEarned"), 80);
 
-  run('quizHandleSubmit("Andy Cole")');
-  assert.equal(run("QUIZ.lives"), 3);
-  assert.equal(run("QUIZ.guessed.has(1)"), true);
+  // Saved under fpl_lab_quiz_day_2026-11-24 and fpl_lab_quiz_stats
+  const savedDay = JSON.parse(local.get("fpl_lab_quiz_day_2026-11-24"));
+  assert.deepEqual(savedDay.guessedRanks.sort((a, b) => a - b), [1, 2, 3, 4, 5]);
+  assert.equal(savedDay.livesRemaining, 3);
+  assert.equal(savedDay.status, "won");
+  assert.equal(savedDay.pointsEarned, 80);
 
-  // Now only Ashley Cole remains unguessed for "Cole"
-  run('quizHandleSubmit("Cole")');
-  assert.equal(run("QUIZ.lives"), 3);
-  assert.equal(run("QUIZ.guessed.has(2)"), true);
+  const savedStats = JSON.parse(local.get("fpl_lab_quiz_stats"));
+  assert.equal(savedStats.played, 1);
+  assert.equal(savedStats.won, 1);
+  assert.equal(savedStats.currentStreak, 1);
+  assert.equal(savedStats.totalPoints, 80);
 
-  // Guessing "Cole" again now hits already-guessed without deducting a life
-  run('quizHandleSubmit("Cole")');
-  assert.equal(run("QUIZ.lives"), 3, "duplicate guess must not deduct a life");
-  assert.equal(run("QUIZ.feedback"), "Already guessed!");
+  // Copy Result format matches spec
+  const share = run("quizShareText(QUIZ.current, QUIZ.currentNumber, QUIZ.guessed, QUIZ.lives, QUIZ.pointsEarned, quizLoadStats(), QUIZ.mode)");
+  assert.equal(
+    share,
+    "FPL Lab Daily Quiz (#2 • 2026-11-24)\n🟩🟩🟩🟩🟩 (80/80 pts)\n❤️❤️❤️ | 🔥 1-Day Streak"
+  );
+
+  // Switch to Past Questions Archive (2026-11-23) and lose -> must NOT alter daily stats or day 1 storage
+  run("const past = quizPastQuestions(QUIZ.questions, QUIZ.today); quizStartArchiveQuestion(past[0].q, past[0].dayNumber);");
+  assert.equal(run("QUIZ.mode"), "archive");
+  assert.equal(run("QUIZ.current.date"), "2026-11-23");
+  run('quizHandleSubmit("Wrong 1"); quizHandleSubmit("Wrong 2"); quizHandleSubmit("Wrong 3");');
+  assert.equal(run("QUIZ.status"), "lost");
+  assert.equal(local.has("fpl_lab_quiz_day_2026-11-23"), false, "practice must not persist daily state");
+  assert.deepEqual(JSON.parse(local.get("fpl_lab_quiz_stats")), savedStats, "practice must not alter daily stats");
+
+  // Reload daily board -> restores exact won state without double-counting
+  run("quizLoadDailyIntoBoard();");
+  assert.equal(run("QUIZ.status"), "won");
+  assert.equal(run("QUIZ.guessed.size"), 5);
+  assert.equal(run("QUIZ.pointsEarned"), 80);
 });
 
-test("win state, loss state, auto-reveal and emoji share summary", () => {
+test("ambiguous Enzo Fernandez on Q32 warns without deducting a life and resolves with club", () => {
   const { run } = quizApp();
   const data = JSON.parse(readFileSync(new URL("../site/data/quiz_questions.json", import.meta.url), "utf8"));
   run(`
     QUIZ.loaded = true;
     QUIZ.questions = ${JSON.stringify(data)};
-    quizStartQuestion(QUIZ.questions[0]);
+    quizStartArchiveQuestion(QUIZ.questions[31], 32);
   `);
 
-  // Correct diacritic-stripped guess
-  run('quizHandleSubmit("Gerd Muller")');
-  assert.equal(run("QUIZ.guessed.has(3)"), true);
+  run('quizHandleSubmit("Enzo Fernandez")');
+  assert.equal(run("QUIZ.lives"), 3, "ambiguous guess must not deduct a life");
+  assert.equal(run("QUIZ.feedback"), "Be more specific!");
+
+  run('quizHandleSubmit("Enzo Fernandez to Man City")');
+  assert.equal(run("QUIZ.guessed.has(1)"), true);
   assert.equal(run("QUIZ.lives"), 3);
 
-  // Duplicate does not deduct life
-  run('quizHandleSubmit("muller")');
+  // Now only Enzo to Chelsea remains unguessed
+  run('quizHandleSubmit("Enzo Fernandez")');
+  assert.equal(run("QUIZ.guessed.has(5)"), true);
   assert.equal(run("QUIZ.lives"), 3);
+
+  // Duplicate guess does not deduct a life
+  run('quizHandleSubmit("Enzo")');
   assert.equal(run("QUIZ.feedback"), "Already guessed!");
-
-  // 3 wrong guesses trigger loss and reveal unguessed answers
-  run('quizHandleSubmit("Not A Player")');
-  assert.equal(run("QUIZ.lives"), 2);
-  assert.equal(run("QUIZ.shake"), true);
-  run('quizHandleSubmit("Another Miss")');
-  run('quizHandleSubmit("Third Miss")');
-  assert.equal(run("QUIZ.lives"), 0);
-  assert.equal(run("QUIZ.status"), "lost");
-
-  const lossHtml = run("vQuiz()");
-  assert.match(lossHtml, /id="quiz"/);
-  assert.match(lossHtml, /autocomplete="off"/);
-  assert.match(lossHtml, /autocorrect="off"/);
-  assert.match(lossHtml, /class="qz-slot missed"/);
-  assert.match(lossHtml, /Miroslav Klose/);
-  assert.match(lossHtml, /id="quizCopy"/);
-  assert.match(lossHtml, /id="quizNext"/);
-
-  const share = run("quizShareText(QUIZ.current, QUIZ.guessed, QUIZ.lives)");
-  assert.match(share, /🟥🟥🟩🟥🟥 \(1\/5\)/);
-  assert.match(share, /0\/3 lives left/);
-
-  // Win state
-  run("quizStartQuestion(QUIZ.questions[4])");
-  for (const g of ["Brazil", "Germany", "Italy", "Argentina", "France"]) {
-    run(`quizHandleSubmit(${JSON.stringify(g)})`);
-  }
-  assert.equal(run("QUIZ.status"), "won");
   assert.equal(run("QUIZ.lives"), 3);
-  const winShare = run("quizShareText(QUIZ.current, QUIZ.guessed, QUIZ.lives)");
-  assert.match(winShare, /🟩🟩🟩🟩🟩 \(5\/5\)/);
-  assert.match(winShare, /3\/3 lives left/);
 });
 
 test("missing or failed quiz data renders an error state with retry button", () => {
