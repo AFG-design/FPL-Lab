@@ -1,5 +1,5 @@
 // FPL Lab offline cache: the page and your last data stay available without signal.
-const CACHE = "fpl-lab-v45";
+const CACHE = "fpl-lab-v46";
 const SHELL = [
   "./",
   "index.html",

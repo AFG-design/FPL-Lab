@@ -1,26 +1,58 @@
-// Football Quiz (#quiz): standalone ranked top-5 trivia game.
+// Football Quiz (#quiz): Daily Mode, Past Questions Archive (practice), 80-point scoring,
+// localStorage persistence, streak & win-% statistics.
 // Data comes from static site/data/quiz_questions.json (loaded lazily on first visit to #quiz).
 // Missing / late / invalid data: a network error, non-200 status, unreadable JSON or empty question list
 // sets QUIZ.error and renders an error card with Try again; nothing is silently invented.
+// Corrupted or unavailable localStorage falls back cleanly to default stats / fresh board state.
 
 const QUIZ_MAX_LIVES = 3;
 const QUIZ_DATA_URL = "data/quiz_questions.json";
+const QUIZ_STATS_KEY = "fpl_lab_quiz_stats";
+const QUIZ_DAY_PREFIX = "fpl_lab_quiz_day_";
 
 const QUIZ = {
   loaded: false,
   loading: false,
   error: null,
   questions: [],
+  today: null,
+  dailyQuestion: null,
+  dailyNumber: 1,
+  mode: "daily", // "daily" | "archive"
   current: null,
+  currentNumber: 1,
   guessed: new Set(),
   lives: QUIZ_MAX_LIVES,
-  status: "playing", // "playing" | "won" | "lost"
+  status: "in_progress", // "in_progress" | "won" | "lost"
+  pointsEarned: 0,
   feedback: "",
   feedbackTone: "",
   shake: false,
   copyMsg: "",
   draft: "",
+  statsOpen: false,
 };
+
+function quizLocalDate(now = new Date()) {
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function quizDayDiff(a, b) {
+  if (typeof a !== "string" || typeof b !== "string") return NaN;
+  const pa = a.split("-").map(Number);
+  const pb = b.split("-").map(Number);
+  if (pa.length !== 3 || pb.length !== 3) return NaN;
+  const ua = Date.UTC(pa[0], pa[1] - 1, pa[2]);
+  const ub = Date.UTC(pb[0], pb[1] - 1, pb[2]);
+  return Math.round((ub - ua) / 86400000);
+}
+
+function quizAnswerLabel(answer) {
+  return answer?.display ?? answer?.name ?? "";
+}
 
 function quizNormalize(str) {
   return String(str ?? "")
@@ -41,12 +73,13 @@ function quizSurname(name) {
 
 function quizAnswerMatches(answer, normalizedGuess) {
   if (!normalizedGuess) return false;
-  const candidates = [answer.name, ...(answer.aliases || [])]
+  const label = quizAnswerLabel(answer);
+  const candidates = [label, ...(answer.aliases || [])]
     .map(quizNormalize)
     .filter(Boolean);
   if (candidates.includes(normalizedGuess)) return true;
   if (!normalizedGuess.includes(" ") && normalizedGuess.length >= 2) {
-    const surname = quizSurname(answer.name);
+    const surname = quizSurname(label);
     if (surname && surname === normalizedGuess) return true;
   }
   return false;
@@ -70,6 +103,119 @@ function quizEvaluateGuess(question, guessedRanks, rawGuess) {
   return { kind: "wrong" };
 }
 
+function quizCalcPoints(guessedCount, livesRemaining, status) {
+  const base = Math.max(0, guessedCount) * 10;
+  const bonus = status === "won" ? Math.max(0, livesRemaining) * 10 : 0;
+  return base + bonus;
+}
+
+function quizDefaultStats() {
+  return {
+    played: 0,
+    won: 0,
+    totalPoints: 0,
+    currentStreak: 0,
+    maxStreak: 0,
+    lastCompletedDate: null,
+    lifeDistribution: { "3": 0, "2": 0, "1": 0, "0": 0 },
+  };
+}
+
+function quizLoadStats() {
+  const def = quizDefaultStats();
+  try {
+    const raw = JSON.parse(localStorage.getItem(QUIZ_STATS_KEY));
+    if (!raw || typeof raw !== "object") return def;
+    const dist = raw.lifeDistribution && typeof raw.lifeDistribution === "object" ? raw.lifeDistribution : {};
+    return {
+      played: Number.isFinite(raw.played) ? Math.max(0, raw.played) : 0,
+      won: Number.isFinite(raw.won) ? Math.max(0, raw.won) : 0,
+      totalPoints: Number.isFinite(raw.totalPoints) ? Math.max(0, raw.totalPoints) : 0,
+      currentStreak: Number.isFinite(raw.currentStreak) ? Math.max(0, raw.currentStreak) : 0,
+      maxStreak: Number.isFinite(raw.maxStreak) ? Math.max(0, raw.maxStreak) : 0,
+      lastCompletedDate: typeof raw.lastCompletedDate === "string" ? raw.lastCompletedDate : null,
+      lifeDistribution: {
+        "3": Number.isFinite(dist["3"]) ? Math.max(0, dist["3"]) : 0,
+        "2": Number.isFinite(dist["2"]) ? Math.max(0, dist["2"]) : 0,
+        "1": Number.isFinite(dist["1"]) ? Math.max(0, dist["1"]) : 0,
+        "0": Number.isFinite(dist["0"]) ? Math.max(0, dist["0"]) : 0,
+      },
+    };
+  } catch (e) {
+    return def;
+  }
+}
+
+function quizSaveStats(stats) {
+  try {
+    localStorage.setItem(QUIZ_STATS_KEY, JSON.stringify(stats));
+  } catch (e) {}
+}
+
+function quizApplyDailyResult(stats, dateStr, won, livesRemaining, pointsEarned) {
+  const next = {
+    played: stats.played + 1,
+    won: stats.won + (won ? 1 : 0),
+    totalPoints: stats.totalPoints + pointsEarned,
+    currentStreak: stats.currentStreak,
+    maxStreak: stats.maxStreak,
+    lastCompletedDate: dateStr,
+    lifeDistribution: { ...stats.lifeDistribution },
+  };
+  const lifeKey = String(Math.max(0, Math.min(QUIZ_MAX_LIVES, livesRemaining)));
+  next.lifeDistribution[lifeKey] = (next.lifeDistribution[lifeKey] || 0) + 1;
+
+  if (!won) {
+    next.currentStreak = 0;
+  } else {
+    const diff = stats.lastCompletedDate ? quizDayDiff(stats.lastCompletedDate, dateStr) : NaN;
+    next.currentStreak = diff === 1 ? stats.currentStreak + 1 : 1;
+    next.maxStreak = Math.max(next.maxStreak, next.currentStreak);
+  }
+  return next;
+}
+
+function quizWinPct(stats) {
+  return stats.played > 0 ? Math.round((stats.won / stats.played) * 100) : 0;
+}
+
+function quizAvgPoints(stats) {
+  return stats.played > 0 ? Math.round((stats.totalPoints / stats.played) * 10) / 10 : 0;
+}
+
+function quizDayKey(dateStr) {
+  return QUIZ_DAY_PREFIX + dateStr;
+}
+
+function quizLoadDayState(dateStr) {
+  try {
+    const raw = JSON.parse(localStorage.getItem(quizDayKey(dateStr)));
+    if (!raw || typeof raw !== "object" || !Array.isArray(raw.guessedRanks)) return null;
+    const status = ["in_progress", "won", "lost"].includes(raw.status) ? raw.status : "in_progress";
+    const livesRemaining = Number.isFinite(raw.livesRemaining)
+      ? Math.max(0, Math.min(QUIZ_MAX_LIVES, raw.livesRemaining))
+      : QUIZ_MAX_LIVES;
+    const guessedRanks = raw.guessedRanks.filter(r => Number.isInteger(r) && r >= 1 && r <= 5);
+    const pointsEarned = Number.isFinite(raw.pointsEarned)
+      ? raw.pointsEarned
+      : quizCalcPoints(guessedRanks.length, livesRemaining, status);
+    return { guessedRanks, livesRemaining, status, pointsEarned };
+  } catch (e) {
+    return null;
+  }
+}
+
+function quizSaveDayState(dateStr, state) {
+  try {
+    localStorage.setItem(quizDayKey(dateStr), JSON.stringify({
+      guessedRanks: [...state.guessedRanks],
+      livesRemaining: state.livesRemaining,
+      status: state.status,
+      pointsEarned: state.pointsEarned,
+    }));
+  } catch (e) {}
+}
+
 function quizSortedAnswers(question) {
   return (question?.answers || []).slice().sort((a, b) => a.rank - b.rank);
 }
@@ -80,31 +226,79 @@ function quizEmojiGrid(question, guessedRanks) {
     .join("");
 }
 
-function quizShareText(question, guessedRanks, lives, maxLives = QUIZ_MAX_LIVES) {
-  const total = (question?.answers || []).length;
+function quizSelectDaily(questions, today) {
+  const sorted = questions.slice().sort((a, b) => a.date.localeCompare(b.date));
+  const exactIdx = sorted.findIndex(q => q.date === today);
+  if (exactIdx !== -1) {
+    return { question: sorted[exactIdx], dayNumber: exactIdx + 1, isExact: true };
+  }
+  // Outside scheduled range: pick the most recent available question <= today; if before schedule, use the first one.
+  let recentIdx = -1;
+  for (let i = 0; i < sorted.length; i++) {
+    if (sorted[i].date <= today) recentIdx = i;
+  }
+  const idx = recentIdx !== -1 ? recentIdx : 0;
+  return { question: sorted[idx], dayNumber: idx + 1, isExact: false };
+}
+
+function quizPastQuestions(questions, today) {
+  return questions
+    .map((q, idx) => ({ q, dayNumber: idx + 1 }))
+    .filter(({ q }) => q.date < today)
+    .reverse();
+}
+
+function quizShareText(question, dayNumber, guessedRanks, lives, pointsEarned, stats, mode = "daily") {
   const grid = quizEmojiGrid(question, guessedRanks);
-  const hearts = "❤️".repeat(Math.max(0, lives)) + "🖤".repeat(Math.max(0, maxLives - lives));
+  const hearts = lives > 0 ? "❤️".repeat(lives) : "💀";
+  if (mode === "archive") {
+    return [
+      `FPL Lab Quiz Practice (#${dayNumber} • ${question.date})`,
+      `${grid} (${pointsEarned}/80 pts)`,
+      hearts,
+    ].join("\n");
+  }
+  const streak = stats?.currentStreak ?? 0;
   return [
-    `FPL LAB Football Quiz — ${question.category}`,
-    question.question,
-    `${grid} (${guessedRanks.size}/${total})`,
-    `${hearts} ${lives}/${maxLives} lives left`,
+    `FPL Lab Daily Quiz (#${dayNumber} • ${question.date})`,
+    `${grid} (${pointsEarned}/80 pts)`,
+    `${hearts} | 🔥 ${streak}-Day Streak`,
   ].join("\n");
 }
 
-function quizPickRandom(questions, excludeId = null) {
-  if (!questions.length) return null;
-  const pool = questions.length > 1 && excludeId
-    ? questions.filter(q => q.id !== excludeId)
-    : questions;
-  return pool[Math.floor(Math.random() * pool.length)];
+function quizLoadDailyIntoBoard() {
+  const q = QUIZ.dailyQuestion;
+  if (!q) return;
+  QUIZ.mode = "daily";
+  QUIZ.current = q;
+  QUIZ.currentNumber = QUIZ.dailyNumber;
+  const saved = quizLoadDayState(q.date);
+  if (saved) {
+    QUIZ.guessed = new Set(saved.guessedRanks);
+    QUIZ.lives = saved.livesRemaining;
+    QUIZ.status = saved.status;
+    QUIZ.pointsEarned = saved.pointsEarned;
+  } else {
+    QUIZ.guessed = new Set();
+    QUIZ.lives = QUIZ_MAX_LIVES;
+    QUIZ.status = "in_progress";
+    QUIZ.pointsEarned = 0;
+  }
+  QUIZ.feedback = "";
+  QUIZ.feedbackTone = "";
+  QUIZ.shake = false;
+  QUIZ.copyMsg = "";
+  QUIZ.draft = "";
 }
 
-function quizStartQuestion(question) {
+function quizStartArchiveQuestion(question, dayNumber) {
+  QUIZ.mode = "archive";
   QUIZ.current = question;
+  QUIZ.currentNumber = dayNumber;
   QUIZ.guessed = new Set();
   QUIZ.lives = QUIZ_MAX_LIVES;
-  QUIZ.status = "playing";
+  QUIZ.status = "in_progress";
+  QUIZ.pointsEarned = 0;
   QUIZ.feedback = "";
   QUIZ.feedbackTone = "";
   QUIZ.shake = false;
@@ -114,11 +308,14 @@ function quizStartQuestion(question) {
 
 function quizValidateQuestions(raw) {
   if (!Array.isArray(raw)) return [];
-  return raw.filter(q =>
-    q && typeof q.id === "string" && typeof q.question === "string" &&
-    Array.isArray(q.answers) && q.answers.length === 5 &&
-    q.answers.every(a => a && typeof a.rank === "number" && typeof a.name === "string")
-  );
+  return raw
+    .filter(q =>
+      q && typeof q.id === "string" && typeof q.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(q.date) &&
+      typeof q.question === "string" &&
+      Array.isArray(q.answers) && q.answers.length === 5 &&
+      q.answers.every(a => a && typeof a.rank === "number" && typeof quizAnswerLabel(a) === "string" && quizAnswerLabel(a).length > 0)
+    )
+    .sort((a, b) => a.date.localeCompare(b.date));
 }
 
 async function quizLoadData() {
@@ -158,12 +355,54 @@ async function quizLoadData() {
   }
   QUIZ.questions = valid;
   QUIZ.loaded = true;
-  if (!QUIZ.current) quizStartQuestion(quizPickRandom(valid));
+  QUIZ.today = quizLocalDate();
+  const picked = quizSelectDaily(valid, QUIZ.today);
+  QUIZ.dailyQuestion = picked.question;
+  QUIZ.dailyNumber = picked.dayNumber;
+  if (!QUIZ.current) quizLoadDailyIntoBoard();
   if (S.view === "quiz") render();
 }
 
 function quizLifeIcon(active) {
   return `<span class="qz-life${active ? "" : " lost"}" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 21s-7.2-4.6-9.3-8.7C1 8.9 3.1 5 6.8 5c2 0 3.7 1.1 5.2 2.8C13.5 6.1 15.2 5 17.2 5c3.7 0 5.8 3.9 4.1 7.3C19.2 16.4 12 21 12 21z"/></svg></span>`;
+}
+
+function quizStatsHtml(stats) {
+  const winPct = quizWinPct(stats);
+  const avgPts = quizAvgPoints(stats);
+  const rows = [
+    ["3", "3 ❤️", "3 lives left"],
+    ["2", "2 ❤️", "2 lives left"],
+    ["1", "1 ❤️", "1 life left"],
+    ["0", "0 💀", "0 lives left (loss)"],
+  ];
+  const maxVal = Math.max(1, ...rows.map(([k]) => stats.lifeDistribution[k] || 0));
+  const distHtml = QUIZ.statsOpen ? `<div class="qz-dist" role="region" aria-label="Lives remaining distribution">
+    <p class="qz-dist-title">Lives remaining distribution</p>
+    <div class="qz-dist-rows">
+      ${rows.map(([k, lbl, aria]) => {
+        const count = stats.lifeDistribution[k] || 0;
+        const pct = Math.round((count / maxVal) * 100);
+        return `<div class="qz-dist-row">
+          <span class="qz-dist-lbl" aria-label="${aria}">${lbl}</span>
+          <div class="qz-dist-track"><div class="qz-dist-fill${k === "0" ? " loss" : ""}" style="width:${count ? Math.max(8, pct) : 0}%"></div></div>
+          <span class="qz-dist-val">${count}</span>
+        </div>`;
+      }).join("")}
+    </div>
+  </div>` : "";
+
+  return `<div class="panel qz-stats-panel">
+    <div class="qz-stats-bar" aria-label="Daily quiz statistics">
+      <div class="qz-stat-item"><span class="qz-stat-val">${stats.played}</span><span class="qz-stat-lbl">Played</span></div>
+      <div class="qz-stat-item"><span class="qz-stat-val">${winPct}%</span><span class="qz-stat-lbl">Win %</span></div>
+      <div class="qz-stat-item"><span class="qz-stat-val">${stats.currentStreak} 🔥</span><span class="qz-stat-lbl">Streak</span></div>
+      <div class="qz-stat-item"><span class="qz-stat-val">${stats.maxStreak}</span><span class="qz-stat-lbl">Max</span></div>
+      <div class="qz-stat-item"><span class="qz-stat-val">${avgPts}<small>/80</small></span><span class="qz-stat-lbl">Avg pts</span></div>
+      <button class="btn ghost sm qz-dist-toggle" type="button" id="quizStatsToggle" aria-expanded="${QUIZ.statsOpen}">${QUIZ.statsOpen ? "Hide breakdown" : "Breakdown"}</button>
+    </div>
+    ${distHtml}
+  </div>`;
 }
 
 function vQuiz() {
@@ -184,7 +423,22 @@ function vQuiz() {
 
   const q = QUIZ.current;
   const answers = quizSortedAnswers(q);
-  const finished = QUIZ.status !== "playing";
+  const finished = QUIZ.status !== "in_progress";
+  const stats = quizLoadStats();
+  const past = quizPastQuestions(QUIZ.questions, QUIZ.today || quizLocalDate());
+  const isPractice = QUIZ.mode === "archive";
+
+  const archiveHtml = `<div class="qz-archive">
+    <label class="qz-archive-lbl" for="quizArchive">Quiz date</label>
+    <select id="quizArchive" class="sel qz-archive-sel" aria-label="Past Questions Archive">
+      <option value="daily"${!isPractice ? " selected" : ""}>Today · #${QUIZ.dailyNumber} (${QUIZ.dailyQuestion.date})</option>
+      ${past.length
+        ? `<optgroup label="Past Questions Archive (Practice)">${past.map(({ q: pq, dayNumber }) =>
+            `<option value="${esc(pq.date)}"${isPractice && q.date === pq.date ? " selected" : ""}>#${dayNumber} · ${pq.date} — ${esc(pq.category)}</option>`
+          ).join("")}</optgroup>`
+        : '<option value="" disabled>No past dates in archive yet</option>'}
+    </select>
+  </div>`;
 
   const livesHtml = `<div class="qz-lives" role="img" aria-label="${QUIZ.lives} of ${QUIZ_MAX_LIVES} lives remaining">
     <span class="qz-lives-lbl">Lives</span>
@@ -192,11 +446,12 @@ function vQuiz() {
   </div>`;
 
   const slotsHtml = answers.map(a => {
+    const label = quizAnswerLabel(a);
     const isGuessed = QUIZ.guessed.has(a.rank);
     const isMissed = !isGuessed && QUIZ.status === "lost";
     const cls = isGuessed ? " guessed" : isMissed ? " missed" : "";
     const content = isGuessed || isMissed
-      ? `<span class="qz-name">${esc(a.name)}${isMissed ? '<span class="qz-missed-tag">Missed</span>' : ""}</span><span class="qz-stat">${esc(a.stat || "")}</span>`
+      ? `<span class="qz-name">${esc(label)}${isMissed ? '<span class="qz-missed-tag">Missed</span>' : ""}</span><span class="qz-stat">${esc(a.stat || "")}</span>`
       : `<span class="qz-hidden">Hidden answer #${a.rank}</span>`;
     return `<li class="qz-slot${cls}">
       <span class="qz-rank" aria-label="Rank ${a.rank}">${a.rank}</span>
@@ -204,25 +459,40 @@ function vQuiz() {
     </li>`;
   }).join("");
 
+  const pts = finished ? QUIZ.pointsEarned : quizCalcPoints(QUIZ.guessed.size, QUIZ.lives, QUIZ.status);
   const endHtml = finished ? `<div class="qz-end ${QUIZ.status === "won" ? "win" : "loss"}" role="status">
-    <p class="qz-end-title">${QUIZ.status === "won"
-      ? `Clean sweep! 5/5 with ${QUIZ.lives} ${QUIZ.lives === 1 ? "life" : "lives"} left`
-      : `Full time — ${QUIZ.guessed.size}/5 guessed`}</p>
+    <div class="qz-end-top">
+      <p class="qz-end-title">${QUIZ.status === "won"
+        ? `Clean sweep! 5/5 with ${QUIZ.lives} ${QUIZ.lives === 1 ? "life" : "lives"} left`
+        : `Full time — ${QUIZ.guessed.size}/5 guessed`}</p>
+      <span class="qz-end-pts">${pts}/80 pts</span>
+    </div>
+    <p class="note">${isPractice
+      ? "Practice replay — your official daily streak and stats are unchanged."
+      : `Daily #${QUIZ.currentNumber} (${q.date}) saved · 🔥 ${stats.currentStreak}-day streak`}</p>
     <div class="qz-end-grid" aria-label="Result grid ${quizEmojiGrid(q, QUIZ.guessed)}">${quizEmojiGrid(q, QUIZ.guessed)}</div>
     <div class="qz-actions">
       <button class="btn primary" type="button" id="quizCopy">Copy Result</button>
-      <button class="btn" type="button" id="quizNext">Next Random Question</button>
+      ${isPractice
+        ? '<button class="btn" type="button" id="quizReplay">Play Again</button><button class="btn ghost" type="button" id="quizBackDaily">Today\'s Daily Quiz</button>'
+        : (past.length ? '<button class="btn" type="button" id="quizPracticeRandom">Practice Past Question</button>' : "")}
       <span class="qz-copy-msg" aria-live="polite">${esc(QUIZ.copyMsg)}</span>
     </div>
   </div>` : "";
 
   return `<div id="quiz">
+    ${quizStatsHtml(stats)}
+
     <div class="panel">
-      <div class="qz-head">
-        <div>
+      <div class="qz-meta-row">
+        <div class="qz-badges">
           <span class="qz-cat">${esc(q.category)}</span>
-          <h2 class="qz-title">${esc(q.question)}</h2>
+          <span class="qz-day-badge${isPractice ? " practice" : ""}">${isPractice ? `Practice · #${QUIZ.currentNumber} · ${q.date}` : `Daily #${QUIZ.currentNumber} · ${q.date}`}</span>
         </div>
+        ${archiveHtml}
+      </div>
+      <div class="qz-head">
+        <h2 class="qz-title">${esc(q.question)}</h2>
         ${livesHtml}
       </div>
     </div>
@@ -254,8 +524,34 @@ function vQuiz() {
   </div>`;
 }
 
+function quizPersistProgress(prevStatus) {
+  if (QUIZ.mode !== "daily" || !QUIZ.current) return;
+  const pts = quizCalcPoints(QUIZ.guessed.size, QUIZ.lives, QUIZ.status);
+  QUIZ.pointsEarned = pts;
+  quizSaveDayState(QUIZ.current.date, {
+    guessedRanks: [...QUIZ.guessed],
+    livesRemaining: QUIZ.lives,
+    status: QUIZ.status,
+    pointsEarned: pts,
+  });
+  if (prevStatus === "in_progress" && QUIZ.status !== "in_progress") {
+    const stats = quizLoadStats();
+    if (stats.lastCompletedDate !== QUIZ.current.date) {
+      const updated = quizApplyDailyResult(
+        stats,
+        QUIZ.current.date,
+        QUIZ.status === "won",
+        QUIZ.lives,
+        pts
+      );
+      quizSaveStats(updated);
+    }
+  }
+}
+
 function quizHandleSubmit(rawGuess) {
-  if (QUIZ.status !== "playing" || !QUIZ.current) return;
+  if (QUIZ.status !== "in_progress" || !QUIZ.current) return;
+  const prevStatus = QUIZ.status;
   const res = quizEvaluateGuess(QUIZ.current, QUIZ.guessed, rawGuess);
   QUIZ.shake = false;
   if (res.kind === "empty") {
@@ -266,11 +562,13 @@ function quizHandleSubmit(rawGuess) {
   if (res.kind === "correct") {
     QUIZ.guessed.add(res.answer.rank);
     QUIZ.draft = "";
-    QUIZ.feedback = `Rank #${res.answer.rank} — ${res.answer.name}!`;
+    QUIZ.feedback = `Rank #${res.answer.rank} — ${quizAnswerLabel(res.answer)}!`;
     QUIZ.feedbackTone = "good";
     if (QUIZ.guessed.size === QUIZ.current.answers.length) {
       QUIZ.status = "won";
+      QUIZ.pointsEarned = quizCalcPoints(QUIZ.guessed.size, QUIZ.lives, "won");
     }
+    quizPersistProgress(prevStatus);
     return;
   }
   if (res.kind === "duplicate") {
@@ -291,12 +589,14 @@ function quizHandleSubmit(rawGuess) {
   QUIZ.shake = true;
   if (QUIZ.lives === 0) {
     QUIZ.status = "lost";
+    QUIZ.pointsEarned = quizCalcPoints(QUIZ.guessed.size, 0, "lost");
     QUIZ.feedback = "Out of lives! Remaining answers revealed above.";
     QUIZ.feedbackTone = "bad";
   } else {
     QUIZ.feedback = `Not in the top 5 — ${QUIZ.lives} ${QUIZ.lives === 1 ? "life" : "lives"} left.`;
     QUIZ.feedbackTone = "bad";
   }
+  quizPersistProgress(prevStatus);
 }
 
 function bindQuiz() {
@@ -307,6 +607,28 @@ function bindQuiz() {
       QUIZ.error = null;
       quizLoadData();
       render();
+    };
+  }
+  const statsToggle = $("#quizStatsToggle");
+  if (statsToggle) {
+    statsToggle.onclick = () => {
+      QUIZ.statsOpen = !QUIZ.statsOpen;
+      render();
+      $("#quizStatsToggle")?.focus();
+    };
+  }
+  const archiveSel = $("#quizArchive");
+  if (archiveSel) {
+    archiveSel.onchange = () => {
+      const val = archiveSel.value;
+      if (val === "daily") {
+        quizLoadDailyIntoBoard();
+      } else {
+        const idx = QUIZ.questions.findIndex(x => x.date === val);
+        if (idx !== -1) quizStartArchiveQuestion(QUIZ.questions[idx], idx + 1);
+      }
+      render();
+      $("#quizArchive")?.focus();
     };
   }
   const form = $("#quizForm");
@@ -328,14 +650,16 @@ function bindQuiz() {
         nextInp.focus();
         if (QUIZ.draft) nextInp.select();
       } else {
-        $("#quizNext")?.focus();
+        $("#quizCopy")?.focus();
       }
     };
   }
   const copyBtn = $("#quizCopy");
   if (copyBtn && QUIZ.current) {
     copyBtn.onclick = async () => {
-      const text = quizShareText(QUIZ.current, QUIZ.guessed, QUIZ.lives);
+      const stats = quizLoadStats();
+      const pts = quizCalcPoints(QUIZ.guessed.size, QUIZ.lives, QUIZ.status);
+      const text = quizShareText(QUIZ.current, QUIZ.currentNumber, QUIZ.guessed, QUIZ.lives, pts, stats, QUIZ.mode);
       try {
         if (!navigator.clipboard?.writeText) throw new Error("clipboard unavailable");
         await navigator.clipboard.writeText(text);
@@ -347,10 +671,29 @@ function bindQuiz() {
       $("#quizCopy")?.focus();
     };
   }
-  const nextBtn = $("#quizNext");
-  if (nextBtn) {
-    nextBtn.onclick = () => {
-      quizStartQuestion(quizPickRandom(QUIZ.questions, QUIZ.current?.id));
+  const replayBtn = $("#quizReplay");
+  if (replayBtn && QUIZ.current) {
+    replayBtn.onclick = () => {
+      quizStartArchiveQuestion(QUIZ.current, QUIZ.currentNumber);
+      render();
+      $("#quizInput")?.focus();
+    };
+  }
+  const backBtn = $("#quizBackDaily");
+  if (backBtn) {
+    backBtn.onclick = () => {
+      quizLoadDailyIntoBoard();
+      render();
+      $("#quizInput")?.focus();
+    };
+  }
+  const pracBtn = $("#quizPracticeRandom");
+  if (pracBtn) {
+    pracBtn.onclick = () => {
+      const past = quizPastQuestions(QUIZ.questions, QUIZ.today || quizLocalDate());
+      if (!past.length) return;
+      const pick = past[Math.floor(Math.random() * past.length)];
+      quizStartArchiveQuestion(pick.q, pick.dayNumber);
       render();
       $("#quizInput")?.focus();
     };
