@@ -267,20 +267,128 @@ class TestNoLookahead(unittest.TestCase):
         self.assertEqual(dgw31[33], 4)
         self.assertEqual(bgw31[34], 4)
 
+    def test_causal_projections_mask_unconfirmed_dgw_and_bgw_inside_5gw_horizon(self):
+        """An unconfirmed future DGW and BGW INSIDE the 5-GW projection window k..k+4 must stay in its
+        original GW in make_projections() so projections & solver cannot see it before confirmation.
+        """
+        boot_b, fix_b, live_b, priors, price = _synthetic_raw(n_gws=10)
+        team_at = lambda pid, g: next(e["team"] for e in boot_b["elements"] if e["id"] == pid)
+
+        # Baseline: original unmoved schedule (teams 1 & 2 play once in GW5 and once in GW6)
+        ctx_orig = fplmodel.prepare(boot_b, fix_b, live_b, priors=priors)
+        pl_orig, gws_orig = sr.make_projections(ctx_orig, team_at, price, k=3, last=10, sim=0)
+
+        # Mutated: move the GW6 fixture between teams 1 & 2 into GW5 (creating DGW5 & BGW6 INSIDE GW3..7!)
+        fix_moved = copy.deepcopy(fix_b)
+        moved_f = next(f for f in fix_moved if f["event"] == 6 and {f["team_h"], f["team_a"]} == {1, 2})
+        moved_id = moved_f["id"]
+        moved_f["event"] = 5
+        ctx_moved = fplmodel.prepare(boot_b, fix_moved, live_b, priors=priors)
+
+        # Without causal masking, GW3 projections WOULD leak DGW5 & BGW6 (confirming the test is non-trivial)
+        pl_leaky, _ = sr.make_projections(ctx_moved, team_at, price, k=3, last=10, sim=0)
+        t1_pid = next(pid for pid, p in pl_orig.items() if p["team"] == 1)
+        self.assertGreater(pl_leaky[t1_pid]["xp"][5], pl_orig[t1_pid]["xp"][5] * 1.5)
+        self.assertEqual(pl_leaky[t1_pid]["xp"][6], 0.0)
+
+        # With causal masking (confirmed at GW5 deadline, AFTER GW3 deadline 2025-08-03T12:30Z):
+        # GW3 projections must match the original unmoved schedule byte-for-byte!
+        conf = {
+            "moved_fixtures": {
+                "synthetic": [{
+                    "fixture_id": moved_id,
+                    "home": "T02", "away": "T01",
+                    "orig_gw": 6, "final_gw": 5,
+                    "blank_confirmed_at": "2025-08-05T10:00:00Z",
+                    "dgw_confirmed_at": "2025-08-05T10:00:00Z",
+                }]
+            }
+        }
+        pl_causal, gws_causal = sr.make_projections(
+            ctx_moved, team_at, price, k=3, last=10, sim=0, season="synthetic", conf_dates=conf
+        )
+        self.assertEqual(gws_orig, gws_causal)
+        for pid in pl_orig:
+            self.assertEqual(
+                pl_orig[pid]["xp"], pl_causal[pid]["xp"],
+                f"GW3 projection for player {pid} leaked unconfirmed DGW5/BGW6 inside 5-GW horizon",
+            )
+
+        # Once k=5 (deadline 2025-08-05T12:30Z >= confirmed_at 2025-08-05T10:00Z), DGW5 & BGW6 ARE visible
+        pl_k5, _ = sr.make_projections(
+            ctx_moved, team_at, price, k=5, last=10, sim=0, season="synthetic", conf_dates=conf
+        )
+        self.assertEqual(pl_k5[t1_pid]["xp"][6], 0.0)
+        self.assertGreater(pl_k5[t1_pid]["xp"][5], pl_orig[t1_pid]["xp"][5] * 1.5)
+
 
 class TestChipRulesAndAudit(unittest.TestCase):
     def test_season_chip_pools(self):
         c24 = sr.season_chips("2024-25")
         self.assertEqual(set(c24), {"WC1", "WC2", "FH", "BB", "TC"})
-        self.assertEqual(c24["WC1"], (1, 19))
+        self.assertEqual(c24["WC1"], (2, 19))
         self.assertEqual(c24["WC2"], (20, 38))
+        self.assertEqual(c24["FH"], (2, 38))
+        self.assertEqual(c24["BB"], (1, 38))
+        self.assertEqual(c24["TC"], (1, 38))
 
         c25 = sr.season_chips("2025-26")
         self.assertEqual(len(c25), 8)
-        for k in ("WC1", "FH1", "BB1", "TC1"):
-            self.assertEqual(c25[k], (1, 19))
+        self.assertEqual(c25["WC1"], (2, 19))
+        self.assertEqual(c25["FH1"], (2, 19))
+        self.assertEqual(c25["BB1"], (1, 19))
+        self.assertEqual(c25["TC1"], (1, 19))
         for k in ("WC2", "FH2", "BB2", "TC2"):
             self.assertEqual(c25[k], (20, 38))
+
+    def test_gw1_rules_no_transfers_and_ft_one_entering_gw2(self):
+        """FPL GW1 rules: initial squad is fixed (0 moves, 0 hits, no WC/FH) and manager enters GW2 with 1 FT."""
+        pl, squad = _dummy_players([1, 2])
+        xi = [1, 3, 4, 5, 6, 9, 10, 11, 12, 15, 16]
+        bench = [2, 7, 13, 17]
+        pool = sr.season_chips("2025-26")
+
+        # Legal GW1: 0 moves, 0 hits, ft_after=1 -> 0 violations
+        errs_ok = sr.audit_week(1, squad, 0.5, 1, xi, bench, 15, pl, 0, None, pool, set(), 0, False, {},
+                                ft_before=1, season="2025-26")
+        self.assertEqual(errs_ok, [])
+
+        # Illegal GW1: banking to ft=2 entering GW2 -> violation
+        errs_ft2 = sr.audit_week(1, squad, 0.5, 2, xi, bench, 15, pl, 0, None, pool, set(), 0, False, {},
+                                 ft_before=1, season="2025-26")
+        self.assertTrue(any("ft_after 2 != expected 1" in e for e in errs_ft2))
+
+        # Illegal GW1: making a transfer -> violation
+        errs_mv = sr.audit_week(1, squad, 0.5, 1, xi, bench, 15, pl, 1, None, pool, set(), 0, False, {},
+                                ft_before=1, season="2025-26")
+        self.assertTrue(any("transfers not allowed in GW1" in e for e in errs_mv))
+
+        # Illegal GW1: playing WC1 or FH1 -> violation
+        for cid in ("WC1", "FH1"):
+            errs_c = sr.audit_week(1, squad, 0.5, 1, xi, bench, 15, pl, 0, cid, pool, set(), 0, False, {},
+                                   ft_before=1, season="2025-26")
+            self.assertTrue(any("outside window" in e or "not allowed in GW1" in e for e in errs_c))
+
+        # apply_week on GW1 keeps ft=1 (never banks to 2) and does not increment rolls
+        t = {
+            "squad": list(squad), "buy": {i: pl[i]["price"] for i in squad}, "bank": 0.5, "ft": 1,
+            "hits": 0, "moves": 0, "rolls": 0, "avail_chips": dict(pool), "used_chips": set(),
+            "last_fh_gw": None, "violations": [],
+        }
+        w0 = {"in": [], "out": [], "hits": 0, "xi": xi, "bench": bench, "captain": 15, "vice": 16}
+        sell = {i: pl[i]["price"] for i in squad}
+        sr.apply_week(t, w0, None, sell, pl, 1, pool, False, {}, season="2025-26")
+        self.assertEqual(t["ft"], 1)
+        self.assertEqual(t["rolls"], 0)
+        self.assertEqual(t["violations"], [])
+
+    def test_approx_rank_anchors(self):
+        """Log-linear rank interpolation matches official FPL anchors."""
+        self.assertEqual(sr.approx_rank("2024-25", 2810), 1)
+        self.assertAlmostEqual(sr.approx_rank("2024-25", 2350.6), 966_195, delta=500)
+        self.assertAlmostEqual(sr.approx_rank("2025-26", 2169.4), 1_248_509, delta=500)
+        self.assertEqual(sr.format_rank(966_195), "~966k")
+        self.assertEqual(sr.format_rank(1_248_509), "~1.25M")
 
     def test_2025_26_gw16_afcon_ft_topup(self):
         """Official 2025-26 AFCON rule: team enters GW16 with 5 FTs regardless of GW15 transfers."""

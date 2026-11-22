@@ -13,9 +13,14 @@ for GW2-4 it adds only the completed gameweeks 1..k-1.
 
 FL-230 extensions (analysis & replay tooling only; never changes fplmodel.py or optimise.py defaults):
   - --from 1: full-season GW1-38 replay.
-  - --chips none|simple|solver: season-accurate chip rules (2024-25: WC1 GW1-19, WC2 GW20-38, FH/BB/TC GW1-38,
-    Assistant Manager omitted; 2025-26: two full sets WC/FH/BB/TC, 1st half expires after GW19, 2nd half GW20-38).
-    Neither simple nor solver ever reads real points.
+  - --chips none|simple|solver: season-accurate chip rules (2024-25: WC1 GW2-19, WC2 GW20-38, FH GW2-38, BB/TC GW1-38,
+    Assistant Manager omitted; 2025-26: two full sets WC/FH/BB/TC, 1st half expires after GW19, 2nd half GW20-38,
+    with WC1/FH1 starting at GW2). Neither simple nor solver ever reads real points.
+  - GW1 rules: initial 15-man squad is fixed at GW1 (no transfers, no hits, no WC/FH); every manager enters GW2
+    with exactly 1 FT.
+  - Causal 5-GW fixture schedule: at each origin k, moved fixtures whose postponement/rescheduling wasn't confirmed
+    before GW k's deadline (per replay_fixture_dates.json) are placed in their original GW for both projections and
+    chip triggers.
   - --switch: pre-registered strategy-switching rule (FL-230 Lever 3b, written before running, never tuned):
       GW1-10: balanced.
       GW11-38: gap = cum_real - cum_field (strictly from completed GWs < k), left = 38 - k:
@@ -61,6 +66,47 @@ FIXTURE_DATES_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "r
 # Official 2025-26 AFCON rule: all managers topped up to 5 free transfers entering GW16.
 # Source: https://www.premierleague.com/en/news/4362102/whats-new-in-202526-fantasy-extra-transfers-for-afcon
 FT_TOPUP = {("2025-26", 16): 5}
+
+# Official FPL season score-to-rank anchors (descending score): (total_pts, overall_rank)
+# Sources: fantasy.premierleague.com entry-history tables & published champion totals (documented in docs/model-log.md).
+RANK_ANCHORS = {
+    "2024-25": [
+        (2810, 1), (2599, 10140), (2562, 30834), (2502, 120612),
+        (2357, 909238), (2332, 1152797), (1984, 5700000),
+    ],
+    "2025-26": [
+        (2582, 1), (2419, 4119), (2335, 80241), (2330, 91493),
+        (2299, 188753), (2195, 953585), (2164, 1321533), (1871, 6440000),
+    ],
+}
+TOP10K_CUTOFF = {"2024-25": 2600, "2025-26": 2400}
+
+
+def approx_rank(season, score):
+    """Approximate overall rank via log-linear interpolation between official FPL season anchors."""
+    anchors = RANK_ANCHORS.get(season)
+    if not anchors:
+        return None
+    if score >= anchors[0][0]:
+        return anchors[0][1]
+    for (s1, r1), (s2, r2) in zip(anchors, anchors[1:]):
+        if s2 <= score <= s1:
+            t = (s1 - score) / (s1 - s2)
+            return int(round(math.exp(math.log(r1) + t * (math.log(r2) - math.log(r1)))))
+    # Below median anchor: extrapolate from the lowest pair (clamped to ~15M)
+    (s1, r1), (s2, r2) = anchors[-2], anchors[-1]
+    t = (s1 - score) / (s1 - s2)
+    return min(15_000_000, int(round(math.exp(math.log(r1) + t * (math.log(r2) - math.log(r1))))))
+
+
+def format_rank(rank):
+    if rank is None:
+        return "n/a"
+    if rank >= 1_000_000:
+        return f"~{rank / 1_000_000:.2f}M"
+    if rank >= 1_000:
+        return f"~{rank / 1_000:.0f}k"
+    return f"~{rank}"
 
 
 def apply_ft_topup(ft, season, gw):
@@ -125,19 +171,69 @@ def season_tables(season):
 
 def season_chips(season):
     """Real chip pool and legal GW windows {chip_id: (lo_gw, hi_gw)} for a season.
-    2024-25: one set (WC1 GW1-19, WC2 GW20-38, FH/BB/TC GW1-38); Assistant Manager omitted.
-    2025-26: two sets (one per half: WC/FH/BB/TC each); 1st-half chips expire after GW19.
+    2024-25: one set (WC1 GW2-19, WC2 GW20-38, FH GW2-38, BB/TC GW1-38); Assistant Manager omitted.
+    2025-26: two sets (one per half: WC/FH/BB/TC each); 1st-half chips expire after GW19, WC1/FH1 start at GW2.
     """
     if season == "2024-25":
-        return {"WC1": (1, 19), "WC2": (20, 38), "FH": (1, 38), "BB": (1, 38), "TC": (1, 38)}
+        return {"WC1": (2, 19), "WC2": (20, 38), "FH": (2, 38), "BB": (1, 38), "TC": (1, 38)}
     return {
-        "WC1": (1, 19), "FH1": (1, 19), "BB1": (1, 19), "TC1": (1, 19),
+        "WC1": (2, 19), "FH1": (2, 19), "BB1": (1, 19), "TC1": (1, 19),
         "WC2": (20, 38), "FH2": (20, 38), "BB2": (20, 38), "TC2": (20, 38),
     }
 
 
 def chip_kind(chip_id):
     return chip_id.rstrip("12")
+
+
+def causal_fixtures(fixtures, season, k, conf_dates=None, boot=None, last_gw=38):
+    """Return a copy of `fixtures` as scheduled before GW k's deadline.
+    For every moved fixture in replay_fixture_dates.json["moved_fixtures"][season]:
+      - before blank_confirmed_at: fixture stays in its original GW (orig_gw);
+      - between blank_confirmed_at and dgw_confirmed_at: fixture is postponed (event=None);
+      - at/after dgw_confirmed_at: fixture appears in its rescheduled GW (final_gw).
+    Past GWs (g < k) are never altered (every move's blank/DGW confirmation precedes its realised GW).
+    """
+    if conf_dates is None:
+        conf_dates = load_fixture_dates()
+    moved = (conf_dates.get("moved_fixtures") or {}).get(season)
+    if not moved:
+        return fixtures
+    deadlines = gw_deadlines(fixtures, boot=boot, last_gw=last_gw)
+    dl_k = deadlines.get(k)
+    by_id = {int(m["fixture_id"]): m for m in moved}
+    out = []
+    for f in fixtures:
+        m = by_id.get(f.get("id"))
+        if m is None or dl_k is None:
+            out.append(f)
+            continue
+        blank_ts = _parse_iso(m["blank_confirmed_at"])
+        dgw_ts = _parse_iso(m["dgw_confirmed_at"])
+        if dl_k >= dgw_ts:
+            ev = int(m["final_gw"])
+        elif dl_k >= blank_ts:
+            ev = None
+        else:
+            ev = int(m["orig_gw"])
+        if ev == f.get("event"):
+            out.append(f)
+        else:
+            f2 = dict(f)
+            f2["event"] = ev
+            out.append(f2)
+    return out
+
+
+def team_fix_from_fixtures(fixtures):
+    """Build fplmodel-style team_fix {tid: [(event, opp, is_home, fixture), ...]} from a fixture list."""
+    tf = defaultdict(list)
+    for f in fixtures:
+        ev = f.get("event")
+        if ev:
+            tf[f["team_h"]].append((ev, f["team_a"], True, f))
+            tf[f["team_a"]].append((ev, f["team_h"], False, f))
+    return tf
 
 
 def fixture_calendar(fixtures, last_gw=38):
@@ -278,10 +374,14 @@ def app_pick(plans, mode):
     return next(k for k in keys if sub[k]["vs_roll"] >= top - optimise.MIN_PROFIT)
 
 
-def make_projections(ctx, team_at, price, k, last, sim):
-    """Compute rolling-origin projections for GW k using strictly data from GWs < k."""
+def make_projections(ctx, team_at, price, k, last, sim, season=None, conf_dates=None):
+    """Compute rolling-origin projections for GW k using strictly data from GWs < k and causal fixtures."""
     cx = dict(ctx)
     cx["elements"] = {pid: dict(e, team=team_at(pid, k) or e["team"]) for pid, e in ctx["elements"].items()}
+    if season is not None or conf_dates is not None:
+        fx_k = causal_fixtures(ctx["fixtures"], season, k, conf_dates=conf_dates, boot=ctx.get("boot"), last_gw=last)
+        cx["fixtures"] = fx_k
+        cx["team_fix"] = team_fix_from_fixtures(fx_k)
     gws = list(range(k, min(k + H, last + 1)))
     res = project(cx, k, len(gws), {"use_flags": False, "sim": sim})["players"]
     pl = {}
@@ -297,18 +397,18 @@ def make_projections(ctx, team_at, price, k, last, sim):
     return pl, gws
 
 
-def load_or_build_cache(season, k_from, k_to, sim, cache_dir, ctx, team_at, price, last):
-    """Load or compute {k: (pl, gws)} for all GWs in [k_from, k_to]."""
+def load_or_build_cache(season, k_from, k_to, sim, cache_dir, ctx, team_at, price, last, conf_dates=None):
+    """Load or compute {k: (pl, gws)} for all GWs in [k_from, k_to] with causal 5-GW fixtures."""
     if cache_dir:
         os.makedirs(cache_dir, exist_ok=True)
-        path = os.path.join(cache_dir, f"{season}_gw{k_from}_{k_to}_sim{sim}.pkl")
+        path = os.path.join(cache_dir, f"{season}_gw{k_from}_{k_to}_sim{sim}_causal2.pkl")
         if os.path.exists(path):
             with open(path, "rb") as f:
                 return pickle.load(f)
     t0 = time.time()
     cache = {}
     for k in range(k_from, k_to + 1):
-        cache[k] = make_projections(ctx, team_at, price, k, last, sim)
+        cache[k] = make_projections(ctx, team_at, price, k, last, sim, season=season, conf_dates=conf_dates)
     if cache_dir:
         tmp = path + f".tmp.{os.getpid()}"
         with open(tmp, "wb") as f:
@@ -361,7 +461,16 @@ def audit_week(gw, squad, bank, ft, xi, bench, cap, pl, moved, chip_id, chip_poo
                 errs.append(f"GW{gw}: chip {chip_id} outside window {lo}..{hi}")
         if chip_kind(chip_id) == "FH" and prev_fh_gw is not None and gw == prev_fh_gw + 1:
             errs.append(f"GW{gw}: consecutive Free Hit (previous FH in GW{prev_fh_gw})")
-    if ft_before is not None:
+    if gw == 1:
+        if moved != 0:
+            errs.append(f"GW1: transfers not allowed in GW1 (moved={moved})")
+        if hits != 0:
+            errs.append(f"GW1: hits not allowed in GW1 (hits={hits})")
+        if ft != 1:
+            errs.append(f"GW1: ft_after {ft} != expected 1 (every manager enters GW2 with 1 FT)")
+        if chip_id is not None and chip_kind(chip_id) in ("WC", "FH"):
+            errs.append(f"GW1: {chip_id} not allowed in GW1")
+    elif ft_before is not None:
         if not (1 <= ft_before <= 5):
             errs.append(f"GW{gw}: ft_before {ft_before} out of 1..5")
         if season is not None and (season, gw) in FT_TOPUP and ft_before < FT_TOPUP[(season, gw)]:
@@ -394,13 +503,20 @@ def solve_mode_plan(m, pl, squad, sell, bank, ft, gws, eo, pick, balanced_hit_ma
     if hw:
         optimise.STRATEGY["chase"]["haul_w"] = float(hw)
     try:
-        if pick == "app":
+        is_gw1 = bool(gws) and gws[0] == 1
+        if is_gw1:
+            # FPL rule: initial GW1 squad is fixed (no transfers/hits in GW1); still pick strategy XI & captain
+            opts = [("roll", 0)]
+        elif pick == "app":
             opts = [("best", None), ("roll", 0), ("one", 1), ("two", 2)] + ([("three", 3)] if ft >= 3 else [])
         else:
             opts = [("best", None)]
         plans, _ = optimise.strategy_plans(pl, squad, sell, bank, min(ft, 5), gws, opts,
                                            eo=eo, modes=("balanced", m_base), time_limit=time_limit)
-        if pick == "app":
+        if is_gw1:
+            key = "roll" if m_base == "balanced" else f"{m_base}_roll"
+            r = plans.get(key) or plans.get("roll")
+        elif pick == "app":
             key = app_pick(plans, m_base) or app_pick(plans, "balanced")
             r = plans.get(key) if key else None
         else:
@@ -408,8 +524,8 @@ def solve_mode_plan(m, pl, squad, sell, bank, ft, gws, eo, pick, balanced_hit_ma
             r = plans.get(key) or plans.get("best")
         if not r:
             r = optimise.solve(pl, squad, sell, bank, min(ft, 5), gws, week1_moves=0, freeze_after=0)
-        # FL-230 Lever 3c: selective 1 hit/GW for Balanced when 5-GW gain > 4 + margin
-        if m_base == "balanced" and balanced_hit_margin is not None:
+        # FL-230 Lever 3c: selective 1 hit/GW for Balanced when 5-GW gain > 4 + margin (never in GW1)
+        if not is_gw1 and m_base == "balanced" and balanced_hit_margin is not None:
             r_hit = optimise.solve(pl, squad, sell, bank, min(ft, 5), gws, max_hits=1, time_limit=time_limit)
             if r_hit:
                 h_tot = sum(w["hits"] for w in r_hit["weeks"])
@@ -602,6 +718,9 @@ def apply_week(t, w0, chip_id, sell, pl, gw, chip_pool, allow_hit, prev_held_ove
         if kind == "WC":
             # FPL 2024/25+: WC keeps banked FTs unchanged (1..5)
             t["ft"] = max(1, min(5, ft_before))
+        elif gw == 1:
+            # FPL rule: initial GW1 squad is fixed (no transfers, no rolled transfer); enter GW2 with 1 FT
+            t["ft"] = 1
         else:
             t["hits"] += hits
             t["moves"] += moved
@@ -655,9 +774,10 @@ def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
             )
     elif field_mode != "proxy":
         raise ValueError(f"unknown field_mode {field_mode!r}; expected 'proxy' or 'real-avg'")
-    conf_dates = load_fixture_dates() if chips != "none" else {}
+    conf_dates = load_fixture_dates()
     chip_pool = season_chips(season) if chips != "none" else {}
-    proj_cache = load_or_build_cache(season, k_from, k_to, sim, cache_dir, ctx, team_at, price, last)
+    proj_cache = load_or_build_cache(season, k_from, k_to, sim, cache_dir, ctx, team_at, price, last,
+                                     conf_dates=conf_dates)
     t0 = time.time()
 
     # Starting squad: best £100m squad for the first H weeks. With seed > 0, ban 4 random players of it first.
@@ -731,14 +851,20 @@ def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
             if greedy_hindsight:
                 # Part 4 GREEDY WEEKLY HINDSIGHT DIAGNOSTIC (not a ceiling): solve all 3 strategies from the same
                 # current squad, pick the one with highest THIS-WEEK real points (after hits)
-                opts = ([("best", None), ("roll", 0), ("one", 1), ("two", 2)] + ([("three", 3)] if t["ft"] >= 3 else [])
-                        if pick == "app" else [("best", None)])
+                if k == 1:
+                    opts = [("roll", 0)]
+                else:
+                    opts = ([("best", None), ("roll", 0), ("one", 1), ("two", 2)] + ([("three", 3)] if t["ft"] >= 3 else [])
+                            if pick == "app" else [("best", None)])
                 all_plans, _ = optimise.strategy_plans(pl, t["squad"], sell, t["bank"], min(t["ft"], 5), gws, opts,
                                                        eo=eo, modes=MODES, time_limit=5)
                 fallback_r = None
                 best_choice = None
                 for m_cand in MODES:
-                    if pick == "app":
+                    if k == 1:
+                        key = "roll" if m_cand == "balanced" else f"{m_cand}_roll"
+                        base_r = all_plans.get(key) or all_plans.get("roll")
+                    elif pick == "app":
                         key = app_pick(all_plans, m_cand) or app_pick(all_plans, "balanced")
                         base_r = all_plans.get(key) if key else None
                     else:
@@ -806,7 +932,7 @@ def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
     return teams
 
 
-def summary(teams):
+def summary(teams, season=None):
     out = {}
     for m, t in teams.items():
         d = [a - b for a, b in zip(t["real"], t["field"])]
@@ -814,10 +940,15 @@ def summary(teams):
         mode_counts = {}
         for x in t.get("mode_log", []):
             mode_counts[x] = mode_counts.get(x, 0) + 1
+        real_tot = sum(t["real"])
+        full_season = len(d) == 38 and season in RANK_ANCHORS
+        ar = approx_rank(season, real_tot) if full_season else None
+        g10k = round(real_tot - TOP10K_CUTOFF[season], 1) if full_season and season in TOP10K_CUTOFF else None
         out[m] = {
-            "weeks": len(d), "real": sum(t["real"]), "proj": round(sum(t["proj"]), 1),
+            "weeks": len(d), "real": real_tot, "proj": round(sum(t["proj"]), 1),
             "field": round(sum(t["field"]), 1),
             "gw1_4": gw1_4,
+            "approx_rank": ar, "gap_10k": g10k,
             "hits": t["hits"], "moves": t["moves"], "rolls": t.get("rolls", 0),
             "vs_field": round(sum(d), 1), "spread": round(statistics.pstdev(d), 2) if d else None,
             "green": sum(1 for x in d if x - statistics.mean(d) >= 15),
@@ -868,12 +999,21 @@ def main():
             chips=a.chips, switch=a.switch, balanced_hit_margin=a.balanced_hit_margin,
             greedy_hindsight=a.greedy_hindsight, field_mode=a.field,
             cache_dir=a.cache_dir, quiet=a.quiet,
-        ))
+        ), season=s)
         print(f"\n{s}  (GW{a.k_from}-{a.k_to}, chips={a.chips}, field={a.field}, seed={a.seed})")
-        print(f"{'':18s} {'real':>6s} {'gw1-4':>6s} {'proj':>7s} {'field':>7s} {'vs_fld':>8s} {'hits':>5s} {'moves':>6s} {'rolls':>6s} {'viol':>5s}")
+        show_rank = a.k_from == 1 and a.k_to == 38 and s in RANK_ANCHORS
+        hdr = f"{'':18s} {'real':>6s} {'gw1-4':>6s} {'proj':>7s} {'field':>7s} {'vs_fld':>8s} {'hits':>5s} {'moves':>6s} {'rolls':>6s} {'viol':>5s}"
+        if show_rank:
+            hdr += f" {'rank':>8s} {'to10k':>7s}"
+        print(hdr)
         for m, r in res[s].items():
-            print(f"{m:18s} {r['real']:6.0f} {r['gw1_4']:6.0f} {r['proj']:7.1f} {r['field']:7.1f} {r['vs_field']:+8.1f} "
-                  f"{r['hits']:5d} {r['moves']:6d} {r['rolls']:6d} {r['violations']:5d}")
+            row = (f"{m:18s} {r['real']:6.0f} {r['gw1_4']:6.0f} {r['proj']:7.1f} {r['field']:7.1f} {r['vs_field']:+8.1f} "
+                   f"{r['hits']:5d} {r['moves']:6d} {r['rolls']:6d} {r['violations']:5d}")
+            if show_rank:
+                rk = format_rank(r.get("approx_rank"))
+                g10 = f"{r['gap_10k']:+7.0f}" if r.get("gap_10k") is not None else "    n/a"
+                row += f" {rk:>8s} {g10}"
+            print(row)
             if r["chips"]:
                 cstr = ", ".join(
                     f"{c['chip']}@GW{c['gw']}(WC GW score {c['wc_gw_score']:.0f})" if "wc_gw_score" in c

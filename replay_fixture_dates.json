@@ -99,5 +99,101 @@
       "note": "Man City v Crystal Palace rescheduled to GW36; confirmed 28 Apr 2026 before GW35 deadline.",
       "source": "https://www.premierleague.com/en/news/4637009/double-gameweek-36-confirmed-in-fpl-for-man-city-and-crystal-palace"
     }
-  ]
+  ],
+  "moved_fixtures": {
+    "2024-25": [
+      {
+        "fixture_id": 144,
+        "home": "EVE",
+        "away": "LIV",
+        "orig_gw": 15,
+        "final_gw": 24,
+        "blank_confirmed_at": "2024-12-07T08:30:00Z",
+        "dgw_confirmed_at": "2025-01-13T12:00:00Z"
+      },
+      {
+        "fixture_id": 282,
+        "home": "AVL",
+        "away": "LIV",
+        "orig_gw": 29,
+        "final_gw": 25,
+        "blank_confirmed_at": "2025-02-07T12:00:00Z",
+        "dgw_confirmed_at": "2025-02-07T12:00:00Z"
+      },
+      {
+        "fixture_id": 289,
+        "home": "NEW",
+        "away": "CRY",
+        "orig_gw": 29,
+        "final_gw": 32,
+        "blank_confirmed_at": "2025-02-07T12:00:00Z",
+        "dgw_confirmed_at": "2025-02-14T12:00:00Z"
+      },
+      {
+        "fixture_id": 336,
+        "home": "MCI",
+        "away": "AVL",
+        "orig_gw": 34,
+        "final_gw": 33,
+        "blank_confirmed_at": "2025-04-03T12:00:00Z",
+        "dgw_confirmed_at": "2025-04-03T12:00:00Z"
+      },
+      {
+        "fixture_id": 331,
+        "home": "ARS",
+        "away": "CRY",
+        "orig_gw": 34,
+        "final_gw": 33,
+        "blank_confirmed_at": "2025-04-03T12:00:00Z",
+        "dgw_confirmed_at": "2025-04-03T12:00:00Z"
+      }
+    ],
+    "2025-26": [
+      {
+        "fixture_id": 310,
+        "home": "WOL",
+        "away": "ARS",
+        "orig_gw": 31,
+        "final_gw": 26,
+        "blank_confirmed_at": "2026-02-03T22:00:00Z",
+        "dgw_confirmed_at": "2026-02-03T22:00:00Z"
+      },
+      {
+        "fixture_id": 307,
+        "home": "MCI",
+        "away": "CRY",
+        "orig_gw": 31,
+        "final_gw": 36,
+        "blank_confirmed_at": "2026-02-04T22:00:00Z",
+        "dgw_confirmed_at": "2026-04-28T12:00:00Z"
+      },
+      {
+        "fixture_id": 333,
+        "home": "BHA",
+        "away": "CHE",
+        "orig_gw": 34,
+        "final_gw": 33,
+        "blank_confirmed_at": "2026-04-05T19:00:00Z",
+        "dgw_confirmed_at": "2026-04-05T19:00:00Z"
+      },
+      {
+        "fixture_id": 332,
+        "home": "BOU",
+        "away": "LEE",
+        "orig_gw": 34,
+        "final_gw": 33,
+        "blank_confirmed_at": "2026-04-05T19:00:00Z",
+        "dgw_confirmed_at": "2026-04-05T19:00:00Z"
+      },
+      {
+        "fixture_id": 334,
+        "home": "BUR",
+        "away": "MCI",
+        "orig_gw": 34,
+        "final_gw": 33,
+        "blank_confirmed_at": "2026-04-05T19:00:00Z",
+        "dgw_confirmed_at": "2026-04-05T19:00:00Z"
+      }
+    ]
+  }
 }
