@@ -32,6 +32,133 @@ What has been tested on the projection model, with results, so ideas aren't re-t
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
 
+## 22 Nov 2026 — FL-242 (branch `fl-230`): full-season replay with chips, rank estimate and lever tests (Analysis only — no model/planner changes)
+
+- **Scope:** Analysis and replay tooling only (`strategy_replay.py`, `replay_fixture_dates.json`, `tests/test_season_replay.py`). No changes to projections, `fplmodel.py` defaults, or live `optimise.py` settings (`FT_SCALE = (2.0, 1.6, 1.3, 1.1)` on, `MAX_HITS = {"balanced": 0, "safe": 0, "chase": 1}`).
+- **Setup & GW1–4 data:** Full-season GW1–38 replay on `2024-25` and `2025-26`, `sim = 600`, 5 starting-squad seeds (`--seed 0..4`; seed 0 = best £100m GW1–5 squad, seeds 1–4 ban 4 random players from it first). For GW `k`, projections use strictly `bench.py`'s rolling origin (`< k` only) **and** causal 5-GW fixtures (`replay_fixture_dates.json["moved_fixtures"]` puts every unconfirmed future DGW/BGW fixture back into its original GW — all 10 moved fixtures across both seasons have exact original GWs):
+  - **GW1** relies 100% on pre-season priors (`489` players in 2024-25, `479` in 2025-26), team strengths, and betting-market odds (`380/380` fixtures) with zero finished-GW stats (`hist_gws` empty). No transfers, no hits, and no WC/FH in GW1; every manager enters GW2 with exactly `1` FT.
+  - **GW2–4** add only completed GWs `1..k-1` stats and finished-match results.
+  - Same approximations as `strategy_replay.py` / `bench.py`: no historical injury flags (`use_flags=False`), overall ownership stands in for rank-band EO, simple auto-subs, and **2024-25 Assistant Manager chip is omitted** (~30–50 pts for active managers).
+  - **Tuning-bias caveat:** `2024-25` and `2025-26` were used to tune current model and planner settings, so these replay totals are likely flattering compared with unseen future seasons.
+- **Checkpoints & reproducibility:** Raw JSON checkpoints for all 60 runs are saved in git-ignored `archive/fl230_checkpoints/v2/`. To recreate any single run (or loop over seeds `0..4`):
+  ```bash
+  python3 strategy_replay.py 2024-25 --from 1 --to 38 --sim 600 --chips solver --seed 0 \
+    --cache-dir archive/fl230_checkpoints/proj_cache --json archive/fl230_checkpoints/v2/p1_solver_2024-25_s0.json
+  ```
+- **Field-score bias:** The replay's ownership-weighted `field` proxy runs well below real season medians:
+  - **2024-25:** replay `field` = **1,730.8** vs real 50% median **~1,984** (**−253 pts** low).
+  - **2025-26:** replay `field` = **1,636.6** vs real 50% median **~1,871** (**−234 pts** low).
+  - **Likely cause:** the proxy leaves out chips, transfers, hits, and real captaincy (it uses the single most-owned player as captain and scales ownership-weighted points by `11/15`).
+  - **`--field real-avg` availability:** `strategy_replay.py` supports `--field real-avg` using `events[].average_entry_score` strictly for completed GWs `< k` (proven causal by `tests/test_season_replay.py`, failing loudly if missing). However, the `vaastav/Fantasy-Premier-League` archive for `2024-25` and `2025-26` does not include `events[].average_entry_score` (only `raw/bootstrap.json` for `2026-27` has it), so the Lever 3b re-run on `2024-25`/`2025-26` is skipped rather than inventing per-GW averages.
+- **Causal fixture schedule & FPL rules enforced (0 rule violations across all 60 runs):**
+  - **Causal 5-GW fixtures (`replay_fixture_dates.json`):** at GW `k`, both `make_projections()` (for the 5-GW solver horizon `k..k+4`) and `causal_fixture_calendar()` (for chip timing) only see doubles/blanks officially confirmed before GW `k`'s deadline (cited `premierleague.com` dates for all 12 DGWs/BGWs and all 10 moved fixtures across 2024-25 and 2025-26). Before postponement confirmation, a moved fixture stays in its original GW; between postponement and rescheduling, it is unscheduled (`event=None`); once rescheduled, it appears in its new GW.
+  - **GW1 rules:** `k == 1` locks `moved == 0`, `hits == 0`, no WC/FH, and `ft_after == 1` entering GW2 (enforced in `audit_week`).
+  - `2024-25`: `WC1` (GW2–19), `WC2` (GW20–38), `FH` (GW2–38), `BB`/`TC` (GW1–38); Assistant Manager omitted.
+  - `2025-26`: two full sets — `WC1/FH1` (GW2–19), `BB1/TC1` (GW1–19, expire after GW19) and `WC2/FH2/BB2/TC2` (GW20–38), plus the official **GW16 AFCON 5-FT top-up** (`FT_TOPUP = {("2025-26", 16): 5}`).
+  - Full weekly transfer accounting in `audit_week`: `1 <= ft <= 5`, GW1 `moved == 0` and `ft_after == 1`, exact hits (`max(0, moved - ft_before)`), exact `ft_after` rollover/cap-of-5, WC/FH preserving banked FTs, GW16 top-up check, one chip per GW, and **no consecutive Free Hits** (`FH1@GW19` cannot be followed by `FH2@GW20`).
+  - **Simple rule (causal):** each GW `k`, plans remaining `BB`/`TC`/`FH` over `k..hi` using only confirmed doubles/blanks in `causal_fixture_calendar`, and triggers `WC` causally on the first week with 5-GW projected gain ≥ 18 xP (or forced before window end).
+  - **Solver-chosen (causal):** each GW `k`, evaluates every eligible chip using GW `k` projections and the causal calendar against dynamic opportunity-cost thresholds (forced before expiry so no chip is wasted).
+
+### What changed after review fixes (P0 causal 5-GW fixtures + P1 GW1 rules; old vs new 5-seed means)
+
+Two review fixes were applied on top of `e2297d4` and the entire 60-run suite (5 seeds, `sim=600`) was re-run: (1) **P0:** `make_projections()` now applies `causal_fixtures()` (`replay_fixture_dates.json["moved_fixtures"]`) to `ctx["team_fix"]` so unconfirmed future DGWs/BGWs inside the 5-GW horizon stay in their original GW (e.g. 2024-25 GW21 Salah GW25 xP drops from `12.05` to `6.63`; from GW29 Haaland's GW33 projection goes `8.86 → 4.31 xP`; from GW30 his GW33/GW34 go `9.18 / 0.00 → 4.44 / 4.74 xP`), and (2) **P1:** GW1 locks `moved=0`, `ft_after=1` entering GW2 (removing the phantom GW2 2nd FT in both `apply_week()` and the GW1 plan forecast via `gw_solve_ft`), and starts `WC1`/`FH`/`FH1` at GW2, all enforced in `audit_week()`. **No overall conclusion flipped** (honest baseline moved ~40 pts further from Top 10k: `~889k–2.15M` overall, `−224 to −326 pts` short; chip quality remains #1 priority; no lever is ready to ship). Re-checking all 5 seeds × 2 seasons × 3 strategies × 2 chip modes after enforcing `ft0=0` inside the GW1 forecast left **58/60 runs bit-for-bit identical** and moved only `2024-25` seed 2 `Play safe` GW1 by `−6` pts (`64 → 58`, identical squad/bank/FT entering GW2; `−1.2` pts on the 5-seed mean: `2,340.4` Simple / `2,357.4` Solver).
+
+| Season | Strategy | Simple (old → new, Δ) | Solver (old → new, Δ) |
+|---|---|---:|---:|
+| 2024-25 | Balanced | 2,350.6 → **2,327.0** (−23.6) | 2,330.0 → **2,328.8** (−1.2) |
+| 2024-25 | Play safe | 2,350.4 → **2,341.6** (−8.8) | 2,343.4 → **2,358.6** (+15.2) |
+| 2024-25 | Chase rank | 2,363.2 → **2,336.6** (−26.6) | 2,361.0 → **2,336.6** (−24.4) |
+| 2025-26 | Balanced | 2,108.2 → **2,175.6** (+67.4) | 2,169.4 → **2,126.8** (−42.6) |
+| 2025-26 | Play safe | 2,198.4 → **2,090.0** (−108.4) | 2,157.2 → **2,116.8** (−40.4) |
+| 2025-26 | Chase rank | 2,135.6 → **2,073.6** (−62.0) | 2,218.2 → **2,112.4** (−105.8) |
+
+### Part 1 — Full-season replay (5-seed mean and range, live `FT_SCALE` on)
+
+**2024-25** (replay `field` proxy = 1,730.8 vs ~1,984 real median; 0 rule violations):
+
+| Chip method | Strategy | Real pts (range) | GW1–4 (range) | Moves | Hits | Rolls | BB / TC / FH net gain (weeks) | WC GW score (weeks) |
+|---|---|---|---:|---:|---:|---:|---|---|
+| Simple | Balanced | **2,327.0** (2,267–2,493) | 249.4 (227–270) | 32.8 | 0.0 | 13.8 | BB@24 +9.0, FH@15 **−7.4**, TC@33 +7.0 | WC1@5/6/19: 56.0, WC2@23/25/38: 71.6 |
+| Simple | Play safe | **2,341.6** (2,284–2,419) | 249.8 (227–270) | 32.4 | 0.0 | 14.2 | BB@24 +12.8, FH@15 **−9.2**, TC@33 +7.0 | WC1@5/19: 60.8, WC2@25–34: 57.0 |
+| Simple | Chase rank | **2,336.6** (2,245–2,409) | 249.4 (227–270) | 32.0 | 0.0 | 14.8 | BB@24 +10.6, FH@15 **−6.2**, TC@33 +10.4 | WC1@5/6/19: 56.0, WC2@25/30/38: 69.4 |
+| Solver | Balanced | **2,328.8** (2,264–2,359) | 249.4 (227–270) | 33.2 | 0.0 | 13.2 | BB@37/38 +2.8, FH@33/38 +14.0, TC@24 +29.0 | WC1@5/6/19: 56.8, WC2@25/27/38: 71.8 |
+| Solver | Play safe | **2,358.6** (2,298–2,386) | 249.8 (227–270) | 32.4 | 0.0 | 14.4 | BB@33/37 +11.2, FH@38 **−1.0**, TC@24 +29.0 | WC1@5/6/19: 56.8, WC2@25–36: 56.2 |
+| Solver | Chase rank | **2,336.6** (2,262–2,469) | 249.4 (227–270) | 32.6 | 0.0 | 14.0 | BB@33/37/38 +9.0, FH@33/38 +8.0, TC@24 +29.0 | WC1@5/6/19: 56.8, WC2@23/25/26: 72.4 |
+
+**2025-26** (replay `field` proxy = 1,636.6 vs ~1,871 real median; 0 rule violations):
+
+| Chip method | Strategy | Real pts (range) | GW1–4 (range) | Moves | Hits | Rolls | BB / TC / FH net gain (weeks) | WC GW score (weeks) |
+|---|---|---|---:|---:|---:|---:|---|---|
+| Simple | Balanced | **2,175.6** (2,131–2,225) | 196.4 (188–213) | 35.6 | 0.0 | 10.4 | BB1@18 +17.4, BB2@26 +4.0, FH1@17 +13.8, FH2@31 +6.8, TC1@19 +6.0, TC2@33 +8.0 | WC1@6/16: 60.4, WC2@23/25/38: 48.6 |
+| Simple | Play safe | **2,090.0** (1,990–2,217) | 195.6 (184–213) | 35.0 | 0.0 | 11.2 | BB1@18 +9.8, BB2@26 +9.8, FH1@17 +2.0, FH2@31 +0.2, TC1@19 +5.2, TC2@33 +5.6 | WC1@5–16: 57.6, WC2@23/27/34: 40.4 |
+| Simple | Chase rank | **2,073.6** (2,015–2,146) | 195.0 (167–213) | 36.4 | 0.2 | 9.6 | BB1@18 +8.8, BB2@26 +5.4, FH1@17 +13.8, FH2@31 +7.4, TC1@19 +6.0, TC2@33 +5.6 | WC1@6/9/16: 58.2, WC2@25/27/38: 50.4 |
+| Solver | Balanced | **2,126.8** (2,054–2,184) | 196.4 (188–213) | 35.8 | 0.0 | 10.2 | BB1@16 +8.8, BB2@33/37/38 +3.2, FH1@18/19 **−1.8**, FH2@33–38 +21.0, TC1@17/18 +9.0, TC2@33/36/37 +5.8 | WC1@6/18/19: 60.2, WC2@25–38: 54.8 |
+| Solver | Play safe | **2,116.8** (2,077–2,144) | 195.6 (184–213) | 35.6 | 0.0 | 11.0 | BB1@16/17 +8.4, BB2@33/37/38 +9.8, FH1@19 +1.6, FH2@33/34/36 +24.6, TC1@17/18 +5.2, TC2@33/36/37 +5.8 | WC1@5–18: 57.4, WC2@23–38: 47.0 |
+| Solver | Chase rank | **2,112.4** (2,025–2,173) | 195.0 (167–213) | 36.0 | 0.2 | 11.0 | BB1@16/17 +14.4, BB2@37/38 +7.2, FH1@17/19 +1.8, FH2@33/34 +44.0, TC1@17/18 +8.8, TC2@33/36/38 +4.6 | WC1@6–19: 56.8, WC2@23–36: 50.6 |
+
+- **Chip column note:** `WC GW score` is the total real points scored in the Wildcard week, **not** a net gain, so it is not comparable with `BB` (bench gain over normal XI+auto-subs), `TC` (extra 1× captain pts), or `FH` (net gain over pre-FH XI).
+- **Weak chip results flagged for follow-up (not fixed here):**
+  - **Negative FH:** `2024-25` simple FH@GW15 lost **−6.2 to −9.2** on a 2-team blank; solver FH went negative on forced expiry (`2024-25` Safe FH@38 **−1.0**, `2025-26` Balanced FH1@18/19 **−1.8**). *Obvious cause in code:* `choose_chip()` forces FH before expiry on normal single weeks (GW19/GW38), and `simple` fires FH on the first minor blank.
+  - **Weak BB (+2.8 to +17.4) and 2025-26 TC (+4.6 to +9.0)** vs roughly `+15–30` typical for an elite manager (only causal `solver` TC@GW24 in 2024-25 hit +29.0). *Obvious causes in code:* (a) the transfer solver runs with `BENCH_W = 0.1` and never builds a bench or doubles *into* a planned BB/TC week, and (b) solver's `20` xP BB threshold is rarely cleared by a `0.1`-weighted bench on a DGW, pushing BB onto forced-expiry single gameweeks (GW37–38).
+
+### Part 2 — Approximate overall rank estimate & gap to Top 10k
+
+Cut-offs bracketed from official `fantasy.premierleague.com` entry-history tables and published champion totals (implemented in `strategy_replay.py` `RANK_ANCHORS` / `approx_rank()`; exact published overall mean scores were not found, so the official 50%-finish median is shown; all ranks are approximate log-linear interpolations, never exact):
+- **2024-25 (~11.4M managers):** #1 = **2,810** (Lovro Budišin; Fantasy Football Pundit), Top 10k **~2,600** (`2,599` = rank 10,140, FPL entry/751; `2,562` = 30,834, entry/254046), Top 100k **~2,510–2,515** (`2,502` = 120,612, entry/1), Top 1M **~2,345–2,350** (`2,357` = 909,238, entry/54196; `2,332` = 1,152,797, entry/17068), Median 50% **~1,984** (`1,986` = 49%, entry/2866042; `1,984` = 50%, entry/1166996).
+- **2025-26 (~13.10M managers):** #1 = **2,582** (Erik Ibsen; Fantasy Football Pundit / FPL Pulse), Top 10k **~2,395–2,405** (`2,419` = rank 4,119, entry/1; `2,407` = top 0.1%, entry/273847; `2,335` = 80,241, entry/15226), Top 100k **~2,325–2,328** (`2,330` = 91,493, entry/19819; `2,299` = 188,753, entry/751), Top 1M **~2,190–2,193** (`2,195` = 953,585, entry/3915799; `2,164` = 1,321,533, entry/13898), Median 50% **~1,871** (`1,871` = 50% / 6.44M, entry/674232).
+
+| Season | Strategy (chips) | Mean real pts | Approx. overall rank (5-seed range) | Gap to Top 10k |
+|---|---|---:|---|---:|
+| 2024-25 | Balanced (simple / solver) | 2,327.0 / 2,328.8 | **~1.17M–1.18M** (~137k–~1.58M) | **−271 to −273** |
+| 2024-25 | Play safe (simple / solver) | 2,341.6 / 2,358.6 | **~889k–1.05M** (~383k–~1.44M) | **−241 to −258** |
+| 2024-25 | Chase rank (simple / solver) | 2,336.6 / 2,336.6 | **~1.10M** (~191k–~1.72M) | **−263** |
+| 2025-26 | Balanced (simple / solver) | 2,175.6 / 2,126.8 | **~1.17M–1.62M** (~598k–~2.39M) | **−224 to −273** |
+| 2025-26 | Play safe (simple / solver) | 2,090.0 / 2,116.8 | **~1.71M–1.97M** (~677k–~3.38M) | **−283 to −310** |
+| 2025-26 | Chase rank (simple / solver) | 2,073.6 / 2,112.4 | **~1.75M–2.15M** (~1.20M–~2.96M) | **−288 to −326** |
+
+*(Note: 2024-25 omits Assistant Manager (~30–50 pts), and both seasons run with `use_flags=False`; even accounting for AM, the gap to Top 10k is ~224–326 pts.)*
+
+### Part 3 — Lever tests (same 5 seeds, one change at a time vs Part 1)
+
+- **Pre-registered Lever 3b rule (written before running, never tuned):** GW1–10 = `balanced`; GW11–38, using `gap = cum_real - cum_field` strictly from completed GWs `< k` and `left = 38 - k`: `gap >= 120` → `safe`; `gap < 40` or (`left <= 10` and `gap < 100`) → `chase`; else `balanced`.
+
+| Lever | 2024-25 Δ pts | 2025-26 Δ pts | Pooled Δ pts (old → new) | Cells positive | Hits/season | Rating |
+|---|---:|---:|---:|---|---:|---|
+| **3a. Solver chips vs simple rule** (all 3 strategies) | +6.3 | +5.6 | +12.1 → **+5.9** | 18 / 30 (10/15, 8/15) | 0.0 | **Coin flip** (small edge, high seed variance) |
+| **3b. Pre-registered switching** vs Balanced / Safe / Chase (solver chips, proxy field) | +12.2 / −17.6 / +4.4 | −19.0 / −9.0 / −4.6 | −52.0 → **−42.3** vs best fixed | 12 / 30 vs all fixed (1/10 vs best fixed) | 0.0 | **Coin flip** (proxy field biased ~234–253 pts low, so rule locked into `safe` 23.6–26.8 GWs) |
+| **3b re-test (real field)** | skipped | skipped | — | — | — | **Not run:** `vaastav` archive for 2024-25 & 2025-26 lacks `events[].average_entry_score` |
+| **3c. Balanced selective hits, margin = 2** (> +6 gross, vs `MAX_HITS=0`) | +23.4 | −17.0 | −20.3 → **+3.2** | 4 / 10 (4/5, 0/5) | 2.4 | **Coin flip** (0/5 positive in 2025-26; season-dependent) |
+| **3c. Balanced selective hits, margin = 4** (> +8 gross, vs `MAX_HITS=0`) | +25.0 | −6.4 | −9.6 → **+9.3** | 3 / 10 (3/5, 0/5) | 0.8 | **Coin flip** (0/5 positive in 2025-26; only 3/10 positive) |
+
+### Part 4 — Greedy weekly hindsight (HINDSIGHT DIAGNOSTIC ONLY — never shipped, not a ceiling)
+
+*Every number below uses hindsight (real points) and is a diagnostic only — **not** a ceiling or upper bound. Choosing on this week's real points favours using transfers now over banking them, so greedy weekly hindsight can score below a fixed strategy on individual seeds.*
+
+**Per-seed comparison (solver chips, greedy weekly hindsight vs THAT seed's best fixed strategy):**
+
+| Season | Seed | Balanced | Play safe | Chase rank | Best fixed (that seed) | Greedy weekly hindsight | Δ vs that seed's best fixed | Flag |
+|---|---:|---:|---:|---:|---|---:|---:|---|
+| 2024-25 | 0 | 2,264 | 2,298 | 2,289 | Safe (2,298) | 2,443 | +145 | |
+| 2024-25 | 1 | 2,322 | 2,383 | 2,342 | Safe (2,383) | 2,428 | +45 | |
+| 2024-25 | 2 | 2,357 | 2,356 | 2,262 | Balanced (2,357) | 2,266 | **−91** | **BELOW best fixed** |
+| 2024-25 | 3 | 2,359 | 2,386 | 2,321 | Safe (2,386) | 2,430 | +44 | |
+| 2024-25 | 4 | 2,342 | 2,370 | 2,469 | Chase (2,469) | 2,367 | **−102** | **BELOW best fixed** |
+| **2024-25 mean** | | 2,328.8 | 2,358.6 | 2,336.6 | **2,378.6** (per-seed best) | **2,386.8** (est. ~600k, −213 to 10k) | **+8.2** | **2/5 seeds below** |
+| 2025-26 | 0 | 2,106 | 2,109 | 2,105 | Safe (2,109) | 2,164 | +55 | |
+| 2025-26 | 1 | 2,054 | 2,144 | 2,154 | Chase (2,154) | 2,149 | **−5** | **BELOW best fixed** |
+| 2025-26 | 2 | 2,136 | 2,138 | 2,173 | Chase (2,173) | 2,194 | +21 | |
+| 2025-26 | 3 | 2,154 | 2,077 | 2,105 | Balanced (2,154) | 2,186 | +32 | |
+| 2025-26 | 4 | 2,184 | 2,116 | 2,025 | Balanced (2,184) | 2,119 | **−65** | **BELOW best fixed** |
+| **2025-26 mean** | | 2,126.8 | 2,116.8 | 2,112.4 | **2,154.8** (per-seed best) | **2,162.4** (est. ~1.33M, −238 to 10k) | **+7.6** | **2/5 seeds below** |
+
+*(Weekly picks mix, mean GWs/season: 2024-25 = 35.0 Bal / 1.6 Safe / 1.4 Chase; 2025-26 = 31.8 Bal / 3.2 Safe / 3.0 Chase; 0.2 hits/season in both seasons.)*
+
+- **Verdict & evidence-ordered next items:** Strategy switching looks small based on the pre-registered rule in Lever 3b losing (`−42.3 pts` vs best fixed, 1/10 positive, though proxy-field bias kept it in `safe`) — not based on Part 4. Selective Balanced hits (Lever 3c) went `0/5` positive in `2025-26` at both margins (`+3.2` [4/10] and `+9.3` [3/10] pooled), confirming **Coin flip** — keep `MAX_HITS["balanced"] = 0`. Ordered by **measured evidence first, untested ideas after**:
+  1. **Chip quality & chip-aware multi-GW planning (follow-up building on FL-005, which shipped 13 Nov)** — *measured in this replay:* FH went negative on forced expiry (`−1.0` in 2024-25 Safe, `−1.8` in 2025-26 Balanced FH1) and minor blanks (`−6.2` to `−9.2` in 2024-25 simple FH@15), and BB (`+2.8 to +17.4`) / 2025-26 TC (`+4.6 to +9.0`) fell well below typical elite `+15–30` because transfers aren't planned into chip weeks and reactive thresholds missed real doubles/blanks.
+  2. **Underlying projection & DGW/captaincy accuracy (FL-053, FL-134, FL-021, FL-229)** — *measured context:* earlier model-log changes moved 5-GW picks by only about `+0.1 to +0.5` points, so small tweaks alone won't close a ~224–326 pt gap, though DGW under-projection (FL-053) compounds directly with chip weeks.
+  3. **Start-chance & live team news (FL-174, FL-175, FL-199, FL-131)** — *not testable in this replay (`use_flags=False`)*.
+  4. **Skip / do not build:** automated strategy switching (Lever 3b lost `−42.3 pts` on proxy field; re-test only if per-GW real averages are added for past seasons) and selective Balanced hits (Lever 3c was `0/5` in 2025-26 at both margins).
+
 ## 21 Nov 2026 — FL-237 follow-up: `assist_mult` recalibration (Don't adopt)
 
 - **Hypothesis:** `assist_mult = 1.2` is too low (under-projecting FPL assists by `4.7%` in 2024/25 and `9.1%` in 2025/26);
