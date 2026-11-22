@@ -1,0 +1,187 @@
+[
+  {
+    "id": "wc-all-time-scorers",
+    "category": "World Cup",
+    "question": "Top 5 all-time FIFA World Cup goalscorers",
+    "answers": [
+      {
+        "rank": 1,
+        "name": "Miroslav Klose",
+        "stat": "16 goals · Germany",
+        "aliases": ["Klose", "Miroslav Klose"]
+      },
+      {
+        "rank": 2,
+        "name": "Ronaldo",
+        "stat": "15 goals · Brazil",
+        "aliases": ["Ronaldo", "Ronaldo Nazario", "Ronaldo Nazário", "R9"]
+      },
+      {
+        "rank": 3,
+        "name": "Gerd Müller",
+        "stat": "14 goals · West Germany",
+        "aliases": ["Muller", "Müller", "Gerd Muller", "Gerd Müller"]
+      },
+      {
+        "rank": 4,
+        "name": "Just Fontaine",
+        "stat": "13 goals · France",
+        "aliases": ["Fontaine", "Just Fontaine"]
+      },
+      {
+        "rank": 5,
+        "name": "Lionel Messi",
+        "stat": "13 goals · Argentina",
+        "aliases": ["Messi", "Leo Messi", "Lionel Messi"]
+      }
+    ]
+  },
+  {
+    "id": "ucl-most-titles",
+    "category": "Champions League",
+    "question": "Top 5 clubs with the most UEFA Champions League / European Cup titles",
+    "answers": [
+      {
+        "rank": 1,
+        "name": "Real Madrid",
+        "stat": "15 titles · Spain",
+        "aliases": ["Real Madrid", "Madrid", "Real"]
+      },
+      {
+        "rank": 2,
+        "name": "AC Milan",
+        "stat": "7 titles · Italy",
+        "aliases": ["AC Milan", "Milan"]
+      },
+      {
+        "rank": 3,
+        "name": "Bayern Munich",
+        "stat": "6 titles · Germany",
+        "aliases": ["Bayern Munich", "Bayern", "FC Bayern", "Bayern München", "Bayern Munchen"]
+      },
+      {
+        "rank": 4,
+        "name": "Liverpool",
+        "stat": "6 titles · England",
+        "aliases": ["Liverpool", "Liverpool FC", "LFC"]
+      },
+      {
+        "rank": 5,
+        "name": "Barcelona",
+        "stat": "5 titles · Spain",
+        "aliases": ["Barcelona", "FC Barcelona", "Barca", "Barça"]
+      }
+    ]
+  },
+  {
+    "id": "pl-assists-1992-2024",
+    "category": "Premier League",
+    "question": "Top 5 Premier League assist providers (1992–2024)",
+    "answers": [
+      {
+        "rank": 1,
+        "name": "Ryan Giggs",
+        "stat": "162 assists · Man Utd",
+        "aliases": ["Giggs", "Ryan Giggs"]
+      },
+      {
+        "rank": 2,
+        "name": "Kevin De Bruyne",
+        "stat": "112 assists · Man City & Chelsea",
+        "aliases": ["De Bruyne", "KDB", "Kevin De Bruyne"]
+      },
+      {
+        "rank": 3,
+        "name": "Cesc Fàbregas",
+        "stat": "111 assists · Arsenal & Chelsea",
+        "aliases": ["Fabregas", "Fàbregas", "Cesc Fabregas", "Cesc Fàbregas"]
+      },
+      {
+        "rank": 4,
+        "name": "Wayne Rooney",
+        "stat": "103 assists · Man Utd & Everton",
+        "aliases": ["Rooney", "Wayne Rooney"]
+      },
+      {
+        "rank": 5,
+        "name": "Frank Lampard",
+        "stat": "102 assists · Chelsea, West Ham & Man City",
+        "aliases": ["Lampard", "Frank Lampard"]
+      }
+    ]
+  },
+  {
+    "id": "pl-most-clean-sheets",
+    "category": "Premier League",
+    "question": "Top 5 goalkeepers with the most Premier League clean sheets",
+    "answers": [
+      {
+        "rank": 1,
+        "name": "Petr Čech",
+        "stat": "202 clean sheets · Chelsea & Arsenal",
+        "aliases": ["Cech", "Čech", "Petr Cech", "Petr Čech"]
+      },
+      {
+        "rank": 2,
+        "name": "David James",
+        "stat": "169 clean sheets · 5 clubs",
+        "aliases": ["James", "David James"]
+      },
+      {
+        "rank": 3,
+        "name": "Mark Schwarzer",
+        "stat": "151 clean sheets · 4 clubs",
+        "aliases": ["Schwarzer", "Mark Schwarzer"]
+      },
+      {
+        "rank": 4,
+        "name": "David Seaman",
+        "stat": "141 clean sheets · Arsenal & Man City",
+        "aliases": ["Seaman", "David Seaman"]
+      },
+      {
+        "rank": 5,
+        "name": "Nigel Martyn",
+        "stat": "137 clean sheets · Crystal Palace, Leeds & Everton",
+        "aliases": ["Martyn", "Nigel Martyn"]
+      }
+    ]
+  },
+  {
+    "id": "wc-most-titles-nations",
+    "category": "International",
+    "question": "Top 5 nations with the most FIFA World Cup titles",
+    "answers": [
+      {
+        "rank": 1,
+        "name": "Brazil",
+        "stat": "5 titles · 1958, 1962, 1970, 1994, 2002",
+        "aliases": ["Brazil", "Brasil"]
+      },
+      {
+        "rank": 2,
+        "name": "Germany",
+        "stat": "4 titles · 1954, 1974, 1990, 2014",
+        "aliases": ["Germany", "West Germany", "Deutschland"]
+      },
+      {
+        "rank": 3,
+        "name": "Italy",
+        "stat": "4 titles · 1934, 1938, 1982, 2006",
+        "aliases": ["Italy", "Italia"]
+      },
+      {
+        "rank": 4,
+        "name": "Argentina",
+        "stat": "3 titles · 1978, 1986, 2022",
+        "aliases": ["Argentina"]
+      },
+      {
+        "rank": 5,
+        "name": "France",
+        "stat": "2 titles · 1998, 2018",
+        "aliases": ["France"]
+      }
+    ]
+  }
+]
