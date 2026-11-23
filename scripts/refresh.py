@@ -32,6 +32,11 @@ def build(odds_key):
             print(f"::warning::{script} failed during refresh", flush=True)
     subprocess.run([sys.executable, "build.py", team, "site/data.json"], check=True)
     subprocess.run([sys.executable, "validate.py", "site/data.json"], check=True)
+    # FL-238 prospective forward test (GW12-GW38): save pre-deadline paired forecasts
+    # (baseline direct_w=0.85 vs candidate 0.65) after odds.py fetches fresh snapshots.
+    # Optional/non-fatal so it never blocks the live publish or changes live projections.
+    if subprocess.call([sys.executable, "tools/strong_att_forward.py", "--record-auto"]):
+        print("::warning::strong_att_forward.py failed during refresh", flush=True)
 
 
 def changed(base, tip, *filters):
