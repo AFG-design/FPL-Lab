@@ -16,7 +16,8 @@ function vChips() {
   if (tc1 && tc1.available) adv.push(`Your first-half <b>Triple Captain</b> must be played by GW${tc1.to}. ${dgw.some(r => r.gw <= tc1.to && r.doubles.length) ? "A double gameweek falls before then, which is the best spot." : `No doubles are scheduled before then, so aim it at the best single fixture.${tcProjection}`}`);
   if (!bestTc) adv.push("No projection for the best week yet");
   adv.push("The second set of chips unlocks in GW20. Save Bench Boost and Free Hit for the doubles and blanks, which usually get announced around the cup rounds.");
-  return `<div class="panel chips-panel"><h2 style="margin-bottom:12px">Chip planner</h2><p class="verdict">${adv.join("<br><br>")}</p></div>
+  return `<header class="page-title"><h1>Chips</h1><p>When to play each chip, how Bench Boost weeks compare, and what your played chips earned.</p></header>
+    <div class="panel chips-panel"><h2 style="margin-bottom:12px">Chip planner</h2><p class="verdict">${adv.join("<br><br>")}</p></div>
     <div class="chips">${chips}</div>
     ${benchBoostCompare()}
     ${chipNowVsBest(g)}

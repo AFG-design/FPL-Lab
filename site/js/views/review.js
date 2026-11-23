@@ -48,13 +48,14 @@ function decisionPanel(R) {
 }
 function vReview() {
   const h = D.history, L = D.live, R = D.review, mx = Math.max(...h.map(x => x.pts));
+  const head = `<header class="page-title"><h1>Review</h1><p>Your gameweeks and season so far: captaincy, bench, transfers, decision score and top-10k template overlap.</p></header>`;
   const ls = L && !L.finished ? liveState() : null;
   const live = ls ? `<div class="panel"><div class="bar"><h3>GW${L.gw} live</h3><span class="muted"${hitTip(ls.hits, ls.gross)}>${ls.gross} live pts${ls.hits ? ` (−${ls.hits} hit)` : ""} · average ${L.average ?? "–"}</span></div>
     <div class="tablebox"><table><thead><tr><th>Player</th><th class="n">Mins</th><th class="n">BPS</th><th class="n">Bonus</th><th class="n">Pts</th><th class="n">Counted</th></tr></thead><tbody>${ls.rows.map(r => `<tr><td><span class="pname">${esc(P[r.id]?.name || r.id)}</span>${r.cap ? ' <span class="pill warn">C</span>' : r.vice ? ' <span class="pill mut">V</span>' : ""}${r.pos > 11 ? ' <span class="muted">bench</span>' : ""}</td><td class="n">${r.mins}</td><td class="n">${r.bps}</td><td class="n">${r.bonus}</td><td class="n">${r.live}</td><td class="n"><b>${ls.contribution(r)}</b>${ls.subs.some(s => s.in === r && !s.sure) ? " (if he plays)" : ""}</td></tr>`).join("")}</tbody></table></div>
     <p class="note">As of the last update. Bonus is provisional until FPL confirms it.</p></div>` : "";
   // FL-070: weeks whose picks couldn't be fetched this update are left out and listed in R.skipped (older data: none)
   const skipTxt = R?.skipped?.length ? `Your picks for ${R.skipped.map(g => "GW" + g).join(", ")} couldn't be fetched this update, so ${R.skipped.length > 1 ? "those weeks are" : "that week is"} left out of the review until the next one.` : "";
-  if (!R || !R.weeks.length) return live + `<div class="panel"><p class="muted">${skipTxt || "Your review appears after the first gameweek finishes."}</p></div>`;
+  if (!R || !R.weeks.length) return head + live + `<div class="panel"><p class="muted">${skipTxt || "Your review appears after the first gameweek finishes."}</p></div>`;
   const w = R.weeks[R.weeks.length - 1], Tt = R.totals;
   const nm = id => esc(P[id]?.name || "?");
   const lines = [];
@@ -68,7 +69,7 @@ function vReview() {
     : ["info", `Model: no saved forecast for GW${w.gw}. Forecasts are saved before each deadline from GW8, and the app doesn't re-run today's model on old weeks.`]);
   const best = R.transfers.slice().sort((a, b) => b.gain - a.gain).slice(0, 5), worst = R.transfers.slice().sort((a, b) => a.gain - b.gain).slice(0, 5);
   const txl = list => `<div class="tablebox"><table><thead><tr><th>GW</th><th>Move</th><th class="n">GWs</th><th class="n">Net</th></tr></thead><tbody>${list.map(t => `<tr><td>${t.gw}${t.wildcard ? ' <span class="tag">WC</span>' : ""}</td><td>${nm(t.out)} → ${nm(t.in)}</td><td class="n">${t.gws}</td><td class="n ${t.gain >= 0 ? "up" : "down"}">${t.gain > 0 ? "+" : ""}${t.gain}</td></tr>`).join("")}</tbody></table></div>`;
-  return `${live}
+  return `${head}${live}
   <div class="grid2">
     <div class="panel"><div class="bar"><h2>GW${w.gw} review</h2><span class="muted">${w.pts} pts${w.hits ? ` (−${w.hits})` : ""} · average ${w.avg ?? "–"} · your best possible ${w.best_possible}</span></div>
       <ul class="alerts">${lines.map(([c, t]) => `<li class="${c}"><span>${t}</span></li>`).join("")}</ul></div>

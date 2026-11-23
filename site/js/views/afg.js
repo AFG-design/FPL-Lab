@@ -122,9 +122,10 @@ function afgLean(g, big, slight) {
 
 function vAfg() {
   const A = D.afg, g = D.meta.next_gw;
-  if (seasonOver()) return seasonOverView("suggest");
-  if (!A || !A.p) return stateView({ kind: "empty", title: "No AFG suggestion yet", body: "It appears after the next data refresh." });
-  if (A.gw !== g) return stateView({ kind: "empty", title: `AFG is still on GW${A.gw}`, body: "It catches up on the next data refresh." });
+  const head = `<header class="page-title"><h1>AFG suggestion${g ? ` · GW${g}` : ""}</h1><p>A fan's-eye punt layer on top of the model, kept apart from the rest of the app.</p></header>`;
+  if (seasonOver()) return `${head}${seasonOverView("suggest")}`;
+  if (!A || !A.p) return `${head}${stateView({ kind: "empty", title: "No AFG suggestion yet", body: "It appears after the next data refresh." })}`;
+  if (A.gw !== g) return `${head}${stateView({ kind: "empty", title: `AFG is still on GW${A.gw}`, body: "It catches up on the next data refresh." })}`;
   const me = myTeam(), squad = me.week.sq, af = afgXI(squad, g);
   const capSame = af.cap === me.cap, capGap = afgX(af.cap, g) - afgX(af.vice, g);
   const capV = afgLean(capGap, 1, 0.4);
@@ -152,8 +153,8 @@ function vAfg() {
         <button class="btn sm sg-add" data-afgmove="${m.out}:${m.in}">Add to plan for GW${g}</button></div>`).join("")
       : `<p class="sub">A punt needs a player the fan factors push up by at least 0.3 and who beats yours by 0.5 AFG points, within budget.</p>`);
 
-  return `<div class="panel afg-hero">
-      <div class="bar" style="margin:0 0 8px"><h2>AFG suggestion · GW${g}</h2><span class="tag">Punt layer</span></div>
+  return `${head}<div class="panel afg-hero">
+      <div class="bar" style="margin:0 0 8px"><h2>Fan factors · GW${g}</h2><span class="tag">Punt layer</span></div>
       <p>The model's projections, nudged by what a fan would look at: record against this opponent and at this ground, home and away form, head-to-heads, hot runs, Europe and new managers. It's kept apart from the rest of the app, which still follows the model.</p>
       <p class="note">Built on your plan's squad (${esc(planName())}). Records cover ${(A.seasons[0] || "").replace("-", "/")} to now. The labels show how far AFG leans, not proof of an edge: see the scoreboard below.</p>
     </div>

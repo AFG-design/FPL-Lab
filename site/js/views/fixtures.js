@@ -92,7 +92,8 @@ function vFixtures() {
   if (allGws.length > (lengths[lengths.length - 1]?.[0] || 0)) lengths.push(["all", `Rest of season`]);
   const totHead = { fdr: "Matches", overall: "Exp. wins", att: "Exp. goals", def: "Exp. CS" }[mode];
   const sortTh = (k, label, cls = "n") => `<th class="${cls}" aria-sort="${sortBy === k ? (k === "team" ? "ascending" : "descending") : "none"}"><button type="button" class="linkish th-sort" data-fxsort="${k}">${label}${sortBy === k ? " ▾" : ""}</button></th>`;
-  return `<div class="panel fixtures"><div class="bar"><h2>Fixtures</h2>
+  return `<header class="page-title"><h1>Fixtures</h1><p>Fixture difficulty, win chance, attack and clean-sheet outlook for every Premier League club.</p></header>
+  <div class="panel fixtures"><div class="bar"><h2>Fixture ticker</h2>
     <div class="fx-controls">
       <div class="seg" role="group" aria-label="Colour by">${[["fdr", "Difficulty"], ["overall", "Win chance"], ["att", "Attack"], ["def", "Clean sheet"]].map(([k, l]) => `<button data-fx="${k}" aria-pressed="${mode === k}">${l}</button>`).join("")}</div>
       <div class="seg" role="group" aria-label="Gameweeks">${lengths.map(([k, l]) => `<button data-fxn="${k}" aria-pressed="${(S.fxN === "all" ? "all" : n) === k}">${l}</button>`).join("")}</div></div></div>

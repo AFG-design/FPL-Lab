@@ -98,8 +98,9 @@ function vXpTable() {
   const teamOpts = Object.values(T).sort((a, b) => a.name.localeCompare(b.name)).map(t => `<option value="${t.id}" ${String(S.team) === String(t.id) ? "selected" : ""}>${t.name}</option>`).join("");
   const prices = [4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8, 9, 10, 12, 15];
   const active = [S.pos !== "ALL", S.team !== "ALL", S.maxp, S.q, S.xquick !== "all"].filter(Boolean).length;
-  return `<div class="panel explorer xptable">
-    <div class="bar"><h2>Expected points</h2><span class="muted" aria-live="polite">${rows.length} player${rows.length === 1 ? "" : "s"}${rows.length > 150 ? ", top 150 shown" : ""}</span></div>
+  return `<header class="page-title"><h1>Expected points</h1><p>Every player's projected points week by week over the next ${gws.length} gameweeks.</p></header>
+  <div class="panel explorer xptable">
+    <div class="bar"><h2>xP by gameweek</h2><span class="muted" aria-live="polite">${rows.length} player${rows.length === 1 ? "" : "s"}${rows.length > 150 ? ", top 150 shown" : ""}</span></div>
     <div class="filters">
       <input type="search" id="q" placeholder="Search players" value="${esc(S.q)}" aria-label="Search players">
       <div class="seg" role="group" aria-label="Position">${["ALL", "GKP", "DEF", "MID", "FWD"].map(x => `<button data-fpos="${x}" aria-pressed="${S.pos === x}">${x === "ALL" ? "All" : x}</button>`).join("")}</div>
