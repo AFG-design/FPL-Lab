@@ -56,6 +56,29 @@ from odds/archive/ since PR #24, 31 Oct 2026).
   python3 strategy_replay.py 2024-25 2025-26 --from 1 --to 38 --sim 600 --chips solver --seed 0 --wc-bench-w 0.1 --cache-dir /tmp/fl157_proj_cache
   ```
 
+## 23 Nov 2026 — FL-238 follow-up: Strong-attack odds weight (`direct_w` 0.85 → 0.65) audit, exploratory test & forward protocol (Hold — do not change live defaults)
+
+- **Scope:** Analysis & forward-test tooling only (`tools/strong_att_odds_exp.py`, `tools/strong_att_forward.py`, `tests/test_strong_att_odds_exp.py`, `docs/model-log.md`). Zero changes to `fplmodel.py` defaults, `optimise.py`, `build.py`, `site/data.json`, or FL-246.
+- **Step 1 — FL-238 timing & lookahead audit (PR #275):**
+  - `team_ratings()` and `market_ratings()` (`fplmodel.py:585–663`) are strictly causal (`g < as_of`, finished fixtures only; no `boot["teams"]` strength leak).
+  - Direct fixture odds (`odds/archive/{2024-25,2025-26}.json` and played `2026-27` GW1–10 rows in `odds/odds.json`) come from `football-data.co.uk` `E0.csv` via `odds.rows_from()` (`AvgH/D/A` & `Avg>2.5/<2.5` pre-match averages, with closing `AvgC*` fallback) and carry **no fetch timestamps**. Across seasons, `39–44%` of team-fixtures kick off `>24h` after the GW deadline (`2024-25`: 40.3%, `2025-26`: 44.2%, `2026-27`: 39.0%), so pre-deadline availability cannot be verified for Sunday/Monday/midweek games.
+  - **Does post-deadline timing explain the `+0.214` strong-attack bias? No.** Restricting to `<=24h` (deadline-day / opening-day) matches still shows `+0.348/fx` (`N=95`, 24/25), `+0.184/fx` (`N=102`, 25/26), and `+0.315/fx` (`N=25`, 26/27). Moreover, late-info closing odds on `>24h` games favour high `direct_w` rather than hurting it. Own-goal exclusion accounts for ~`0.055/fx` (`lam_mkt` fits total match goals); even against raw goals, strong attacks are overpredicted by `+0.160/fx` (24/25), `+0.157/fx` (25/26), and `+0.203/fx` (26/27).
+- **Step 2 & 3 — Pre-registered exploratory comparison (`direct_w = 0.85` vs `0.65` for `att > 1.10` only, all other settings fixed; `cs_k = 0.90`):**
+
+| Subset (`att > 1.10`) | N | `mean Δμ` (`mean \|Δμ\|`, `max \|Δμ\|`) | Non-OG Bias (`base → cand`) | Non-OG `ΔMAE` `[95% CI]` | Non-OG `ΔDev` `[95% CI]` | Opp CS (`raw==0`) `ΔBrier` `[95% CI]` | Opp CS `ΔLogLoss` `[95% CI]` |
+|---|---:|---|---:|---:|---:|---:|---:|
+| `2024-25` (all) | 201 | `−0.0221` (`0.0379`, `0.1973`) | `+0.214 → +0.192` | `−0.0020 [−0.0104, +0.0052]` | `−0.0007 [−0.0103, +0.0083]` | `+0.0002 [−0.0006, +0.0011]` | `+0.0006 [−0.0023, +0.0032]` |
+| `2025-26` (all) | 195 | `−0.0236` (`0.0341`, `0.1500`) | `+0.214 → +0.190` | `−0.0027 [−0.0087, +0.0034]` | `−0.0059 [−0.0123, +0.0005]` | `+0.0003 [−0.0005, +0.0009]` | `+0.0015 [−0.0010, +0.0034]` |
+| **Pooled 24/25+25/26** | **396** | **`−0.0229` (`0.0360`, `0.1973`)** | **`+0.214 → +0.191`** | **`−0.0024 [−0.0072, +0.0022]`** | **`−0.0033 [−0.0090, +0.0022]`** | **`+0.0003 [−0.0003, +0.0008]`** | **`+0.0010 [−0.0008, +0.0026]`** |
+| `2026-27` (GW1–10) | 48 | `−0.0285` (`0.0413`, `0.1715`) | `+0.265 → +0.237` | `−0.0047 [−0.0196, +0.0111]` | `−0.0048 [−0.0221, +0.0166]` | `−0.0003 [−0.0019, +0.0014]` | `+0.0001 [−0.0049, +0.0050]` |
+| Pooled 24/25+25/26 (`<=24h`) | 197 | `−0.0310` (`0.0402`, `0.1516`) | `+0.263 → +0.232` | `−0.0034 [−0.0111, +0.0045]` | `−0.0076 [−0.0177, +0.0015]` | `+0.0001 [−0.0009, +0.0008]` | `+0.0000 [−0.0035, +0.0028]` |
+
+- **Step 4 — Prospective forward test (`tools/strong_att_forward.py`, automated in `scripts/refresh.py`):**
+  - **Window:** `2026-27 GW12–GW38` (27 GWs, target `N >= 100` strong-attack team-fixtures), using verified pre-deadline `history/fixture_odds_gw{N}.json` snapshots (`odds_snapshot_built < deadline_time` and `recorded_at < deadline_time`), captured automatically by `scripts/refresh.py` (`--record-auto`) into `history/strong_att_exp_gw{N}.json` and frozen once each deadline passes.
+  - **Pre-registered success criteria (at GW38):** (1) Strong-attack non-OG `ΔMAE < 0` and `ΔDev < 0` with paired 95% CI on `ΔDev` (or `ΔMAE`) wholly below zero; (2) Opposing-keeper CS `ΔLogLoss <= +0.002` and 95% CI not wholly above zero; (3) Full `CLAUDE.md` `backtest.py --compare` and `bench.py` decision-table pass still required before any live change.
+- **Verdict:** **Hold — do not change live `direct_w = 0.85`.** Exploratory effect is tiny (`−0.023` goals/fx, trimming ~10% of the `+0.214` bias), every goal-scoring CI crosses zero, and opposing-keeper CS probabilities (`exp(-0.90 * mu_f)`) are already slightly overpredicted against strong attacks (`18.9%` vs `14.6%` actual in 24/25+25/26), so lowering `mu_f` nudges CS LogLoss slightly worse (`+0.0010`). Re-evaluate prospectively at GW38 using true pre-deadline odds.
+- **Reproduce:** `python3 tools/strong_att_odds_exp.py` and `python3 tools/strong_att_forward.py --score`.
+
 ## 23 Nov 2026 — FL-157 Stage 2: Chip planning ablation in `strategy_replay.py` (Analysis only — keep opt-in, do not promote to live planner)
 
 - **Scope:** Analysis tooling only (`strategy_replay.py`, `tests/test_season_replay.py`, `docs/model-log.md`). Opt-in `--chip-plan` flag (default `off`). Zero changes to `fplmodel.py`, `optimise.py`, `build.py`, `site/`, or `.github/workflows/`.
