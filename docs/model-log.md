@@ -32,6 +32,28 @@ What has been tested on the projection model, with results, so ideas aren't re-t
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
 
+## 22 Nov 2026 — FL-248: Forward-only assist multiplier (`fwd_assist_mult`) — pre-registered
+
+- **Git history check (`assist_pos` in PR #28):** `assist_pos` (`FWD x1.8`) was part of [PR #28](https://github.com/AFG-design/FPL-Lab/pull/28)
+  (`model-display-parts`, head commit [`6eeaada`](https://github.com/AFG-design/FPL-Lab/commit/6eeaada40e33ec7a8b6123923ebf71208a981b12)),
+  which bundled five changes (`dc_r=5`, `dc_blend=8`, `assist_pos FWD x1.8`, `bonus_scale=0.95`, `cal_slope/cal_int=0.96/0.00`)
+  and was **closed unmerged on purpose on 12 Nov 2026** (later split into individual items: `dc_prior_mins` FL-176,
+  `dc_r` FL-177, `archive_dc_backfill` FL-212, `dc_blend` FL-224). It was never merged to `main` and was not lost, so
+  FL-248 is evaluated under `CLAUDE.md`'s standard decision table (main deciding metric: pooled 5-GW picks; targeted part:
+  Assists Poisson deviance), not as a lost-commit fix.
+- **Hypothesis:** FPL awards forwards ~`1.7×–2.2×` as many assists as `assist_mult = 1.2` predicts from `xa90` (won
+  penalties, rebounds, deflected shots) across `2024/25` (`1.69×`), `2025/26` (`1.85×`), and `2026/27` (`2.21×`), while
+  `DEF` and `MID` are already calibrated (~`0.96×–1.07×`). Raising `assist_mult` for `FWD` only (`fwd_assist_mult`) should
+  improve Assists Poisson deviance and 5-GW picks without inflating `GKP`/`DEF`/`MID` or tripping `backtest.py --compare`.
+- **Pre-registered variants (exactly 3, fixed before running; `GKP`/`DEF`/`MID` remain at `assist_mult = 1.20`):**
+  - `V0`: baseline (`fwd_assist_mult = 1.20`)
+  - `V1`: `fwd_assist_mult = 1.60`
+  - `V2`: `fwd_assist_mult = 1.80`
+  - `V3`: `fwd_assist_mult = 2.00`
+- **Evaluation:** full `bench.py` (`2024/25` + `2025/26` pooled deciding interval, with `2026/27` reported separately,
+  including captain and all no-harm CIs), `2023/24` odds-free holdout (`bench.compare(..., seasons=("2023-24",))`), and
+  `backtest.py --compare` on `2026/27` GW3–10 both without and with the status log.
+
 ## 22 Nov 2026 — FL-242 (branch `fl-230`): full-season replay with chips, rank estimate and lever tests (Analysis only — no model/planner changes)
 
 - **Scope:** Analysis and replay tooling only (`strategy_replay.py`, `replay_fixture_dates.json`, `tests/test_season_replay.py`). No changes to projections, `fplmodel.py` defaults, or live `optimise.py` settings (`FT_SCALE = (2.0, 1.6, 1.3, 1.1)` on, `MAX_HITS = {"balanced": 0, "safe": 0, "chase": 1}`).
