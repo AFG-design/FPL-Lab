@@ -1377,6 +1377,60 @@ h4.rv-h { font-size: 20px; }
 .view-rivals .note, .view-rivals .verdict { overflow-wrap: anywhere; }
 .view-rivals .statgrid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
 
+/* FL-254: League History / Hall of Fame */
+.hof-bar { display: grid; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; }
+.hof-bar-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.hof-ctl { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: var(--fs-sm); color: var(--muted); }
+.hof-ctl .sel { min-height: 40px; }
+.hof-seg { flex-wrap: wrap; }
+.hof-toggles { display: flex; flex-wrap: wrap; gap: 8px; }
+.hof-toggles .chipbtn { min-height: 36px; display: inline-flex; align-items: center; gap: 6px; }
+.hof-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.hof-share-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.hof-share-acts .btn { min-height: 36px; }
+.hof-kpis { margin: 2px 0; }
+.hof-bcard { border-left: 3px solid var(--accent); }
+.hof-bcard.hof-b-gold { border-left-color: var(--gold-fg); }
+.hof-bcard.hof-b-silver { border-left-color: var(--silver-fg); }
+.hof-bcard.hof-b-bad { border-left-color: var(--bad); }
+.hof-bcard.hof-b-good { border-left-color: var(--good); }
+.pill.hof-b-gold { color: var(--gold-fg); background: var(--gold-bg); }
+.pill.hof-b-silver { color: var(--silver-fg); background: var(--silver-bg); }
+.pill.hof-b-bad { color: var(--bad); background: color-mix(in srgb, var(--bad) 16%, var(--surface)); }
+.pill.hof-b-good { color: var(--good); background: color-mix(in srgb, var(--good) 16%, var(--surface)); }
+.hof-badges { display: inline-flex; flex-wrap: wrap; gap: 4px; vertical-align: middle; }
+.hof-tablebox, .hof-matrixbox, .hof-chartbox { max-height: none; overflow-x: auto; }
+.hof-table th.sortable { padding: 0; }
+.hof-table .th-btn { background: none; border: 0; color: inherit; font: inherit; text-transform: inherit; letter-spacing: inherit; padding: 9px 10px; width: 100%; text-align: inherit; cursor: pointer; white-space: nowrap; }
+.hof-table th.n .th-btn { text-align: right; }
+.hof-table td.rv-mgr, .hof-matrix th.rv-mgr { min-width: 150px; white-space: normal; }
+.hof-table .lg-team { display: block; overflow-wrap: anywhere; }
+.hof-rk { display: inline-block; min-width: 18px; font-variant-numeric: tabular-nums; }
+.hof-or, .hof-h2h { white-space: nowrap; }
+.hof-legend { display: flex; flex-wrap: wrap; gap: 6px; }
+.hof-leg-btn { min-height: 34px; display: inline-flex; align-items: center; gap: 6px; transition: opacity var(--t-fast); }
+.hof-leg-btn.is-spot { border-color: var(--focus); background: var(--hi-soft); }
+.hof-leg-btn.is-dim { opacity: 0.45; }
+.hof-swatch { width: 10px; height: 10px; border-radius: 999px; flex-shrink: 0; }
+.hof-bump-svg { display: block; max-width: none; font-family: var(--font); }
+.hof-grid-line { stroke: var(--line); stroke-dasharray: 2 3; stroke-width: 1; }
+.hof-axis-lbl { fill: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.hof-end-lbl { font-size: 12px; font-weight: 600; }
+.hof-end-lbl.is-spot { font-weight: 750; }
+.hof-line-g { cursor: pointer; transition: opacity var(--t-fast); }
+.hof-line-g.is-dim { opacity: 0.16; }
+.hof-matrix .hof-cell { min-width: 68px; text-align: center; vertical-align: middle; padding: 7px 8px; }
+.hof-m-rk { display: block; font-size: var(--fs-sm); line-height: 1.15; }
+.hof-m-pts { display: block; font-size: 11px; opacity: 0.88; font-variant-numeric: tabular-nums; }
+.hof-c-gold { background: var(--gold-bg); color: var(--gold-fg); }
+.hof-c-silver { background: var(--silver-bg); color: var(--silver-fg); }
+.hof-c-bronze { background: var(--bronze-bg); color: var(--bronze-fg); }
+.hof-c-last { background: color-mix(in srgb, var(--bad) 15%, var(--surface)); color: var(--bad); }
+.hof-c-ghost { background: var(--sunk); }
+.hof-tag-last { display: inline-block; font-size: 11px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; border-radius: 999px; padding: 3px 8px; color: var(--bad); background: color-mix(in srgb, var(--bad) 15%, var(--surface)); }
+.hof-avg-row th, .hof-avg-row td { border-top: 2px solid var(--line-strong); background: var(--sunk); }
+.hof-disclaimer { margin-top: -4px; }
+
 /* FL-130: one vertical page scroll on phones; retain horizontal table scrolling. */
 @media (max-width: 600px) {
   .explorer > .tablebox, .xptable > .tablebox { max-height: none; }

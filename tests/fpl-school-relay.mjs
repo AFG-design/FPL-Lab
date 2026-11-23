@@ -8,10 +8,12 @@ const req = (path, { method = 'GET', origin = 'https://afg-design.github.io' } =
 const fpl = [];
 const fakeFetch = async (url) => { fpl.push(url); return new Response('{"name":"X"}', { status: 200 }); };
 
-test('only a team and its picks are allowed', () => {
+test('only a team, its picks, history and classic league standings are allowed', () => {
   assert.ok(allowed('/entry/8122679/'));
   assert.ok(allowed('/entry/8122679/event/10/picks/'));
-  for (const p of ['/bootstrap-static/', '/entry/abc/', '/entry/1/history/', '/entry/1/transfers/', '/my-team/1/', '/entry/1/event/10/picks/../../'])
+  assert.ok(allowed('/entry/8122679/history/'));
+  assert.ok(allowed('/leagues-classic/323141/standings/'));
+  for (const p of ['/bootstrap-static/', '/entry/abc/', '/entry/1/transfers/', '/my-team/1/', '/entry/1/event/10/picks/../../', '/leagues-h2h/1/standings/'])
     assert.ok(!allowed(p), p);
 });
 
