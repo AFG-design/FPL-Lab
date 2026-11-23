@@ -36,6 +36,26 @@ What has been tested on the projection model, with results, so ideas aren't re-t
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
 
+## 23 Nov 2026 — FL-253 (branch `feat/fl-253-wildcard-bench-weight`): Wildcard bench weight `WC_BENCH_W = 1.0` on week `wc_week + 1` (Planner — Adopt)
+
+- **Scope:** Planner Wildcard squad selection only (`optimise.py`, `site/plan-solver.js`, `validate.py`, `strategy_replay.py`, `tests/fixtures/plan_rules.json`, `tests/parity/planner-parity.mjs`, `tests/test_wc_bench_weight.py`). No changes to `fplmodel.py` projections, non-Wildcard transfers, or Bench Boost timing.
+- **Hypothesis & rule (follow-up to FL-157 Stage 2):** `BENCH_W = 0.1` packs Wildcard rebuilds with £4.0m fodder, leaving the squad brittle to rotation/auto-subs for the next 15–20 weeks. Applying `WC_BENCH_W = 1.0` to week `wc_week + 1` during Wildcard squad selection only (keeping `BENCH_W = 0.1` on all other weeks and keeping `VALUE` purely XI + captain) builds a playing bench without shifting Bench Boost timing. Shipped in `plan_rules.wc_bench_w` so `optimise.py` and `site/plan-solver.js` apply the exact same rule.
+- **Full 30-cell causal replay (`2024-25` and `2025-26`, GW1–38, `sim = 600`, 5 seeds `0..4` × 3 strategies, 0 rule violations, paired bootstrap 95% CI vs `off` `bench_w = 0.1`):**
+
+| Variant | `2024-25` (15 cells) | `2025-26` (15 cells) | **Pooled (30 cells)** | `balanced / safe / chase` (`24-25` · `25-26`) | Forced chips (`24-25` · `25-26`) |
+|---|---:|---:|---:|---|---|
+| `off` (`wc_bench_w = 0.1`) | `2,329.6` | `2,184.9` | `+0.0` | — | `22/75` · `73/120` |
+| `wc_bb` (15-starter WC + auto-BB `k+1`) | `+28.4 [+2.8, +53.6]` (`11/15+`) | `+35.7 [+16.2, +57.4]` (`10/15+`) | `+32.0 [+15.7, +49.0]` (`21/30+`) | `+23.8/+49.6/+11.8` · `+35.0/+47.2/+24.8` | `12/75` · `55/120` |
+| **`wc_bench_only` (adopted: `wc_bench_w = 1.0`, BB timing unchanged)** | **`+34.5 [−4.3, +70.1]`** (`12/15+`) | **`+33.8 [+15.5, +53.9]`** (`11/15+`) | **`+34.2 [+11.5, +55.9]`** (`23/30+`) | **`+26.6/+68.8/+8.2` · `+36.0/+43.0/+22.4`** | `23/75` · `64/120` |
+
+- **Head-to-head (`wc_bb − wc_bench_only`):** `−2.1 [−12.3, +8.1]` pooled — statistically tied, confirming the gain comes from Wildcard bench depth rather than auto-firing BB on `k + 1`.
+- **Also screened (not adopted, 12-cell screen `s0`–`s1`):** `horizon_fh` (`+8.2` / `−32.8`, pooled `−12.3`) and `horizon_nonwc` (`+5.7` / `−18.7`, pooled `−6.5`).
+- **Reproduction command** (loop `seed` over `0..4` for `2024-25` and `2025-26`):
+  ```bash
+  python3 strategy_replay.py 2024-25 2025-26 --from 1 --to 38 --sim 600 --chips solver --seed 0 --wc-bench-w 1.0 --cache-dir /tmp/fl157_proj_cache
+  python3 strategy_replay.py 2024-25 2025-26 --from 1 --to 38 --sim 600 --chips solver --seed 0 --wc-bench-w 0.1 --cache-dir /tmp/fl157_proj_cache
+  ```
+
 ## 23 Nov 2026 — FL-238 follow-up: Strong-attack odds weight (`direct_w` 0.85 → 0.65) audit, exploratory test & forward protocol (Hold — do not change live defaults)
 
 - **Scope:** Analysis & forward-test tooling only (`tools/strong_att_odds_exp.py`, `tools/strong_att_forward.py`, `tests/test_strong_att_odds_exp.py`, `docs/model-log.md`). Zero changes to `fplmodel.py` defaults, `optimise.py`, `build.py`, `site/data.json`, or FL-246.
