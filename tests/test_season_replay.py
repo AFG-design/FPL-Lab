@@ -1,6 +1,12 @@
 """FL-230 unit tests: causal projections & chip calendars, consecutive FH ban, GW16 FT top-up, and full FPL rule audit."""
+import contextlib
 import copy
+import io
+import json
+import sys
+import tempfile
 import unittest
+from unittest import mock
 
 import fplmodel
 import optimise
@@ -658,6 +664,75 @@ class TestChipRulesAndAudit(unittest.TestCase):
         self.assertEqual(sr.parse_chip_plan("all"), sr.CHIP_PLAN_PARTS)
         with self.assertRaises(ValueError):
             sr.parse_chip_plan("bogus")
+
+    def test_default_and_explicit_off_match_main_output_exactly(self):
+        """FL-157: default (no --chip-plan) and explicit --chip-plan off must match main's exact CLI & JSON output."""
+        gws = [38]
+        pl, _ = _dummy_players(gws)
+        for pid, p in pl.items():
+            p["xp"][38] = 5.0 if pid <= 15 else 2.0
+            p["own"] = 10.0
+        ctx = {
+            "pts_gw": {pid: {38: 4} for pid in pl},
+            "pstats": {pid: {38: {"minutes": 90}} for pid in pl},
+            "fixtures": [],
+            "team_fix": {t: {} for t in range(1, 7)},
+            "boot": {"events": [{"id": 38, "finished": True, "average_entry_score": 50}]},
+        }
+        price = {38: {pid: p["price"] for pid, p in pl.items()}}
+        own = {38: {pid: 10.0 for pid in pl}}
+        proj_cache = {38: (pl, [38])}
+
+        def run_cli(extra_args):
+            with tempfile.NamedTemporaryFile(suffix=".json") as tmp:
+                argv = [
+                    "strategy_replay.py", "2025-26",
+                    "--from", "38", "--to", "38",
+                    "--modes", "balanced", "--chips", "solver", "--quiet",
+                    "--json", tmp.name,
+                ] + list(extra_args)
+                buf = io.StringIO()
+                with mock.patch.object(sys, "argv", argv), \
+                     mock.patch.object(sr.os.path, "exists", return_value=True), \
+                     mock.patch.object(sr.bench, "_season", return_value=(ctx, lambda i, g: pl[i]["team"])), \
+                     mock.patch.object(sr, "season_tables", return_value=(price, own)), \
+                     mock.patch.object(sr, "load_or_build_cache", return_value=proj_cache), \
+                     contextlib.redirect_stdout(buf):
+                    sr.main()
+                with open(tmp.name) as fh:
+                    raw_json = fh.read()
+                return buf.getvalue(), raw_json, json.loads(raw_json)
+
+        out_def, raw_def, data_def = run_cli([])
+        out_off, raw_off, data_off = run_cli(["--chip-plan", "off"])
+        out_hor, _, data_hor = run_cli(["--chip-plan", "horizon"])
+
+        # Complete default and explicit-off CLI stdout and JSON must be byte-for-byte identical
+        self.assertEqual(out_def, out_off)
+        self.assertEqual(raw_def, raw_off)
+
+        # CLI header must match main (no chip_plan=off)
+        header_line = out_def.strip().splitlines()[0]
+        self.assertEqual(header_line, "2025-26  (GW38-38, chips=solver, field=proxy, seed=0)")
+        self.assertNotIn("chip_plan=", out_def)
+
+        # JSON summary and chip entry keys must match main exactly (no forced_chips, no forced)
+        main_summary_keys = [
+            "weeks", "real", "proj", "field", "gw1_4", "approx_rank", "gap_10k",
+            "hits", "moves", "rolls", "vs_field", "spread", "green", "red",
+            "worst", "best", "chips", "mode_counts", "violations", "violation_list",
+        ]
+        bal_def = data_def["2025-26"]["balanced"]
+        self.assertEqual(list(bal_def.keys()), main_summary_keys)
+        self.assertEqual(len(bal_def["chips"]), 1)
+        self.assertNotIn("forced", bal_def["chips"][0])
+        self.assertEqual(list(bal_def["chips"][0].keys()), ["chip", "gw", "gw_real", "pts"])
+
+        # Opt-in --chip-plan horizon must include the diagnostics and CLI header label
+        self.assertIn("chip_plan=horizon", out_hor.strip().splitlines()[0])
+        bal_hor = data_hor["2025-26"]["balanced"]
+        self.assertEqual(bal_hor["forced_chips"], 1)
+        self.assertIs(bal_hor["chips"][0]["forced"], True)
 
 
 if __name__ == "__main__":

@@ -955,8 +955,9 @@ def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
            chips="none", switch=False, balanced_hit_margin=None, greedy_hindsight=False,
            field_mode="proxy", cache_dir=None, quiet=False,
            chip_plan="off", hold_fit="heldout"):
-    parse_chip_plan(chip_plan)
-    if "hold" in parse_chip_plan(chip_plan):
+    plan_parts = parse_chip_plan(chip_plan)
+    chip_plan_active = bool(plan_parts)
+    if "hold" in plan_parts:
         hold_values_for(season, hold_fit)
     ctx, team_at = bench._season(season)
     price, own = season_tables(season)
@@ -1005,7 +1006,7 @@ def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
             "real": [], "proj": [], "field": [], "field_by_gw": {}, "gws": [],
             "hits": 0, "moves": 0, "rolls": 0,
             "avail_chips": dict(chip_pool), "used_chips": set(), "last_fh_gw": None, "last_wc_gw": None,
-            "chip_log": [], "mode_log": [], "violations": [],
+            "chip_log": [], "mode_log": [], "violations": [], "chip_plan_active": chip_plan_active,
         }
 
     teams = {name: init_team() for name in run_names}
@@ -1121,7 +1122,9 @@ def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
             w0 = used_r["weeks"][0]
             hits = apply_week(t, w0, c_id, sell, pl, k, chip_pool, allow_hit, prev_held_over, season=season)
             if c_id is not None:
-                entry = {"chip": c_id, "gw": k, "gw_real": round(real, 1), "forced": bool(chip_meta.get("forced", False))}
+                entry = {"chip": c_id, "gw": k, "gw_real": round(real, 1)}
+                if chip_plan_active:
+                    entry["forced"] = bool(chip_meta.get("forced", False))
                 if chip_kind(c_id) == "WC":
                     entry["wc_gw_score"] = round(real, 1)
                 else:
@@ -1152,7 +1155,7 @@ def summary(teams, season=None):
         ar = approx_rank(season, real_tot) if full_season else None
         g10k = round(real_tot - TOP10K_CUTOFF[season], 1) if full_season and season in TOP10K_CUTOFF else None
         chips_log = t.get("chip_log", [])
-        out[m] = {
+        row = {
             "weeks": len(d), "real": real_tot, "proj": round(sum(t["proj"]), 1),
             "field": round(sum(t["field"]), 1),
             "gw1_4": gw1_4,
@@ -1163,11 +1166,13 @@ def summary(teams, season=None):
             "red": sum(1 for x in d if x - statistics.mean(d) <= -15),
             "worst": round(min(d), 1) if d else None, "best": round(max(d), 1) if d else None,
             "chips": chips_log,
-            "forced_chips": sum(1 for c in chips_log if c.get("forced")),
             "mode_counts": mode_counts,
             "violations": len(t.get("violations", [])),
             "violation_list": t.get("violations", [])[:10],
         }
+        if t.get("chip_plan_active"):
+            row["forced_chips"] = sum(1 for c in chips_log if c.get("forced"))
+        out[m] = row
     return out
 
 
@@ -1214,7 +1219,8 @@ def main():
             cache_dir=a.cache_dir, quiet=a.quiet,
             chip_plan=a.chip_plan, hold_fit=a.hold_fit,
         ), season=s)
-        print(f"\n{s}  (GW{a.k_from}-{a.k_to}, chips={a.chips}, chip_plan={a.chip_plan}, field={a.field}, seed={a.seed})")
+        chip_plan_hdr = f", chip_plan={a.chip_plan}" if parse_chip_plan(a.chip_plan) else ""
+        print(f"\n{s}  (GW{a.k_from}-{a.k_to}, chips={a.chips}{chip_plan_hdr}, field={a.field}, seed={a.seed})")
         show_rank = a.k_from == 1 and a.k_to == 38 and s in RANK_ANCHORS
         hdr = f"{'':18s} {'real':>6s} {'gw1-4':>6s} {'proj':>7s} {'field':>7s} {'vs_fld':>8s} {'hits':>5s} {'moves':>6s} {'rolls':>6s} {'viol':>5s}"
         if show_rank:
