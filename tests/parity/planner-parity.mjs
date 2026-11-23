@@ -100,9 +100,14 @@ test("FL-253 wildcard: browser and server solvers apply the same wc_bench_w rule
   assert.ok(Math.abs(r.value - py.value) <= 0.005 * py.value, `WC value: browser ${r.value.toFixed(2)} v server ${py.value.toFixed(2)}`);
   assert.ok(bench1 > bench1Old + 2.0, `expected WC bench_w=1.0 to lift week-1 bench xP (${bench1.toFixed(2)} vs ${bench1Old.toFixed(2)})`);
   assert.ok(py.bench1_xp > py.bench1_xp_old + 2.0, `expected server WC bench_w=1.0 to lift week-1 bench xP (${py.bench1_xp.toFixed(2)} vs ${py.bench1_xp_old.toFixed(2)})`);
-  // Missing wcBenchW on a Wildcard pin must throw loudly (no silent default)
+  // Older/cached data.json without wcBenchW falls back cleanly to that build's own benchW (matches rOld)
   const { wcBenchW: _, ...noWcBench } = baseInp;
-  assert.throws(() => solver.buildLP(noWcBench), /wcBenchW/);
+  const rCached = await solver.solve(highs, noWcBench);
+  assert.ok(Math.abs(rCached.value - rOld.value) <= 0.005 * rOld.value, `cached fallback ${rCached.value.toFixed(2)} v old ${rOld.value.toFixed(2)}`);
+  // Invalid wcBenchW values must still throw loudly
+  assert.throws(() => solver.buildLP({ ...baseInp, wcBenchW: 1.5 }), /wcBenchW/);
+  assert.throws(() => solver.buildLP({ ...baseInp, wcBenchW: -0.1 }), /wcBenchW/);
+  assert.throws(() => solver.buildLP({ ...baseInp, wcBenchW: Number.NaN }), /wcBenchW/);
 });
 
 

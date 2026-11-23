@@ -130,7 +130,53 @@ def check_replan(page):
         if not r["cleared"]:
             fails.append(f"Re-plan lineups ({mode}): editing the plan didn't clear Re-plan's lineups")
 
-    page.evaluate("() => { SB.rules.banned = []; SB.rules.locked = []; SB.moves = []; SB.solved = null; S.mode = 'balanced'; }")
+    # FL-253: Wildcard Re-plan through the normal browser UI — reads plan_rules.wc_bench_w = 1.0, returns a valid
+    # 15-player squad, leaves Bench Boost timing flexible, and still succeeds on older/cached data lacking wc_bench_w.
+    wc = page.evaluate("""async () => {
+      const keepWcW = D.plan_rules?.wc_bench_w;
+      const keepChips = { ...(SB.chips || {}) };
+      try {
+        const shipped = D.plan_rules?.wc_bench_w;
+        const parsed = window.FPLSolver.settingsFrom(D.plan_rules)?.wcBenchW;
+        SB.rules.banned = []; SB.rules.locked = []; SB.moves = []; SB.ov = {}; S.mode = "balanced";
+        SB.chips = { wildcard: PG[0] };
+        await runReplan();
+        const freshMsg = SOLVE.msg;
+        const bbPinned = SB.chips.bboost != null;
+        const sc = scoreMoves(SB.moves);
+        const w0 = sc.weeks[0];
+        const sq = w0 ? squadAt(PG[0], SB.moves, SB.chips) : [];
+        const shape = { GKP: 0, DEF: 0, MID: 0, FWD: 0 };
+        const clubs = {};
+        sq.forEach(i => { const p = P[i]; if (p) { shape[p.pos] = (shape[p.pos] || 0) + 1; clubs[p.team] = (clubs[p.team] || 0) + 1; } });
+        const maxClub = Math.max(0, ...Object.values(clubs));
+        const validSquad = sq.length === 15 && shape.GKP === 2 && shape.DEF === 5 && shape.MID === 5 && shape.FWD === 3
+          && maxClub <= 3 && w0 && w0.team.xi.length === 11 && w0.team.xi.includes(w0.team.cap)
+          && w0.bank >= -0.05 && w0.hits === 0;
+        // Older/cached data.json (pre-FL-253) lacks plan_rules.wc_bench_w: must still succeed cleanly
+        delete D.plan_rules.wc_bench_w;
+        SB.moves = []; SB.ov = {}; SB.chips = { wildcard: PG[0] };
+        await runReplan();
+        const cachedMsg = SOLVE.msg;
+        const cachedSq = squadAt(PG[0], SB.moves, SB.chips);
+        return { shipped, parsed, freshMsg, bbPinned, validSquad, sqLen: sq.length, cachedMsg, cachedSqLen: cachedSq.length };
+      } finally {
+        if (keepWcW !== undefined) D.plan_rules.wc_bench_w = keepWcW;
+        SB.chips = keepChips;
+      }
+    }""")
+    if wc["shipped"] != 1 or wc["parsed"] != 1:
+        fails.append(f"FL-253 Wildcard: expected wc_bench_w=1.0, got shipped={wc['shipped']!r} parsed={wc['parsed']!r}")
+    if not wc["freshMsg"].startswith("Done"):
+        fails.append(f"FL-253 Wildcard Re-plan failed: {wc['freshMsg']}")
+    elif not wc["validSquad"]:
+        fails.append(f"FL-253 Wildcard Re-plan invalid squad (len={wc['sqLen']})")
+    if wc["bbPinned"]:
+        fails.append("FL-253 Wildcard Re-plan unexpectedly pinned Bench Boost")
+    if not wc["cachedMsg"].startswith("Done") or wc["cachedSqLen"] != 15:
+        fails.append(f"FL-253 Wildcard cached-data fallback failed: msg={wc['cachedMsg']!r} sqLen={wc['cachedSqLen']}")
+
+    page.evaluate("() => { SB.rules.banned = []; SB.rules.locked = []; SB.moves = []; SB.chips = {}; SB.solved = null; S.mode = 'balanced'; }")
     return fails
 
 

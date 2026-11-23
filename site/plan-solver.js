@@ -80,12 +80,15 @@
     const eoW = inp.eoWeeks;
     const chipAt = chipWeeks(inp);
     // FL-253: apply wcBenchW on the week after a pinned Wildcard (same rule as optimise.solve wc_week / wc_bench_w).
+    // Older/cached data.json from before FL-253 lacks plan_rules.wc_bench_w; fall back to that build's own benchW
+    // (not a hard-coded copy) so Wildcard Re-plan keeps working offline/mid-deploy, while rejecting invalid values.
     const wcWeek = gws.findIndex(g => chipAt[g] === "wildcard");
-    if (wcWeek >= 0) {
-      if (inp.wcBenchW == null) throw new Error("planner settings missing from this data update (wcBenchW); try again after the next refresh");
+    let wcBenchW = benchW;
+    if (wcWeek >= 0 && inp.wcBenchW != null) {
       if (typeof inp.wcBenchW !== "number" || !Number.isFinite(inp.wcBenchW) || inp.wcBenchW < 0 || inp.wcBenchW > 1) {
         throw new Error(`wcBenchW must be a finite number in [0, 1], got ${inp.wcBenchW}`);
       }
+      wcBenchW = inp.wcBenchW;
     }
     const fz = (i, w) => `z_${i}_${w}`;   // Free Hit squad (only in a Free Hit week)
     // the squad's value at the start of week w as a linear expression (bank + value of the squad held after week w-1)
@@ -94,7 +97,7 @@
     for (const w of W) {
       const g = gws[w], d = Math.pow(decay, w), chip = chipAt[g];
       const fh = chip === "freehit", own = fh ? fz : sq;   // the squad the XI is picked from this week
-      const bw = (wcWeek >= 0 && w === wcWeek + 1) ? inp.wcBenchW : benchW;
+      const bw = (wcWeek >= 0 && w === wcWeek + 1) ? wcBenchW : benchW;
       for (const i of ids) {
         [sq(i, w), xi(i, w), cp(i, w), ti(i, w), to(i, w)].forEach(v => bin.push(v));
         if (fh) { bin.push(fz(i, w)); if (banned.has(i) || !P[i].ok) con(` ${fz(i, w)}`, "=", 0); }
