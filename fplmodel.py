@@ -57,10 +57,10 @@ DEFAULTS = {
                            # Must be a finite number > 0 (not bool); any other value raises (no silent default).
     "assist_mult": 1.2,    # FPL awards more assists than xA (rebounds, won pens, deflections). FL-114 (13 Nov): 1.0
                            # not adopted (5-GW picks CI includes 0 in both past seasons)
-    "fwd_assist_mult": 2.0,  # FL-248: assist multiplier for FWD only (GKP/DEF/MID keep assist_mult = 1.2). Must be
+    "fwd_assist_mult": 1.8,  # FL-248: assist multiplier for FWD only (GKP/DEF/MID keep assist_mult = 1.2). Must be
                              # finite >= 0 (not bool; any other value raises; no silent default). 1.2 = old behaviour.
-                             # 2.0: Adopt (22 Nov 2026, model log; pooled 5-GW +0.030 [+0.011, +0.053], Assists dev
-                             # -0.00212 [-0.00336, -0.00096], 0 --compare trips, 0 no-harm trips).
+                             # 1.8: Adopt as Marginal (22 Nov 2026, model log; targeted change, Assists part); re-check
+                             # at season end against {"fwd_assist_mult": 1.2}, revert if the Assists part gain has gone.
     "goal_mult": 0.88,     # scales goal expectation. FL-114 (13 Nov): 1.0 not adopted (5-GW picks CI includes 0 in
                            # both past seasons); +0.34 this season at 4 origins, so re-check about GW20
     "cs_k": 0.9,           # P(clean sheet) = exp(-cs_k * mu); real CS rates beat a plain Poisson
