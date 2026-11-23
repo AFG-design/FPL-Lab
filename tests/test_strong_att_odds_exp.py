@@ -1,4 +1,7 @@
-"""Unit tests for tools/strong_att_odds_exp.py and tools/strong_att_forward.py."""
+"""Self-contained unit tests for tools/strong_att_odds_exp.py and tools/strong_att_forward.py.
+
+Uses synthetic minimal FPL payloads so tests never depend on gitignored raw/ files or network.
+"""
 import datetime as dt
 import json
 import math
@@ -18,6 +21,109 @@ from tools.strong_att_forward import (
     record_auto,
     score_forward_logs,
 )
+
+
+def _synthetic_fpl_data():
+    """Build minimal valid (boot, fx, lives) payloads with GW1-10 finished and GW11-12 upcoming."""
+    teams = [
+        {"id": 1, "name": "Strong FC", "short_name": "STR", "code": 1},
+        {"id": 2, "name": "Mid FC", "short_name": "MID", "code": 2},
+        {"id": 3, "name": "Weak FC", "short_name": "WEA", "code": 3},
+        {"id": 4, "name": "Other FC", "short_name": "OTH", "code": 4},
+    ]
+    elements = [
+        {
+            "id": i, "code": 100 + i, "web_name": f"P{i}", "team": ((i - 1) % 4) + 1,
+            "element_type": 3, "now_cost": 60, "status": "a", "news": "",
+            "chance_of_playing_next_round": 100, "minutes": 900,
+            "expected_goals": "3.0", "expected_assists": "2.0",
+            "goals_scored": 3, "assists": 2, "clean_sheets": 3,
+            "goals_conceded": 10, "saves": 0, "bonus": 5, "bps": 200,
+            "yellow_cards": 1, "red_cards": 0, "penalties_missed": 0,
+            "penalties_saved": 0, "own_goals": 0, "starts": 10,
+            "total_points": 45, "selected_by_percent": "5.0",
+        }
+        for i in range(1, 5)
+    ]
+    events = []
+    for g in range(1, 10):
+        events.append({
+            "id": g, "deadline_time": f"2026-09-{g:02d}T11:00:00Z",
+            "finished": True, "is_current": False, "is_next": False,
+        })
+    events.extend([
+        {"id": 10, "deadline_time": "2026-11-06T18:30:00Z", "finished": True, "is_current": True, "is_next": False},
+        {"id": 11, "deadline_time": "2026-11-21T11:00:00Z", "finished": False, "is_current": False, "is_next": False},
+        {"id": 12, "deadline_time": "2026-11-27T18:30:00Z", "finished": False, "is_current": False, "is_next": True},
+    ])
+    boot = {
+        "teams": teams,
+        "elements": elements,
+        "element_types": [
+            {"id": 1, "singular_name_short": "GKP"},
+            {"id": 2, "singular_name_short": "DEF"},
+            {"id": 3, "singular_name_short": "MID"},
+            {"id": 4, "singular_name_short": "FWD"},
+        ],
+        "events": events,
+        "game_config": {
+            "scoring": {
+                "short_play": 1, "long_play": 2, "assists": 3, "saves": 1,
+                "goals_scored": {"GKP": 10, "DEF": 6, "MID": 5, "FWD": 4},
+                "clean_sheets": {"GKP": 4, "DEF": 4, "MID": 1, "FWD": 0},
+                "goals_conceded": {"GKP": -1, "DEF": -1, "MID": 0, "FWD": 0},
+                "yellow_cards": -1, "red_cards": -3, "own_goals": -2,
+                "penalties_saved": 5, "penalties_missed": -2,
+            }
+        },
+    }
+    fx = []
+    fid = 1
+    # GW1-10: Strong FC (team 1) scores heavily so its pre-deadline att > 1.10
+    for g in range(1, 11):
+        fx.append({
+            "id": fid, "event": g, "finished": True, "kickoff_time": f"2026-09-{g:02d}T14:00:00Z",
+            "team_h": 1, "team_a": 3, "team_h_score": 4, "team_a_score": 0,
+            "team_h_difficulty": 2, "team_a_difficulty": 4, "stats": [],
+        })
+        fid += 1
+        fx.append({
+            "id": fid, "event": g, "finished": True, "kickoff_time": f"2026-09-{g:02d}T14:00:00Z",
+            "team_h": 2, "team_a": 4, "team_h_score": 1, "team_a_score": 1,
+            "team_h_difficulty": 3, "team_a_difficulty": 3, "stats": [],
+        })
+        fid += 1
+    # GW11 & GW12 upcoming
+    for g, ko in ((11, "2026-11-21T15:00:00Z"), (12, "2026-11-28T15:00:00Z")):
+        fx.append({
+            "id": fid, "event": g, "finished": False, "kickoff_time": ko,
+            "team_h": 1, "team_a": 2, "team_h_score": None, "team_a_score": None,
+            "team_h_difficulty": 2, "team_a_difficulty": 4, "stats": [],
+        })
+        fid += 1
+        fx.append({
+            "id": fid, "event": g, "finished": False, "kickoff_time": ko,
+            "team_h": 3, "team_a": 4, "team_h_score": None, "team_a_score": None,
+            "team_h_difficulty": 3, "team_a_difficulty": 3, "stats": [],
+        })
+        fid += 1
+
+    lives = {}
+    for g in range(1, 11):
+        lives[g] = {
+            "elements": [
+                {"id": i, "explain": [], "stats": {
+                    "minutes": 90, "goals_scored": 1 if i == 1 else 0, "assists": 0,
+                    "clean_sheets": 1 if i == 1 else 0, "goals_conceded": 0 if i == 1 else 2,
+                    "own_goals": 0, "penalties_saved": 0, "penalties_missed": 0,
+                    "yellow_cards": 0, "red_cards": 0, "saves": 0, "bonus": 0, "bps": 20,
+                    "expected_goals": "3.0" if i == 1 else "0.8", "expected_assists": "0.2",
+                    "starts": 1, "total_points": 8 if i == 1 else 2,
+                }}
+                for i in range(1, 5)
+            ]
+        }
+    return boot, fx, lives
 
 
 class TestStrongAttOddsExp(unittest.TestCase):
@@ -82,44 +188,54 @@ class TestStrongAttOddsExp(unittest.TestCase):
         self.assertEqual(built, "2026-11-21T08:00:00+00:00")
         self.assertEqual(rows[0]["lam_h"], 1.6)
 
-    def test_build_gw_record_refuses_finished_gw_and_works_on_gw11(self):
-        # GW10 is finished in raw/fixtures.json -> must refuse
-        with self.assertRaises(ValueError):
-            build_gw_record(10)
+    def test_build_gw_record_refuses_finished_gw_and_computes_strong_vs_non_strong(self):
+        boot, fx, lives = _synthetic_fpl_data()
+        gw11_fx = [f for f in fx if f["event"] == 11]
+        with tempfile.TemporaryDirectory() as td:
+            # GW10 is finished -> must refuse
+            with self.assertRaises(ValueError):
+                build_gw_record(10, hist_dir=td, boot=boot, fx=fx, lives=lives, priors_path=os.path.join(td, "none"), odds_path=os.path.join(td, "none"))
 
-        # GW11 is unfinished and has pre-deadline snapshots in history/fixture_odds_gw11.json
-        rec = build_gw_record(11)
-        self.assertEqual(rec["gw"], 11)
-        self.assertEqual(rec["odds_snapshot_label"], "3")
-        self.assertEqual(len(rec["rows"]), 20)
-        self.assertEqual(rec["missing_odds"], 0)
-        for r in rec["rows"]:
-            if not r["is_strong"]:
-                self.assertAlmostEqual(r["base_mu"], r["cand_mu"], places=5)
-            else:
-                expected_base = (1.0 - BASE_DIRECT_W) * r["mu_rating"] + BASE_DIRECT_W * r["lam_mkt"]
-                expected_cand = (1.0 - CAND_STRONG_DIRECT_W) * r["mu_rating"] + CAND_STRONG_DIRECT_W * r["lam_mkt"]
-                self.assertAlmostEqual(r["base_mu"], expected_base, places=4)
-                self.assertAlmostEqual(r["cand_mu"], expected_cand, places=4)
+            # GW11 is unfinished with a valid pre-deadline snapshot
+            with open(os.path.join(td, "fixture_odds_gw11.json"), "w") as fh:
+                json.dump({
+                    "gw": 11,
+                    "deadline": "2026-11-21T11:00:00Z",
+                    "snapshots": {
+                        "3": {
+                            "built": "2026-11-21T08:00:00+00:00",
+                            "rows": [{"fixture": f["id"], "lam_h": 2.4, "lam_a": 0.9} for f in gw11_fx],
+                        }
+                    },
+                }, fh)
+            rec = build_gw_record(11, hist_dir=td, boot=boot, fx=fx, lives=lives, priors_path=os.path.join(td, "none"), odds_path=os.path.join(td, "none"))
+            self.assertEqual(rec["gw"], 11)
+            self.assertEqual(rec["odds_snapshot_label"], "3")
+            self.assertEqual(len(rec["rows"]), 4)
+            self.assertEqual(rec["missing_odds"], 0)
+            self.assertTrue(any(r["is_strong"] for r in rec["rows"]))
+            for r in rec["rows"]:
+                if not r["is_strong"]:
+                    self.assertAlmostEqual(r["base_mu"], r["cand_mu"], places=5)
+                else:
+                    expected_base = (1.0 - BASE_DIRECT_W) * r["mu_rating"] + BASE_DIRECT_W * r["lam_mkt"]
+                    expected_cand = (1.0 - CAND_STRONG_DIRECT_W) * r["mu_rating"] + CAND_STRONG_DIRECT_W * r["lam_mkt"]
+                    self.assertAlmostEqual(r["base_mu"], expected_base, places=4)
+                    self.assertAlmostEqual(r["cand_mu"], expected_cand, places=4)
 
     def test_record_auto_lifecycle_and_deadline_freeze(self):
         """record_auto waits for odds, captures 72h, refreshes on 24h, skips duplicate, freezes after deadline."""
-        with open("raw/bootstrap.json") as fh:
-            boot = json.load(fh)
-        with open("raw/fixtures.json") as fh:
-            fx = json.load(fh)
-        # Mark GW12 as is_next (deadline 2026-11-27T18:30:00Z)
-        for ev in boot["events"]:
-            ev["is_next"] = (ev["id"] == 12)
-        gw12_fx = [f for f in fx if f.get("event") == 12]
+        boot, fx, lives = _synthetic_fpl_data()
+        gw12_fx = [f for f in fx if f["event"] == 12]
         rows_72 = [{"fixture": f["id"], "lam_h": 1.8, "lam_a": 1.1} for f in gw12_fx]
         rows_24 = [{"fixture": f["id"], "lam_h": 1.9, "lam_a": 1.0} for f in gw12_fx]
 
         with tempfile.TemporaryDirectory() as td:
+            none_p = os.path.join(td, "none")
             # 1. No fixture_odds_gw12.json yet -> skip cleanly
             r0 = record_auto(
                 now=dt.datetime(2026, 11, 24, 12, 0, tzinfo=dt.timezone.utc),
-                hist_dir=td, boot=boot, fx=fx,
+                hist_dir=td, boot=boot, fx=fx, lives=lives, priors_path=none_p, odds_path=none_p,
             )
             self.assertEqual(r0["action"], "skip")
             self.assertFalse(os.path.exists(os.path.join(td, "strong_att_exp_gw12.json")))
@@ -134,7 +250,7 @@ class TestStrongAttOddsExp(unittest.TestCase):
                 }, fh)
             r1 = record_auto(
                 now=dt.datetime(2026, 11, 24, 19, 8, tzinfo=dt.timezone.utc),
-                hist_dir=td, boot=boot, fx=fx,
+                hist_dir=td, boot=boot, fx=fx, lives=lives, priors_path=none_p, odds_path=none_p,
             )
             self.assertEqual(r1["action"], "recorded")
             self.assertEqual(r1["snapshot_label"], "72")
@@ -147,7 +263,7 @@ class TestStrongAttOddsExp(unittest.TestCase):
             # 3. Same snapshot on next hourly refresh -> no-op skip
             r2 = record_auto(
                 now=dt.datetime(2026, 11, 25, 10, 0, tzinfo=dt.timezone.utc),
-                hist_dir=td, boot=boot, fx=fx,
+                hist_dir=td, boot=boot, fx=fx, lives=lives, priors_path=none_p, odds_path=none_p,
             )
             self.assertEqual(r2["action"], "skip")
 
@@ -163,7 +279,7 @@ class TestStrongAttOddsExp(unittest.TestCase):
                 }, fh)
             r3 = record_auto(
                 now=dt.datetime(2026, 11, 26, 19, 8, tzinfo=dt.timezone.utc),
-                hist_dir=td, boot=boot, fx=fx,
+                hist_dir=td, boot=boot, fx=fx, lives=lives, priors_path=none_p, odds_path=none_p,
             )
             self.assertEqual(r3["action"], "updated")
             self.assertEqual(r3["snapshot_label"], "24")
@@ -175,16 +291,15 @@ class TestStrongAttOddsExp(unittest.TestCase):
             # 5. After deadline passes -> strictly frozen, refuses to touch file
             r4 = record_auto(
                 now=dt.datetime(2026, 11, 27, 18, 30, tzinfo=dt.timezone.utc),
-                hist_dir=td, boot=boot, fx=fx,
+                hist_dir=td, boot=boot, fx=fx, lives=lives, priors_path=none_p, odds_path=none_p,
             )
             self.assertEqual(r4["action"], "skip")
             self.assertIn("frozen", r4["reason"])
 
     def test_score_forward_logs_checks_both_timestamps_and_missed_gws(self):
+        boot, fx, _ = _synthetic_fpl_data()
+        f10 = next(f for f in fx if f["event"] == 10 and f["finished"])
         with tempfile.TemporaryDirectory() as td:
-            with open("raw/fixtures.json") as fh:
-                fx = json.load(fh)
-            f10 = next(f for f in fx if f.get("event") == 10 and f.get("finished"))
             valid_rec = {
                 "gw": 10,
                 "deadline": "2026-11-06T18:30:00Z",
@@ -218,6 +333,8 @@ class TestStrongAttOddsExp(unittest.TestCase):
                 min_gw=10,
                 max_gw=12,
                 now=dt.datetime(2026, 11, 23, 13, 0, tzinfo=dt.timezone.utc),
+                boot=boot,
+                fx=fx,
             )
             self.assertEqual(res["recorded_gws"], [10])
             self.assertEqual(res["missed_gws"], [11])
