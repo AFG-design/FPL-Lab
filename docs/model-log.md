@@ -36,6 +36,32 @@ What has been tested on the projection model, with results, so ideas aren't re-t
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
 
+## 23 Nov 2026 — FL-157 Stage 3: Bench Boost bench-prep ablation (`wc_bb`, `bb_prep`) (Analysis only — keep opt-in, do not promote to live planner)
+
+- **Scope:** Opt-in `bb_week=None` in `optimise.solve()` (default `None` leaves live/default behaviour byte-for-byte unchanged) plus opt-in `--chip-plan` parts `wc_bb` and `bb_prep` in `strategy_replay.py` (default `off`). Zero changes to `fplmodel.py`, `build.py`, `site/`, or `.github/workflows/`.
+- **Pre-registered mechanisms (zero tuned knobs, committed in `e1e1741` / draft PR #274 before running):**
+  - `wc_bb`: when playing a Wildcard at GW `k` with a same-half Bench Boost (`bb_hi == wc_hi`) available at `k + 1`, rebuild the WC with `bb_week=1` (all 15 players weighted `1.0` in GW `k + 1`) if 5-GW XI+cap + GW(k+1) bench improves, and play BB on GW `k + 1`.
+  - `bb_prep`: when a future BB week lies inside `gws[1:]` (paired via `wc_bb` or peaking inside the `horizon` window), pass `bb_week` to the regular transfer solver so free transfers can upgrade dead bench fodder ahead of BB.
+- **Setup:** Full-season GW1–38 causal replay on `2024-25` and `2025-26`, `sim = 600`, all 5 seeds (`0..4`), all 3 strategies (`balanced`, `safe`, `chase`) = 30 cells per variant (40 new runs paired against Stage 2 `off` and `horizon` on the same projection caches). **0 rule violations across all 60 runs.**
+- **Season totals (paired Δ vs `off`, 15 cells/season, 30 pooled; 0 rule violations):**
+
+| Variant | Knobs | 2024-25 vs `off` Δ `[min, max]` (`+`) | 2024-25 BB | 2024-25 forced | 2025-26 vs `off` Δ `[min, max]` (`+`) | 2025-26 BB | 2025-26 forced | Pooled (30) vs `off` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `off` (baseline) | 0 | `2,329.7` (`+0.0`) | `+9.5` | `22/75` | `2,183.2` (`+0.0`) | `+9.9` | `72/120` | `+0.0` |
+| `horizon` | 0 | `+7.9 [-13, +48]` (`8/15`) | `+6.7` (`−2.8`) | `5/75` | `+3.9 [-133, +102]` (`9/15`) | `+11.5` (`+1.6`) | `17/120` | `+5.9` (`17/30`) |
+| `wc_bb` | 0 | `+38.0 [-27, +221]` (`8/15`)* | `+8.8` (`−0.7`) | `19/75` | `+16.1 [-12, +88]` (`9/15`)* | `+9.3` (`−0.6`) | `64/120` | `+27.1` (`17/30`)* |
+| `horizon+wc_bb` | 0 | `+43.5 [-23, +221]` (`10/15`)* | `+7.8` (`−1.7`) | **`2/75`** | `+5.8 [-45, +80]` (`9/15`) | `+8.0` (`−1.9`) | **`0/120`** | `+24.6` (`19/30`)* |
+| `horizon+bb_prep` | 0 | `+25.2 [-8, +137]` (`12/15`) | `+5.8` (`−3.7`) | `9/75` | `−20.3 [-97, +77]` (`4/15`) | `+6.4` (`−3.5`) | `37/120` | `+2.5` (`16/30`) |
+| `horizon+wc_bb+bb_prep` | 0 | `+46.7 [-5, +221]` (`12/15`)* | `+7.2` (`−2.3`) | `4/75` | `−0.8 [-53, +80]` (`7/15`) | `+7.1` (`−2.8`) | `25/120` | `+22.9` (`19/30`)* |
+
+- **\*CBC wall-clock timeout noise caveat (critical honesty check):** In 4 of the 30 `wc_bb` cells (`2024-25` seed 0 `balanced`/`safe`/`chase`, where `WC1` shifted GW4→GW7 before `wc_bb` ever triggered, and `2025-26` seed 4 `safe`), trajectories diverged *before* `wc_bb` ran because CBC hit `time_limit=5` under slightly different CPU load (producing the `+97`, `+221`, `+122` outliers in `2024-25` seed 0). Excluding those 4 pre-trigger timeout splits, the **clean paired `wc_bb` vs `off`** effect is:
+  - `2024-25` (`n = 12`): **`+10.8 [-27, +68]`** (`5/12` positive), BB `10.5 → 8.2` (`−2.2`).
+  - `2025-26` (`n = 14`): **`+15.4 [-12, +88]`** (`8/14` positive), BB `10.2 → 9.0` (`−1.2`).
+- **Key findings & verdict:**
+  1. **Why BB points themselves did NOT rise (`−0.6` to `−3.7` vs `off`):** When `optimise.solve(..., bb_week=1)` truthfully weighs 1 week of bench (`1.0 × 0.9`) against 5 weeks of starting XI (`~4.1` decayed weeks), spending £3–4m on 3 bench upgrades for a single-GW BB buys ~`+4–5` xP once while costing ~`4–5` xP over 5 XI weeks — so a rational 5-GW optimiser refuses to gut the XI for a single-GW BB.
+  2. **Free-transfer `bb_prep` hurt `2025-26` (`−20.3`, Balanced `−69.6` `0/5`):** Spending regular free transfers to build a bench ahead of a single-GW BB weakened the XI afterward without lifting BB (`+6.4`, `−3.5`).
+  3. **Where `wc_bb` / `horizon+wc_bb` did help:** Even on the clean-paired cells (`+10.8` / `+15.4`), pairing BB immediately after WC cleared BB cleanly and avoided late-half chip pile-ups (`horizon+wc_bb` cut forced chips **`94/195 → 2/195`**, `0/120` in `2025-26`), freeing `FH` (`+14.8` / `+6.5`). Because the clean gain is modest with wide spread (`[-27, +88]`) and BB itself didn't beat `off`, **keep `bb_week`, `wc_bb`, and `bb_prep` opt-in in analysis tooling only; do not promote to the live planner.** A 15-starter Bench Boost only meaningfully pays off when BB lands on a confirmed **double gameweek**, not a single GW.
+
 ## 23 Nov 2026 — FL-157 Stage 2: Chip planning ablation in `strategy_replay.py` (Analysis only — keep opt-in, do not promote to live planner)
 
 - **Scope:** Analysis tooling only (`strategy_replay.py`, `tests/test_season_replay.py`, `docs/model-log.md`). Opt-in `--chip-plan` flag (default `off`). Zero changes to `fplmodel.py`, `optimise.py`, `build.py`, `site/`, or `.github/workflows/`.
