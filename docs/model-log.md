@@ -36,6 +36,21 @@ What has been tested on the projection model, with results, so ideas aren't re-t
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
 
+## 23 Nov 2026 — FL-021 (branch `feat/fl-021-player-odds-retest`): Re-test player odds in projections (GW8–10 — Don't adopt goals; hold assists to GW15)
+
+- **Scope:** Read-only evaluation (`tools/player_odds_eval.py`, `docs/model-log.md`). Zero changes to `fplmodel.py` or live projections.
+- **Data available (`history/player_odds_gw*.json` vs completed `raw/live*.json`):**
+  - `GW8` (`351` pool players) and `GW9` (`350`) have `p_score` only (`0` assist rows, collected before FL-091 merged on 8 Nov).
+  - `GW10` (`336` score, `252` assist) is the only completed GW with post-FL-091 assist odds (`GW11` finishes tonight at 20:00 UTC).
+- **Results (`python3 tools/player_odds_eval.py`, conditional odds converted via `−ln(1 − p) × xmin/90`, paired bootstrap 95% CI, negative Δdev = better):**
+  - **Goals (`GW8–10`, `n = 1,037`, 59 actual goals, base Poisson dev. `0.25511`):**
+    - Raw odds (`model/odds*xm = 0.731`): worse at every weight (`w = 0.15: +0.00256 [+0.00051, +0.00446]` to `w = 1.00: +0.02494 [+0.01436, +0.03500]`).
+    - De-vigged to model sum (`scale = 0.731`): still worse at every weight (`w = 0.15: +0.00063 [−0.00063, +0.00183]`, `w = 0.50: +0.00296 [−0.00117, +0.00703]`, `w = 1.00: +0.00851 [+0.00000, +0.01705]`).
+  - **Assists (`GW10` only, `n = 252`, 19 actual assists, base Poisson dev. `0.36806`):**
+    - De-vigged (`scale = 0.632`): slightly negative point estimate (`w = 0.30: −0.00162 [−0.00664, +0.00353]`, `w = 0.50: −0.00217 [−0.01053, +0.00656]`), but wide CI on 1 GW.
+  - **Start chance / bookmaker listing (`books` count, `n = 1,163`):** xMins already tracks bookmaker-count start rates closely (`books=1..4` actual `14.3% / 4.7% / 8.8% / 20.1%` vs xMins `13.1% / 7.5% / 13.6% / 23.3%`; `books=5+` actual `74.4%` vs xMins `69.8%`; `books=0` mostly GKPs `68.3%` vs `60.8%`).
+- **Decision-table row:** Goals worse at every weight → **Don't adopt**; Assists has only 1 post-FL-091 completed GW (`CI includes zero`) → **Hold and re-run `tools/player_odds_eval.py` around GW15** once 5 completed GWs (`GW10–14`) of assist odds are collected.
+
 ## 23 Nov 2026 — FL-253 (branch `feat/fl-253-wildcard-bench-weight`): Wildcard bench weight `WC_BENCH_W = 1.0` on week `wc_week + 1` (Planner — Adopt)
 
 - **Scope:** Planner Wildcard squad selection only (`optimise.py`, `site/plan-solver.js`, `validate.py`, `strategy_replay.py`, `tests/fixtures/plan_rules.json`, `tests/parity/planner-parity.mjs`, `tests/test_wc_bench_weight.py`). No changes to `fplmodel.py` projections, non-Wildcard transfers, or Bench Boost timing.
