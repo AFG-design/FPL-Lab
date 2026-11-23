@@ -65,7 +65,7 @@ function loadSandbox() {
   const scope = sbKey(), sameSquad = SB?.scope === scope;
   if (!sameSquad) TP.undo = null;
   const saved = store.get(scope);
-  SB = { moves: [], source: "", gw: keepGw, sel: keepSel, q: SB?.q || "", scope, prev: sameSquad ? SB.prev : null, ov: {}, solved: null, chips: {}, rules: { locked: [], banned: [], maxHits: null } };
+  SB = { moves: [], source: "", gw: keepGw, sel: keepSel, q: SB?.q || "", scope, prev: sameSquad ? SB.prev : null, ov: {}, solved: null, chips: {}, rules: { locked: [], banned: [], maxHits: null, bookings: [] } };
   if (saved && Array.isArray(saved.moves)) {
     SB.updated = saved.updated || 0;
     applyExtras(saved); SB.sel = keepSel;
@@ -101,7 +101,7 @@ function undoPlan() {
 function sbState() { return { ...completePlan(), source: SB.source, updated: SB.updated, rules: SB.rules, drafts: store.get(sbKey() + ".drafts") || [] }; }
 function applyExtras(src) {
   applyPlan(src, src.source);
-  SB.rules = Object.assign({ locked: [], banned: [], maxHits: null }, src.rules || {});
+  SB.rules = Object.assign({ locked: [], banned: [], maxHits: null, bookings: [] }, src.rules || {});
   SB.rules.bookings = (Array.isArray(SB.rules.bookings) ? SB.rules.bookings : []).filter(m =>
     m && [m.gw, m.out, m.in].every(Number.isSafeInteger));
   SB.rules.locked = SB.rules.locked.filter(i => P[i]); SB.rules.banned = SB.rules.banned.filter(i => P[i]);
