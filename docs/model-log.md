@@ -36,6 +36,44 @@ What has been tested on the projection model, with results, so ideas aren't re-t
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
 
+## 23 Nov 2026 — FL-157 Stage 2: Chip planning ablation in `strategy_replay.py` (Analysis only — keep opt-in, do not promote to live planner)
+
+- **Scope:** Analysis tooling only (`strategy_replay.py`, `tests/test_season_replay.py`, `docs/model-log.md`). Opt-in `--chip-plan` flag (default `off`). Zero changes to `fplmodel.py`, `optimise.py`, `build.py`, `site/`, or `.github/workflows/`.
+- **Setup:** Full-season GW1–38 causal replay on `2024-25` and `2025-26`, `sim = 600`, all 5 starting-squad seeds (`0..4`), all 3 strategies (`balanced`, `safe`, `chase`) = 30 cells per variant (180 strategy-seasons across 6 variants). **0 rule violations across all 60 runs.**
+- **Three parts ablated separately and together:**
+  - `horizon` (Part A, **zero knobs**): when a chip window's end `hi` enters the 5-GW planning horizon (`hi <= k + 4`), assign expiring chips to their best remaining weeks in `k..hi` (matching `BB`, `TC`, `FH`, `WC` across distinct weeks) rather than waiting for expiry.
+  - `conflict` (Part C, **zero knobs**): when 2+ chips clear in the same GW, pick the larger raw projected gain (`BB` vs `FH` vs `TC`) instead of comparing margins above unequal bars; also avoid playing `FH` the week immediately after `WC` unless forced.
+  - `hold` (Part B, **held-out out-of-sample**): pre-registered in draft PR #272 before running Stage 2, fitted mechanically from `chips=none` Balanced trajectory projection quantiles only (zero chip-replay outcomes used). Strictly cross-season: `2024-25` fit tested on `2025-26` (`TC 5.89 + 0.036·wl`, `BB 10.69 + 0.072·wl`, `FH 6.89 + 0.315·wl`, `WC 13.75 + 0.342·wl`), and `2025-26` fit tested on `2024-25` (`TC 5.53 + 0.034·wl`, `BB 11.19 + 0.104·wl`, `FH 5.40 + 0.378·wl`, `WC 9.76 + 0.315·wl`).
+- **Season totals (paired Δ vs `off`, 15 cells/season, 30 pooled; 0 rule violations):**
+
+| Variant | Knobs | 2024-25 paired Δ `[min, max]` (`+`) | 2024-25 forced | 2025-26 paired Δ `[min, max]` (`+`) | 2025-26 forced | Pooled (30) Δ `[min, max]` (`+`) |
+|---|---:|---:|---:|---:|---:|---:|
+| `off` (baseline) | 0 | `2,329.7` (`+0.0`) | `22/75` | `2,183.2` (`+0.0`) | `72/120` | `+0.0` |
+| **`horizon`** | **0** | **`+7.9 [-13, +48]`** (`8/15`) | **`5/75`** | **`+3.9 [-133, +102]`** (`9/15`) | **`17/120`** | **`+5.9 [-133, +102]`** (`17/30`) |
+| `conflict` | 0 | `+0.3 [-29, +36]` (`1/15`) | `20/75` | `+3.3 [-35, +27]` (`4/15`) | `74/120` | `+1.8 [-35, +36]` (`5/30`) |
+| `horizon+conflict` | 0 | `+7.8 [-13, +48]` (`8/15`) | `5/75` | `−0.4 [-133, +102]` (`9/15`) | `17/120` | `+3.7 [-133, +102]` (`17/30`) |
+| `hold` (held-out) | 12 | `−5.8 [-117, +102]` (`6/15`) | `10/75` | **`+18.3 [-29, +128]`** (`10/15`) | `31/120` | `+6.2 [-117, +128]` (`16/30`) |
+| `all` (held-out) | 12 | `−7.1 [-119, +102]` (`6/15`) | `6/75` | `+6.5 [-152, +143]` (`7/15`) | `12/120` | `−0.3 [-152, +143]` (`13/30`) |
+
+- **Per-strategy paired Δ (`balanced` / `safe` / `chase`, 5 seeds each):**
+  - `horizon`: `2024-25` `+8.6 [-7, +48]` / `+16.6 [-8, +42]` / `−1.6 [-13, +9]`; `2025-26` `+6.0 [-19, +54]` / `−19.0 [-133, +29]` / `+24.6 [-37, +102]`.
+  - `hold` (held-out): `2024-25` `+21.2 [-22, +102]` / `−28.6 [-117, +28]` / `−10.0 [-34, +18]`; `2025-26` `+15.8 [-7, +38]` / `−6.0 [-29, +42]` / `+45.0 [+3, +128]`.
+  - `all` (held-out): `2024-25` `+21.0 [-22, +102]` / `−29.0 [-119, +28]` / `−13.4 [-36, +3]`; `2025-26` `+25.6 [-19, +100]` / `−39.2 [-152, +67]` / `+33.0 [-19, +143]`.
+- **Per-chip paired Δ `[min, max]` and forced-at-expiry counts (`off` → variant):**
+  - `horizon`:
+    - `2024-25`: `BB −2.8 [-14, +9]` (`14/15 → 5/15`), `TC +0.0 [+0, +0]` (`0/15 → 0/15`), **`FH +10.6 [-7, +44]`** (`7/15 → 0/15`), `WC +0.3 [+0, +9]` (`1/30 → 0/30`).
+    - `2025-26`: `BB +1.6 [-17, +23]` (`19/30 → 12/30`), `TC −1.5 [-13, +11]` (`18/30 → 5/30`), **`FH +6.9 [-35, +39]`** (`22/30 → 0/30`), `WC +0.1 [-15, +11]` (`13/30 → 0/30`).
+  - `hold` (held-out):
+    - `2024-25` (2025-26 fit): `BB −3.6 [-13, +7]` (`14/15 → 10/15`), **`TC −17.6 [-22, +0]`** (`0/15 → 0/15`), **`FH +20.0 [-44, +78]`** (`7/15 → 0/15`), `WC −0.1 [-15, +11]` (`1/30 → 0/30`).
+    - `2025-26` (2024-25 fit): `BB −1.1 [-17, +12]` (`19/30 → 4/30`), `TC +2.5 [-4, +12]` (`18/30 → 3/30`), **`FH +9.3 [-28, +49]`** (`22/30 → 14/30`), `WC +0.5 [-23, +46]` (`13/30 → 10/30`).
+  - `all` (held-out):
+    - `2024-25`: `BB −4.3 [-15, +7]` (`6/15`), **`TC −18.2 [-22, +0]`** (`0/15`), **`FH +20.0 [-44, +78]`** (`0/15`), `WC −0.1 [-15, +11]` (`0/30`).
+    - `2025-26`: `BB +0.6 [-15, +20]` (`11/30`), `TC +2.3 [-10, +12]` (`1/30`), **`FH +14.2 [-14, +38]`** (`0/30`), `WC +3.9 [-23, +23]` (`0/30`).
+- **Key findings & verdict:**
+  1. **Held-out hold values fail the two-direction out-of-sample test:** `hold` wins big on `2025-26` (`+18.3`) using `2024-25` quantiles, but **loses on `2024-25` (`−5.8`)** using `2025-26` quantiles (`all` is `−7.1` / `+6.5`, pooled `−0.3`). The failure mechanism is clear: the `2025-26`-fitted TC bar fired TC in GW18/GW20 (`+7` to `+9`) in `13/15` `2024-25` runs, missing Salah's DGW24 (`+29`) that `off` hit in `15/15` runs (`−17.6` pts/run on TC alone). That confirms calibrated hold thresholds do not transfer cleanly across seasons with different DGW structures.
+  2. **Zero-knob `horizon` is the cleanest result:** positive in both seasons (`+7.9` / `+3.9`, pooled `+5.9`, `17/30` positive), cuts forced-at-expiry chips by **77%** (`94/195 → 22/195`), eliminates forced `FH` and `WC` completely (`43/105 → 0/105`), and lifts `FH` in both seasons (`+10.6` / `+6.9`). However, its pooled total gain (`+5.9`) has a wide range (`[-133, +102]`, driven by one `s3 safe −133` trajectory split when WC2 moves from GW38 to GW27), so it stays opt-in in `strategy_replay.py` and is **not promoted to the live planner**.
+  3. **Bench-strength note for later (not built now):** `BENCH_W = 0.1` keeps real squad benches weak (`9.59` median projected xP in `2024-25`, `8.35` in `2025-26`), which caps Bench Boost around `~6–11` pts regardless of timing. By contrast, a 15-starter bench projects `14.48–15.96` xP — roughly **`+5` to `+7.5` xP per Bench Boost** if a dedicated pre-BB bench-building step (e.g. WC into BB) were added in a future item.
+
 ## 22 Nov 2026 — FL-248: Forward-only assist multiplier `fwd_assist_mult = 1.8` (Adopt as Marginal — targeted: assists)
 
 - **Git history check (`assist_pos` in PR #28):** `assist_pos` (`FWD x1.8`) was part of [PR #28](https://github.com/AFG-design/FPL-Lab/pull/28)

@@ -1,6 +1,12 @@
 """FL-230 unit tests: causal projections & chip calendars, consecutive FH ban, GW16 FT top-up, and full FPL rule audit."""
+import contextlib
 import copy
+import io
+import json
+import sys
+import tempfile
 import unittest
+from unittest import mock
 
 import fplmodel
 import optimise
@@ -573,6 +579,160 @@ class TestChipRulesAndAudit(unittest.TestCase):
                 sr.switch_mode(k, 650, sr.causal_field_sum(avgs_base, k)),
                 sr.switch_mode(k, 650, sr.causal_field_sum(avgs_mut, k)),
             )
+
+    def test_chip_plan_horizon_picks_best_week_before_expiry(self):
+        """FL-157 Part A (horizon): when window end hi <= gws[-1], pick best remaining week proactively."""
+        gws = [15, 16, 17, 18, 19]
+        pl, squad = _dummy_players(gws)
+        xi = [1, 3, 4, 5, 6, 9, 10, 11, 12, 15, 16]
+        bench = [2, 7, 13, 17]
+        # Bench xP = 10.0 in GW15, 6.0 in GW16..19 (below old bar 11 + 0.25*4 = 12.0, so 'off' waits!)
+        for pid in bench:
+            pl[pid]["xp"][15] = 2.5
+            for g in (16, 17, 18, 19):
+                pl[pid]["xp"][g] = 1.5
+        base_plan = {
+            "value": 250.0,
+            "weeks": [{"xi": xi, "bench": bench, "captain": 15, "vice": 16, "xp": 50.0, "hits": 0, "in": [], "out": []}
+                      for _ in gws],
+        }
+        sell = {i: pl[i]["price"] for i in squad}
+        avail = {"BB1": (1, 19)}
+        dgw = {g: 0 for g in range(1, 39)}
+        bgw = {g: 0 for g in range(1, 39)}
+
+        c_off, _ = sr.choose_chip("solver", 15, pl, gws, squad, sell, 1.0, 2, base_plan,
+                                  avail, dgw, bgw, season="2025-26", chip_plan="off")
+        self.assertIsNone(c_off)
+
+        meta = {}
+        c_hor, _ = sr.choose_chip("solver", 15, pl, gws, squad, sell, 1.0, 2, base_plan,
+                                  avail, dgw, bgw, season="2025-26", chip_plan="horizon", meta_out=meta)
+        self.assertEqual(c_hor, "BB1")
+        self.assertFalse(meta.get("forced"))
+
+        # If GW17 is strictly better than GW15 (12.0 vs 10.0), horizon waits at GW15
+        for pid in bench:
+            pl[pid]["xp"][17] = 3.0
+        c_wait, _ = sr.choose_chip("solver", 15, pl, gws, squad, sell, 1.0, 2, base_plan,
+                                   avail, dgw, bgw, season="2025-26", chip_plan="horizon")
+        self.assertIsNone(c_wait)
+
+    def test_chip_plan_conflict_raw_gain_and_wc_fh_separation(self):
+        """FL-157 Part C (conflict): raw-gain tie-break among clearing chips, and no FH right after WC."""
+        gws = [10, 11, 12, 13, 14]
+        pl, squad = _dummy_players(gws)
+        xi = [1, 3, 4, 5, 6, 9, 10, 11, 12, 15, 16]
+        bench = [2, 7, 13, 17]
+        # Give TC gain = 10.0 (old bar at wl=9 is 7.0 + 1.35 = 8.35 -> margin +1.65)
+        # Give BB gain = 14.0 (old bar at wl=9 is 11.0 + 2.25 = 13.25 -> margin +0.75)
+        pl[15]["xp"][10] = 10.0
+        for pid in bench:
+            pl[pid]["xp"][10] = 3.5  # total 14.0
+        base_plan = {
+            "value": 250.0,
+            "weeks": [{"xi": xi, "bench": bench, "captain": 15, "vice": 16, "xp": 50.0, "hits": 0, "in": [], "out": []}
+                      for _ in gws],
+        }
+        sell = {i: pl[i]["price"] for i in squad}
+        avail = {"TC1": (1, 19), "BB1": (1, 19)}
+        dgw = {g: 0 for g in range(1, 39)}
+        bgw = {g: 0 for g in range(1, 39)}
+
+        # 'off' picks TC1 because margin (+1.65) > BB1 margin (+0.75)
+        c_off, _ = sr.choose_chip("solver", 10, pl, gws, squad, sell, 1.0, 2, base_plan,
+                                  avail, dgw, bgw, season="2025-26", chip_plan="off")
+        self.assertEqual(c_off, "TC1")
+
+        # 'conflict' picks BB1 because raw gain (14.0) > TC1 raw gain (10.0)
+        c_conf, _ = sr.choose_chip("solver", 10, pl, gws, squad, sell, 1.0, 2, base_plan,
+                                   avail, dgw, bgw, season="2025-26", chip_plan="conflict")
+        self.assertEqual(c_conf, "BB1")
+
+        # WC/FH separation: FH1 is skipped on k = prev_wc_gw + 1 when not forced
+        avail_fh = {"FH1": (2, 19)}
+        c_sep, _ = sr.choose_chip("solver", 10, pl, gws, squad, sell, 1.0, 2, base_plan,
+                                  avail_fh, dgw, bgw, season="2025-26", chip_plan="conflict", prev_wc_gw=9)
+        self.assertIsNone(c_sep)
+
+    def test_chip_plan_hold_uses_heldout_season_and_validates_parts(self):
+        """FL-157 Part B (hold): heldout uses the OTHER season's fit, and unknown chip-plan parts fail loudly."""
+        self.assertEqual(sr.hold_values_for("2024-25", "heldout"), sr.HOLD_VALUES["2025-26"])
+        self.assertEqual(sr.hold_values_for("2025-26", "heldout"), sr.HOLD_VALUES["2024-25"])
+        self.assertEqual(sr.parse_chip_plan("off"), frozenset())
+        self.assertEqual(sr.parse_chip_plan("horizon+conflict"), frozenset(("horizon", "conflict")))
+        self.assertEqual(sr.parse_chip_plan("all"), sr.CHIP_PLAN_PARTS)
+        with self.assertRaises(ValueError):
+            sr.parse_chip_plan("bogus")
+
+    def test_default_and_explicit_off_match_main_output_exactly(self):
+        """FL-157: default (no --chip-plan) and explicit --chip-plan off must match main's exact CLI & JSON output."""
+        gws = [38]
+        pl, _ = _dummy_players(gws)
+        for pid, p in pl.items():
+            p["xp"][38] = 5.0 if pid <= 15 else 2.0
+            p["own"] = 10.0
+        ctx = {
+            "pts_gw": {pid: {38: 4} for pid in pl},
+            "pstats": {pid: {38: {"minutes": 90}} for pid in pl},
+            "fixtures": [],
+            "team_fix": {t: {} for t in range(1, 7)},
+            "boot": {"events": [{"id": 38, "finished": True, "average_entry_score": 50}]},
+        }
+        price = {38: {pid: p["price"] for pid, p in pl.items()}}
+        own = {38: {pid: 10.0 for pid in pl}}
+        proj_cache = {38: (pl, [38])}
+
+        def run_cli(extra_args):
+            with tempfile.NamedTemporaryFile(suffix=".json") as tmp:
+                argv = [
+                    "strategy_replay.py", "2025-26",
+                    "--from", "38", "--to", "38",
+                    "--modes", "balanced", "--chips", "solver", "--quiet",
+                    "--json", tmp.name,
+                ] + list(extra_args)
+                buf = io.StringIO()
+                with mock.patch.object(sys, "argv", argv), \
+                     mock.patch.object(sr.os.path, "exists", return_value=True), \
+                     mock.patch.object(sr.bench, "_season", return_value=(ctx, lambda i, g: pl[i]["team"])), \
+                     mock.patch.object(sr, "season_tables", return_value=(price, own)), \
+                     mock.patch.object(sr, "load_or_build_cache", return_value=proj_cache), \
+                     contextlib.redirect_stdout(buf):
+                    sr.main()
+                with open(tmp.name) as fh:
+                    raw_json = fh.read()
+                return buf.getvalue(), raw_json, json.loads(raw_json)
+
+        out_def, raw_def, data_def = run_cli([])
+        out_off, raw_off, data_off = run_cli(["--chip-plan", "off"])
+        out_hor, _, data_hor = run_cli(["--chip-plan", "horizon"])
+
+        # Complete default and explicit-off CLI stdout and JSON must be byte-for-byte identical
+        self.assertEqual(out_def, out_off)
+        self.assertEqual(raw_def, raw_off)
+
+        # CLI header must match main (no chip_plan=off)
+        header_line = out_def.strip().splitlines()[0]
+        self.assertEqual(header_line, "2025-26  (GW38-38, chips=solver, field=proxy, seed=0)")
+        self.assertNotIn("chip_plan=", out_def)
+
+        # JSON summary and chip entry keys must match main exactly (no forced_chips, no forced)
+        main_summary_keys = [
+            "weeks", "real", "proj", "field", "gw1_4", "approx_rank", "gap_10k",
+            "hits", "moves", "rolls", "vs_field", "spread", "green", "red",
+            "worst", "best", "chips", "mode_counts", "violations", "violation_list",
+        ]
+        bal_def = data_def["2025-26"]["balanced"]
+        self.assertEqual(list(bal_def.keys()), main_summary_keys)
+        self.assertEqual(len(bal_def["chips"]), 1)
+        self.assertNotIn("forced", bal_def["chips"][0])
+        self.assertEqual(list(bal_def["chips"][0].keys()), ["chip", "gw", "gw_real", "pts"])
+
+        # Opt-in --chip-plan horizon must include the diagnostics and CLI header label
+        self.assertIn("chip_plan=horizon", out_hor.strip().splitlines()[0])
+        bal_hor = data_hor["2025-26"]["balanced"]
+        self.assertEqual(bal_hor["forced_chips"], 1)
+        self.assertIs(bal_hor["chips"][0]["forced"], True)
 
 
 if __name__ == "__main__":
