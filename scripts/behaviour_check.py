@@ -135,11 +135,17 @@ def check_replan(page):
     wc = page.evaluate("""async () => {
       const keepWcW = D.plan_rules?.wc_bench_w;
       const keepChips = { ...(SB.chips || {}) };
+      const keepDChips = JSON.parse(JSON.stringify(D.chips || []));
       try {
+        // Ensure a Wildcard is available for PG[0] in this browser check even if the live team already used WC1
+        D.chips = keepDChips.map(c => c.key === "wildcard" && c.from <= PG[0] && c.to >= PG[0] ? { ...c, available: true } : c);
+        if (!D.chips.some(c => c.key === "wildcard" && c.available && c.from <= PG[0] && c.to >= PG[0])) {
+          D.chips.push({ key: "wildcard", available: true, from: PG[0], to: PG[PG.length - 1] });
+        }
         const shipped = D.plan_rules?.wc_bench_w;
         const parsed = window.FPLSolver.settingsFrom(D.plan_rules)?.wcBenchW;
         SB.rules.banned = []; SB.rules.locked = []; SB.moves = []; SB.ov = {}; S.mode = "balanced";
-        SB.chips = { wildcard: PG[0] };
+        setChipPin("wildcard", PG[0]);
         await runReplan();
         const freshMsg = SOLVE.msg;
         const bbPinned = SB.chips.bboost != null;
@@ -155,13 +161,17 @@ def check_replan(page):
           && w0.bank >= -0.05 && w0.hits === 0;
         // Older/cached data.json (pre-FL-253) lacks plan_rules.wc_bench_w: must still succeed cleanly
         delete D.plan_rules.wc_bench_w;
-        SB.moves = []; SB.ov = {}; SB.chips = { wildcard: PG[0] };
+        SB.moves = []; SB.ov = {}; setChipPin("wildcard", PG[0]);
         await runReplan();
         const cachedMsg = SOLVE.msg;
         const cachedSq = squadAt(PG[0], SB.moves, SB.chips);
-        return { shipped, parsed, freshMsg, bbPinned, validSquad, sqLen: sq.length, cachedMsg, cachedSqLen: cachedSq.length };
+        return {
+          shipped, parsed, freshMsg, bbPinned, validSquad, sqLen: sq.length, shape, maxClub,
+          bank: w0?.bank, hits: w0?.hits, xiLen: w0?.team?.xi?.length, cachedMsg, cachedSqLen: cachedSq.length,
+        };
       } finally {
         if (keepWcW !== undefined) D.plan_rules.wc_bench_w = keepWcW;
+        D.chips = keepDChips;
         SB.chips = keepChips;
       }
     }""")
@@ -170,7 +180,7 @@ def check_replan(page):
     if not wc["freshMsg"].startswith("Done"):
         fails.append(f"FL-253 Wildcard Re-plan failed: {wc['freshMsg']}")
     elif not wc["validSquad"]:
-        fails.append(f"FL-253 Wildcard Re-plan invalid squad (len={wc['sqLen']})")
+        fails.append(f"FL-253 Wildcard Re-plan invalid squad (len={wc['sqLen']}, shape={wc['shape']}, maxClub={wc['maxClub']}, bank={wc['bank']}, hits={wc['hits']}, xi={wc['xiLen']})")
     if wc["bbPinned"]:
         fails.append("FL-253 Wildcard Re-plan unexpectedly pinned Bench Boost")
     if not wc["cachedMsg"].startswith("Done") or wc["cachedSqLen"] != 15:
