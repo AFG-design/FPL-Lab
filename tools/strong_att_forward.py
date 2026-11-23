@@ -3,12 +3,15 @@
 
 Pre-registered forward-test protocol (defined BEFORE GW12 results arrive):
   - Evaluation window: 2026/27 GW12-GW38 (27 GWs; target N >= 100 strong-attack team-fixtures).
-  - Strict pre-deadline odds only: reads history/fixture_odds_gw{gw}.json and requires a
-    snapshot with built < deadline_time. Refuses to fall back to post-deadline odds or to
-    record a GW that already has finished fixtures.
-  - Write-once storage: saves both forecasts (baseline direct_w=0.85 and candidate
-    strong_direct_w=0.65 for pre-deadline att > 1.10) to history/strong_att_exp_gw{gw}.json.
-    Never modifies site/data.json, fplmodel.py defaults, or existing history/ files.
+  - Strict pre-deadline odds & timestamps: reads history/fixture_odds_gw{gw}.json and requires
+    BOTH odds_snapshot_built < deadline_time AND recorded_at < deadline_time. Refuses to fall
+    back to post-deadline odds or to record/modify a GW once its deadline has passed or any
+    fixture has finished.
+  - Automated capture: wired into scripts/refresh.py (`--record-auto`) after odds.py and
+    build.py/validate.py. Before a GW deadline, refreshes history/strong_att_exp_gw{gw}.json
+    when a newer pre-deadline Odds API checkpoint (72h -> 24h -> 3h) arrives; once the deadline
+    passes, the file is strictly frozen (write-once). Never modifies site/data.json,
+    fplmodel.py defaults (direct_w = 0.85), or existing history/ files.
 
 Pre-registered success criteria (evaluated at GW38 across GW12-GW38 strong-attack fixtures):
   1. Goal-scoring (non-OG goals): candidate lowers both MAE (delta_mae < 0) and Poisson
@@ -20,13 +23,16 @@ Pre-registered success criteria (evaluated at GW38 across GW12-GW38 strong-attac
      bench.py decision-table checks before changing fplmodel.py defaults.
 
 Usage:
-  # Before a GW deadline (once history/fixture_odds_gw{N}.json has a pre-deadline snapshot):
+  # Automated pre-deadline capture (called by scripts/refresh.py; uses FPL API if raw/ absent):
+  python3 tools/strong_att_forward.py --record-auto
+
+  # Manual pre-deadline capture for a specific GW:
   python3 tools/strong_att_forward.py --record --gw 12
 
   # Dry-run without writing a file (e.g. to verify on an unplayed GW snapshot):
   python3 tools/strong_att_forward.py --record --gw 11 --dry-run
 
-  # Score all recorded forward-test snapshots against completed fixtures in raw/fixtures.json:
+  # Score all recorded forward-test snapshots and list any missed GWs:
   python3 tools/strong_att_forward.py --score
 """
 import argparse
@@ -43,6 +49,7 @@ if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
 import fplmodel
+import odds as odds_mod
 from tools.strong_att_odds_exp import (
     BASE_DIRECT_W,
     CAND_STRONG_DIRECT_W,
@@ -58,6 +65,39 @@ EVAL_MIN_GW = 12
 EVAL_MAX_GW = 38
 EVAL_MIN_STRONG_N = 100
 MAX_CS_LL_REGRESSION = 0.002
+
+
+def _load_json(path):
+    with open(path) as fh:
+        return json.load(fh)
+
+
+def _fetch_fpl_bootstrap_and_fixtures(raw_dir=None, use_api=None):
+    """Load (boot, fixtures, source) from local raw_dir or the public FPL API."""
+    raw_dir = raw_dir or os.path.join(REPO, "raw")
+    boot_path = os.path.join(raw_dir, "bootstrap.json")
+    fx_path = os.path.join(raw_dir, "fixtures.json")
+    if use_api is None:
+        use_api = not (os.path.exists(boot_path) and os.path.exists(fx_path))
+    if use_api:
+        return odds_mod.fpl("/bootstrap-static/"), odds_mod.fpl("/fixtures/"), "fpl_api"
+    return _load_json(boot_path), _load_json(fx_path), "raw"
+
+
+def _load_lives_before(gw, raw_dir=None, use_api=False):
+    """Load live GW payloads strictly before `gw` (g < gw)."""
+    lives = {}
+    if use_api:
+        for g in range(1, int(gw)):
+            lives[g] = odds_mod.fpl(f"/event/{g}/live/")
+        return lives
+    raw_dir = raw_dir or os.path.join(REPO, "raw")
+    for fn in sorted(os.listdir(raw_dir)):
+        if fn.startswith("live") and fn.endswith(".json"):
+            g = int(fn[4:-5])
+            if g < gw:
+                lives[g] = _load_json(os.path.join(raw_dir, fn))
+    return lives
 
 
 def _select_pre_deadline_snapshot(hist_odds, deadline_dt):
@@ -84,31 +124,35 @@ def _select_pre_deadline_snapshot(hist_odds, deadline_dt):
     return label, built_str, rows
 
 
-def _load_json(path):
-    with open(path) as fh:
-        return json.load(fh)
-
-
-def build_gw_record(gw, raw_dir=None, hist_dir=None, priors_path=None, odds_path=None):
+def build_gw_record(gw, raw_dir=None, hist_dir=None, priors_path=None, odds_path=None,
+                    now=None, use_api=None, boot=None, fx=None, lives=None, require_pre_deadline_now=False):
     """Build a pre-deadline paired forecast record for `gw` without mutating any files."""
     raw_dir = raw_dir or os.path.join(REPO, "raw")
     hist_dir = hist_dir or os.path.join(REPO, "history")
     priors_path = priors_path or os.path.join(REPO, "priors.json")
     odds_path = odds_path or os.path.join(REPO, "odds", "odds.json")
+    now_dt = now or dt.datetime.now(dt.timezone.utc)
 
-    boot = _load_json(os.path.join(raw_dir, "bootstrap.json"))
-    fx = _load_json(os.path.join(raw_dir, "fixtures.json"))
+    source = "injected"
+    if boot is None or fx is None:
+        boot, fx, source = _fetch_fpl_bootstrap_and_fixtures(raw_dir=raw_dir, use_api=use_api)
+
     ev = next((e for e in boot.get("events", []) if int(e["id"]) == int(gw)), None)
     if not ev or not ev.get("deadline_time"):
-        raise ValueError(f"GW{gw} not found or missing deadline_time in raw/bootstrap.json")
+        raise ValueError(f"GW{gw} not found or missing deadline_time in bootstrap")
     deadline_str = ev["deadline_time"]
     deadline_dt = _parse_iso(deadline_str)
 
+    if require_pre_deadline_now and now_dt >= deadline_dt:
+        raise ValueError(
+            f"GW{gw} deadline ({deadline_str}) has already passed (now={now_dt.isoformat()}); refusing to record."
+        )
+
     gw_fixtures = [f for f in fx if f.get("event") == gw]
     if not gw_fixtures:
-        raise ValueError(f"No fixtures found for GW{gw} in raw/fixtures.json")
+        raise ValueError(f"No fixtures found for GW{gw} in fixtures")
     if any(f.get("finished") for f in gw_fixtures):
-        raise ValueError(f"GW{gw} already has finished fixtures in raw/fixtures.json; refusing to record.")
+        raise ValueError(f"GW{gw} already has finished fixtures; refusing to record.")
 
     fo_path = os.path.join(hist_dir, f"fixture_odds_gw{gw}.json")
     if not os.path.exists(fo_path):
@@ -118,13 +162,8 @@ def build_gw_record(gw, raw_dir=None, hist_dir=None, priors_path=None, odds_path
     hist_odds = _load_json(fo_path)
     snap_label, snap_built, snap_rows = _select_pre_deadline_snapshot(hist_odds, deadline_dt)
 
-    # Load played live files strictly before gw (g < gw)
-    lives = {}
-    for fn in sorted(os.listdir(raw_dir)):
-        if fn.startswith("live") and fn.endswith(".json"):
-            g = int(fn[4:-5])
-            if g < gw:
-                lives[g] = _load_json(os.path.join(raw_dir, fn))
+    if lives is None:
+        lives = _load_lives_before(gw, raw_dir=raw_dir, use_api=(source == "fpl_api"))
 
     priors = _load_json(priors_path) if os.path.exists(priors_path) else None
     # Historical market ratings use ONLY played matches from g < gw
@@ -191,6 +230,7 @@ def build_gw_record(gw, raw_dir=None, hist_dir=None, priors_path=None, odds_path
                 "cand_p_cs": round(math.exp(-CS_K * cand_mu), 5),
             })
 
+    now_iso = now_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
     return {
         "protocol": {
             "name": "FL-238 strong-attack odds-weight forward test",
@@ -202,20 +242,106 @@ def build_gw_record(gw, raw_dir=None, hist_dir=None, priors_path=None, odds_path
         },
         "gw": int(gw),
         "deadline": deadline_str,
-        "recorded_at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "first_recorded_at": now_iso,
+        "recorded_at": now_iso,
         "odds_snapshot_label": snap_label,
         "odds_snapshot_built": snap_built,
-        "odds_source": "history/fixture_odds_gw{gw}.json",
+        "odds_source": f"history/fixture_odds_gw{gw}.json",
         "missing_odds": missing_odds,
         "rows": rows,
     }
 
 
-def score_forward_logs(hist_dir=None, raw_dir=None, min_gw=EVAL_MIN_GW, max_gw=EVAL_MAX_GW):
-    """Score recorded write-once forward-test snapshots against completed fixtures."""
+def record_auto(now=None, raw_dir=None, hist_dir=None, priors_path=None, odds_path=None,
+                use_api=None, boot=None, fx=None, lives=None):
+    """Automated pre-deadline capture for scripts/refresh.py.
+
+    Before a GW deadline (GW12-GW38), saves history/strong_att_exp_gw{gw}.json as soon as
+    a pre-deadline fixture_odds_gw{gw}.json snapshot exists, and refreshes it if a newer
+    pre-deadline Odds API checkpoint (72h -> 24h -> 3h) arrives before the deadline.
+    Once the deadline passes, the file is strictly frozen (never modified).
+    """
     hist_dir = hist_dir or os.path.join(REPO, "history")
-    raw_dir = raw_dir or os.path.join(REPO, "raw")
-    fx = _load_json(os.path.join(raw_dir, "fixtures.json"))
+    now_dt = now or dt.datetime.now(dt.timezone.utc)
+    source = "injected"
+    if boot is None or fx is None:
+        boot, fx, source = _fetch_fpl_bootstrap_and_fixtures(raw_dir=raw_dir, use_api=use_api)
+
+    nxt = next((e for e in boot.get("events", []) if e.get("is_next")), None)
+    if not nxt:
+        return {"action": "skip", "reason": "no is_next event in bootstrap"}
+    gw = int(nxt["id"])
+    if gw < EVAL_MIN_GW or gw > EVAL_MAX_GW:
+        return {"action": "skip", "gw": gw, "reason": f"GW{gw} outside window GW{EVAL_MIN_GW}-GW{EVAL_MAX_GW}"}
+
+    deadline_str = nxt.get("deadline_time")
+    deadline_dt = _parse_iso(deadline_str)
+    if not deadline_dt:
+        return {"action": "skip", "gw": gw, "reason": f"GW{gw} missing deadline_time"}
+    if now_dt >= deadline_dt:
+        return {"action": "skip", "gw": gw, "reason": f"GW{gw} deadline ({deadline_str}) has passed; frozen"}
+
+    fo_path = os.path.join(hist_dir, f"fixture_odds_gw{gw}.json")
+    if not os.path.exists(fo_path):
+        return {"action": "skip", "gw": gw, "reason": f"waiting for {fo_path}"}
+    hist_odds = _load_json(fo_path)
+    try:
+        snap_label, snap_built, _ = _select_pre_deadline_snapshot(hist_odds, deadline_dt)
+    except ValueError as exc:
+        return {"action": "skip", "gw": gw, "reason": str(exc)}
+
+    out_path = os.path.join(hist_dir, f"strong_att_exp_gw{gw}.json")
+    first_recorded_at = None
+    if os.path.exists(out_path):
+        existing = _load_json(out_path)
+        ex_built = _parse_iso(existing.get("odds_snapshot_built"))
+        new_built = _parse_iso(snap_built)
+        if ex_built is not None and new_built is not None and new_built <= ex_built:
+            return {
+                "action": "skip",
+                "gw": gw,
+                "reason": f"GW{gw} already recorded for snapshot '{existing.get('odds_snapshot_label')}' ({existing.get('odds_snapshot_built')})",
+            }
+        first_recorded_at = existing.get("first_recorded_at") or existing.get("recorded_at")
+
+    rec = build_gw_record(
+        gw,
+        raw_dir=raw_dir,
+        hist_dir=hist_dir,
+        priors_path=priors_path,
+        odds_path=odds_path,
+        now=now_dt,
+        use_api=(source == "fpl_api"),
+        boot=boot,
+        fx=fx,
+        lives=lives,
+        require_pre_deadline_now=True,
+    )
+    if first_recorded_at:
+        rec["first_recorded_at"] = first_recorded_at
+    os.makedirs(hist_dir, exist_ok=True)
+    with open(out_path, "w") as fh:
+        json.dump(rec, fh, indent=2)
+    strong_n = sum(1 for r in rec["rows"] if r["is_strong"])
+    return {
+        "action": "updated" if first_recorded_at else "recorded",
+        "gw": gw,
+        "path": out_path,
+        "snapshot_label": snap_label,
+        "snapshot_built": snap_built,
+        "recorded_at": rec["recorded_at"],
+        "deadline": rec["deadline"],
+        "strong_n": strong_n,
+    }
+
+
+def score_forward_logs(hist_dir=None, raw_dir=None, min_gw=EVAL_MIN_GW, max_gw=EVAL_MAX_GW,
+                       now=None, use_api=None, boot=None, fx=None):
+    """Score recorded pre-deadline forward-test snapshots and track any missed GWs."""
+    hist_dir = hist_dir or os.path.join(REPO, "history")
+    now_dt = now or dt.datetime.now(dt.timezone.utc)
+    if boot is None or fx is None:
+        boot, fx, _ = _fetch_fpl_bootstrap_and_fixtures(raw_dir=raw_dir, use_api=use_api)
     fx_by_id = {int(f["id"]): f for f in fx}
     og_map = _raw_og_by_fixture(fx)
 
@@ -232,7 +358,9 @@ def score_forward_logs(hist_dir=None, raw_dir=None, min_gw=EVAL_MIN_GW, max_gw=E
             continue
         dl_dt = _parse_iso(rec.get("deadline"))
         built_dt = _parse_iso(rec.get("odds_snapshot_built"))
-        if not dl_dt or not built_dt or built_dt >= dl_dt:
+        rec_dt = _parse_iso(rec.get("recorded_at"))
+        # Strict pre-deadline verification: BOTH odds snapshot AND saved forecast must precede deadline
+        if not dl_dt or not built_dt or not rec_dt or built_dt >= dl_dt or rec_dt >= dl_dt:
             invalid_files.append(path)
             continue
         recorded_gws.append(gw)
@@ -261,6 +389,22 @@ def score_forward_logs(hist_dir=None, raw_dir=None, min_gw=EVAL_MIN_GW, max_gw=E
                 "opp_cs": 1 if raw_g == 0 else 0,
             })
 
+    recorded_set = set(recorded_gws)
+    missed_gws = []
+    next_eligible = None
+    for ev in sorted(boot.get("events", []), key=lambda e: int(e["id"])):
+        gid = int(ev["id"])
+        if gid < min_gw or gid > max_gw:
+            continue
+        dl_dt = _parse_iso(ev.get("deadline_time"))
+        if dl_dt is None:
+            continue
+        if dl_dt <= now_dt or ev.get("finished"):
+            if gid not in recorded_set:
+                missed_gws.append(gid)
+        elif next_eligible is None:
+            next_eligible = {"gw": gid, "deadline": ev["deadline_time"]}
+
     summary = summarise_subset(scored_strong)
     verdict = "PENDING (insufficient prospective sample)"
     if summary.get("n", 0) >= EVAL_MIN_STRONG_N:
@@ -278,7 +422,9 @@ def score_forward_logs(hist_dir=None, raw_dir=None, min_gw=EVAL_MIN_GW, max_gw=E
 
     return {
         "window": f"GW{min_gw}-GW{max_gw}",
-        "recorded_gws": sorted(set(recorded_gws)),
+        "recorded_gws": sorted(recorded_set),
+        "missed_gws": missed_gws,
+        "next_eligible": next_eligible,
         "invalid_files": invalid_files,
         "target_min_n": EVAL_MIN_STRONG_N,
         "summary": summary,
@@ -289,26 +435,41 @@ def score_forward_logs(hist_dir=None, raw_dir=None, min_gw=EVAL_MIN_GW, max_gw=E
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     mode = ap.add_mutually_exclusive_group(required=True)
-    mode.add_argument("--record", action="store_true", help="Record pre-deadline paired forecasts for a GW")
+    mode.add_argument("--record-auto", action="store_true", help="Automated pre-deadline capture (for scripts/refresh.py)")
+    mode.add_argument("--record", action="store_true", help="Manual pre-deadline paired forecast capture for a GW")
     mode.add_argument("--score", action="store_true", help="Score recorded forward-test snapshots")
-    ap.add_argument("--gw", type=int, help="Target GW for --record (defaults to is_next from raw/bootstrap.json)")
+    ap.add_argument("--gw", type=int, help="Target GW for --record (defaults to is_next)")
     ap.add_argument("--out", help="Override output file path for --record")
     ap.add_argument("--dry-run", action="store_true", help="Print summary without writing file (--record)")
     ap.add_argument("--force", action="store_true", help="Overwrite existing snapshot (avoid in normal use)")
+    ap.add_argument("--api", action="store_true", help="Force fetching from public FPL API instead of raw/")
     ap.add_argument("--min-gw", type=int, default=EVAL_MIN_GW, help="Minimum GW for --score")
     ap.add_argument("--max-gw", type=int, default=EVAL_MAX_GW, help="Maximum GW for --score")
     args = ap.parse_args()
+    use_api = True if args.api else None
+
+    if args.record_auto:
+        res = record_auto(use_api=use_api)
+        if res["action"] == "skip":
+            print(f"strong_att_forward: skip ({res['reason']})")
+        else:
+            print(
+                f"strong_att_forward: {res['action']} GW{res['gw']} -> {res['path']} "
+                f"(strong={res['strong_n']}, snap '{res['snapshot_label']}' @ {res['snapshot_built']}, "
+                f"recorded @ {res['recorded_at']}, deadline {res['deadline']})"
+            )
+        return
 
     if args.record:
         gw = args.gw
+        boot, fx, source = _fetch_fpl_bootstrap_and_fixtures(use_api=use_api)
         if gw is None:
-            boot = json.load(open(os.path.join(REPO, "raw", "bootstrap.json")))
             nxt = next((e for e in boot.get("events", []) if e.get("is_next")), None)
             if not nxt:
-                sys.exit("Error: no is_next event in raw/bootstrap.json; pass --gw explicitly.")
+                sys.exit("Error: no is_next event in bootstrap; pass --gw explicitly.")
             gw = int(nxt["id"])
         try:
-            rec = build_gw_record(gw)
+            rec = build_gw_record(gw, use_api=(source == "fpl_api"), boot=boot, fx=fx)
         except (ValueError, FileNotFoundError) as exc:
             sys.exit(f"Error: {exc}")
 
@@ -328,10 +489,12 @@ def main():
             json.dump(rec, f, indent=2)
         print(f"Wrote {out_path}: GW{gw}, {len(rec['rows'])} team-fx ({len(strong_rows)} strong), snap '{rec['odds_snapshot_label']}' @ {rec['odds_snapshot_built']}")
     else:
-        res = score_forward_logs(min_gw=args.min_gw, max_gw=args.max_gw)
+        res = score_forward_logs(min_gw=args.min_gw, max_gw=args.max_gw, use_api=use_api)
         s = res["summary"]
         print(f"FL-238 Prospective Forward Test ({res['window']})")
-        print(f"  Recorded GWs: {res['recorded_gws']}  |  Invalid files: {len(res['invalid_files'])}")
+        print(f"  Recorded GWs: {res['recorded_gws']}  |  Missed GWs: {res['missed_gws']}  |  Invalid files: {len(res['invalid_files'])}")
+        if res["next_eligible"]:
+            print(f"  Next eligible capture: GW{res['next_eligible']['gw']} (deadline {res['next_eligible']['deadline']})")
         print(f"  Scored strong-attack team-fx: {s.get('n', 0)} / target {res['target_min_n']}")
         print(f"  Verdict: {res['verdict']}")
         if s.get("n", 0) > 0:

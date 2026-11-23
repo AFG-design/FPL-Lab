@@ -15,6 +15,7 @@ from tools.strong_att_odds_exp import (
 from tools.strong_att_forward import (
     _select_pre_deadline_snapshot,
     build_gw_record,
+    record_auto,
     score_forward_logs,
 )
 
@@ -101,9 +102,86 @@ class TestStrongAttOddsExp(unittest.TestCase):
                 self.assertAlmostEqual(r["base_mu"], expected_base, places=4)
                 self.assertAlmostEqual(r["cand_mu"], expected_cand, places=4)
 
-    def test_score_forward_logs_flags_post_deadline_and_scores_valid(self):
+    def test_record_auto_lifecycle_and_deadline_freeze(self):
+        """record_auto waits for odds, captures 72h, refreshes on 24h, skips duplicate, freezes after deadline."""
+        with open("raw/bootstrap.json") as fh:
+            boot = json.load(fh)
+        with open("raw/fixtures.json") as fh:
+            fx = json.load(fh)
+        # Mark GW12 as is_next (deadline 2026-11-27T18:30:00Z)
+        for ev in boot["events"]:
+            ev["is_next"] = (ev["id"] == 12)
+        gw12_fx = [f for f in fx if f.get("event") == 12]
+        rows_72 = [{"fixture": f["id"], "lam_h": 1.8, "lam_a": 1.1} for f in gw12_fx]
+        rows_24 = [{"fixture": f["id"], "lam_h": 1.9, "lam_a": 1.0} for f in gw12_fx]
+
         with tempfile.TemporaryDirectory() as td:
-            # Valid record pointing to a finished GW10 fixture (using min_gw=10 for test)
+            # 1. No fixture_odds_gw12.json yet -> skip cleanly
+            r0 = record_auto(
+                now=dt.datetime(2026, 11, 24, 12, 0, tzinfo=dt.timezone.utc),
+                hist_dir=td, boot=boot, fx=fx,
+            )
+            self.assertEqual(r0["action"], "skip")
+            self.assertFalse(os.path.exists(os.path.join(td, "strong_att_exp_gw12.json")))
+
+            # 2. 72h snapshot arrives -> records GW12
+            fo_path = os.path.join(td, "fixture_odds_gw12.json")
+            with open(fo_path, "w") as fh:
+                json.dump({
+                    "gw": 12,
+                    "deadline": "2026-11-27T18:30:00Z",
+                    "snapshots": {"72": {"built": "2026-11-24T19:07:00+00:00", "rows": rows_72}},
+                }, fh)
+            r1 = record_auto(
+                now=dt.datetime(2026, 11, 24, 19, 8, tzinfo=dt.timezone.utc),
+                hist_dir=td, boot=boot, fx=fx,
+            )
+            self.assertEqual(r1["action"], "recorded")
+            self.assertEqual(r1["snapshot_label"], "72")
+            out_path = os.path.join(td, "strong_att_exp_gw12.json")
+            with open(out_path) as fh:
+                saved1 = json.load(fh)
+            self.assertEqual(saved1["first_recorded_at"], "2026-11-24T19:08:00Z")
+            self.assertEqual(saved1["recorded_at"], "2026-11-24T19:08:00Z")
+
+            # 3. Same snapshot on next hourly refresh -> no-op skip
+            r2 = record_auto(
+                now=dt.datetime(2026, 11, 25, 10, 0, tzinfo=dt.timezone.utc),
+                hist_dir=td, boot=boot, fx=fx,
+            )
+            self.assertEqual(r2["action"], "skip")
+
+            # 4. 24h snapshot arrives before deadline -> updates while preserving first_recorded_at
+            with open(fo_path, "w") as fh:
+                json.dump({
+                    "gw": 12,
+                    "deadline": "2026-11-27T18:30:00Z",
+                    "snapshots": {
+                        "72": {"built": "2026-11-24T19:07:00+00:00", "rows": rows_72},
+                        "24": {"built": "2026-11-26T19:07:00+00:00", "rows": rows_24},
+                    },
+                }, fh)
+            r3 = record_auto(
+                now=dt.datetime(2026, 11, 26, 19, 8, tzinfo=dt.timezone.utc),
+                hist_dir=td, boot=boot, fx=fx,
+            )
+            self.assertEqual(r3["action"], "updated")
+            self.assertEqual(r3["snapshot_label"], "24")
+            with open(out_path) as fh:
+                saved2 = json.load(fh)
+            self.assertEqual(saved2["first_recorded_at"], "2026-11-24T19:08:00Z")
+            self.assertEqual(saved2["recorded_at"], "2026-11-26T19:08:00Z")
+
+            # 5. After deadline passes -> strictly frozen, refuses to touch file
+            r4 = record_auto(
+                now=dt.datetime(2026, 11, 27, 18, 30, tzinfo=dt.timezone.utc),
+                hist_dir=td, boot=boot, fx=fx,
+            )
+            self.assertEqual(r4["action"], "skip")
+            self.assertIn("frozen", r4["reason"])
+
+    def test_score_forward_logs_checks_both_timestamps_and_missed_gws(self):
+        with tempfile.TemporaryDirectory() as td:
             with open("raw/fixtures.json") as fh:
                 fx = json.load(fh)
             f10 = next(f for f in fx if f.get("event") == 10 and f.get("finished"))
@@ -111,6 +189,7 @@ class TestStrongAttOddsExp(unittest.TestCase):
                 "gw": 10,
                 "deadline": "2026-11-06T18:30:00Z",
                 "odds_snapshot_built": "2026-11-06T15:30:00Z",
+                "recorded_at": "2026-11-06T15:31:00Z",
                 "rows": [
                     {
                         "gw": 10,
@@ -125,14 +204,24 @@ class TestStrongAttOddsExp(unittest.TestCase):
                     }
                 ],
             }
-            invalid_rec = dict(valid_rec, gw=11, odds_snapshot_built="2026-11-06T19:00:00Z")
+            # Post-deadline recorded_at must be flagged invalid even if odds_snapshot_built was pre-deadline
+            late_rec = dict(valid_rec, gw=11, deadline="2026-11-21T11:00:00Z",
+                            odds_snapshot_built="2026-11-21T08:00:00Z",
+                            recorded_at="2026-11-21T11:05:00Z")
             with open(os.path.join(td, "strong_att_exp_gw10.json"), "w") as fh:
                 json.dump(valid_rec, fh)
             with open(os.path.join(td, "strong_att_exp_gw11.json"), "w") as fh:
-                json.dump(invalid_rec, fh)
+                json.dump(late_rec, fh)
 
-            res = score_forward_logs(hist_dir=td, min_gw=10, max_gw=12)
+            res = score_forward_logs(
+                hist_dir=td,
+                min_gw=10,
+                max_gw=12,
+                now=dt.datetime(2026, 11, 23, 13, 0, tzinfo=dt.timezone.utc),
+            )
             self.assertEqual(res["recorded_gws"], [10])
+            self.assertEqual(res["missed_gws"], [11])
+            self.assertEqual(res["next_eligible"]["gw"], 12)
             self.assertEqual(len(res["invalid_files"]), 1)
             self.assertEqual(res["summary"]["n"], 1)
             self.assertIn("PENDING", res["verdict"])
