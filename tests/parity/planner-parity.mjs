@@ -111,3 +111,24 @@ test("FL-253 wildcard: browser and server solvers apply the same wc_bench_w rule
 });
 
 
+
+test("both solvers and all three server strategies honour the same low-return GW11 booking", async () => {
+  const py = JSON.parse(execFileSync("python3", ["-c", `
+import json, optimise
+pos = ["GKP"]*2 + ["DEF"]*5 + ["MID"]*5 + ["FWD"]*3 + ["MID"]
+players = {i: dict(pos=p, team=i, price=5, xp={10:4, 11:4 if i != 16 else 0}, ok=True)
+           for i, p in enumerate(pos, 1)}
+squad = list(range(1,16))
+booking = {"gw":11,"out":9,"in":16}
+plans, notes = optimise.strategy_plans(players, squad, {}, 0, 1, [10,11], [("best",None),("roll",0)],
+                                       eo={i:0.5 for i in players}, bookings=[booking])
+for key in ("best","safe_best","chase_best"):
+    weeks = plans[key]["weeks"]
+    assert 16 not in weeks[0]["in"] and 9 in weeks[1]["out"] and 16 in weeks[1]["in"], key
+print(json.dumps(dict(players=players, squad=squad, booking=booking, value=plans["best"]["value"])))
+`], { encoding: "utf8" }));
+  const r = await solver.solve(highs, { ...solver.settingsFrom(RULES), players: py.players,
+    squad: py.squad, bank: 0, ft0: 1, gws: [10, 11], maxHits: 0, bookings: [py.booking] });
+  assert.deepEqual(r.moves, [py.booking]);
+  assert.ok(Math.abs(r.value - py.value) < 0.01);
+});
