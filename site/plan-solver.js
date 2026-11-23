@@ -67,6 +67,23 @@
       c.sort((a, b) => gws.reduce((s, g) => s + (P[b].xp[g] || 0), 0) - gws.reduce((s, g) => s + (P[a].xp[g] || 0), 0));
       c.slice(0, POOL[pos]).forEach(i => pool.add(i));
     }
+    const bookings = inp.bookings || [];
+    const seen = new Set();
+    for (const move of bookings) {
+      const { gw, out, in: buy } = move;
+      if (!gws.includes(gw)) throw new Error(`GW${gw} is outside this plan's horizon; edit or remove the booking`);
+      if (!P[out] || !P[buy] || P[out].pos !== P[buy].pos || out === buy)
+        throw new Error(`GW${gw}: choose two different available players in the same position`);
+      if (locked.has(out) || banned.has(buy) || !P[buy].ok)
+        throw new Error(`GW${gw}: the booked sale is locked or the purchase is banned or unavailable`);
+      if (inp.chips?.freehit === gw) throw new Error(`GW${gw}: a permanent transfer cannot be booked on a Free Hit`);
+      for (const id of [out, buy]) {
+        const key = gw + ":" + id;
+        if (seen.has(key)) throw new Error(`GW${gw}: a player appears in two booked transfers`);
+        seen.add(key);
+        pool.add(id);
+      }
+    }
     const ids = [...pool];
     const inSquad = new Set(inp.squad);
     const sp = i => (inp.sell && inp.sell[i] != null ? inp.sell[i] : P[i].price);
@@ -77,6 +94,11 @@
     const con = (lhs, op, rhs) => cons.push(` c${k++}:${lhs} ${op} ${n(rhs)}`);
     const sq = (i, w) => `s_${i}_${w}`, xi = (i, w) => `x_${i}_${w}`, cp = (i, w) => `c_${i}_${w}`;
     const ti = (i, w) => `i_${i}_${w}`, to = (i, w) => `o_${i}_${w}`;
+    for (const move of bookings) {
+      const w = gws.indexOf(move.gw);
+      con(` ${to(move.out, w)}`, "=", 1);
+      con(` ${ti(move.in, w)}`, "=", 1);
+    }
     const eoW = inp.eoWeeks;
     const chipAt = chipWeeks(inp);
     // FL-253: apply wcBenchW on the week after a pinned Wildcard (same rule as optimise.solve wc_week / wc_bench_w).
@@ -220,8 +242,13 @@
     const moves = [], weeks = [];
     inp.gws.forEach((g, w) => {
       const ins = ids.filter(i => v(`i_${i}_${w}`)), outs = ids.filter(i => v(`o_${i}_${w}`));
-      const used = new Set();
-      ins.forEach(i => {
+      const booked = (inp.bookings || []).filter(m => m.gw === g);
+      const used = new Set(booked.map(m => m.out));
+      for (const m of booked) {
+        if (!ins.includes(m.in) || !outs.includes(m.out)) throw new Error(`No plan found for booked transfer in GW${g}`);
+        moves.push({ ...m });
+      }
+      ins.filter(i => !booked.some(m => m.in === i)).forEach(i => {
         const o = outs.find(x => !used.has(x) && inp.players[x].pos === inp.players[i].pos);
         if (o != null) { used.add(o); moves.push({ gw: g, out: o, in: i }); }
       });

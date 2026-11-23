@@ -102,6 +102,8 @@ function sbState() { return { ...completePlan(), source: SB.source, updated: SB.
 function applyExtras(src) {
   applyPlan(src, src.source);
   SB.rules = Object.assign({ locked: [], banned: [], maxHits: null }, src.rules || {});
+  SB.rules.bookings = (Array.isArray(SB.rules.bookings) ? SB.rules.bookings : []).filter(m =>
+    m && [m.gw, m.out, m.in].every(Number.isSafeInteger));
   SB.rules.locked = SB.rules.locked.filter(i => P[i]); SB.rules.banned = SB.rules.banned.filter(i => P[i]);
 }
 function saveSandbox() { SB.updated = Date.now(); _base = null; store.set(sbKey(), sbState()); syncPush(); }

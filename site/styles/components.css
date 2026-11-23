@@ -331,6 +331,9 @@ tr.mine td:first-child { box-shadow: inset 3px 0 0 var(--hi-text); } /* FL-181: 
 .capalt { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 2px 0; }
 .acts { display: flex; gap: 8px; flex-wrap: wrap; }
 .rules { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; align-items: center; }
+.rules > .booked-transfers { flex-direction: column; align-items: stretch; }
+.booked-transfers form { display: grid; gap: 8px; padding-block: 8px; }
+.booked-transfers select { max-width: 100%; }
 .rules > div { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
 
 /* FL-005: chip pins, one chip a line */
