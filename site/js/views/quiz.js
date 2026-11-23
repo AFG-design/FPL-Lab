@@ -133,10 +133,6 @@ function quizAnswerMatchesFuzzy(answer, normalizedGuess) {
   return false;
 }
 
-function quizAnswerMatches(answer, normalizedGuess) {
-  return quizAnswerMatchesExact(answer, normalizedGuess) || quizAnswerMatchesFuzzy(answer, normalizedGuess);
-}
-
 function quizEvaluateGuess(question, guessedRanks, rawGuess) {
   const q = quizNormalize(rawGuess);
   if (!q) return { kind: "empty" };
@@ -472,11 +468,12 @@ function quizStatsHtml(stats) {
 }
 
 function vQuiz() {
+  const head = `<header class="page-title"><h1>Football Quiz</h1><p>Daily top-5 football trivia with three lives, an 80-point maximum score and a practice archive.</p></header>`;
   if (!QUIZ.loaded && !QUIZ.loading && !QUIZ.error) {
     quizLoadData();
   }
   if (QUIZ.error) {
-    return `<div id="quiz">${stateView({
+    return `<div id="quiz">${head}${stateView({
       kind: "error",
       title: "Football Quiz couldn't load",
       body: esc(QUIZ.error),
@@ -484,7 +481,7 @@ function vQuiz() {
     })}</div>`;
   }
   if (!QUIZ.loaded || !QUIZ.current) {
-    return `<div id="quiz"><div class="panel"><p class="note" role="status">Loading quiz questions…</p></div></div>`;
+    return `<div id="quiz">${head}<div class="panel"><p class="note" role="status">Loading quiz questions…</p></div></div>`;
   }
 
   const q = QUIZ.current;
@@ -552,6 +549,7 @@ function vQuiz() {
   </div>` : "";
 
   return `<div id="quiz">
+    ${head}
     ${quizStatsHtml(stats)}
 
     <div class="panel">

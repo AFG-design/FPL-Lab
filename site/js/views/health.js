@@ -34,7 +34,8 @@ function vHealth() {
   const A = D.accuracy?.absence || [];
   // FL-179: Status sits next to Source and the long Details / How often cells wrap (.srctable td.wrap), so the
   // pills stay in view at any width. No data change: a source with no record still shows "–" / "Not collected".
-  return `<div class="kpis" style="margin-bottom:16px">
+  return `<header class="page-title"><h1>Data health</h1><p>When each data source last updated, recent refresh runs, validation checks and history logs.</p></header>
+    <div class="kpis" style="margin-bottom:16px">
       <div class="kpi"><span class="lbl">Site data</span><b>${ageTxt(D.meta.built)}</b><span class="delta muted">${ukTime(D.meta.built)}, took ${D.meta.build_secs ?? "–"}s</span></div>
       <div class="kpi"><span class="lbl">Last refresh run</span><b class="${HEALTH.last && HEALTH.last.conclusion !== "success" ? "down" : ""}">${HEALTH.last ? (HEALTH.last.conclusion === "success" ? "Worked" : esc(HEALTH.last.conclusion || "–")) : "–"}</b><span class="delta muted">${HEALTH.last ? ageTxt(HEALTH.last.updated_at) : "checking GitHub…"}</span></div>
       <div class="kpi"><span class="lbl">Longest gap between runs</span><b class="${maxGap > 75 ? "down" : ""}">${maxGap == null ? "–" : maxGap < 90 ? Math.round(maxGap) + " min" : (maxGap / 60).toFixed(1) + " h"}</b><span class="delta muted">over the last ${runs.length} runs</span></div>

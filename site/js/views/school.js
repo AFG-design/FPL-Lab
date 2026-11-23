@@ -296,9 +296,9 @@ async function schoolShare(kind) {
 
 function vSchool() {
   const relay = D.school?.relay;
+  const head = `<header class="page-title"><h1>FPL School</h1><p>Type any team ID (the number in the address of their Points page on the FPL site) for a rating and one suggested move. Read-only: nothing is saved, and the rest of the app stays on your team.</p></header>`;
   const form = `<form class="filters" id="schoolForm" style="margin:8px 0"><input id="schoolId" inputmode="numeric" pattern="[0-9]*" placeholder="FPL team ID" aria-label="FPL team ID" value="${esc(SCHOOL.id)}" style="max-width:180px" ${relay ? "" : "disabled"}><button class="btn primary" type="submit" ${relay && !SCHOOL.busy ? "" : "disabled"}>${SCHOOL.busy ? "Reviewing…" : "Review"}</button></form>`;
-  const intro = `<p class="note" style="margin-top:0">Type any team ID (the number in the address of their Points page on the FPL site) for a rating and one suggested move. Read-only: nothing is saved, and the rest of the app stays on your team.</p>`;
-  if (!relay) return `<div class="panel"><h2 style="margin-bottom:8px">FPL School</h2>${intro}${form}<p class="verdict">The relay isn't set up yet, so teams can't be fetched. It's a one-time, 5-minute job: see <code>docs/fpl-school-relay.md</code>, then put its address in <code>fpl_school.json</code>.</p></div>`;
+  if (!relay) return `${head}<div class="panel"><h2 style="margin-bottom:8px">Review a team</h2>${form}<p class="verdict">The relay isn't set up yet, so teams can't be fetched. It's a one-time, 5-minute job: see <code>docs/fpl-school-relay.md</code>, then put its address in <code>fpl_school.json</code>.</p></div>`;
   let body = "";
   if (SCHOOL.err) body = `<p class="verdict bad" role="alert">${esc(SCHOOL.err)}</p>`;
   else if (SCHOOL.res) {
@@ -331,5 +331,5 @@ function vSchool() {
         </div>
       </div>`;
   }
-  return `<div class="panel"><h2 style="margin-bottom:8px">FPL School</h2>${intro}${form}<p class="st-msg" aria-live="polite">${esc(SCHOOL.msg)}</p>${body}</div>`;
+  return `${head}<div class="panel"><h2 style="margin-bottom:8px">Review a team</h2>${form}<p class="st-msg" aria-live="polite">${esc(SCHOOL.msg)}</p>${body}</div>`;
 }

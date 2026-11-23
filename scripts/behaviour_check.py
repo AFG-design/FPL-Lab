@@ -704,7 +704,7 @@ def check_one_scale(page):
     r = page.evaluate("""() => {
       const SCALE = ["Strong", "Marginal", "Coin flip"], WHO = ["Your pick", "Re-plan's pick"];
       S.home = "next"; setView("week");
-      const cards = [...document.querySelectorAll(".dcard h3 .pillwrap")].map(w => [...w.querySelectorAll(".pill")].map(x => x.textContent));
+      const cards = [...document.querySelectorAll(".dcard .pillwrap")].map(w => [...w.querySelectorAll(".pill")].map(x => x.textContent));
       const bad = cards.filter(p => !SCALE.includes(p[0]) || p.slice(1).some(t => t !== "Field's pick"));
       // the lineup verdict follows the bench gap on the one-week scale (CUT_WEEK, FL-127)
       return { n: cards.length, bad, cards };
