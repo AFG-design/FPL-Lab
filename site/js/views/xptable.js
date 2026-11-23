@@ -112,13 +112,13 @@ function vXpTable() {
       <div class="seg" role="group" aria-label="Gameweeks counted">${fcButtons(gws)}</div>
       ${active ? `<button class="btn ghost sm" data-xclear="1">Clear filters (${active})</button>` : ""}
     </div>
+    ${fdrKey()}
     ${shown.length ? `<div class="tablebox"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`
       : stateView({ title: "No players match", body: S.xquick === "star" ? "You haven't starred anyone yet: tap ☆ next to a name." : "Loosen a filter, or clear them all to see every player.", action: `<button class="btn" data-xclear="1">Clear filters</button>` })}
     <p class="note">${term("xp", "xP")} = projected FPL points for that gameweek from FPL Lab's model (minutes, goals, assists, clean sheets, bonus).
       ${lg ? `Greyed column: projection made before the GW${lg} deadline, with live points. ` : ""}Flagged players' xP already includes their chance of playing.
       Expected total and xP/£m count the next ${hz.length} gameweeks (GW${hz[0]}–${hz[hz.length - 1]}); faded columns are outside that.
       Blank gameweeks count as 0. * = some gameweeks have no projection and are left out. Shading compares the numbers on screen.</p>
-    ${fdrKey()}
   </div>`;
 }
 function bindXp() {
