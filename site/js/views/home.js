@@ -48,7 +48,9 @@ function vHome() {
   let body;
   try { body = v === "current" ? rivalrySummary() + vCurrent() : seasonOver() ? `<header class="page-title"><h1>Next deadline</h1></header>${seasonOverView("plan")}` : vNext(); } catch (e) {
     console.error(e);
-    body = stateView({ kind: "error", title: "This view couldn't be drawn", body: "Something in the latest data didn't match what this page expects. The other view should still work." });
+    const title = HOME_VIEWS.find(([key]) => key === v)[1];
+    const alert = stateView({ kind: "error", title: "This view couldn't be drawn", body: "Something in the latest data didn't match what this page expects. The other view should still work." });
+    body = `<header class="page-title"><h1>${title}</h1></header>${alert}`;
   }
   return `<div class="homeswitch"><div class="seg hometabs" role="tablist" aria-label="Homepage view">${tabs}</div>${hint}</div>
     <div id="homepanel" role="tabpanel" aria-labelledby="hometab-${v}" class="home home-${v}">${body}</div>`;

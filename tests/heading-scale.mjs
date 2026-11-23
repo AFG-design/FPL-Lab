@@ -134,3 +134,22 @@ test("every screen renders exactly one h1, with Planner's header.page-title on e
     }
   }
 });
+
+test("Home keeps the active page heading above the alert when rendering fails", () => {
+  const ctx = vm.createContext({
+    S: {}, D: { meta: { cur_gw: 10, next_gw: 11 } },
+    store: { get: () => null }, console: { error() {} },
+    rivalrySummary: () => "",
+  });
+  vm.runInContext(src("components/ui.js"), ctx);
+  vm.runInContext(src("views/home.js"), ctx);
+  const failure = new Error("Home renderer failed");
+  const fail = () => { throw failure; };
+  ctx.vNext = ctx.vCurrent = fail;
+  for (const [tab, title] of [["next", "Next deadline"], ["current", "Current GW"]]) {
+    ctx.S.home = tab;
+    const html = vm.runInContext("vHome()", ctx);
+    assert.deepEqual(html.match(/<h1\b[^>]*>.*?<\/h1>/gs), [`<h1>${title}</h1>`]);
+    assert.match(html, /<\/h1>[\s\S]*role="alert"/);
+  }
+});
