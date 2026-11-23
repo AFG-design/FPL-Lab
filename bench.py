@@ -81,6 +81,7 @@ def score(rows_by_gw):
     pos_pa = defaultdict(lambda: ([], []))
     spear, cap1, cap5, picks = [], [], [], []
     per = {"cap1": {}, "cap5": {}, "picks": {}}   # per-gameweek series and captain ids, for paired CIs
+    corr_blocks = {}
     capid = {}
     for g, rows in rows_by_gw.items():
         if not rows:
@@ -88,6 +89,14 @@ def score(rows_by_gw):
         for _, pos, p, a in rows:
             P.append(p); A.append(a)
             pos_pa[pos][0].append(p); pos_pa[pos][1].append(a)
+        # Within-week centred sums let the bootstrap reconstruct season Pearson r
+        # without copying every player's row into each draw.
+        pred_mean = rows[0][2] + sum(r[2] - rows[0][2] for r in rows) / len(rows)
+        actual_mean = rows[0][3] + sum(r[3] - rows[0][3] for r in rows) / len(rows)
+        pred_dev = [r[2] - pred_mean for r in rows]
+        actual_dev = [r[3] - actual_mean for r in rows]
+        corr_blocks[g] = (len(rows), pred_mean, actual_mean, sum(x * x for x in pred_dev),
+                          sum(y * y for y in actual_dev), sum(x * y for x, y in zip(pred_dev, actual_dev)))
         spear.append(_corr(_ranks([r[2] for r in rows]), _ranks([r[3] for r in rows])))
         top = sorted(rows, key=lambda r: -r[2])
         cap1.append(top[0][3]); cap5.append(sum(r[3] for r in top[:5]) / 5)
@@ -108,7 +117,7 @@ def score(rows_by_gw):
         "picks": sum(picks) / len(picks),     # avg real points of the model's top-N per position
         "cap1": sum(cap1) / len(cap1),        # avg real points of the top projected player
         "cap5": sum(cap5) / len(cap5),
-        "gws": len(rows_by_gw), "_per": per, "_capid": capid,
+        "gws": len(rows_by_gw), "_per": per, "_capid": capid, "_corr_blocks": corr_blocks,
     }
 
 
@@ -346,8 +355,26 @@ def fmt(name, m):
             f"rank {m['spearman']:.3f} bias {m['bias']:+.2f} | picks {m['picks']:.2f} cap {m['cap1']:.2f} top5 {m['cap5']:.2f} | {pc}")
 
 
+def _pooled_corr(blocks):
+    """Pearson r across the player rows of the sampled weeks, including repeated weeks."""
+    count = sum(b[0] for b in blocks)
+    if count < 3:
+        return float("nan")
+    # Centre relative to the first mean. Identical weekly means then have exactly zero offset.
+    _, px, ay, *_ = blocks[0]
+    dx = sum(n * (p - px) for n, p, a, *_ in blocks) / count
+    dy = sum(n * (a - ay) for n, p, a, *_ in blocks) / count
+    var_p = var_a = cov = 0.0
+    for n, p, a, xx, yy, xy in blocks:
+        x, y = (p - px) - dx, (a - ay) - dy
+        var_p += xx + n * x * x
+        var_a += yy + n * y * y
+        cov += xy + n * x * y
+    return cov / math.sqrt(var_p * var_a) if var_p and var_a else float("nan")
+
+
 def paired_ci(base, cand, n=2000, seed=1):
-    """Paired bootstrap over gameweeks of cand - base for cap1, cap5 and picks (mean diff, 95% CI),
+    """Paired bootstrap over gameweeks of cand - base for pooled correlation, cap1, cap5 and picks (95% CI),
     plus how many gameweeks the captain changed."""
     out = {}
     for key in ("cap1", "cap5", "picks"):
@@ -356,6 +383,23 @@ def paired_ci(base, cand, n=2000, seed=1):
         rng = random.Random(seed)
         means = sorted(sum(d[rng.randrange(len(d))] for _ in d) / len(d) for _ in range(n))
         out[key] = (sum(d) / len(d), means[int(0.025 * n)], means[int(0.975 * n) - 1])
+    a, b = base["_corr_blocks"], cand["_corr_blocks"]
+    weeks = sorted(a)
+    if a.keys() != b.keys():
+        raise ValueError("Correlation CI requires the same gameweeks in both models")
+    rng = random.Random(seed)
+    deltas = []
+    for _ in range(n):
+        draw = [weeks[rng.randrange(len(weeks))] for _ in weeks]
+        delta = _pooled_corr([b[g] for g in draw]) - _pooled_corr([a[g] for g in draw])
+        if not math.isfinite(delta):
+            # A constant series or fewer than three rows makes Pearson r undefined.
+            # Dropping those draws would change the bootstrap distribution.
+            break
+        deltas.append(delta)
+    deltas.sort()
+    bounds = (deltas[int(0.025 * n)], deltas[int(0.975 * n) - 1]) if len(deltas) == n else (None, None)
+    out["corr"] = (cand["corr"] - base["corr"], *bounds)
     ids = sorted(set(base["_capid"]) & set(cand["_capid"]))
     out["cap_changed"] = (sum(1 for g in ids if base["_capid"][g] != cand["_capid"][g]), len(ids))
     return out
@@ -363,8 +407,10 @@ def paired_ci(base, cand, n=2000, seed=1):
 
 def fmt_ci(ci):
     f = lambda k: f"{ci[k][0]:+.2f} [{ci[k][1]:+.2f}, {ci[k][2]:+.2f}]" + ("" if ci[k][1] > 0 or ci[k][2] < 0 else " ~0")
+    delta, lo, hi = ci["corr"]
+    corr = f"{delta:+.5f} [{lo:+.5f}, {hi:+.5f}]" if lo is not None else "CI unavailable (undefined Pearson r)"
     return (f"  paired 95% CI (cand - current, bootstrap over GWs): cap {f('cap1')} top5 {f('cap5')} picks {f('picks')}"
-            f" | captain changed in {ci['cap_changed'][0]} of {ci['cap_changed'][1]} weeks")
+            f" | corr {corr} | captain changed in {ci['cap_changed'][0]} of {ci['cap_changed'][1]} weeks")
 
 
 def compare(variants, seasons=("current", "2025-26", "2024-25"), quiet=False):
