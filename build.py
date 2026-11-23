@@ -1005,7 +1005,11 @@ def build_field_and_leagues():
                      "v": next((x["element"] for x in picks["picks"] if x.get("is_vice_captain")), None)} if picks and picks_gw == G else None)
                 tl = team_live(pk, e_id) if pk and lv else None
                 used = history["chips"] if e_id == TEAM_ID else crowd.get("rival_chips", {}).get(str(e_id))
+                past_s = ([[p["season_name"], p["total_points"], p["rank"]] for p in history.get("past", [])
+                           if isinstance(p.get("season_name"), str) and isinstance(p.get("total_points"), int) and isinstance(p.get("rank"), int)]
+                          if e_id == TEAM_ID else crowd.get("rival_past", {}).get(str(e_id)))
                 rows.append({"chips": [{"name": c["name"], "event": c["event"]} for c in used] if used is not None else None,
+                             "past": past_s,
                              "entry": e_id, "player": mbr["player"], "team": mbr["team"], "me": e_id == TEAM_ID,
                              "rank": f.get("rank"), "last_rank": f.get("last_rank"), "total": f.get("total"),
                              "gw_pts": f.get("event_total"), "picks": pk["p"] if pk else None,
