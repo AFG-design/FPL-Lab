@@ -233,7 +233,7 @@ function bindRivals() {
     if (j == null) return;
     e.preventDefault(); tabs[(j + tabs.length) % tabs.length].click();
   });
-  const ls = $("#leagueSel"); if (ls) ls.onchange = e => { store.set("fpl.league", +e.target.value); S.rival = null; S.hgw = null; if (S.ltab === "h2h") S.ltab = "standings"; render(); refocus("#leagueSel"); };
+  const ls = $("#leagueSel"); if (ls) ls.onchange = e => { store.set("fpl.league", +e.target.value); S.rival = null; S.hgw = null; HOF.customLg = null; HOF.spot = null; if (S.ltab === "h2h") S.ltab = "standings"; render(); refocus("#leagueSel"); };
   on("[data-rvh2h]", b => { S.rival = +b.dataset.rvh2h || null; S.ltab = "h2h"; render(); window.scrollTo({ top: 0 }); refocus("#h2h-h"); });
   on("[data-rivalry-league]", b => { rivalryPin("league", +b.dataset.rivalryLeague); render(); refocus("[data-rivalry-remove]"); toast("League pinned to Current GW."); });
   on("[data-rvpin]", b => {
@@ -255,4 +255,5 @@ function bindRivals() {
   });
   const hs = $("#hgwSel"); if (hs) hs.onchange = () => { S.hgw = +hs.value; render(); refocus("#hgwSel"); };
   on("[data-awretry]", () => { AW.err = null; loadAwards(); render(); });
+  bindLeagueHistory();
 }

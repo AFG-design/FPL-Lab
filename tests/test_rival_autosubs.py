@@ -100,6 +100,19 @@ class Validate(unittest.TestCase):
         validate.check_rival_subs(D, errs)
         self.assertEqual(len(errs), 1)
 
+    def test_past_seasons_format_and_no_duplicates(self):
+        import validate
+        row = {"player": "A", "past": [["2023/24", 2310, 45120], ["2024/25", 2405, 12800]]}
+        D = {"crowd": {"leagues": [{"name": "L", "rows": [row, {"player": "B", "past": None}]}]}}
+        errs = []
+        validate.check_rival_past(D, errs)
+        self.assertEqual(errs, [])
+        for bad in ([["2023/24", 2310, 45120], ["2023/24", 2100, 90000]], [["2024-25", 2000, 1]], [["2024/25", 2000, 0]], "not-a-list"):
+            row["past"] = bad
+            e = []
+            validate.check_rival_past(D, e)
+            self.assertEqual(len(e), 1, bad)
+
 
 if __name__ == "__main__":
     unittest.main()
