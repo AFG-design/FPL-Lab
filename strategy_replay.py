@@ -49,7 +49,7 @@ Missing or approximate data, said out loud:
   - 2024-25 Assistant Manager chip is omitted.
 Needs raw/bootstrap.json (scoring rules) like bench.py, and downloads the archive on first run (archive.py).
 """
-import argparse, copy, json, math, os, pickle, random, statistics, sys, time
+import argparse, copy, itertools, json, math, os, pickle, random, statistics, sys, time
 from collections import defaultdict
 from datetime import datetime, timedelta
 
@@ -80,6 +80,51 @@ RANK_ANCHORS = {
     ],
 }
 TOP10K_CUTOFF = {"2024-25": 2600, "2025-26": 2400}
+
+# FL-157 Stage 2 held-out hold values, fit mechanically from each season's chips=none Balanced trajectory
+# projections ONLY (zero chip-replay outcomes used):
+#   single-GW bar = Q75 + ((Q95 - Q75) / 18) * weeks_left
+#   confirmed future DGW/BGW bar: dgw_any = max(Q95, DGW/BGW median), dgw_big = max(dgw_any, DGW/BGW Q90)
+# When --hold-fit=heldout (default), replaying 2024-25 uses the 2025-26 fit and replaying 2025-26 uses 2024-25.
+HOLD_VALUES = {
+    "2024-25": {
+        "TC": {"base": 5.89, "slope": 0.036, "dgw_any": 8.80, "dgw_big": 10.39},
+        "BB": {"base": 10.69, "slope": 0.072, "dgw_any": 11.98, "dgw_big": 11.98},
+        "FH": {"base": 6.89, "slope": 0.315, "dgw_any": 12.56, "dgw_big": 12.56},
+        "WC": {"base": 13.75, "slope": 0.342},
+    },
+    "2025-26": {
+        "TC": {"base": 5.53, "slope": 0.034, "dgw_any": 9.52, "dgw_big": 10.15},
+        "BB": {"base": 11.19, "slope": 0.104, "dgw_any": 13.30, "dgw_big": 14.03},
+        "FH": {"base": 5.40, "slope": 0.378, "dgw_any": 12.21, "dgw_big": 12.21},
+        "WC": {"base": 9.76, "slope": 0.315},
+    },
+}
+
+CHIP_PLAN_PARTS = frozenset(("horizon", "hold", "conflict"))
+
+
+def parse_chip_plan(spec):
+    """Parse --chip-plan string ('off', 'all'/'on', or '+'/'','-separated subset of horizon,hold,conflict)."""
+    if not spec or spec == "off":
+        return frozenset()
+    if spec in ("all", "on"):
+        return CHIP_PLAN_PARTS
+    parts = frozenset(p.strip() for p in spec.replace(",", "+").split("+") if p.strip())
+    unknown = parts - CHIP_PLAN_PARTS
+    if unknown:
+        raise ValueError(f"unknown --chip-plan part(s) {sorted(unknown)}; expected off, all, or subset of {sorted(CHIP_PLAN_PARTS)}")
+    return parts
+
+
+def hold_values_for(season, hold_fit="heldout"):
+    """Return the hold-value table for `season` under `hold_fit` ('heldout', '2024-25', or '2025-26')."""
+    if hold_fit == "heldout":
+        other = "2025-26" if season == "2024-25" else "2024-25"
+        return HOLD_VALUES[other]
+    if hold_fit not in HOLD_VALUES:
+        raise ValueError(f"unknown --hold-fit {hold_fit!r}; expected 'heldout', '2024-25', or '2025-26'")
+    return HOLD_VALUES[hold_fit]
 
 
 def approx_rank(season, score):
@@ -545,7 +590,8 @@ def solve_mode_plan(m, pl, squad, sell, bank, ft, gws, eo, pick, balanced_hit_ma
 
 def choose_chip(chip_mode, k, pl, gws, squad, sell, bank, ft, base_plan,
                 avail_chips, dgw, bgw, simple_sched=None, time_limit=4, wc_cache=None,
-                prev_fh_gw=None, season=None):
+                prev_fh_gw=None, season=None, chip_plan="off", hold_fit="heldout",
+                fh_cache=None, prev_wc_gw=None, meta_out=None):
     """Decide whether to play an available chip on GW k using ONLY projections & causal fixture counts
     (zero real points, zero unconfirmed future doubles/blanks, never consecutive Free Hits).
     Returns (chip_id or None, chip_plan or None).
@@ -559,6 +605,7 @@ def choose_chip(chip_mode, k, pl, gws, squad, sell, bank, ft, base_plan,
     if not in_window:
         return None, None
 
+    parts = parse_chip_plan(chip_plan)
     w0 = base_plan["weeks"][0]
     tot_budget = round(bank + sum(sell[i] for i in squad), 1)
 
@@ -584,10 +631,30 @@ def choose_chip(chip_mode, k, pl, gws, squad, sell, bank, ft, base_plan,
             wc_cache[key] = raw
         return _rebase_plan(raw, squad)
 
-    def solve_fh():
-        raw = optimise.solve(pl, [], {}, tot_budget, 1, [k], hit=0, ft_value=0, ft_scale=None,
-                             max_moves_week=15, time_limit=time_limit)
-        return _rebase_plan(raw, squad)
+    def solve_fh(target_gw=k):
+        key = (k, target_gw, tot_budget)
+        if fh_cache is not None and key in fh_cache:
+            raw = fh_cache[key]
+        else:
+            raw = optimise.solve(pl, [], {}, tot_budget, 1, [target_gw], hit=0, ft_value=0, ft_scale=None,
+                                 max_moves_week=15, time_limit=time_limit)
+            if fh_cache is not None:
+                fh_cache[key] = raw
+        return _rebase_plan(raw, squad) if target_gw == k else raw
+
+    # Group by window end `hi` to detect forced expiry (n_expiring >= remaining weeks in half)
+    by_hi = defaultdict(list)
+    for cid, (lo, hi) in in_window.items():
+        by_hi[hi].append(cid)
+
+    def _is_forced(cid):
+        _, hi = in_window[cid]
+        return len(by_hi[hi]) >= (hi - k + 1)
+
+    def _ret(cid, plan):
+        if meta_out is not None and cid is not None:
+            meta_out["forced"] = _is_forced(cid)
+        return cid, plan
 
     if chip_mode == "simple":
         sched = simple_sched if simple_sched is not None else simple_chip_schedule(
@@ -598,11 +665,11 @@ def choose_chip(chip_mode, k, pl, gws, squad, sell, bank, ft, base_plan,
             if cid in in_window and target_gw == k:
                 kind = chip_kind(cid)
                 if kind == "FH":
-                    fh = solve_fh()
+                    fh = solve_fh(k)
                     if fh:
-                        return cid, fh
+                        return _ret(cid, fh)
                 else:
-                    return cid, base_plan
+                    return _ret(cid, base_plan)
         # Check causal WC trigger on non-scheduled weeks
         sched_gws = {sched[c] for c in in_window if c in sched}
         for cid, (lo, hi) in in_window.items():
@@ -615,20 +682,113 @@ def choose_chip(chip_mode, k, pl, gws, squad, sell, bank, ft, base_plan,
                 if wc:
                     wc_val = wc["xp_total"] + optimise.ft_bonus(min(5, ft))
                     if must_play or (wc_val - base_plan["value"] >= 18.0):
-                        return cid, wc
+                        return _ret(cid, wc)
         return None, None
 
-    # chip_mode == "solver": evaluate every available chip using GW k projections and causal calendar only
-    candidates = []   # (forced_flag, net_score, cid, plan)
-    # Group by window end `hi` to detect forced expiry (n_expiring >= remaining weeks in half)
-    by_hi = defaultdict(list)
-    for cid, (lo, hi) in in_window.items():
-        by_hi[hi].append(cid)
+    # FL-157 Part A (horizon): when a chip's window end `hi` lies inside the planning horizon `gws`,
+    # assign all expiring chips across remaining weeks `k..hi` by exact projected gain (zero tuned knobs).
+    horizon_handled = set()
+    if "horizon" in parts and gws:
+        for hi in sorted(by_hi):
+            if hi > gws[-1]:
+                continue
+            rem_weeks = list(range(k, hi + 1))
+            if len(base_plan["weeks"]) < len(rem_weeks):
+                continue
+            # Include all available chips expiring at `hi` (even an FH blocked on k alone so it's placed in k+1..hi)
+            expiring = [cid for cid, (lo, h) in avail_chips.items() if h == hi and lo <= hi]
+            if not expiring or len(expiring) > len(rem_weeks):
+                continue
+            horizon_handled.update(expiring)
+            plans_k = {}
+            gain_mat = {}
+            for cid in expiring:
+                kind = chip_kind(cid)
+                lo_c, _ = avail_chips[cid]
+                wc_gain_k = None
+                if kind == "WC":
+                    wc_k = solve_wc()
+                    if wc_k:
+                        plans_k[cid] = wc_k
+                        wc_gain_k = (wc_k["xp_total"] + optimise.ft_bonus(min(5, ft))) - base_plan["value"]
+                for idx, g in enumerate(rem_weeks):
+                    if g < lo_c:
+                        gain_mat[(cid, g)] = None
+                        continue
+                    if kind == "FH" and prev_fh_gw is not None and g == prev_fh_gw + 1:
+                        gain_mat[(cid, g)] = None
+                        continue
+                    wg = base_plan["weeks"][idx]
+                    if kind == "TC":
+                        gain_mat[(cid, g)] = pl[wg["captain"]]["xp"].get(g, 0.0)
+                        if g == k:
+                            plans_k[cid] = base_plan
+                    elif kind == "BB":
+                        gain_mat[(cid, g)] = sum(pl[i]["xp"].get(g, 0.0) for i in wg["bench"])
+                        if g == k:
+                            plans_k[cid] = base_plan
+                    elif kind == "FH":
+                        fh_g = solve_fh(g)
+                        if fh_g:
+                            gain_mat[(cid, g)] = fh_g["weeks"][0]["xp"] - (wg["xp"] - 4 * wg["hits"])
+                            if g == k:
+                                plans_k[cid] = fh_g
+                        else:
+                            gain_mat[(cid, g)] = None
+                    elif kind == "WC":
+                        if wc_gain_k is None:
+                            gain_mat[(cid, g)] = None
+                        elif g == k:
+                            gain_mat[(cid, g)] = wc_gain_k
+                        else:
+                            # Later WC in the same horizon covers fewer remaining weeks
+                            gain_mat[(cid, g)] = max(0.0, wc_gain_k) * (len(gws) - idx) / len(gws)
+
+            best_clean = None   # (total_gain, assign_dict) without WC->FH adjacency
+            best_any = None
+            for perm in itertools.permutations(rem_weeks, len(expiring)):
+                tot = 0.0
+                ok = True
+                assign = {}
+                for cid, g in zip(expiring, perm):
+                    val = gain_mat.get((cid, g))
+                    if val is None:
+                        ok = False
+                        break
+                    tot += val
+                    assign[cid] = g
+                if not ok:
+                    continue
+                if best_any is None or tot > best_any[0]:
+                    best_any = (tot, assign)
+                if "conflict" in parts:
+                    wc_gws = {g for cid, g in assign.items() if chip_kind(cid) == "WC"}
+                    if prev_wc_gw is not None:
+                        wc_gws.add(prev_wc_gw)
+                    fh_adj = any(chip_kind(cid) == "FH" and (g - 1) in wc_gws for cid, g in assign.items())
+                    if not fh_adj and (best_clean is None or tot > best_clean[0]):
+                        best_clean = (tot, assign)
+
+            chosen = (best_clean or best_any) if "conflict" in parts else best_any
+            if chosen is not None:
+                _, assign = chosen
+                for cid, g in assign.items():
+                    if g == k and cid in in_window and cid in plans_k:
+                        return _ret(cid, plans_k[cid])
+
+    # chip_mode == "solver": evaluate remaining available chips using GW k projections and causal calendar only
+    hv = hold_values_for(season or "2024-25", hold_fit) if "hold" in parts else None
+    candidates = []   # (forced_flag, margin_over_thr, cid, plan, raw_gain)
 
     for cid, (lo, hi) in in_window.items():
+        if cid in horizon_handled:
+            continue
         kind = chip_kind(cid)
         weeks_left = hi - k
         forced = len(by_hi[hi]) >= (weeks_left + 1)
+        # FL-157 Part C (conflict): avoid playing FH immediately after a WC unless forced by expiry
+        if "conflict" in parts and kind == "FH" and not forced and prev_wc_gw is not None and k == prev_wc_gw + 1:
+            continue
         f_dgw_big = any(dgw.get(g, 0) >= 4 for g in range(k + 1, hi + 1))
         f_dgw_any = any(dgw.get(g, 0) >= 2 for g in range(k + 1, hi + 1))
         f_bgw_big = any(bgw.get(g, 0) >= 4 for g in range(k + 1, hi + 1))
@@ -636,18 +796,36 @@ def choose_chip(chip_mode, k, pl, gws, squad, sell, bank, ft, base_plan,
 
         if kind == "TC":
             gain = pl[w0["captain"]]["xp"].get(k, 0.0)
-            thr = 0.0 if forced else (13.0 if f_dgw_big else (10.5 if f_dgw_any else 7.0 + 0.15 * weeks_left))
-            candidates.append((forced, gain - thr, cid, base_plan))
+            if forced:
+                thr = 0.0
+            elif hv is not None:
+                c = hv["TC"]
+                thr = c["dgw_big"] if f_dgw_big else (c["dgw_any"] if f_dgw_any else c["base"] + c["slope"] * weeks_left)
+            else:
+                thr = 13.0 if f_dgw_big else (10.5 if f_dgw_any else 7.0 + 0.15 * weeks_left)
+            candidates.append((forced, gain - thr, cid, base_plan, gain))
         elif kind == "BB":
             gain = sum(pl[i]["xp"].get(k, 0.0) for i in w0["bench"])
-            thr = 0.0 if forced else (20.0 if f_dgw_big else (16.0 if f_dgw_any else 11.0 + 0.25 * weeks_left))
-            candidates.append((forced, gain - thr, cid, base_plan))
+            if forced:
+                thr = 0.0
+            elif hv is not None:
+                c = hv["BB"]
+                thr = c["dgw_big"] if f_dgw_big else (c["dgw_any"] if f_dgw_any else c["base"] + c["slope"] * weeks_left)
+            else:
+                thr = 20.0 if f_dgw_big else (16.0 if f_dgw_any else 11.0 + 0.25 * weeks_left)
+            candidates.append((forced, gain - thr, cid, base_plan, gain))
         elif kind == "FH":
-            fh = solve_fh()
+            fh = solve_fh(k)
             if fh:
                 gain = fh["weeks"][0]["xp"] - (w0["xp"] - 4 * w0["hits"])
-                thr = 0.0 if forced else (22.0 if f_bgw_big else (16.0 if f_bgw_any else 10.0 + 0.30 * weeks_left))
-                candidates.append((forced, gain - thr, cid, fh))
+                if forced:
+                    thr = 0.0
+                elif hv is not None:
+                    c = hv["FH"]
+                    thr = c["dgw_big"] if f_bgw_big else (c["dgw_any"] if f_bgw_any else c["base"] + c["slope"] * weeks_left)
+                else:
+                    thr = 22.0 if f_bgw_big else (16.0 if f_bgw_any else 10.0 + 0.30 * weeks_left)
+                candidates.append((forced, gain - thr, cid, fh, gain))
         elif kind == "WC":
             if k < lo + 2 and not forced:
                 continue
@@ -655,18 +833,26 @@ def choose_chip(chip_mode, k, pl, gws, squad, sell, bank, ft, base_plan,
             if wc:
                 wc_val = wc["xp_total"] + optimise.ft_bonus(min(5, ft))
                 gain = wc_val - base_plan["value"]
-                thr = 0.0 if forced else (15.0 + 0.30 * weeks_left)
-                candidates.append((forced, gain - thr, cid, wc))
+                if forced:
+                    thr = 0.0
+                elif hv is not None:
+                    c = hv["WC"]
+                    thr = c["base"] + c["slope"] * weeks_left
+                else:
+                    thr = 15.0 + 0.30 * weeks_left
+                candidates.append((forced, gain - thr, cid, wc, gain))
 
     if not candidates:
         return None, None
+    key_fn = (lambda c: c[4]) if "conflict" in parts else (lambda c: c[1])
     forced_cands = [c for c in candidates if c[0]]
     if forced_cands:
-        best = max(forced_cands, key=lambda c: c[1])
-        return best[2], best[3]
-    best = max(candidates, key=lambda c: c[1])
-    if best[1] > 0:
-        return best[2], best[3]
+        best = max(forced_cands, key=key_fn)
+        return _ret(best[2], best[3])
+    clearing = [c for c in candidates if c[1] > 0]
+    if clearing:
+        best = max(clearing, key=key_fn)
+        return _ret(best[2], best[3])
     return None, None
 
 
@@ -743,6 +929,8 @@ def apply_week(t, w0, chip_id, sell, pl, gw, chip_pool, allow_hit, prev_held_ove
         t["avail_chips"].pop(chip_id, None)
         if kind == "FH":
             t["last_fh_gw"] = gw
+        elif kind == "WC":
+            t["last_wc_gw"] = gw
     t["violations"].extend(errs)
     return hits
 
@@ -765,7 +953,11 @@ def causal_field_sum(field_by_gw, k):
 
 def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
            chips="none", switch=False, balanced_hit_margin=None, greedy_hindsight=False,
-           field_mode="proxy", cache_dir=None, quiet=False):
+           field_mode="proxy", cache_dir=None, quiet=False,
+           chip_plan="off", hold_fit="heldout"):
+    parse_chip_plan(chip_plan)
+    if "hold" in parse_chip_plan(chip_plan):
+        hold_values_for(season, hold_fit)
     ctx, team_at = bench._season(season)
     price, own = season_tables(season)
     last = max(price)
@@ -812,12 +1004,13 @@ def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
             "squad": list(start), "buy": {i: pl0[i]["price"] for i in start}, "bank": bank0, "ft": 1,
             "real": [], "proj": [], "field": [], "field_by_gw": {}, "gws": [],
             "hits": 0, "moves": 0, "rolls": 0,
-            "avail_chips": dict(chip_pool), "used_chips": set(), "last_fh_gw": None, "chip_log": [],
-            "mode_log": [], "violations": [],
+            "avail_chips": dict(chip_pool), "used_chips": set(), "last_fh_gw": None, "last_wc_gw": None,
+            "chip_log": [], "mode_log": [], "violations": [],
         }
 
     teams = {name: init_team() for name in run_names}
     wc_cache = {}
+    fh_cache = {}
 
     for k in range(k_from, k_to + 1):
         pl_raw, gws = proj_cache[k]
@@ -883,9 +1076,12 @@ def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
                             fallback_r = optimise.solve(pl, t["squad"], sell, t["bank"], ft_solve, gws,
                                                         week1_moves=0, freeze_after=0)
                         base_r = fallback_r
+                    c_meta = {}
                     c_id, c_plan = choose_chip(chips, k, pl, gws, t["squad"], sell, t["bank"], t["ft"], base_r,
                                                t["avail_chips"], dgw_k, bgw_k, wc_cache=wc_cache,
-                                               prev_fh_gw=t["last_fh_gw"], season=season)
+                                               prev_fh_gw=t["last_fh_gw"], season=season,
+                                               chip_plan=chip_plan, hold_fit=hold_fit, fh_cache=fh_cache,
+                                               prev_wc_gw=t["last_wc_gw"], meta_out=c_meta)
                     used_r = c_plan if c_plan is not None else base_r
                     w0 = used_r["weeks"][0]
                     pre_fh_real = None
@@ -893,8 +1089,8 @@ def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
                         pre_fh_real, _ = score_week(base_r["weeks"][0], None, pts, mins, pl)
                     real_cand, chip_pts = score_week(w0, c_id, pts, mins, pl, pre_fh_real)
                     if best_choice is None or real_cand > best_choice[0]:
-                        best_choice = (real_cand, chip_pts, m_cand, c_id, used_r)
-                real, chip_pts, picked_m, c_id, used_r = best_choice
+                        best_choice = (real_cand, chip_pts, m_cand, c_id, used_r, c_meta)
+                real, chip_pts, picked_m, c_id, used_r, chip_meta = best_choice
                 allow_hit = (picked_m == "chase")
                 t["mode_log"].append(picked_m)
             else:
@@ -907,9 +1103,12 @@ def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
                     m_cur = name
                 base_r = solve_mode_plan(m_cur, pl, t["squad"], sell, t["bank"], t["ft"], gws, eo, pick,
                                          balanced_hit_margin=balanced_hit_margin)
+                chip_meta = {}
                 c_id, c_plan = choose_chip(chips, k, pl, gws, t["squad"], sell, t["bank"], t["ft"], base_r,
                                            t["avail_chips"], dgw_k, bgw_k, wc_cache=wc_cache,
-                                           prev_fh_gw=t["last_fh_gw"], season=season)
+                                           prev_fh_gw=t["last_fh_gw"], season=season,
+                                           chip_plan=chip_plan, hold_fit=hold_fit, fh_cache=fh_cache,
+                                           prev_wc_gw=t["last_wc_gw"], meta_out=chip_meta)
                 used_r = c_plan if c_plan is not None else base_r
                 w0 = used_r["weeks"][0]
                 pre_fh_real = None
@@ -922,7 +1121,7 @@ def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
             w0 = used_r["weeks"][0]
             hits = apply_week(t, w0, c_id, sell, pl, k, chip_pool, allow_hit, prev_held_over, season=season)
             if c_id is not None:
-                entry = {"chip": c_id, "gw": k, "gw_real": round(real, 1)}
+                entry = {"chip": c_id, "gw": k, "gw_real": round(real, 1), "forced": bool(chip_meta.get("forced", False))}
                 if chip_kind(c_id) == "WC":
                     entry["wc_gw_score"] = round(real, 1)
                 else:
@@ -952,6 +1151,7 @@ def summary(teams, season=None):
         full_season = len(d) == 38 and season in RANK_ANCHORS
         ar = approx_rank(season, real_tot) if full_season else None
         g10k = round(real_tot - TOP10K_CUTOFF[season], 1) if full_season and season in TOP10K_CUTOFF else None
+        chips_log = t.get("chip_log", [])
         out[m] = {
             "weeks": len(d), "real": real_tot, "proj": round(sum(t["proj"]), 1),
             "field": round(sum(t["field"]), 1),
@@ -962,7 +1162,8 @@ def summary(teams, season=None):
             "green": sum(1 for x in d if x - statistics.mean(d) >= 15),
             "red": sum(1 for x in d if x - statistics.mean(d) <= -15),
             "worst": round(min(d), 1) if d else None, "best": round(max(d), 1) if d else None,
-            "chips": t.get("chip_log", []),
+            "chips": chips_log,
+            "forced_chips": sum(1 for c in chips_log if c.get("forced")),
             "mode_counts": mode_counts,
             "violations": len(t.get("violations", [])),
             "violation_list": t.get("violations", [])[:10],
@@ -984,6 +1185,10 @@ def main():
                     help="best: plan with week 1 left free; app: plan the app recommends (Roll, 1, 2 or 3 moves)")
     ap.add_argument("--chips", choices=("none", "simple", "solver"), default="none",
                     help="chip mode: none (original), simple (DGW/BGW rule), solver (projection-driven)")
+    ap.add_argument("--chip-plan", default="off",
+                    help="FL-157 chip planning (default off): off, horizon, hold, conflict, horizon+conflict, or all")
+    ap.add_argument("--hold-fit", choices=("heldout", "2024-25", "2025-26"), default="heldout",
+                    help="which season's hold values to use when --chip-plan includes hold (default: heldout)")
     ap.add_argument("--switch", action="store_true", help="FL-230 Lever 3b: pre-registered strategy-switching rule")
     ap.add_argument("--balanced-hit-margin", type=float, default=None,
                     help="FL-230 Lever 3c: allow Balanced <=1 hit/GW when 5-GW gain > 4 + M")
@@ -1007,8 +1212,9 @@ def main():
             chips=a.chips, switch=a.switch, balanced_hit_margin=a.balanced_hit_margin,
             greedy_hindsight=a.greedy_hindsight, field_mode=a.field,
             cache_dir=a.cache_dir, quiet=a.quiet,
+            chip_plan=a.chip_plan, hold_fit=a.hold_fit,
         ), season=s)
-        print(f"\n{s}  (GW{a.k_from}-{a.k_to}, chips={a.chips}, field={a.field}, seed={a.seed})")
+        print(f"\n{s}  (GW{a.k_from}-{a.k_to}, chips={a.chips}, chip_plan={a.chip_plan}, field={a.field}, seed={a.seed})")
         show_rank = a.k_from == 1 and a.k_to == 38 and s in RANK_ANCHORS
         hdr = f"{'':18s} {'real':>6s} {'gw1-4':>6s} {'proj':>7s} {'field':>7s} {'vs_fld':>8s} {'hits':>5s} {'moves':>6s} {'rolls':>6s} {'viol':>5s}"
         if show_rank:

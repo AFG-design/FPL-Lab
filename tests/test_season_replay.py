@@ -574,6 +574,91 @@ class TestChipRulesAndAudit(unittest.TestCase):
                 sr.switch_mode(k, 650, sr.causal_field_sum(avgs_mut, k)),
             )
 
+    def test_chip_plan_horizon_picks_best_week_before_expiry(self):
+        """FL-157 Part A (horizon): when window end hi <= gws[-1], pick best remaining week proactively."""
+        gws = [15, 16, 17, 18, 19]
+        pl, squad = _dummy_players(gws)
+        xi = [1, 3, 4, 5, 6, 9, 10, 11, 12, 15, 16]
+        bench = [2, 7, 13, 17]
+        # Bench xP = 10.0 in GW15, 6.0 in GW16..19 (below old bar 11 + 0.25*4 = 12.0, so 'off' waits!)
+        for pid in bench:
+            pl[pid]["xp"][15] = 2.5
+            for g in (16, 17, 18, 19):
+                pl[pid]["xp"][g] = 1.5
+        base_plan = {
+            "value": 250.0,
+            "weeks": [{"xi": xi, "bench": bench, "captain": 15, "vice": 16, "xp": 50.0, "hits": 0, "in": [], "out": []}
+                      for _ in gws],
+        }
+        sell = {i: pl[i]["price"] for i in squad}
+        avail = {"BB1": (1, 19)}
+        dgw = {g: 0 for g in range(1, 39)}
+        bgw = {g: 0 for g in range(1, 39)}
+
+        c_off, _ = sr.choose_chip("solver", 15, pl, gws, squad, sell, 1.0, 2, base_plan,
+                                  avail, dgw, bgw, season="2025-26", chip_plan="off")
+        self.assertIsNone(c_off)
+
+        meta = {}
+        c_hor, _ = sr.choose_chip("solver", 15, pl, gws, squad, sell, 1.0, 2, base_plan,
+                                  avail, dgw, bgw, season="2025-26", chip_plan="horizon", meta_out=meta)
+        self.assertEqual(c_hor, "BB1")
+        self.assertFalse(meta.get("forced"))
+
+        # If GW17 is strictly better than GW15 (12.0 vs 10.0), horizon waits at GW15
+        for pid in bench:
+            pl[pid]["xp"][17] = 3.0
+        c_wait, _ = sr.choose_chip("solver", 15, pl, gws, squad, sell, 1.0, 2, base_plan,
+                                   avail, dgw, bgw, season="2025-26", chip_plan="horizon")
+        self.assertIsNone(c_wait)
+
+    def test_chip_plan_conflict_raw_gain_and_wc_fh_separation(self):
+        """FL-157 Part C (conflict): raw-gain tie-break among clearing chips, and no FH right after WC."""
+        gws = [10, 11, 12, 13, 14]
+        pl, squad = _dummy_players(gws)
+        xi = [1, 3, 4, 5, 6, 9, 10, 11, 12, 15, 16]
+        bench = [2, 7, 13, 17]
+        # Give TC gain = 10.0 (old bar at wl=9 is 7.0 + 1.35 = 8.35 -> margin +1.65)
+        # Give BB gain = 14.0 (old bar at wl=9 is 11.0 + 2.25 = 13.25 -> margin +0.75)
+        pl[15]["xp"][10] = 10.0
+        for pid in bench:
+            pl[pid]["xp"][10] = 3.5  # total 14.0
+        base_plan = {
+            "value": 250.0,
+            "weeks": [{"xi": xi, "bench": bench, "captain": 15, "vice": 16, "xp": 50.0, "hits": 0, "in": [], "out": []}
+                      for _ in gws],
+        }
+        sell = {i: pl[i]["price"] for i in squad}
+        avail = {"TC1": (1, 19), "BB1": (1, 19)}
+        dgw = {g: 0 for g in range(1, 39)}
+        bgw = {g: 0 for g in range(1, 39)}
+
+        # 'off' picks TC1 because margin (+1.65) > BB1 margin (+0.75)
+        c_off, _ = sr.choose_chip("solver", 10, pl, gws, squad, sell, 1.0, 2, base_plan,
+                                  avail, dgw, bgw, season="2025-26", chip_plan="off")
+        self.assertEqual(c_off, "TC1")
+
+        # 'conflict' picks BB1 because raw gain (14.0) > TC1 raw gain (10.0)
+        c_conf, _ = sr.choose_chip("solver", 10, pl, gws, squad, sell, 1.0, 2, base_plan,
+                                   avail, dgw, bgw, season="2025-26", chip_plan="conflict")
+        self.assertEqual(c_conf, "BB1")
+
+        # WC/FH separation: FH1 is skipped on k = prev_wc_gw + 1 when not forced
+        avail_fh = {"FH1": (2, 19)}
+        c_sep, _ = sr.choose_chip("solver", 10, pl, gws, squad, sell, 1.0, 2, base_plan,
+                                  avail_fh, dgw, bgw, season="2025-26", chip_plan="conflict", prev_wc_gw=9)
+        self.assertIsNone(c_sep)
+
+    def test_chip_plan_hold_uses_heldout_season_and_validates_parts(self):
+        """FL-157 Part B (hold): heldout uses the OTHER season's fit, and unknown chip-plan parts fail loudly."""
+        self.assertEqual(sr.hold_values_for("2024-25", "heldout"), sr.HOLD_VALUES["2025-26"])
+        self.assertEqual(sr.hold_values_for("2025-26", "heldout"), sr.HOLD_VALUES["2024-25"])
+        self.assertEqual(sr.parse_chip_plan("off"), frozenset())
+        self.assertEqual(sr.parse_chip_plan("horizon+conflict"), frozenset(("horizon", "conflict")))
+        self.assertEqual(sr.parse_chip_plan("all"), sr.CHIP_PLAN_PARTS)
+        with self.assertRaises(ValueError):
+            sr.parse_chip_plan("bogus")
+
 
 if __name__ == "__main__":
     unittest.main()
