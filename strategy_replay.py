@@ -102,18 +102,19 @@ HOLD_VALUES = {
 }
 
 CHIP_PLAN_PARTS = frozenset(("horizon", "hold", "conflict"))
+CHIP_PLAN_VALID = CHIP_PLAN_PARTS | frozenset(("wc_bb", "bb_prep"))
 
 
 def parse_chip_plan(spec):
-    """Parse --chip-plan string ('off', 'all'/'on', or '+'/'','-separated subset of horizon,hold,conflict)."""
+    """Parse --chip-plan string ('off', 'all'/'on', or '+'/'','-separated subset of horizon,hold,conflict,wc_bb,bb_prep)."""
     if not spec or spec == "off":
         return frozenset()
     if spec in ("all", "on"):
         return CHIP_PLAN_PARTS
     parts = frozenset(p.strip() for p in spec.replace(",", "+").split("+") if p.strip())
-    unknown = parts - CHIP_PLAN_PARTS
+    unknown = parts - CHIP_PLAN_VALID
     if unknown:
-        raise ValueError(f"unknown --chip-plan part(s) {sorted(unknown)}; expected off, all, or subset of {sorted(CHIP_PLAN_PARTS)}")
+        raise ValueError(f"unknown --chip-plan part(s) {sorted(unknown)}; expected off, all, or subset of {sorted(CHIP_PLAN_VALID)}")
     return parts
 
 
@@ -547,7 +548,27 @@ def gw_solve_ft(gw, ft):
     return 0 if gw == 1 else min(ft, 5)
 
 
-def solve_mode_plan(m, pl, squad, sell, bank, ft, gws, eo, pick, balanced_hit_margin=None, time_limit=5):
+def planned_bb_week_index(k, gws, avail_chips, pl, squad, planned_bb_gw, parts):
+    """Return 0-based index into gws (>= 1) of a planned future Bench Boost week for bb_prep, or None."""
+    if "bb_prep" not in parts or len(gws) < 2:
+        return None
+    if planned_bb_gw is not None and planned_bb_gw in gws[1:]:
+        return gws.index(planned_bb_gw)
+    if "horizon" not in parts:
+        return None
+    for cid, (lo, hi) in avail_chips.items():
+        if chip_kind(cid) != "BB" or hi > gws[-1] or k >= hi or hi < lo:
+            continue
+        def _bench4(gw):
+            xs = sorted(pl[i]["xp"].get(gw, 0.0) for i in squad if i in pl)
+            return sum(xs[:4])
+        best_g = max(range(max(k, lo), hi + 1), key=_bench4)
+        if best_g > k and best_g in gws[1:]:
+            return gws.index(best_g)
+    return None
+
+
+def solve_mode_plan(m, pl, squad, sell, bank, ft, gws, eo, pick, balanced_hit_margin=None, time_limit=5, bb_week=None):
     """Solve one strategy's regular (non-chip) plan for GW gws[0]."""
     m_base, _, hw = m.partition("@")
     keep_hw = optimise.STRATEGY["chase"].get("haul_w")
@@ -564,7 +585,8 @@ def solve_mode_plan(m, pl, squad, sell, bank, ft, gws, eo, pick, balanced_hit_ma
         else:
             opts = [("best", None)]
         plans, _ = optimise.strategy_plans(pl, squad, sell, bank, ft_solve, gws, opts,
-                                           eo=eo, modes=("balanced", m_base), time_limit=time_limit)
+                                           eo=eo, modes=("balanced", m_base), time_limit=time_limit,
+                                           bb_week=bb_week)
         if is_gw1:
             key = "roll" if m_base == "balanced" else f"{m_base}_roll"
             r = plans.get(key) or plans.get("roll")
@@ -575,10 +597,11 @@ def solve_mode_plan(m, pl, squad, sell, bank, ft, gws, eo, pick, balanced_hit_ma
             key = "best" if m_base == "balanced" else f"{m_base}_best"
             r = plans.get(key) or plans.get("best")
         if not r:
-            r = optimise.solve(pl, squad, sell, bank, ft_solve, gws, week1_moves=0, freeze_after=0)
+            r = optimise.solve(pl, squad, sell, bank, ft_solve, gws, week1_moves=0, freeze_after=0, bb_week=bb_week)
         # FL-230 Lever 3c: selective 1 hit/GW for Balanced when 5-GW gain > 4 + margin (never in GW1)
         if not is_gw1 and m_base == "balanced" and balanced_hit_margin is not None:
-            r_hit = optimise.solve(pl, squad, sell, bank, min(ft, 5), gws, max_hits=1, time_limit=time_limit)
+            r_hit = optimise.solve(pl, squad, sell, bank, min(ft, 5), gws, max_hits=1, time_limit=time_limit,
+                                   bb_week=bb_week)
             if r_hit:
                 h_tot = sum(w["hits"] for w in r_hit["weeks"])
                 if h_tot > 0 and r_hit["value"] >= r["value"] + balanced_hit_margin * h_tot:
@@ -591,7 +614,7 @@ def solve_mode_plan(m, pl, squad, sell, bank, ft, gws, eo, pick, balanced_hit_ma
 def choose_chip(chip_mode, k, pl, gws, squad, sell, bank, ft, base_plan,
                 avail_chips, dgw, bgw, simple_sched=None, time_limit=4, wc_cache=None,
                 prev_fh_gw=None, season=None, chip_plan="off", hold_fit="heldout",
-                fh_cache=None, prev_wc_gw=None, meta_out=None):
+                fh_cache=None, prev_wc_gw=None, meta_out=None, planned_bb_gw=None):
     """Decide whether to play an available chip on GW k using ONLY projections & causal fixture counts
     (zero real points, zero unconfirmed future doubles/blanks, never consecutive Free Hits).
     Returns (chip_id or None, chip_plan or None).
@@ -621,12 +644,12 @@ def choose_chip(chip_mode, k, pl, gws, squad, sell, bank, ft, base_plan,
         w["out"] = sorted(cur_set - new_sq)
         return p
 
-    def solve_wc():
-        key = (k, tot_budget)
+    def solve_wc(bb_week=None):
+        key = (k, tot_budget, bb_week)
         if wc_cache is not None and key in wc_cache:
             return _rebase_plan(wc_cache[key], squad)
         raw = optimise.solve(pl, [], {}, tot_budget, 1, gws, hit=0, ft_value=0, ft_scale=None,
-                             max_moves_week=15, freeze_after=1, time_limit=time_limit)
+                             max_moves_week=15, freeze_after=1, time_limit=time_limit, bb_week=bb_week)
         if wc_cache is not None:
             wc_cache[key] = raw
         return _rebase_plan(raw, squad)
@@ -651,9 +674,39 @@ def choose_chip(chip_mode, k, pl, gws, squad, sell, bank, ft, base_plan,
         _, hi = in_window[cid]
         return len(by_hi[hi]) >= (hi - k + 1)
 
+    def _maybe_upgrade_wc_for_bb(cid, wc_plan):
+        """Zero-knob WC-into-BB: when playing WC at GW k with a same-half BB available at k+1,
+        rebuild the WC with bb_week=1 (15 starters for GW k+1) if 5-GW XI+cap + GW(k+1) bench improves."""
+        if "wc_bb" not in parts or chip_kind(cid) != "WC" or not wc_plan or len(gws) < 2 or gws[1] != k + 1:
+            return wc_plan, None
+        _, wc_hi = in_window[cid]
+        bb_id = next(
+            (c for c, (b_lo, b_hi) in avail_chips.items()
+             if chip_kind(c) == "BB" and b_hi == wc_hi and b_lo <= k + 1 <= b_hi),
+            None,
+        )
+        if bb_id is None:
+            return wc_plan, None
+        # Ensure playing WC@k and BB@(k+1) still leaves enough weeks for any other expiring chips in this half
+        other_exp = [c for c, (_, h) in avail_chips.items() if h == wc_hi and c not in (cid, bb_id)]
+        if len(other_exp) > wc_hi - (k + 1):
+            return wc_plan, None
+        wc_bb = solve_wc(bb_week=1)
+        if not wc_bb:
+            return wc_plan, None
+        norm_b1 = sum(pl[i]["xp"].get(k + 1, 0.0) for i in wc_plan["weeks"][1]["bench"])
+        if wc_bb["xp_total"] > wc_plan["xp_total"] + norm_b1:
+            return wc_bb, k + 1
+        return wc_plan, None
+
     def _ret(cid, plan):
+        planned_next_bb = None
+        if cid is not None and chip_kind(cid) == "WC" and "wc_bb" in parts:
+            plan, planned_next_bb = _maybe_upgrade_wc_for_bb(cid, plan)
         if meta_out is not None and cid is not None:
             meta_out["forced"] = _is_forced(cid)
+            if planned_next_bb is not None:
+                meta_out["planned_bb_gw"] = planned_next_bb
         return cid, plan
 
     if chip_mode == "simple":
@@ -684,6 +737,12 @@ def choose_chip(chip_mode, k, pl, gws, squad, sell, bank, ft, base_plan,
                     if must_play or (wc_val - base_plan["value"] >= 18.0):
                         return _ret(cid, wc)
         return None, None
+
+    # FL-157 Stage 3 (wc_bb): execute the paired BB on GW k+1 immediately after a BB-ready Wildcard
+    if "wc_bb" in parts and planned_bb_gw == k:
+        bb_id = next((c for c in in_window if chip_kind(c) == "BB"), None)
+        if bb_id is not None and not any(_is_forced(c) for c in in_window if c != bb_id):
+            return _ret(bb_id, base_plan)
 
     # FL-157 Part A (horizon): when a chip's window end `hi` lies inside the planning horizon `gws`,
     # assign all expiring chips across remaining weeks `k..hi` by exact projected gain (zero tuned knobs).
@@ -1006,6 +1065,7 @@ def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
             "real": [], "proj": [], "field": [], "field_by_gw": {}, "gws": [],
             "hits": 0, "moves": 0, "rolls": 0,
             "avail_chips": dict(chip_pool), "used_chips": set(), "last_fh_gw": None, "last_wc_gw": None,
+            "planned_bb_gw": None,
             "chip_log": [], "mode_log": [], "violations": [], "chip_plan_active": chip_plan_active,
         }
 
@@ -1048,6 +1108,7 @@ def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
             t["ft"] = apply_ft_topup(t["ft"], season, k)
             sell = {i: fpl_sell(t["buy"][i], pl[i]["price"]) for i in t["squad"]}
             prev_held_over = optimise.club_over(t["squad"], pl)
+            bb_w = planned_bb_week_index(k, gws, t["avail_chips"], pl, t["squad"], t["planned_bb_gw"], plan_parts)
 
             if greedy_hindsight:
                 # Part 4 GREEDY WEEKLY HINDSIGHT DIAGNOSTIC (not a ceiling): solve all 3 strategies from the same
@@ -1059,7 +1120,7 @@ def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
                     opts = ([("best", None), ("roll", 0), ("one", 1), ("two", 2)] + ([("three", 3)] if t["ft"] >= 3 else [])
                             if pick == "app" else [("best", None)])
                 all_plans, _ = optimise.strategy_plans(pl, t["squad"], sell, t["bank"], ft_solve, gws, opts,
-                                                       eo=eo, modes=MODES, time_limit=5)
+                                                       eo=eo, modes=MODES, time_limit=5, bb_week=bb_w)
                 fallback_r = None
                 best_choice = None
                 for m_cand in MODES:
@@ -1075,14 +1136,15 @@ def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
                     if not base_r:
                         if fallback_r is None:
                             fallback_r = optimise.solve(pl, t["squad"], sell, t["bank"], ft_solve, gws,
-                                                        week1_moves=0, freeze_after=0)
+                                                        week1_moves=0, freeze_after=0, bb_week=bb_w)
                         base_r = fallback_r
                     c_meta = {}
                     c_id, c_plan = choose_chip(chips, k, pl, gws, t["squad"], sell, t["bank"], t["ft"], base_r,
                                                t["avail_chips"], dgw_k, bgw_k, wc_cache=wc_cache,
                                                prev_fh_gw=t["last_fh_gw"], season=season,
                                                chip_plan=chip_plan, hold_fit=hold_fit, fh_cache=fh_cache,
-                                               prev_wc_gw=t["last_wc_gw"], meta_out=c_meta)
+                                               prev_wc_gw=t["last_wc_gw"], meta_out=c_meta,
+                                               planned_bb_gw=t["planned_bb_gw"])
                     used_r = c_plan if c_plan is not None else base_r
                     w0 = used_r["weeks"][0]
                     pre_fh_real = None
@@ -1103,13 +1165,14 @@ def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
                 else:
                     m_cur = name
                 base_r = solve_mode_plan(m_cur, pl, t["squad"], sell, t["bank"], t["ft"], gws, eo, pick,
-                                         balanced_hit_margin=balanced_hit_margin)
+                                         balanced_hit_margin=balanced_hit_margin, bb_week=bb_w)
                 chip_meta = {}
                 c_id, c_plan = choose_chip(chips, k, pl, gws, t["squad"], sell, t["bank"], t["ft"], base_r,
                                            t["avail_chips"], dgw_k, bgw_k, wc_cache=wc_cache,
                                            prev_fh_gw=t["last_fh_gw"], season=season,
                                            chip_plan=chip_plan, hold_fit=hold_fit, fh_cache=fh_cache,
-                                           prev_wc_gw=t["last_wc_gw"], meta_out=chip_meta)
+                                           prev_wc_gw=t["last_wc_gw"], meta_out=chip_meta,
+                                           planned_bb_gw=t["planned_bb_gw"])
                 used_r = c_plan if c_plan is not None else base_r
                 w0 = used_r["weeks"][0]
                 pre_fh_real = None
@@ -1121,6 +1184,12 @@ def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
 
             w0 = used_r["weeks"][0]
             hits = apply_week(t, w0, c_id, sell, pl, k, chip_pool, allow_hit, prev_held_over, season=season)
+            if chip_meta.get("planned_bb_gw") is not None:
+                t["planned_bb_gw"] = chip_meta["planned_bb_gw"]
+            elif (c_id is not None and chip_kind(c_id) == "BB") or (
+                t["planned_bb_gw"] is not None and t["planned_bb_gw"] <= k
+            ):
+                t["planned_bb_gw"] = None
             if c_id is not None:
                 entry = {"chip": c_id, "gw": k, "gw_real": round(real, 1)}
                 if chip_plan_active:

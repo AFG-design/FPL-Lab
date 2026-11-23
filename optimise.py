@@ -86,7 +86,7 @@ def ft_bonus(ft_left, ft_value=FT_VALUE, ft_scale=_UNSET):
 def solve(players, squad, sell, bank, ft0, gws, *, decay=DECAY, bench_w=BENCH_W, ft_value=FT_VALUE,
           ft_scale=_UNSET, hit=HIT, week1_moves=None, max_moves_week=MAX_MOVES_WEEK, banned=(), locked=(),
           time_limit=40, eo=None, lam=0.0, eo_weeks=2, freeze_after=None, haul_w=0.0, hit_margin=0.0, nail_w=0.0,
-          floor=None, max_hits=None):
+          floor=None, max_hits=None, bb_week=None):
     """players: {id: {pos, team, price(£m), xp:{gw: float}, ok:bool}}; squad: list of ids;
     sell: {id: selling price £m}; bank £m; ft0: free transfers for the first gameweek.
 
@@ -102,9 +102,13 @@ def solve(players, squad, sell, bank, ft0, gws, *, decay=DECAY, bench_w=BENCH_W,
     Reported totals are always plain projected points minus 4 per hit.
 
     floor: the plan's value (see VALUE below) must be at least this. The strategies use it so Play safe never gives
-    up points against Balanced and Chase rank gives up at most a fixed amount (strategy_plans)."""
+    up points against Balanced and Chase rank gives up at most a fixed amount (strategy_plans).
+    bb_week: optional 0-based index into gws for a planned Bench Boost week (bench counts at 1.0 in objective & VALUE)."""
     gws = list(gws)
     W = range(len(gws))
+    if bb_week is not None:
+        if isinstance(bb_week, bool) or not isinstance(bb_week, int) or not (0 <= bb_week < len(gws)):
+            raise ValueError(f"bb_week must be an int in 0..{len(gws) - 1}, got {bb_week!r}")
     # candidate pool: current squad + best options per position by projected points
     pool = set(squad) | {i for i in locked if i in players}  # a lock outside the shortlist must still be honoured
     for pos, n in POOL.items():
@@ -184,7 +188,8 @@ def solve(players, squad, sell, bank, ft0, gws, *, decay=DECAY, bench_w=BENCH_W,
     obj = []
     for w in W:
         d = decay ** w
-        obj.append(d * pulp.lpSum(xp[i, w] * (xi[i][w] + cp[i][w] + bench_w * (sq[i][w] - xi[i][w])) for i in pool))
+        bw = 1.0 if bb_week == w else bench_w
+        obj.append(d * pulp.lpSum(xp[i, w] * (xi[i][w] + cp[i][w] + bw * (sq[i][w] - xi[i][w])) for i in pool))
         if haul_w:
             obj.append(d * haul_w * pulp.lpSum(players[i].get("p10", {}).get(gws[w], 0.0) * (xi[i][w] + cp[i][w]) for i in pool))
         if nail_w:
@@ -207,7 +212,8 @@ def solve(players, squad, sell, bank, ft0, gws, *, decay=DECAY, bench_w=BENCH_W,
     m += pulp.lpSum(obj)
     # VALUE: plain projected points over the plan (XI + captain, no decay), minus 4 per hit, plus banked-FT value
     # (ft_value * ft_left, or ft_scale sum when set). The same measure as vs_roll in build.py, so budgets read as points.
-    value = (pulp.lpSum(xp[i, w] * (xi[i][w] + cp[i][w]) for i in pool for w in W)
+    bb_val = pulp.lpSum(xp[i, bb_week] * (sq[i][bb_week] - xi[i][bb_week]) for i in pool) if bb_week is not None else 0
+    value = (pulp.lpSum(xp[i, w] * (xi[i][w] + cp[i][w]) for i in pool for w in W) + bb_val
              - hit * pulp.lpSum(hits[w] for w in W) + ft_term)
     if floor is not None:
         m += value >= floor
@@ -250,7 +256,8 @@ def solve(players, squad, sell, bank, ft0, gws, *, decay=DECAY, bench_w=BENCH_W,
     optimal = m.sol_status == pulp.LpSolutionOptimal
     if not optimal:
         print("optimise.solve: time limit reached, using the best plan found so far")
-    total = sum(wk["xp"] for wk in weeks) - hit * sum(wk["hits"] for wk in weeks)
+    bb_bonus = sum(xp[i, bb_week] for i in weeks[bb_week]["bench"]) if bb_week is not None else 0.0
+    total = sum(wk["xp"] for wk in weeks) + bb_bonus - hit * sum(wk["hits"] for wk in weeks)
     ft_left = v(ft[len(gws)])
     return {"weeks": weeks, "xp_total": round(total, 2), "objective": round(pulp.value(m.objective), 2),
             "ft_left": ft_left, "value": round(total + ft_bonus(ft_left, ft_value, ft_scale), 2), "optimal": optimal}

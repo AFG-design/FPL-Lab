@@ -734,6 +734,100 @@ class TestChipRulesAndAudit(unittest.TestCase):
         self.assertEqual(bal_hor["forced_chips"], 1)
         self.assertIs(bal_hor["chips"][0]["forced"], True)
 
+    def test_optimise_bb_week_upgrades_bench_and_validates(self):
+        """FL-157 Stage 3: optimise.solve(bb_week=w) values all 15 players at 1.0 on week w and validates bb_week."""
+        gws = [25, 26]
+        pl, squad = _dummy_players(gws)
+        # Starters have 5.0 xP; dead bench FWD (#17) has 0.0; spare bench FWD (#18) has 4.0 in GW26 (stays on bench!)
+        for pid in pl:
+            pl[pid]["xp"] = {25: 5.0, 26: 5.0}
+        pl[17]["xp"] = {25: 0.0, 26: 0.0}
+        pl[18]["xp"] = {25: 0.0, 26: 4.0}
+        pl[18]["price"] = 5.5
+        sell = {i: pl[i]["price"] for i in squad}
+
+        # Without bb_week, bench weight 0.1 gives only +0.4 for swapping #17 -> #18 (< banked FT value), so solver rolls
+        r_norm = optimise.solve(pl, squad, sell, 1.0, 1, gws, time_limit=15)
+        self.assertNotIn(18, r_norm["weeks"][1]["xi"] + r_norm["weeks"][1]["bench"])
+
+        # With bb_week=1, bench counts at 1.0 in GW26 (+4.0 xP), so solver brings in #18 for GW26
+        r_bb = optimise.solve(pl, squad, sell, 1.0, 1, gws, bb_week=1, time_limit=15)
+        self.assertIn(18, r_bb["weeks"][1]["xi"] + r_bb["weeks"][1]["bench"])
+        self.assertGreater(r_bb["xp_total"], r_norm["xp_total"])
+
+        # Validation rejects bool and out-of-range bb_week
+        with self.assertRaises(ValueError):
+            optimise.solve(pl, squad, sell, 1.0, 1, gws, bb_week=True)
+        with self.assertRaises(ValueError):
+            optimise.solve(pl, squad, sell, 1.0, 1, gws, bb_week=2)
+
+    def test_wc_bb_pairs_same_half_wc_with_next_gw_bb_and_bb_prep_index(self):
+        """FL-157 Stage 3: wc_bb upgrades WC for GW k+1 BB (same half only) and fires BB at k+1; bb_prep finds target."""
+        gws = [15, 16, 17, 18, 19]
+        pl, squad = _dummy_players(gws)
+        # Budget trade-off: normal WC buys expensive star #19 (MID, £10m, 6.0 xP) + cheap dead bench #17 (FWD, £4m, 0 xP);
+        # BB-ready WC trades #19 down to £7m (5.6 xP) to upgrade #17 to #18 (FWD, £7m, 4.5 xP in GW16 -> +4.5 BB vs -2.0 XI)
+        for pid in pl:
+            pl[pid]["xp"] = {g: 1.0 for g in gws}
+            pl[pid]["price"] = 5.0
+        for pid in (1, 3, 4, 5, 6, 9, 10, 11, 12, 15, 16):
+            pl[pid]["xp"] = {g: 3.0 for g in gws}
+        pl[8]["xp"] = {g: 5.0 for g in gws}
+        pl[17]["price"] = 4.0
+        pl[17]["xp"] = {g: 0.0 for g in gws}
+        pl[18]["price"] = 7.0
+        pl[18]["xp"] = {g: (4.5 if g == 16 else 0.5) for g in gws}
+        pl[14]["price"] = 7.0
+        pl[14]["xp"] = {g: 5.6 for g in gws}
+        pl[19] = {"pos": "MID", "team": 2, "price": 10.0, "ok": True, "nailed": 95,
+                  "xp": {g: 6.0 for g in gws}, "p10": {g: 0.1 for g in gws}, "name": "Star19"}
+        sell = {i: pl[i]["price"] for i in squad}
+        # Exact budget £79.0m: 13×£5 + £10(#19) + £4(#17) = £79m (normal WC) OR 13×£5 + £7(#14) + £7(#18) = £79m (wc_bb)
+        bank = round(79.0 - sum(sell.values()), 1)
+        base_plan = optimise.solve(pl, squad, sell, bank, 1, gws, week1_moves=0, freeze_after=0, time_limit=15)
+        dgw = {g: 0 for g in range(1, 39)}
+        bgw = {g: 0 for g in range(1, 39)}
+
+        # Same-half WC1 (2..19) + BB1 (1..19): wc_bb upgrades WC and schedules planned_bb_gw = 16
+        meta = {}
+        c_wc, wc_plan = sr.choose_chip(
+            "solver", 15, pl, gws, squad, sell, bank, 1, base_plan,
+            {"WC1": (2, 19), "BB1": (1, 19)}, dgw, bgw, season="2025-26",
+            chip_plan="wc_bb", meta_out=meta,
+        )
+        self.assertEqual(c_wc, "WC1")
+        self.assertIsNotNone(wc_plan)
+        self.assertEqual(meta.get("planned_bb_gw"), 16)
+
+        # At GW16, planned_bb_gw == 16 triggers BB1 immediately under wc_bb
+        base_16 = optimise.solve(pl, squad, sell, bank, 1, gws[1:], week1_moves=0, freeze_after=0, time_limit=15)
+        c_bb, _ = sr.choose_chip(
+            "solver", 16, pl, gws[1:], squad, sell, bank, 1, base_16,
+            {"BB1": (1, 19)}, dgw, bgw, season="2025-26",
+            chip_plan="wc_bb", planned_bb_gw=16,
+        )
+        self.assertEqual(c_bb, "BB1")
+
+        # Cross-half 2024-25 WC1 (2..19) + full-season BB (1..38): different expiry hi -> do NOT pair
+        meta_24 = {}
+        c_wc24, _ = sr.choose_chip(
+            "solver", 15, pl, gws, squad, sell, bank, 1, base_plan,
+            {"WC1": (2, 19), "BB": (1, 38)}, dgw, bgw, season="2024-25",
+            chip_plan="wc_bb", meta_out=meta_24,
+        )
+        self.assertEqual(c_wc24, "WC1")
+        self.assertIsNone(meta_24.get("planned_bb_gw"))
+
+        # planned_bb_week_index: returns None unless bb_prep is enabled; finds planned_bb_gw or horizon peak
+        self.assertIsNone(sr.planned_bb_week_index(15, gws, {"BB1": (1, 19)}, pl, squad, 16, frozenset(("horizon",))))
+        self.assertEqual(sr.planned_bb_week_index(15, gws, {"BB1": (1, 19)}, pl, squad, 16, frozenset(("bb_prep",))), 1)
+        for pid in squad:
+            pl[pid]["xp"][17] = 5.0
+        self.assertEqual(
+            sr.planned_bb_week_index(15, gws, {"BB1": (1, 19)}, pl, squad, None, frozenset(("horizon", "bb_prep"))),
+            2,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
