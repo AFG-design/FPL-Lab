@@ -2104,3 +2104,16 @@ on 22 Oct). Further gains need new information:
 - Past-season clean-sheet level (cs_k) with odds: CS over-predicted at FDR 3 and 4-5 in 2024/25 and 2025/26 (31 Oct).
 - Backtest leak: current status 'u' zeroes a player in every past week (1 Nov). Use status at the time.
 - Double-GW under-projection: xP ~0.2-0.6 low, haul chance ~5 points of % low in past DGWs (1 Nov).
+
+## 23 Nov 2026 — FL-220: opposing starters in Play safe (do not adopt)
+
+The matched GW1–38 replay used the same starting squad, seed 0, no chips and the ordinary Play safe points floor. The candidate deducted 0.5 objective points per starting MID/FWD against an opposing starting DEF/GKP, once per fixture known at the deadline. Captaincy adds no extra pair. A poor week is at least 15 points below the strategy’s own average weekly margin against the replay field.
+
+| Season | Opposing pairs (usual → candidate) | Poor weeks | Real points | Hits | Rule violations |
+|---|---:|---:|---:|---:|---:|
+| 2024/25 | 47 → 48 | 5 → 6 | 2,269 → 2,222 | 0 → 0 | 0 → 0 |
+| 2025/26 | 46 → 39 | 4 → 5 | 2,189 → 2,117 | 0 → 0 | 0 → 0 |
+
+The pre-recorded adoption rule required fewer opposing pairs and fewer poor weeks in both seasons, at least as many real points in each, and zero hits and violations. The penalty failed that rule. Retain ordinary Play safe. These are two single-seed trajectories. CBC reported time-limited feasible solutions on five solves in 2024/25 and three in 2025/26, so the score differences are illustrative rather than precise estimates of the penalty’s cost.
+
+Reproduce with `python3 strategy_replay.py 2024-25 2025-26 --from 1 --to 38 --modes safe,safe_opposing --json pairs.json`.

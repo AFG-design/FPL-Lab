@@ -91,7 +91,7 @@ def ft_bonus(ft_left, ft_value=FT_VALUE, ft_scale=_UNSET):
 def solve(players, squad, sell, bank, ft0, gws, *, decay=DECAY, bench_w=BENCH_W, ft_value=FT_VALUE,
           ft_scale=_UNSET, hit=HIT, week1_moves=None, max_moves_week=MAX_MOVES_WEEK, banned=(), locked=(),
           time_limit=40, eo=None, lam=0.0, eo_weeks=2, freeze_after=None, haul_w=0.0, hit_margin=0.0, nail_w=0.0,
-          floor=None, max_hits=None, wc_week=None, wc_bench_w=WC_BENCH_W, bookings=()):
+          floor=None, max_hits=None, wc_week=None, wc_bench_w=WC_BENCH_W, bookings=(), opposing_fixtures=None, opposing_penalty=0):
     """players: {id: {pos, team, price(£m), xp:{gw: float}, ok:bool}}; squad: list of ids;
     sell: {id: selling price £m}; bank £m; ft0: free transfers for the first gameweek.
 
@@ -215,6 +215,20 @@ def solve(players, squad, sell, bank, ft0, gws, *, decay=DECAY, bench_w=BENCH_W,
         d = decay ** w
         bw = wc_bench_w if (wc_week is not None and w == wc_week + 1) else bench_w
         obj.append(d * pulp.lpSum(xp[i, w] * (xi[i][w] + cp[i][w] + bw * (sq[i][w] - xi[i][w])) for i in pool))
+        if opposing_penalty:
+            # Replay only. One cost per starting attacker/defender pairing in each known fixture.
+            for match, (home, away) in enumerate(opposing_fixtures[gws[w]]):
+                for attack, defence in ((home, away), (away, home)):
+                    defenders = [i for i in pool if players[i]["team"] == defence and players[i]["pos"] in ("GKP", "DEF")]
+                    if not defenders:
+                        continue
+                    count = pulp.lpSum(xi[i][w] for i in defenders)
+                    upper = min(len(defenders), 6)  # XI has at most five DEF and one GKP
+                    for i in pool:
+                        if players[i]["team"] == attack and players[i]["pos"] in ("MID", "FWD"):
+                            pairs = pulp.LpVariable(f"opp_{w}_{match}_{i}", lowBound=0)
+                            m += pairs >= count - upper * (1 - xi[i][w])
+                            obj.append(-d * opposing_penalty * pairs)
         if haul_w:
             obj.append(d * haul_w * pulp.lpSum(players[i].get("p10", {}).get(gws[w], 0.0) * (xi[i][w] + cp[i][w]) for i in pool))
         if nail_w:
@@ -374,7 +388,8 @@ def planner_settings(n_gws):
     return out
 
 
-def strategy_plans(players, squad, sell, bank, ft0, gws, options, eo=None, modes=("balanced", "safe", "chase"), **kw):
+def strategy_plans(players, squad, sell, bank, ft0, gws, options, eo=None, modes=("balanced", "safe", "chase"),
+                   safe_opponents=None, **kw):
     """Plans per strategy and move option. options: [(key, week1_moves)]. Returns ({plan key: plan}, notes).
     Plan keys: "best", "roll", ... for Balanced and "safe_best", "chase_roll", ... for the others.
 
@@ -462,6 +477,8 @@ def strategy_plans(players, squad, sell, bank, ft0, gws, options, eo=None, modes
                 if not bookings and bal["value"] >= v0 + MIN_PROFIT:
                     floor = max(floor, v0 + MIN_PROFIT)   # still a clear profit on doing nothing
                 st = dict(week1_moves=n, eo=eo, eo_weeks=EO_WEEKS or len(gws), floor=floor, **STRATEGY[mode])
+                if mode == "safe" and safe_opponents is not None:
+                    st.update(opposing_fixtures=safe_opponents, opposing_penalty=0.5)
                 if MAX_HITS[mode]:
                     r = run(**st, max_hits=MAX_HITS[mode])
                     r = hit_rule(r, lambda: run(**st, max_hits=0), f"{mode} {key}") if r else None
