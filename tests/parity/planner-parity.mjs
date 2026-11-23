@@ -53,3 +53,56 @@ for (const mode of ["balanced", "chase"]) {
   });
 }
 
+// FL-253: Wildcard parity — both solvers apply plan_rules.wc_bench_w (1.0) on week wc_week + 1 for Wildcard
+// squad selection only, reaching the same objective and plan value without affecting non-Wildcard solves.
+const PY_WC = `
+import json, random
+import optimise
+rng = random.Random(7)
+pos = ["GKP"] * 24 + ["DEF"] * 64 + ["MID"] * 70 + ["FWD"] * 42
+gws = [11, 12, 13, 14, 15]
+players = {}
+for k, p in enumerate(pos, start=1):
+    base = rng.uniform(1.0, 6.5)
+    players[k] = {"pos": p, "team": 1 + k % 20, "price": round(4.0 + base * 1.2 + rng.uniform(-0.5, 0.5), 1),
+                  "xp": {g: round(max(0.0, base + rng.uniform(-1.5, 1.5)), 2) for g in gws}, "ok": True,
+                  "p10": {g: round(min(0.4, base / 20), 3) for g in gws}, "nailed": 100}
+squad = [1, 2] + [25 + i for i in range(5)] + [89 + i for i in range(5)] + [159 + i for i in range(3)]
+for i in squad:
+    players[i]["xp"] = {g: 1.0 for g in gws}
+    players[i]["price"] = 4.5
+tot_budget = 100.0
+bank = round(tot_budget - sum(players[i]["price"] for i in squad), 1)
+r = optimise.solve(players, squad, {}, bank, 1, gws, hit=0, ft_value=0, ft_scale=None,
+                   max_moves_week=15, freeze_after=1, wc_week=0, wc_bench_w=optimise.WC_BENCH_W, time_limit=60)
+r_old = optimise.solve(players, squad, {}, bank, 1, gws, hit=0, ft_value=0, ft_scale=None,
+                       max_moves_week=15, freeze_after=1, wc_week=0, wc_bench_w=optimise.BENCH_W, time_limit=60)
+bench1_xp = sum(players[i]["xp"][gws[1]] for i in r["weeks"][1]["bench"])
+bench1_xp_old = sum(players[i]["xp"][gws[1]] for i in r_old["weeks"][1]["bench"])
+print(json.dumps({"players": {str(k): v for k, v in players.items()}, "squad": squad, "bank": bank, "gws": gws,
+                  "value": r["value"], "bench1_xp": bench1_xp, "bench1_xp_old": bench1_xp_old}))
+`;
+
+test("FL-253 wildcard: browser and server solvers apply the same wc_bench_w rule", async () => {
+  const py = JSON.parse(execFileSync("python3", ["-c", PY_WC], { encoding: "utf8", cwd: new URL("../..", import.meta.url).pathname }));
+  const players = Object.fromEntries(Object.entries(py.players).map(([k, v]) => [+k, v]));
+  const settings = solver.settingsFrom(RULES);
+  assert.equal(settings.wcBenchW, RULES.wc_bench_w);
+  const baseInp = {
+    players, squad: py.squad, sell: {}, bank: py.bank, ft0: 1, gws: py.gws,
+    ...settings, ftValue: 0, ftScale: null, hit: 0, freezeAfter: 1,
+    chips: { wildcard: py.gws[0] },
+  };
+  const r = await solver.solve(highs, baseInp);
+  const rOld = await solver.solve(highs, { ...baseInp, wcBenchW: settings.benchW });
+  const bench1 = r.weeks[1].squad.filter(i => !r.weeks[1].xi.includes(i)).reduce((s, i) => s + players[i].xp[py.gws[1]], 0);
+  const bench1Old = rOld.weeks[1].squad.filter(i => !rOld.weeks[1].xi.includes(i)).reduce((s, i) => s + players[i].xp[py.gws[1]], 0);
+  assert.ok(Math.abs(r.value - py.value) <= 0.005 * py.value, `WC value: browser ${r.value.toFixed(2)} v server ${py.value.toFixed(2)}`);
+  assert.ok(bench1 > bench1Old + 2.0, `expected WC bench_w=1.0 to lift week-1 bench xP (${bench1.toFixed(2)} vs ${bench1Old.toFixed(2)})`);
+  assert.ok(py.bench1_xp > py.bench1_xp_old + 2.0, `expected server WC bench_w=1.0 to lift week-1 bench xP (${py.bench1_xp.toFixed(2)} vs ${py.bench1_xp_old.toFixed(2)})`);
+  // Missing wcBenchW on a Wildcard pin must throw loudly (no silent default)
+  const { wcBenchW: _, ...noWcBench } = baseInp;
+  assert.throws(() => solver.buildLP(noWcBench), /wcBenchW/);
+});
+
+

@@ -591,7 +591,7 @@ def solve_mode_plan(m, pl, squad, sell, bank, ft, gws, eo, pick, balanced_hit_ma
 def choose_chip(chip_mode, k, pl, gws, squad, sell, bank, ft, base_plan,
                 avail_chips, dgw, bgw, simple_sched=None, time_limit=4, wc_cache=None,
                 prev_fh_gw=None, season=None, chip_plan="off", hold_fit="heldout",
-                fh_cache=None, prev_wc_gw=None, meta_out=None):
+                fh_cache=None, prev_wc_gw=None, meta_out=None, wc_bench_w=optimise.WC_BENCH_W):
     """Decide whether to play an available chip on GW k using ONLY projections & causal fixture counts
     (zero real points, zero unconfirmed future doubles/blanks, never consecutive Free Hits).
     Returns (chip_id or None, chip_plan or None).
@@ -622,11 +622,12 @@ def choose_chip(chip_mode, k, pl, gws, squad, sell, bank, ft, base_plan,
         return p
 
     def solve_wc():
-        key = (k, tot_budget)
+        key = (k, tot_budget, wc_bench_w)
         if wc_cache is not None and key in wc_cache:
             return _rebase_plan(wc_cache[key], squad)
         raw = optimise.solve(pl, [], {}, tot_budget, 1, gws, hit=0, ft_value=0, ft_scale=None,
-                             max_moves_week=15, freeze_after=1, time_limit=time_limit)
+                             max_moves_week=15, freeze_after=1, wc_week=0, wc_bench_w=wc_bench_w,
+                             time_limit=time_limit)
         if wc_cache is not None:
             wc_cache[key] = raw
         return _rebase_plan(raw, squad)
@@ -954,7 +955,7 @@ def causal_field_sum(field_by_gw, k):
 def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
            chips="none", switch=False, balanced_hit_margin=None, greedy_hindsight=False,
            field_mode="proxy", cache_dir=None, quiet=False,
-           chip_plan="off", hold_fit="heldout"):
+           chip_plan="off", hold_fit="heldout", wc_bench_w=optimise.WC_BENCH_W):
     plan_parts = parse_chip_plan(chip_plan)
     chip_plan_active = bool(plan_parts)
     if "hold" in plan_parts:
@@ -1082,7 +1083,7 @@ def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
                                                t["avail_chips"], dgw_k, bgw_k, wc_cache=wc_cache,
                                                prev_fh_gw=t["last_fh_gw"], season=season,
                                                chip_plan=chip_plan, hold_fit=hold_fit, fh_cache=fh_cache,
-                                               prev_wc_gw=t["last_wc_gw"], meta_out=c_meta)
+                                               prev_wc_gw=t["last_wc_gw"], meta_out=c_meta, wc_bench_w=wc_bench_w)
                     used_r = c_plan if c_plan is not None else base_r
                     w0 = used_r["weeks"][0]
                     pre_fh_real = None
@@ -1109,7 +1110,7 @@ def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
                                            t["avail_chips"], dgw_k, bgw_k, wc_cache=wc_cache,
                                            prev_fh_gw=t["last_fh_gw"], season=season,
                                            chip_plan=chip_plan, hold_fit=hold_fit, fh_cache=fh_cache,
-                                           prev_wc_gw=t["last_wc_gw"], meta_out=chip_meta)
+                                           prev_wc_gw=t["last_wc_gw"], meta_out=chip_meta, wc_bench_w=wc_bench_w)
                 used_r = c_plan if c_plan is not None else base_r
                 w0 = used_r["weeks"][0]
                 pre_fh_real = None
@@ -1194,6 +1195,8 @@ def main():
                     help="FL-157 chip planning (default off): off, horizon, hold, conflict, horizon+conflict, or all")
     ap.add_argument("--hold-fit", choices=("heldout", "2024-25", "2025-26"), default="heldout",
                     help="which season's hold values to use when --chip-plan includes hold (default: heldout)")
+    ap.add_argument("--wc-bench-w", type=float, default=optimise.WC_BENCH_W,
+                    help="FL-253: bench weight on week+1 during Wildcard squad selection (default: optimise.WC_BENCH_W)")
     ap.add_argument("--switch", action="store_true", help="FL-230 Lever 3b: pre-registered strategy-switching rule")
     ap.add_argument("--balanced-hit-margin", type=float, default=None,
                     help="FL-230 Lever 3c: allow Balanced <=1 hit/GW when 5-GW gain > 4 + M")
@@ -1217,7 +1220,7 @@ def main():
             chips=a.chips, switch=a.switch, balanced_hit_margin=a.balanced_hit_margin,
             greedy_hindsight=a.greedy_hindsight, field_mode=a.field,
             cache_dir=a.cache_dir, quiet=a.quiet,
-            chip_plan=a.chip_plan, hold_fit=a.hold_fit,
+            chip_plan=a.chip_plan, hold_fit=a.hold_fit, wc_bench_w=a.wc_bench_w,
         ), season=s)
         chip_plan_hdr = f", chip_plan={a.chip_plan}" if parse_chip_plan(a.chip_plan) else ""
         print(f"\n{s}  (GW{a.k_from}-{a.k_to}, chips={a.chips}{chip_plan_hdr}, field={a.field}, seed={a.seed})")
