@@ -5,6 +5,7 @@ maximise projected points, respecting budget, squad shape, the 3-per-club rule
 and FPL's free-transfer rules (1 per week, roll up to 5, extra moves cost 4).
 """
 import copy
+import math
 
 import pulp
 
@@ -40,6 +41,10 @@ VARIANCE = {"GKP": (2.8, 0.0), "DEF": (3.3, 0.0), "MID": (1.9, 0.23), "FWD": (3.
 VARIANCE_OTHER = (3.0, 0.0)   # a position not listed (none in FPL today)
 DECAY = 0.9            # weight of each later gameweek in the objective (plan week w counts DECAY ** w)
 BENCH_W = 0.1          # weight of bench players' xP (they still count for something: auto-subs)
+WC_BENCH_W = 1.0       # FL-253: bench weight on the week after a Wildcard (w == wc_week + 1) during Wildcard
+                       # squad selection, so Wildcards build a playing bench instead of £4.0m fodder.
+                       # 30-cell causal replay (2024/25 + 2025/26, 5 seeds x 3 strategies): +34.2 [+11.5, +55.9]
+                       # pts/season (+34.5 in 24/25, +33.8 in 25/26, 23/30 positive, 0 violations).
 HIT = 4
 MAX_MOVES_WEEK = 4
 
@@ -86,7 +91,7 @@ def ft_bonus(ft_left, ft_value=FT_VALUE, ft_scale=_UNSET):
 def solve(players, squad, sell, bank, ft0, gws, *, decay=DECAY, bench_w=BENCH_W, ft_value=FT_VALUE,
           ft_scale=_UNSET, hit=HIT, week1_moves=None, max_moves_week=MAX_MOVES_WEEK, banned=(), locked=(),
           time_limit=40, eo=None, lam=0.0, eo_weeks=2, freeze_after=None, haul_w=0.0, hit_margin=0.0, nail_w=0.0,
-          floor=None, max_hits=None):
+          floor=None, max_hits=None, wc_week=None, wc_bench_w=WC_BENCH_W):
     """players: {id: {pos, team, price(£m), xp:{gw: float}, ok:bool}}; squad: list of ids;
     sell: {id: selling price £m}; bank £m; ft0: free transfers for the first gameweek.
 
@@ -102,9 +107,18 @@ def solve(players, squad, sell, bank, ft0, gws, *, decay=DECAY, bench_w=BENCH_W,
     Reported totals are always plain projected points minus 4 per hit.
 
     floor: the plan's value (see VALUE below) must be at least this. The strategies use it so Play safe never gives
-    up points against Balanced and Chase rank gives up at most a fixed amount (strategy_plans)."""
+    up points against Balanced and Chase rank gives up at most a fixed amount (strategy_plans).
+
+    wc_week / wc_bench_w (FL-253): when solving a Wildcard pinned to week index wc_week (0-based into gws),
+    apply wc_bench_w (default WC_BENCH_W = 1.0) to bench xP on week wc_week + 1 while keeping bench_w on all
+    other weeks. Applied only to Wildcard squad selection; non-Wildcard plans pass wc_week=None."""
     gws = list(gws)
     W = range(len(gws))
+    if (isinstance(wc_bench_w, bool) or not isinstance(wc_bench_w, (int, float))
+            or not math.isfinite(wc_bench_w) or not 0 <= wc_bench_w <= 1):
+        raise ValueError(f"wc_bench_w must be a finite number in [0, 1], got {wc_bench_w!r}")
+    if wc_week is not None and (isinstance(wc_week, bool) or not isinstance(wc_week, int) or not 0 <= wc_week < len(gws)):
+        raise ValueError(f"wc_week must be None or an int index in 0..{len(gws) - 1}, got {wc_week!r}")
     # candidate pool: current squad + best options per position by projected points
     pool = set(squad) | {i for i in locked if i in players}  # a lock outside the shortlist must still be honoured
     for pos, n in POOL.items():
@@ -184,7 +198,8 @@ def solve(players, squad, sell, bank, ft0, gws, *, decay=DECAY, bench_w=BENCH_W,
     obj = []
     for w in W:
         d = decay ** w
-        obj.append(d * pulp.lpSum(xp[i, w] * (xi[i][w] + cp[i][w] + bench_w * (sq[i][w] - xi[i][w])) for i in pool))
+        bw = wc_bench_w if (wc_week is not None and w == wc_week + 1) else bench_w
+        obj.append(d * pulp.lpSum(xp[i, w] * (xi[i][w] + cp[i][w] + bw * (sq[i][w] - xi[i][w])) for i in pool))
         if haul_w:
             obj.append(d * haul_w * pulp.lpSum(players[i].get("p10", {}).get(gws[w], 0.0) * (xi[i][w] + cp[i][w]) for i in pool))
         if nail_w:
@@ -331,7 +346,8 @@ def planner_settings(n_gws):
     objective's decay and bench weight, hits, the weekly move cap, how many weeks the ownership term covers and the
     variance formula. The Safe and Chase weights (STRATEGY) and the budgets are shipped beside these in plan_rules.
     n_gws: the plan's length, for eo_weeks when EO_WEEKS is None (the whole plan)."""
-    out = {"pool": dict(POOL), "decay": DECAY, "bench_w": BENCH_W, "hit": HIT, "max_moves_week": MAX_MOVES_WEEK,
+    out = {"pool": dict(POOL), "decay": DECAY, "bench_w": BENCH_W, "wc_bench_w": WC_BENCH_W,
+           "hit": HIT, "max_moves_week": MAX_MOVES_WEEK,
            "eo_weeks": EO_WEEKS or n_gws,
            "variance": {k: list(v) for k, v in VARIANCE.items()}, "variance_other": list(VARIANCE_OTHER)}
     if FT_SCALE is not None:

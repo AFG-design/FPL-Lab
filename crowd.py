@@ -129,13 +129,18 @@ def picks(eid):
 all_picks = dict(pmap(picks, everyone, workers=10))
 
 
-def chips_of(eid):
+def history_of(eid):
     d = get(f"/entry/{eid}/history/")
-    return eid, [{"name": c["name"], "event": c["event"]} for c in (d or {}).get("chips", [])] if d else None
+    if not d:
+        return eid, None
+    chips = [{"name": c["name"], "event": c["event"]} for c in d.get("chips", [])]
+    past = [[p["season_name"], p["total_points"], p["rank"]] for p in d.get("past", [])
+            if isinstance(p.get("season_name"), str) and isinstance(p.get("total_points"), int) and isinstance(p.get("rank"), int)]
+    return eid, {"chips": chips, "past": past}
 
 
-# chips each mini-league rival has played (public via their history)
-rival_chips = dict(pmap(chips_of, sorted(rival_ids), workers=10))
+# chips and past seasons each mini-league rival has played (public via their history)
+rival_hist = dict(pmap(history_of, sorted(rival_ids), workers=10))
 
 
 def aggregate(ids):
@@ -172,7 +177,8 @@ out = {
     "teams": [{"e": r["entry"], "rank": r["rank"], "before": r["total"] - (r.get("event_total") or 0),
                "p": all_picks[r["entry"]]["p"], "chip": all_picks[r["entry"]]["chip"], "hits": all_picks[r["entry"]]["hits"]}
               for r in {x["entry"]: x for x in near_rows + ladder_rows}.values() if all_picks.get(r["entry"]) and r["entry"] != TEAM_ID],
-    "rival_chips": {str(i): v for i, v in rival_chips.items() if v is not None},
+    "rival_chips": {str(i): v["chips"] for i, v in rival_hist.items() if v is not None},
+    "rival_past": {str(i): v["past"] for i, v in rival_hist.items() if v is not None},
     "secs": round(time.time() - t0),
 }
 os.makedirs(os.path.dirname(OUT), exist_ok=True)

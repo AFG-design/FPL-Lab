@@ -15,6 +15,7 @@
     const s = { pool: rules.pool, decay: rules.decay, benchW: rules.bench_w, hit: rules.hit, maxMovesWeek: rules.max_moves_week,
       eoWeeks: rules.eo_weeks, ftValue: rules.ft_value, variance: rules.variance, varianceOther: rules.variance_other };
     if (rules.ft_scale != null) s.ftScale = rules.ft_scale;
+    if (rules.wc_bench_w != null) s.wcBenchW = rules.wc_bench_w;
     return NEEDED.every(k => s[k] != null) ? s : null;
   }
   function variance(inp, pos, x) { const [a, b] = inp.variance[pos] || inp.varianceOther; return a * x + b * x * x; }
@@ -27,7 +28,8 @@
 
   /* input: { players:{id:{pos,team,price,xp:{gw:x},ok}}, squad:[ids], sell:{id:£m}, bank, ft0, gws:[..],
               locked:[ids], banned:[ids], captains:{gw:id}, maxHits: 0|1|2|null(any), eo:{id:frac}|null, lam,
-              haulW, hitMargin, nailW (strategy extras), decay, benchW, ftValue, maxMovesWeek, week1Moves (fixes the
+              haulW, hitMargin, nailW (strategy extras), decay, benchW, wcBenchW (FL-253: bench weight on the week
+              after a pinned Wildcard), ftValue, maxMovesWeek, week1Moves (fixes the
               number of moves in the first gameweek, as optimise.py's week1_moves), poolExtra:[ids],
               freezeAfter: no moves from this week index on (optimise.py freeze_after; FL-147's best 15 for the money),
               floor: minimum plan value (plain xP over the plan, minus 4 per hit, plus ftValue per FT banked at the end),
@@ -77,6 +79,17 @@
     const ti = (i, w) => `i_${i}_${w}`, to = (i, w) => `o_${i}_${w}`;
     const eoW = inp.eoWeeks;
     const chipAt = chipWeeks(inp);
+    // FL-253: apply wcBenchW on the week after a pinned Wildcard (same rule as optimise.solve wc_week / wc_bench_w).
+    // Older/cached data.json from before FL-253 lacks plan_rules.wc_bench_w; fall back to that build's own benchW
+    // (not a hard-coded copy) so Wildcard Re-plan keeps working offline/mid-deploy, while rejecting invalid values.
+    const wcWeek = gws.findIndex(g => chipAt[g] === "wildcard");
+    let wcBenchW = benchW;
+    if (wcWeek >= 0 && inp.wcBenchW != null) {
+      if (typeof inp.wcBenchW !== "number" || !Number.isFinite(inp.wcBenchW) || inp.wcBenchW < 0 || inp.wcBenchW > 1) {
+        throw new Error(`wcBenchW must be a finite number in [0, 1], got ${inp.wcBenchW}`);
+      }
+      wcBenchW = inp.wcBenchW;
+    }
     const fz = (i, w) => `z_${i}_${w}`;   // Free Hit squad (only in a Free Hit week)
     // the squad's value at the start of week w as a linear expression (bank + value of the squad held after week w-1)
     const val = i => (inSquad.has(i) ? sp(i) : P[i].price);
@@ -84,6 +97,7 @@
     for (const w of W) {
       const g = gws[w], d = Math.pow(decay, w), chip = chipAt[g];
       const fh = chip === "freehit", own = fh ? fz : sq;   // the squad the XI is picked from this week
+      const bw = (wcWeek >= 0 && w === wcWeek + 1) ? wcBenchW : benchW;
       for (const i of ids) {
         [sq(i, w), xi(i, w), cp(i, w), ti(i, w), to(i, w)].forEach(v => bin.push(v));
         if (fh) { bin.push(fz(i, w)); if (banned.has(i) || !P[i].ok) con(` ${fz(i, w)}`, "=", 0); }
@@ -101,7 +115,7 @@
         const x = P[i].xp[g] || 0;
         // bench boost: every squad player scores, so the whole squad counts in full and the XI adds nothing more;
         // triple captain: the armband counts twice on top of the XI, not once
-        let cx = chip === "bboost" ? 0 : d * (x - benchW * x), cc = d * x * (chip === "3xc" ? 2 : 1), cs = d * (chip === "bboost" ? 1 : benchW) * x;
+        let cx = chip === "bboost" ? 0 : d * (x - bw * x), cc = d * x * (chip === "3xc" ? 2 : 1), cs = d * (chip === "bboost" ? 1 : bw) * x;
         if (inp.eo && inp.lam && w < eoW && x > 0) {
           const v = variance(inp, P[i].pos, x), e = inp.eo[i] || 0;
           const kx = 1 - 2 * e, kc = 3 - 2 * e;

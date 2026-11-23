@@ -57,6 +57,10 @@ DEFAULTS = {
                            # Must be a finite number > 0 (not bool); any other value raises (no silent default).
     "assist_mult": 1.2,    # FPL awards more assists than xA (rebounds, won pens, deflections). FL-114 (13 Nov): 1.0
                            # not adopted (5-GW picks CI includes 0 in both past seasons)
+    "fwd_assist_mult": 1.8,  # FL-248: assist multiplier for FWD only (GKP/DEF/MID keep assist_mult = 1.2). Must be
+                             # finite >= 0 (not bool; any other value raises; no silent default). 1.2 = old behaviour.
+                             # 1.8: Adopt as Marginal (22 Nov 2026, model log; targeted change, Assists part); re-check
+                             # at season end against {"fwd_assist_mult": 1.2}, revert if the Assists part gain has gone.
     "goal_mult": 0.88,     # scales goal expectation. FL-114 (13 Nov): 1.0 not adopted (5-GW picks CI includes 0 in
                            # both past seasons); +0.34 this season at 4 origins, so re-check about GW20
     "cs_k": 0.9,           # P(clean sheet) = exp(-cs_k * mu); real CS rates beat a plain Poisson
@@ -749,6 +753,9 @@ def project(ctx, as_of, horizon=6, params=None):
     use_nhg = P["xmins_no_hist_guard"]
     if not isinstance(use_nhg, bool):
         raise ValueError(f"xmins_no_hist_guard must be a bool, got {use_nhg!r}")
+    fam = P["fwd_assist_mult"]
+    if isinstance(fam, bool) or not isinstance(fam, (int, float)) or not math.isfinite(fam) or fam < 0:
+        raise ValueError(f"fwd_assist_mult must be a finite number >= 0, got {fam!r}")
     elements, teams, pstats, scoring = ctx["elements"], ctx["teams"], ctx["pstats"], ctx["scoring"]
     rating, league = team_ratings(ctx, as_of, P)
     H = P["home"]
@@ -1055,7 +1062,8 @@ def project(ctx, as_of, horizon=6, params=None):
                     eg = P["goal_mult"] * ((xg90 - sp90) * atk + sp90 * sp_fac.get(opp, 1.0) ** P["sp_match"]) * m / 90
                 else:
                     eg = P["goal_mult"] * xg90 * atk * m / 90
-                ea = P["assist_mult"] * xa90 * atk * m / 90
+                amult = fam if pos == "FWD" else P["assist_mult"]
+                ea = amult * xa90 * atk * m / 90
                 comp["mins"] += (ps + pb) * scoring["short_play"] + p60 * (scoring["long_play"] - scoring["short_play"])
                 comp["goals"] += eg * scoring["goals_scored"][pos]
                 comp["assists"] += ea * scoring["assists"]
@@ -1086,7 +1094,7 @@ def project(ctx, as_of, horizon=6, params=None):
                     fx_.setdefault(g, []).append({
                         "h": tid if home else opp, "a": opp if home else tid, "home": home,
                         "args": (pos, min(1.0, ps), min(1.0 - min(1.0, ps), pb), p60_given_start, m_start, m_sub,
-                                 P["goal_mult"] * xg90 * atk, P["assist_mult"] * xa90 * atk, mu_f, mu_a,
+                                 P["goal_mult"] * xg90 * atk, amult * xa90 * atk, mu_f, mu_a,
                                  sv90 * (mu_a / league) ** 0.6 if pos == "GKP" else 0.0,
                                  (p_dc, p_dc_sub) if P["dc_fixture"] else p_dc,
                                  bscale * bo90 * (atk ** 0.5 if pos in ("MID", "FWD") else (pcs / 0.3) ** 0.3) * m / 90,
@@ -1100,7 +1108,7 @@ def project(ctx, as_of, horizon=6, params=None):
                     bexp = bscale * bo90 * (atk ** 0.5 if pos in ("MID", "FWD") else (pcs / 0.3) ** 0.3) * m / 90
                     sp_, sa_ = _sim_fixture(rng, P["sim"], pos, scoring, P, min(1.0, ps), min(1.0 - min(1.0, ps), pb),
                                             p60_given_start, m_start, m_sub, P["goal_mult"] * xg90 * atk,
-                                            P["assist_mult"] * xa90 * atk, mu_f, mu_a,
+                                            amult * xa90 * atk, mu_f, mu_a,
                                             sv90 * (mu_a / league) ** 0.6 if pos == "GKP" else 0.0,
                                             (p_dc, p_dc_sub) if P["dc_fixture"] else p_dc, bexp, yc90)
                     sim_pts = sp_ if sim_pts is None else sim_pts + sp_

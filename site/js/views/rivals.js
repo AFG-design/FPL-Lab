@@ -41,7 +41,7 @@ function threats(n = 3) {
    remembered per league (fpl.rivalPins); without one, or if that manager has left, the closest manager by official
    season total leads, and a big league (only the top 10 and your neighbours sampled) says "closest tracked rival". */
 const RV_TABS = [["league", "My league"], ["field", "The field"]];
-const LT_TABS = [["standings", "Standings"], ["honours", "Weekly honours"]];
+const LT_TABS = [["standings", "Standings"], ["honours", "Weekly honours"], ["history", "Hall of fame"]];
 const rvPins = () => store.get("fpl.rivalPins") || {};
 const ukStamp = iso => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
 const ukClock = x => new Date(x).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
@@ -70,8 +70,8 @@ function vRivals() {
 }
 function vLeague(C, lg, note) {
   if (!lg) return stateView({ title: "No mini-leagues yet", body: "Your classic mini-leagues appear here after the next gameweek sample." });
-  const sub = S.ltab === "honours" ? "honours" : "standings";
-  const inner = S.ltab === "honours" ? vHonours(C, lg) : S.ltab === "h2h" ? vH2H(C, lg) : vStandings(C, lg);
+  const sub = S.ltab === "honours" ? "honours" : S.ltab === "history" ? "history" : "standings";
+  const inner = S.ltab === "honours" ? vHonours(C, lg) : S.ltab === "history" ? vLeagueHistory(C, lg) : S.ltab === "h2h" ? vH2H(C, lg) : vStandings(C, lg);
   // FL-185: one toggle for the Current GW pin, worded from the pin as saved: remove it when it's this league, else pin
   // this league ("instead" when it would replace a league or rival pin). No saved pin, or an unreadable one: "Pin".
   const cg = store.get(rivalryKey()), here = cg?.kind === "league" && cg.league === lg.id;
