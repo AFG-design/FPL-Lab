@@ -24,7 +24,7 @@ def build(odds_key):
     team = os.environ.get("FPL_TEAM_ID", "8122679")
     # awards.py settles mini-league weekly honours once a gameweek is final; it reads crowd.py's league sample
     for script, args in [("crowd.py", [team]), ("awards.py", [team]), ("understat.py", []),
-                         ("odds.py", []), ("odds_players.py", [])]:
+                         ("odds.py", []), ("odds_players.py", []), ("team_news.py", [])]:
         # These sources are optional. The build can use the last committed sample.
         # odds.py (upcoming fixture odds, FL-092) and odds_players.py share the free Odds API key and its credits
         env = dict(os.environ, ODDS_API_KEY=odds_key) if script in ("odds.py", "odds_players.py") else None
