@@ -36,6 +36,48 @@ What has been tested on the projection model, with results, so ideas aren't re-t
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
 
+## 23 Nov 2026 — FL-238: Are team expected goals (`mu_f`) too high for strong attacks? (Diagnostic only — no model change)
+
+- **Scope & reproduction:** Diagnostic only (`tools/team_goal_cal.py`, `tests/test_team_goal_cal.py`). Zero changes to `fplmodel.py`, live projections, defaults, or planner behaviour. Repro command: `python3 tools/team_goal_cal.py`.
+- **Coverage & inputs:**
+  - `2024-25`: GW1–GW38 (`760` team-fixtures, counting both fixtures in doubles; betting odds `760/760`; `34` own goals excluded from `archive/2024-25/gws/merged_gw.csv`).
+  - `2025-26`: GW1–GW38 (`760` team-fixtures; betting odds `760/760`; `40` own goals excluded from `archive/2025-26/gws/merged_gw.csv`).
+  - `2026-27`: GW1–GW10 completed in `raw/` (`200` team-fixtures; betting odds `200/200`; `13` own goals excluded from `raw/fixtures.json` `stats[identifier="own_goals"]`). Note: GW11+ not yet in `raw/`.
+- **Pre-registered bands (defined before inspecting outcomes, using strictly pre-deadline `rating[tid]["att"]` at GW `k`):**
+  - Attack strength (`1.00` = league mean): **Weak** (`att < 0.90`), **Mid** (`0.90–1.10`), **Strong** (`att > 1.10`), plus **Top-4 att** (top 4 clubs at deadline `k`).
+  - Timing: **Early** (`GW1–10`) vs **Later** (`GW11–38`).
+- **Sign convention:** `bias = expected (mu_f) − actual non-OG goals`. **Positive (`+`) = overprediction**; **negative (`−`) = underprediction**. Own goals are excluded from actuals in all three seasons (note: market totals in `odds/` price all goals including OGs, ~`0.045–0.055` goals/fixture across all teams; even against raw goals including OGs, `Strong (>1.10)` is still `+0.160`, `+0.157`, and `+0.203` goals/fx high across the three seasons).
+
+| Season | GW band | Attack band | N | Exp/fx (`mu_f`) | Act/fx (non-OG) | Bias/fx (`+` = high) | Exp tot | Act tot | Bias tot (%) |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|
+| **2024-25** | Early (GW1–10) | Weak (<0.90) | 57 | 1.225 | 1.404 | −0.179 | 69.8 | 80 | −10.2 (−12.7%) |
+| 2024-25 | Early (GW1–10) | Mid (0.90–1.10) | 97 | 1.492 | 1.268 | +0.223 | 144.7 | 123 | +21.7 (+17.6%) |
+| 2024-25 | Early (GW1–10) | **Strong (>1.10)** | 46 | 2.011 | 1.696 | **+0.315** | 92.5 | 78 | **+14.5 (+18.6%)** |
+| 2024-25 | Early (GW1–10) | Top-4 att | 40 | 2.037 | 1.800 | +0.237 | 81.5 | 72 | +9.5 (+13.2%) |
+| 2024-25 | Later (GW11–38) | Weak (<0.90) | 188 | 1.146 | 1.053 | +0.092 | 215.4 | 198 | +17.4 (+8.8%) |
+| 2024-25 | Later (GW11–38) | Mid (0.90–1.10) | 217 | 1.514 | 1.470 | +0.044 | 328.6 | 319 | +9.6 (+3.0%) |
+| 2024-25 | Later (GW11–38) | **Strong (>1.10)** | 155 | 2.010 | 1.826 | **+0.184** | 311.6 | 283 | **+28.6 (+10.1%)** |
+| 2024-25 | Later (GW11–38) | Top-4 att | 111 | 2.076 | 1.793 | +0.284 | 230.5 | 199 | +31.5 (+15.8%) |
+| 2024-25 | **All GWs** | Weak / Mid / **Strong** / All | 245 / 314 / 201 / 760 | 1.164 / 1.507 / **2.010** / 1.530 | 1.135 / 1.408 / **1.796** / 1.422 | +0.029 / +0.100 / **+0.214** / +0.107 | 1,162.5 | 1,081 | +7.2 / +31.3 / **+43.1 (+11.9%)** / +81.5 (+7.5%) |
+| **2025-26** | Early (GW1–10) | Weak (<0.90) | 50 | 1.081 | 0.960 | +0.121 | 54.0 | 48 | +6.0 (+12.6%) |
+| 2025-26 | Early (GW1–10) | Mid (0.90–1.10) | 106 | 1.367 | 1.311 | +0.056 | 144.9 | 139 | +5.9 (+4.2%) |
+| 2025-26 | Early (GW1–10) | **Strong (>1.10)** | 44 | 1.803 | 1.568 | **+0.235** | 79.3 | 69 | **+10.3 (+15.0%)** |
+| 2025-26 | Early (GW1–10) | Top-4 att | 40 | 1.788 | 1.575 | +0.213 | 71.5 | 63 | +8.5 (+13.5%) |
+| 2025-26 | Later (GW11–38) | Weak (<0.90) | 183 | 1.099 | 1.153 | −0.054 | 201.2 | 211 | −9.8 (−4.6%) |
+| 2025-26 | Later (GW11–38) | Mid (0.90–1.10) | 226 | 1.400 | 1.279 | +0.121 | 316.4 | 289 | +27.4 (+9.5%) |
+| 2025-26 | Later (GW11–38) | **Strong (>1.10)** | 151 | 1.856 | 1.649 | **+0.207** | 280.3 | 249 | **+31.3 (+12.6%)** |
+| 2025-26 | Later (GW11–38) | Top-4 att | 112 | 1.922 | 1.696 | +0.226 | 215.3 | 190 | +25.3 (+13.3%) |
+| 2025-26 | **All GWs** | Weak / Mid / **Strong** / All | 233 / 332 / 195 / 760 | 1.095 / 1.389 / **1.844** / 1.416 | 1.112 / 1.289 / **1.631** / 1.322 | −0.016 / +0.100 / **+0.214** / +0.094 | 1,076.2 | 1,005 | −3.8 / +33.3 / **+41.6 (+13.1%)** / +71.2 (+7.1%) |
+| **2026-27** | Early (GW1–10) | Weak (<0.90) | 40 | 1.166 | 1.125 | +0.041 | 46.6 | 45 | +1.6 (+3.6%) |
+| 2026-27 | Early (GW1–10) | Mid (0.90–1.10) | 112 | 1.411 | 1.250 | +0.161 | 158.0 | 140 | +18.0 (+12.9%) |
+| 2026-27 | Early (GW1–10) | **Strong (>1.10)** | 48 | 1.828 | 1.562 | **+0.265** | 87.7 | 75 | **+12.7 (+17.0%)** |
+| 2026-27 | Early (GW1–10) | Top-4 att | 40 | 1.861 | 1.500 | +0.361 | 74.4 | 60 | +14.4 (+24.1%) |
+| 2026-27 | **All GWs (GW1–10)** | All teams | 200 | 1.462 | 1.300 | +0.162 | 292.4 | 260 | +32.4 (+12.5%) |
+
+- **Verdict:** **Yes — `mu_f` systematically overpredicts strong attacks across every season and window, not just early in the season.**
+  - **Repeatability & size:** In both completed seasons, `Strong (>1.10)` attacks are overpredicted by **`+0.214 goals/fixture`** (`+11.9%` in 2024/25, `+13.1%` in 2025/26; Top-4 attacks `+0.271` / `+0.222`), and `2026/27` GW1–10 repeats the pattern (`+0.265`, `+17.0%`; Top-4 `+0.361`, `+24.1%`). The bias is slightly larger early (`+0.315` / `+0.235` in GW1–10) than later (`+0.184` / `+0.207` in GW11–38), but it persists all season. Meanwhile, `Weak (<0.90)` attacks are nearly unbiased (`+0.029`, `−0.016`, `+0.041`). Decomposition shows the direct-odds Poisson blend (`direct_w = 0.85`) adds roughly `+0.10` of the `+0.21` strong-attack bias on top of the rating-only `mu` (`+0.121` / `+0.113` / `+0.144`).
+  - **What this means for FL-246 (kept as a separate decision):** Because `mu_f` is well-calibrated for weak attacks (`+0.029` / `−0.016`), FL-246's down-only cap on weak-team overshoots is not undermined by a weak-team `mu_f` error and remains valid to test on its own. Conversely, FL-246 will not fix strong-attack over-projection (or their opponents' clean-sheet odds) because `mu_f` itself sits ~12–13% too high for strong attacks — addressing that belongs in a separate team-goals / odds-fit calibration PR under the `CLAUDE.md` model-change rule.
+
 ## 23 Nov 2026 — FL-157 Stage 2: Chip planning ablation in `strategy_replay.py` (Analysis only — keep opt-in, do not promote to live planner)
 
 - **Scope:** Analysis tooling only (`strategy_replay.py`, `tests/test_season_replay.py`, `docs/model-log.md`). Opt-in `--chip-plan` flag (default `off`). Zero changes to `fplmodel.py`, `optimise.py`, `build.py`, `site/`, or `.github/workflows/`.
