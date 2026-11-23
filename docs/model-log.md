@@ -27,10 +27,62 @@ Re-run each with `bench.py` at the stated time, candidate = the old value agains
   producing ~0.94 start chance for unused bench players); pooled 5-GW picks `+0.000 [+0.000, +0.000]` (in-pool players
   untouched), no-history start-chance Brier `−0.047` to `−0.161` better across all four test slices. Revert only if the
   no-history calibration gain has gone, not on 5-GW picks alone.
+- **fwd_assist_mult 1.8 (FL-248)** (proposed 22 Nov 2026, entry below). Re-check at season end. Old value to test
+  against: `{"fwd_assist_mult": 1.2}`. Targeted change (Assists part): pooled Assists dev. `−0.00195 [−0.00293, −0.00103]`
+  better (`2023/24` OOS `−0.00386 [−0.00573, −0.00211]` better) and pooled 5-GW picks `+0.027 [+0.009, +0.048]`. Revert
+  if the Assists part gain has gone.
 
 What has been tested on the projection model, with results, so ideas aren't re-tried blindly.
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
+
+## 22 Nov 2026 — FL-248: Forward-only assist multiplier `fwd_assist_mult = 1.8` (Adopt as Marginal — targeted: assists)
+
+- **Git history check (`assist_pos` in PR #28):** `assist_pos` (`FWD x1.8`) was part of [PR #28](https://github.com/AFG-design/FPL-Lab/pull/28)
+  (`model-display-parts`, head commit [`6eeaada`](https://github.com/AFG-design/FPL-Lab/commit/6eeaada40e33ec7a8b6123923ebf71208a981b12)),
+  which bundled five changes (`dc_r=5`, `dc_blend=8`, `assist_pos FWD x1.8`, `bonus_scale=0.95`, `cal_slope/cal_int=0.96/0.00`)
+  and was **closed unmerged on purpose on 12 Nov 2026** (later split into individual items: `dc_prior_mins` FL-176,
+  `dc_r` FL-177, `archive_dc_backfill` FL-212, `dc_blend` FL-224). It was never merged to `main` and was not lost, so
+  FL-248 is evaluated under `CLAUDE.md`'s standard decision table (main deciding metric: pooled 5-GW picks; targeted part:
+  Assists Poisson deviance), not as a lost-commit fix.
+- **Hypothesis & implementation:** FPL awards forwards ~`1.7×–2.2×` as many assists as `assist_mult = 1.2` predicts from
+  `xa90` (won penalties, rebounds, deflected shots) across `2024/25` (`1.69×`), `2025/26` (`1.85×`), and `2026/27`
+  (`2.21×`), while `DEF` and `MID` are already calibrated (~`0.96×–1.07×`). Added `DEFAULTS["fwd_assist_mult"] = 1.8`
+  (strict validation: finite number `>= 0`, not `bool`, else `ValueError`; no silent default) and wired `amult = fam if
+  pos == "FWD" else P["assist_mult"]` into all three `assist_mult` call sites in `fplmodel.project()` (`ea`, `fx_out`,
+  and `_sim_fixture`). Unit tests (`tests/test_fwd_assist_mult.py`) verify non-FWD (`GKP`/`DEF`/`MID`) outputs are
+  bit-for-bit identical to `main`.
+- **Pre-registered variants (exactly 3, fixed before running; `GKP`/`DEF`/`MID` remain at `assist_mult = 1.20`):**
+  `V1 = 1.60`, `V2 = 1.80`, `V3 = 2.00`, each paired against `V0 = 1.20`.
+- **Results (`bench.py`, candidate − `V0 1.20`; all other part scores `+0.00000`):**
+
+| Metric / Season | `V0 (1.20)` | `V1 (1.60)` | `V2 (1.80)` | `V3 (2.00)` |
+|---|---:|---:|---:|---:|
+| **Pooled 5-GW picks** (`2024/25 + 2025/26`, 60 origins) | — | **`+0.027 [+0.008, +0.048]`** | **`+0.027 [+0.009, +0.048]`** | **`+0.030 [+0.011, +0.053]`** |
+| **Pooled Assists dev.** (`n = 25,471`) | — | **`−0.00157 [−0.00227, −0.00092]`** better | **`−0.00195 [−0.00293, −0.00103]`** better | **`−0.00212 [−0.00336, −0.00096]`** better |
+| 2025/26 5-GW picks (30 origins) | `19.08` | `19.10` (`+0.02 [+0.00, +0.05] ~0`) | `19.10` (`+0.02 [+0.00, +0.05] ~0`) | `19.10` (`+0.02 [+0.00, +0.05] ~0`) |
+| 2025/26 1-GW picks / Top-5 | `4.46 / 5.57` | `−0.00 [−0.01, +0.00]` / `+0.17 [−0.01, +0.38]` | `−0.008 [−0.023, +0.000]` / `+0.131 [−0.057, +0.366]` | `−0.01 [−0.03, +0.00]` / `+0.12 [−0.14, +0.39]` |
+| 2025/26 Captain (`n = 35` GWs) | `5.91` | `+0.06 [+0.00, +0.17]` (1/35) | **`+0.200 [−0.057, +0.657]`** (3/35) | `+0.20 [−0.06, +0.66]` (3/35) |
+| 2025/26 Assists dev. (`n = 12,657`) | `0.3323` | `−0.00167 [−0.00263, −0.00083]` better | `−0.00210 [−0.00346, −0.00093]` better | `−0.00234 [−0.00405, −0.00085]` better |
+| 2024/25 5-GW picks (30 origins) | `19.16` | `19.20` (`+0.03 [+0.01, +0.07]`) | `19.20` (`+0.03 [+0.01, +0.07]`) | `19.20` (`+0.04 [+0.01, +0.08]`) |
+| 2024/25 1-GW picks / Top-5 | `4.25 / 6.84` | `−0.01 [−0.03, +0.00]` / `+0.03 [−0.09, +0.19]` | `−0.010 [−0.026, +0.000]` / `+0.057 [−0.091, +0.229]` | `−0.01 [−0.04, +0.00]` / `+0.16 [−0.03, +0.39]` |
+| 2024/25 Captain (`n = 35` GWs) | `9.66` | `−0.31 [−0.94, +0.00]` (1/35) | **`−0.171 [−0.943, +0.429]`** (2/35) | `−0.94 [−2.34, +0.14]` (4/35) |
+| 2024/25 Assists dev. (`n = 12,814`) | `0.3271` | `−0.00148 [−0.00255, −0.00048]` better | `−0.00179 [−0.00331, −0.00040]` better | `−0.00191 [−0.00381, −0.00016]` better |
+| 2026/27 (separate, 4 orig) 5-GW picks | `18.56` | `18.66` (`+0.10 [+0.00, +0.20] ~0`) | `18.66` (`+0.10 [+0.00, +0.20] ~0`) | `18.66` (`+0.10 [+0.00, +0.20] ~0`) |
+| 2026/27 1-GW picks / Top-5 / Cap | `4.40 / 6.05 / 6.50` | `−0.00` / `−0.05 [−0.15, +0.00]` / `+0.00` | `−0.003 [−0.008, +0.000]` / `−0.050 [−0.150, +0.000]` / **`+0.000 [+0.000, +0.000]`** | `−0.00` / `+0.15 [−0.10, +0.50]` / `+0.00` |
+| 2026/27 Assists dev. (`n = 3,050`) | `0.3063` | `−0.00224 [−0.00404, −0.00035]` better | `−0.00293 [−0.00546, −0.00027]` better | `−0.00342 [−0.00659, −0.00007]` better |
+| **2023/24 holdout (OOS, odds-free)** 5-GW picks | `18.44` | `18.44` (`+0.00 [−0.04, +0.05] ~0`) | `18.44` (`+0.00 [−0.04, +0.05] ~0`) | `18.46` (`+0.02 [−0.03, +0.07] ~0`) |
+| **2023/24 holdout (OOS)** 1-GW picks / Top-5 / Cap | `4.31 / 6.53 / 7.83` | `+0.01` / `+0.01` / `−0.31 [−0.80, +0.00]` | `+0.007 [−0.008, +0.029]` / `−0.171 [−0.543, +0.160]` / **`−0.314 [−0.800, +0.000]`** | `+0.01` / `−0.24` / `−0.69 [−1.63, +0.00]` |
+| **2023/24 holdout (OOS)** Assists dev. (`n = 12,245`) | `0.3528` | `−0.00298 [−0.00431, −0.00174]` better | `−0.00386 [−0.00573, −0.00211]` better | `−0.00444 [−0.00681, −0.00226]` better |
+| `bench.py` no-harm trips (any season, CI wholly < 0) | — | **None** | **None** (verified to 3dp) | **None** |
+
+- **`backtest.py --compare` (`2026/27` GW3–10, `n = 3,050`, without / with status log):**
+  - **0 segments past limits** for all three variants (`V1`, `V2`, `V3`), both without and with status log. `GKP`, `DEF`, and `MID` show `no part moved`.
+  - `V1 (1.60)`: corr `+0.0003 / +0.0003`, MAE `+0.0011 / +0.0010`, Top-30 `ΔMAE +0.029 / +0.031`, FWD Assists `real/proj` `2.17→1.63` / `2.21→1.66`.
+  - `V2 (1.80)`: corr `+0.0005 / +0.0004`, MAE `+0.0016 / +0.0015`, Top-30 `ΔMAE +0.029 / +0.030`, all Assists `1.01→0.98` / `1.04→1.01`, FWD Assists `real/proj` `2.17→1.45` / `2.21→1.47`.
+  - `V3 (2.00)`: corr `+0.0006 / +0.0006`, MAE `+0.0021 / +0.0020`, Top-30 `ΔMAE +0.028 / +0.038`, all Assists `real/proj` `1.01→0.97` / `1.04→1.00`, FWD Assists `2.17→1.30` / `2.21→1.32`.
+- **Decision-table row:** `Targeted change: the targeted part's pooled interval is clear of zero in the right direction, the pooled 5-GW picks interval is not wholly below zero, and no segment worse` → **Adopt as Marginal (targeted: assists), re-check at season end** (with `fwd_assist_mult = 1.8`).
+  - **Choice of `1.8` over `2.0`:** pooled 5-GW picks are effectively tied (`+0.027 [+0.009, +0.048]` vs `+0.030 [+0.011, +0.053]`), and `1.8` carries lower captain cost in `2024/25` (`−0.171 [−0.943, +0.429]` vs `−0.94 [−2.34, +0.14]`) and on the `2023/24` holdout (`−0.314 [−0.800, +0.000]` vs `−0.69 [−1.63, +0.00]`). No winner rule was pre-registered, so keeping `1.8` on probation (Adopt as Marginal, re-check at season end) is the conservative choice.
 
 ## 22 Nov 2026 — FL-242 (branch `fl-230`): full-season replay with chips, rank estimate and lever tests (Analysis only — no model/planner changes)
 
