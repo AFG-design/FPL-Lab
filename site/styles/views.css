@@ -1150,14 +1150,25 @@ tr.is-rival td { background: var(--accent-soft); }
   .cmp-hit { display: grid; flex: none; place-items: center; width: 40px; height: 40px; margin: -10px -2px -10px -10px; cursor: pointer; }
 }
 
-/* FPL School: the reviewed manager's card and the One move's player out on their pitch */
+/* FPL School: pitch capped at 680px on the left, review and manager card on the right on desktop */
+.sch-cols { display: grid; grid-template-columns: minmax(0, 680px) minmax(280px, 1fr); gap: 18px; align-items: start; margin-top: 10px; }
+.sch-pitch { grid-column: 1; grid-row: 1 / span 2; display: grid; gap: 10px; min-width: 0; max-width: 680px; }
+.sch-side { grid-column: 2; grid-row: 1; display: grid; gap: 10px; align-content: start; min-width: 0; }
+.sch-side .kpis, .sch-side h3, .sch-side .verdict, .sch-side .note { margin: 0; }
+.sch-side .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .sch-card { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 10px 0; }
+.sch-cols > .sch-card { grid-column: 2; grid-row: 2; margin: 0; }
 .sch-card > div { min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
 .sch-card dt { font-size: var(--fs-label); font-weight: 600; letter-spacing: var(--ls-label); text-transform: uppercase; color: var(--faint); }
 .sch-card dd { margin: 2px 0 0; font-weight: 650; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .sch-out { font-weight: 700; color: var(--bad); }
 .lu-kits .pitch .sch-out { color: var(--on-turf-bad); }
 .lu-np .lu-kit { min-height: 30px; }
+
+@media (max-width: 1000px) {
+  .sch-cols { grid-template-columns: minmax(0, 680px); }
+  .sch-pitch, .sch-side, .sch-cols > .sch-card { grid-column: 1; grid-row: auto; }
+}
 
 /* ---------- Planner: Your plan, Suggested, Captains, Replace, Drafts (planner redesign) ---------- */
 
