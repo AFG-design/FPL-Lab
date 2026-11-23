@@ -36,6 +36,23 @@ What has been tested on the projection model, with results, so ideas aren't re-t
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
 
+## 23 Nov 2026 — FL-174 (branch `feat/fl-174-returning-regulars-status`): Returning-regular start chance keyed to a status return (Diagnostic — Don't adopt)
+
+- **Scope:** Read-only diagnostic (`tools/returning_status_diag.py`, `docs/model-log.md`). Zero changes to `fplmodel.py` defaults, `xmins/`, or live projections.
+- **Hypothesis (follow-up to FL-173):** FL-173 failed because a generic 0-minute trigger mixed injured returners with frozen-out players. FL-174 first splits strong-prior regulars (`start_rate >= 0.40` or last-season `mins >= 1,500`) with 0 minutes in the last 3 GWs (and 0 minutes all season) by strictly causal `history/status.json` reason (GWs `<= k` only) across `2026/27` GW3–10.
+- **Diagnostic results (`python3 tools/returning_status_diag.py`):**
+
+| Group (`2026/27` GW3–10) | Scope | `n` | Actual start rate | Model `pred_ps` | Prior `start_rate` | Start Brier (model) | Start Brier (at `prior_sr`) |
+|---|---|---:|---:|---:|---:|---:|---:|
+| **`status_return` (`back`)** | `0 in last 3 GWs` | **8** | **12.5% (1/8)** | `3.3%` | `70.4%` | **`0.1103`** | **`0.4000`** |
+| `never_flagged` (out of favour) | `0 in last 3 GWs` | 144 | 9.0% | `3.9%` | `65.7%` | `0.0894` | `0.4076` |
+| `flagged_now` | `0 in last 3 GWs` | 84 | 0.0% | `0.8%` | `60.5%` | `0.0009` | `0.3837` |
+| **`status_return` (`back`)** | `0 all season` | **3** | **0.0% (0/3)** | `0.7%` | `69.9%` | **`0.0000`** | **`0.4974`** |
+| `never_flagged` (out of favour) | `0 all season` | 106 | 5.7% | `2.6%` | `65.5%` | `0.0644` | `0.4172` |
+
+- **Why lifting `p_start` toward `prior_sr` fails even on `status_return`:** Of the 8 genuine status-return cases, only 1 started (GKP Henderson, GW9); 4 eased back via substitute appearances (Wieffer 26m, Minteh 8m, Rodon 1m, Bentancur 25m) and 3 played 0 minutes (Minteh GW9, Saliba GW10, Smith Rowe GW10). Pulling `p_start` toward `prior_sr` (`~70%`) worsens start-chance Brier nearly 4× (`0.1103 → 0.4000`). In addition, `2024/25` and `2025/26` archives carry no status log, so pooled `bench.py` cannot show a gain (`+0.000`).
+- **Decision-table row:** Diagnostic rules out lifting `p_start` toward `start_rate` (would worsen targeted start-chance Brier; `n = 8` too small; no past-season status log) → **Don't adopt**. Re-check at season end once `history/status.json` covers GW1–38.
+
 ## 23 Nov 2026 — FL-253 (branch `feat/fl-253-wildcard-bench-weight`): Wildcard bench weight `WC_BENCH_W = 1.0` on week `wc_week + 1` (Planner — Adopt)
 
 - **Scope:** Planner Wildcard squad selection only (`optimise.py`, `site/plan-solver.js`, `validate.py`, `strategy_replay.py`, `tests/fixtures/plan_rules.json`, `tests/parity/planner-parity.mjs`, `tests/test_wc_bench_weight.py`). No changes to `fplmodel.py` projections, non-Wildcard transfers, or Bench Boost timing.
