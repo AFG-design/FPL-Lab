@@ -63,6 +63,10 @@ DEFAULTS = {
                              # at season end against {"fwd_assist_mult": 1.2}, revert if the Assists part gain has gone.
     "goal_mult": 0.88,     # scales goal expectation. FL-114 (13 Nov): 1.0 not adopted (5-GW picks CI includes 0 in
                            # both past seasons); +0.34 this season at 4 origins, so re-check about GW20
+    "goal_cap": None,      # FL-246: optional cap on each team's summed player expected goals per fixture, as a multiple
+                           # of mu_f (e.g. 1.0 = cap at mu_f; scale down teams that overshoot, never scale up).
+                           # None = off (bit-for-bit unchanged). Must be None or a finite number > 0 (not bool);
+                           # any other value raises (no silent default).
     "cs_k": 0.9,           # P(clean sheet) = exp(-cs_k * mu); real CS rates beat a plain Poisson
     "cal_slope": 0.86,     # final calibration: xP = slope * raw + intercept * P(appears)
     "cal_int": 0.33,
@@ -128,6 +132,20 @@ DEFAULTS = {
                                   # (which sent NaN down the starter branch -> ~0.94 p_start for unused bench players).
                                   # Uses last-season start_rate where available, else 0 (then FL-030 ARRIVAL_START).
                                   # Must be bool; False = old behaviour for bench.py pairing.
+    "xmins_fit_div": 0.96,        # Fit-player conditioning for plain xMins on next GW (k==0) only: xmins was trained
+                                  # without injury flags (~4-5% unconditional absence baked in), while live/status-log
+                                  # runs also multiply by availability flags (av). Whenever pre-deadline flags are
+                                  # observed for as_of (use_flags or as_of in status_rows), scale p_start to
+                                  # P(start | fit) = min(0.98, p_start / xmins_fit_div) and cap p_sub <= 1 - p_start,
+                                  # so ps = av * P(start | fit) obeys Bayes' rule for fit (av=1) and doubtful players
+                                  # while out players (av=0) stay 0. Missing snapshot (past-season archives): untouched
+                                  # (no silent default). Must be finite in (0.5, 1.0] (1.0 = off); any other value raises.
+    "goal_share_w": 0.25,         # Weight of causal team xG share (player xG / team xG while on pitch, shrunk toward
+                                  # prior and positional share, times 0.96 * mu_f) blended with the plain goal_mult *
+                                  # xg90 * atk rate. 0.0 = old behaviour; must be finite in [0, 1] (not bool), else
+                                  # raises. Missing season history falls back to prior/positional share; weeks with
+                                  # team xG <= 0.05 skipped. Adopt as Marginal (24 Nov 2026, targeted: Goals part);
+                                  # re-check at season end against {"goal_share_w": 0.0}.
 }
 
 
@@ -756,6 +774,15 @@ def project(ctx, as_of, horizon=6, params=None):
     fam = P["fwd_assist_mult"]
     if isinstance(fam, bool) or not isinstance(fam, (int, float)) or not math.isfinite(fam) or fam < 0:
         raise ValueError(f"fwd_assist_mult must be a finite number >= 0, got {fam!r}")
+    gcap = P["goal_cap"]
+    if gcap is not None and (isinstance(gcap, bool) or not isinstance(gcap, (int, float)) or not math.isfinite(gcap) or gcap <= 0):
+        raise ValueError(f"goal_cap must be None or a finite number > 0, got {gcap!r}")
+    fit_div = P["xmins_fit_div"]
+    if isinstance(fit_div, bool) or not isinstance(fit_div, (int, float)) or not math.isfinite(fit_div) or not (0.5 < fit_div <= 1.0):
+        raise ValueError(f"xmins_fit_div must be a finite number in (0.5, 1.0], got {fit_div!r}")
+    gsw = P["goal_share_w"]
+    if isinstance(gsw, bool) or not isinstance(gsw, (int, float)) or not math.isfinite(gsw) or not (0.0 <= gsw <= 1.0):
+        raise ValueError(f"goal_share_w must be a finite number in [0, 1], got {gsw!r}")
     elements, teams, pstats, scoring = ctx["elements"], ctx["teams"], ctx["pstats"], ctx["scoring"]
     rating, league = team_ratings(ctx, as_of, P)
     H = P["home"]
@@ -848,6 +875,9 @@ def project(ctx, as_of, horizon=6, params=None):
         xm_sell, _ = xmins.predict_sell(ctx, as_of, team_gws, kick, upcoming, skip,
                                         ctx.get("moved") if P["new_signings"] else None, require_history=use_nhg)
     out = {}
+    cap_fx = defaultdict(list) if gcap is not None else None
+    cap_sim = defaultdict(list) if (gcap is not None and P["sim"]) else None
+    cap_pplay = {} if gcap is not None else None
     for pid, e in elements.items():
         pos = POS[e["element_type"]]
         gs = pstats.get(pid, {})
@@ -908,6 +938,30 @@ def project(ctx, as_of, horizon=6, params=None):
             return (this + last * w_last_k / 90 + pp[k] * P["w_pos"] / 90) / (wt + w_last_k + P["w_pos"]) * 90
 
         xg90, xa90, bo90, sv90, yc90, dc90 = (rate(k) for k in ("xg", "xa", "bonus", "saves", "yc", "dc"))
+        g_share = 0.0
+        if gsw:
+            # Causal share of club xG while on the pitch (g < as_of), shrunk toward prior & positional share.
+            # Missing season history falls back cleanly to prior/positional share; weeks with team xG <= 0.05 skipped.
+            tgx_ = (ctx.get("team_gw_xg_then") or ctx["team_gw_xg"]) if P["xg_club_then"] else ctx["team_gw_xg"]
+            num_s = den_s = 0.0
+            for g_ in hist_gws:
+                s_ = gs.get(g_)
+                if not s_ or s_["minutes"] <= 0:
+                    continue
+                cl_ = ctx.get("club_then", {}).get((pid, g_), e["team"]) if P["xg_club_then"] else e["team"]
+                tx_ = tgx_.get(cl_, {}).get(g_, 0.0)
+                if tx_ <= 0.05:
+                    continue
+                w_ = 0.9 ** (as_of - 1 - g_)
+                num_s += w_ * float(s_["expected_goals"])
+                den_s += w_ * tx_ * (min(90.0, s_["minutes"]) / 90.0)
+            pr_sh = (pr["xg90"] / 1.45) if pr else 0.0
+            w_pr_s = (600.0 / 90.0 * 1.45) * min(1.0, pr["mins"] / 1500.0) if pr else 0.0
+            pos_sh = {"GKP": 0.0, "DEF": 0.04, "MID": 0.10, "FWD": 0.24}[pos]
+            w_pos_s = 3.0 * 1.45
+            g_share = (num_s + pr_sh * w_pr_s + pos_sh * w_pos_s) / (den_s + w_pr_s + w_pos_s)
+            if e.get("penalties_order") == 1:
+                g_share += 0.035
         sp90 = min(xg90, num["sp"] / (den + P["w_pos"]) * 90) if (sp and P["sp_match"]) else 0.0
         if e.get("penalties_order") == 1:
             xg90 += P["pen_xg"]
@@ -1024,8 +1078,13 @@ def project(ctx, as_of, horizon=6, params=None):
         if pid in xm_sell:   # selling-informed values for the next GW (gws[0]) only, same combine rule
             xs_, xc_, xms_, xmc_ = xm_sell[pid]
             sell_min = (xs_, min(xc_, 1 - xs_), xms_, xmc_)   # bench chance capped at 1 - start chance, as above
+        st_as_of = ctx.get("status_rows", {}).get(as_of) if (not P["use_flags"] and P["hist_flags"]) else None
         for k, g in enumerate(gws):
             p_start, p_sub, m_start, m_sub = sell_min if (k == 0 and pid in xm_sell) else base_min
+            if k == 0 and fit_div < 1.0 and pid in xm_pred and pid not in xm_sell and p_start > 0.0:
+                if P["use_flags"] or st_as_of is not None:
+                    p_start = min(0.98, p_start / fit_div)
+                    p_sub = min(p_sub, 1.0 - p_start)
             ko = kick.get((tid, g))
             if P["use_flags"]:
                 av, asm = availability_info(e, k, ko, ret, today)
@@ -1058,10 +1117,13 @@ def project(ctx, as_of, horizon=6, params=None):
                     xm_next += m          # expected minutes next gameweek, after flags, rotation and return ramp
                 p60 = ps * p60_given_start
                 atk = mu_f / max(0.3, league * rating[tid]["att"])
+                g90_base = P["goal_mult"] * xg90 * atk
+                g90_eff = ((1.0 - gsw) * g90_base + gsw * (g_share * 0.96 * mu_f)) if gsw else g90_base
                 if sp90:  # set-piece threat scales with how much this opponent concedes from set pieces
-                    eg = P["goal_mult"] * ((xg90 - sp90) * atk + sp90 * sp_fac.get(opp, 1.0) ** P["sp_match"]) * m / 90
+                    eg_base = P["goal_mult"] * ((xg90 - sp90) * atk + sp90 * sp_fac.get(opp, 1.0) ** P["sp_match"]) * m / 90
+                    eg = ((1.0 - gsw) * eg_base + gsw * (g_share * 0.96 * mu_f * m / 90)) if gsw else eg_base
                 else:
-                    eg = P["goal_mult"] * xg90 * atk * m / 90
+                    eg = g90_eff * m / 90
                 amult = fam if pos == "FWD" else P["assist_mult"]
                 ea = amult * xa90 * atk * m / 90
                 comp["mins"] += (ps + pb) * scoring["short_play"] + p60 * (scoring["long_play"] - scoring["short_play"])
@@ -1088,34 +1150,44 @@ def project(ctx, as_of, horizon=6, params=None):
                 bscale = P["bonus_scale"] if (pos in ("MID", "FWD") or dbm == 1.0) else P["bonus_scale"] * dbm
                 comp["bonus"] += bscale * bo90 * m / 90 * (atk ** 0.5 if pos in ("MID", "FWD") else (pcs / 0.3) ** 0.3)
                 comp["cards"] -= yc90 * m / 90
+                fx_idx = None
                 if P["fx_out"] and (ps + pb) > 0.01:
                     # FL-223: the same inputs the sim below passes to _sim_fixture, plus the fixture (home, away),
                     # so league_sim.py can draw one scoreline per fixture and share it out to both clubs' players
                     fx_.setdefault(g, []).append({
                         "h": tid if home else opp, "a": opp if home else tid, "home": home,
                         "args": (pos, min(1.0, ps), min(1.0 - min(1.0, ps), pb), p60_given_start, m_start, m_sub,
-                                 P["goal_mult"] * xg90 * atk, amult * xa90 * atk, mu_f, mu_a,
+                                 g90_eff, amult * xa90 * atk, mu_f, mu_a,
                                  sv90 * (mu_a / league) ** 0.6 if pos == "GKP" else 0.0,
                                  (p_dc, p_dc_sub) if P["dc_fixture"] else p_dc,
                                  bscale * bo90 * (atk ** 0.5 if pos in ("MID", "FWD") else (pcs / 0.3) ** 0.3) * m / 90,
                                  yc90)})
+                    fx_idx = len(fx_[g]) - 1
+                if cap_fx is not None:
+                    cap_fx[(tid, g, j)].append((pid, pos, eg, fx_idx))
                 if P["sim"] and (ps + pb) > 0.01:
                     # one random stream per FIXTURE: in a double gameweek the second match used to reuse the first
                     # one's seed, so both had identical start, rate and team-goal draws (overstated haul and blank
                     # chances). The first fixture keeps its old seed, so single-fixture weeks are unchanged.
                     seed = pid * 1000 + g * 10 + len(detail)
-                    rng = np.random.default_rng(seed if j == 0 else [pid, g, len(detail), j])
+                    seed_arg = seed if j == 0 else [pid, g, len(detail), j]
+                    rng = np.random.default_rng(seed_arg)
                     bexp = bscale * bo90 * (atk ** 0.5 if pos in ("MID", "FWD") else (pcs / 0.3) ** 0.3) * m / 90
-                    sp_, sa_ = _sim_fixture(rng, P["sim"], pos, scoring, P, min(1.0, ps), min(1.0 - min(1.0, ps), pb),
-                                            p60_given_start, m_start, m_sub, P["goal_mult"] * xg90 * atk,
-                                            amult * xa90 * atk, mu_f, mu_a,
-                                            sv90 * (mu_a / league) ** 0.6 if pos == "GKP" else 0.0,
-                                            (p_dc, p_dc_sub) if P["dc_fixture"] else p_dc, bexp, yc90)
+                    sim_args = (pos, min(1.0, ps), min(1.0 - min(1.0, ps), pb),
+                                p60_given_start, m_start, m_sub, g90_eff,
+                                amult * xa90 * atk, mu_f, mu_a,
+                                sv90 * (mu_a / league) ** 0.6 if pos == "GKP" else 0.0,
+                                (p_dc, p_dc_sub) if P["dc_fixture"] else p_dc, bexp, yc90)
+                    if cap_sim is not None:
+                        cap_sim[(pid, g)].append((j, seed_arg, sim_args))
+                    sp_, sa_ = _sim_fixture(rng, P["sim"], sim_args[0], scoring, P, *sim_args[1:])
                     sim_pts = sp_ if sim_pts is None else sim_pts + sp_
                     sim_app = sa_.astype(float) if sim_app is None else sim_app + sa_
             raw = sum(comp.values())
             nfx = len(upcoming[tid].get(g, []))
             pplay = min(1.0, (p_start + p_sub) * av)
+            if cap_pplay is not None and nfx:
+                cap_pplay[(pid, g)] = (pplay, nfx)
             per_gw[g] = P["cal_slope"] * raw + P["cal_int"] * pplay * nfx if nfx else 0.0
             if asm and nfx and per_gw[g] > 0:
                 assumed.add(g)
@@ -1137,6 +1209,39 @@ def project(ctx, as_of, horizon=6, params=None):
             "start_next": start_next, "sub_next": sub_next,
             **({"fx": fx_} if P["fx_out"] else {}),
         }
+    if cap_fx is not None:
+        # FL-246: downward-only cap on each team's summed player expected goals per fixture at gcap * mu_f.
+        # Teams at or below gcap * mu_f are never scaled up; fixtures with mu_f <= 0 or sum_eg <= 0 are untouched.
+        touched = defaultdict(dict)
+        for (tid, g, j), rows in cap_fx.items():
+            mu_f = upcoming[tid][g][j][2]
+            sum_eg = sum(r[2] for r in rows)
+            if mu_f <= 0 or sum_eg <= gcap * mu_f:
+                continue
+            scale = (gcap * mu_f) / sum_eg
+            for pid, pos, eg, fx_idx in rows:
+                delta = eg * (scale - 1.0) * scoring["goals_scored"][pos]
+                out[pid]["detail"][g]["goals"] += delta
+                touched[(pid, g)][j] = scale
+                if fx_idx is not None:
+                    a = out[pid]["fx"][g][fx_idx]["args"]
+                    out[pid]["fx"][g][fx_idx]["args"] = a[:6] + (a[6] * scale,) + a[7:]
+        for (pid, g), scales in touched.items():
+            raw_new = sum(out[pid]["detail"][g].values())
+            pplay, nfx = cap_pplay[(pid, g)]
+            out[pid]["xp"][g] = P["cal_slope"] * raw_new + P["cal_int"] * pplay * nfx
+            if cap_sim is not None and (pid, g) in cap_sim:
+                sim_pts = sim_app = None
+                for j, seed_arg, a in cap_sim[(pid, g)]:
+                    sc = scales.get(j, 1.0)
+                    rng = np.random.default_rng(seed_arg)
+                    sp_, sa_ = _sim_fixture(rng, P["sim"], a[0], scoring, P, a[1], a[2], a[3], a[4], a[5],
+                                            a[6] * sc, a[7], a[8], a[9], a[10], a[11], a[12], a[13])
+                    sim_pts = sp_ if sim_pts is None else sim_pts + sp_
+                    sim_app = sa_.astype(float) if sim_app is None else sim_app + sa_
+                if sim_pts is not None:
+                    out[pid]["dist"][g] = _dist(sim_pts, sim_app > 0, out[pid]["xp"][g] if P["sim_match"] else None,
+                                                np.random.default_rng(pid * 7 + g))
     return {"players": out, "rating": rating, "league": league, "gws": gws, "upcoming": upcoming}
 
 

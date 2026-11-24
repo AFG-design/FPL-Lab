@@ -20,11 +20,39 @@
   "played_avg_5",
   "minutes_avg_10",
   "starts_avg_10",
-  "played_avg_10"
+  "played_avg_10",
+  "start_streak",
+  "bench_streak",
+  "mins_when_start_5",
+  "mins_when_start_10",
+  "last_subbed_off",
+  "subbed_off_rate_5",
+  "team_pos_start_share_5",
+  "team_pos_starters_3",
+  "season_start_rate",
+  "team_pos_mins_share_5",
+  "season_mins_avg",
+  "zero_mins_last_3",
+  "price_m",
+  "prior_mins"
  ],
  "train_seasons": [
   "2022-23",
   "2023-24"
  ],
- "source": "original_xmins_model.joblib (user-supplied), boosters exported with xgboost 3.4.1"
+ "rounds": 300,
+ "params": {
+  "eta": 0.03,
+  "max_depth": 4,
+  "min_child_weight": 30,
+  "subsample": 0.8,
+  "colsample_bytree": 0.8,
+  "lambda": 5.0,
+  "seed": 0,
+  "nthread": 4,
+  "tree_method": "hist"
+ },
+ "require_history": true,
+ "xgboost": "3.4.1",
+ "source": "tools/train_xmins_v2.py (35 causal features, trained on 2022-23 + 2023-24)"
 }

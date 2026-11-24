@@ -87,8 +87,9 @@ class XminsNoHistGuardTest(unittest.TestCase):
         r_old = fplmodel.project(ctx, 4, horizon=1, params={"xmins_no_hist_guard": False})["players"]
         r_new = fplmodel.project(ctx, 4, horizon=1, params={"xmins_no_hist_guard": True})["players"]
 
-        # Bug reproduction with guard off: BackupPrior got >0.90 start chance from all-NaN xMins
-        self.assertGreater(r_old[2]["p_start"], 0.90)
+        # With guard off, BackupPrior is still routed through xMins (over-predicting vs prior 0.05; v1 gave >0.90, v2 ~0.46)
+        self.assertEqual(r_old[2]["min_src"], "xmins")
+        self.assertGreater(r_old[2]["p_start"], 0.30)
         # With guard on: BackupPrior gets last season's start_rate (0.05), p_sub 0.0, min_src "no_history"
         self.assertAlmostEqual(r_new[2]["p_start"], 0.05, places=6)
         self.assertEqual(r_new[2]["p_sub"], 0.0)
