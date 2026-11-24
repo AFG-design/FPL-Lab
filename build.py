@@ -11,6 +11,7 @@ when build.py ran top to bottom (FL-128); a step's `global` line names what it s
 build.py downloads and writes nothing. tools/build_replay.py checks a change to the build gives identical output.
 """
 import json, os, sys, time, urllib.request, datetime as dt
+from http.client import HTTPException
 from collections import Counter, defaultdict
 
 from fplmodel import prepare, project, POS, DEFAULTS, unfinished_team_weeks, returning, euro_window
@@ -40,7 +41,7 @@ def get(path, tries=4):
             req = urllib.request.Request(API + path, headers={"User-Agent": "Mozilla/5.0 fpl-lab"})
             with urllib.request.urlopen(req, timeout=30) as r:
                 return json.load(r)
-        except Exception:
+        except (OSError, HTTPException, ValueError):
             if i == tries - 1:
                 raise
             time.sleep(3 * (i + 1))
@@ -83,28 +84,35 @@ def fetch_fpl():
         picks, picks_gw, next_gw, lambda g: get(f"/entry/{TEAM_ID}/event/{g}/picks/"))
 
 
+BUILD_WARNINGS = []
+
+def record_build_warning(section, error):
+    BUILD_WARNINGS.append(f"{section}: {type(error).__name__}: {error}")
+
+
 def load_sources():
     """Read the committed inputs (priors, odds, Understat set pieces) and update the injury/status log and transfer-count log for the coming deadline."""
     global e, ex, f, market, player_odds, prev_built, priors, sp_data, status_err, status_loaded_gws, status_log
     global status_state
     try:
         priors = json.load(open(os.path.join(HERE, "priors.json")))
-    except Exception:
+    except (OSError, ValueError):
         priors = None
 
     try:
         market = json.load(open(os.path.join(HERE, "odds", "odds.json")))
-    except Exception:
+    except (OSError, ValueError):
         market = None
     try:
         player_odds = json.load(open(os.path.join(HERE, "odds", "players.json")))
-    except Exception:
+    except (OSError, ValueError):
         player_odds = None
     try:
         from fplmodel import understat_sp
         sp_data = understat_sp(boot, fixtures, json.load(open(os.path.join(HERE, "understat", "shots.json"))),
                                json.load(open(os.path.join(HERE, "understat", "fpl_players.json")))["players"])
-    except Exception:
+    except FileNotFoundError as ex:
+        record_build_warning("Understat set-piece inputs", ex)
         sp_data = None
     # injury / suspension log: each player's status at every deadline, so the model can tell
     # "injured" from "dropped" later in the season (FPL keeps no history of this)
@@ -115,11 +123,11 @@ def load_sources():
     status_ok, status_state, status_err = True, "ok", None
     try:
         status_log = json.load(open(STATUS_LOG))
-        if not isinstance(status_log.get("gws"), dict):
+        if not isinstance(status_log, dict) or not isinstance(status_log.get("gws"), dict):
             raise ValueError("no 'gws' table")
     except FileNotFoundError:
         status_log, status_state = {"gws": {}}, "missing"
-    except Exception as ex:
+    except (OSError, ValueError) as ex:
         # never overwrite a log that failed to load: it can't be rebuilt
         print("history/status.json unreadable, not updating it:", ex)
         status_log, status_ok, status_state, status_err = {"gws": {}}, False, "unreadable", str(ex)[:200]
@@ -144,7 +152,8 @@ def load_sources():
         import transfer_log
         transfer_log.update(boot, next_ev, dt.datetime.now(dt.timezone.utc),
                             os.path.join(HERE, "history", f"transfers_gw{next_ev['id']}.json") if next_ev else None)
-    except Exception as ex:
+    except (OSError, ValueError) as ex:
+        record_build_warning("Transfer log", ex)
         print("transfer log skipped:", ex)
 
 
@@ -166,7 +175,7 @@ def prepare_context():
             sell_info.update(fetched=_sc["fetched"], failed=_sc.get("failed", 0), players=len(_sc["rounds"]))
             if next_ev and dt.datetime.now(dt.timezone.utc) < dt.datetime.fromisoformat(next_ev["deadline_time"].replace("Z", "+00:00")):
                 sell_info["live_window"] = selling.add_live_window(ctx["sell"], boot, _sc["rounds"], next_gw)
-    except Exception as ex:
+    except (OSError, HTTPException, ValueError) as ex:
         print("selling counts skipped:", ex)
         sell_info["error"] = str(ex)
 
@@ -200,7 +209,7 @@ def prepare_context():
     except FileNotFoundError:
         euro_state = "missing"
         print("europe.json not found: no European rotation allowance")
-    except Exception as ex:
+    except (OSError, ValueError, KeyError, TypeError) as ex:
         euro_state, euro_err = "unreadable", f"{type(ex).__name__}: {ex}"[:200]
         print("europe.json not used:", ex)
     ctx["congestion"] = congestion
@@ -240,7 +249,7 @@ def project_players():
                                    round(r["xmin"], 1), round(lv["xp"].get(next_gw, 0), 2), round(r["xp"].get(next_gw, 0), 2),
                                    None if ss != ss else round(ss, 4)]
             shadow = {"gw": next_gw, "players": rows_, "n": len(rows_), "sell_nan": nan_}
-        except Exception as ex:
+        except (OSError, ValueError) as ex:
             print("xmins_sell shadow skipped:", ex)
             shadow = {"gw": next_gw, "error": str(ex)}
     proj_gws = res["gws"] if res else []
@@ -401,7 +410,7 @@ def build_player_stats():
 
     try:
         US = json.load(open(os.path.join(HERE, "understat", "fpl_players.json")))
-    except Exception:
+    except (OSError, ValueError):
         US = {"meta": {}, "players": {}}
 
 
@@ -515,8 +524,8 @@ def make_plans():
             cr = json.load(open(os.path.join(HERE, "crowd", "latest.json")))
             src = cr["near"] if cr["near"]["n"] >= 100 else cr["top10k"]
             eo_field = {int(k): v / 100 for k, v in src["eo"].items()}
-        except Exception:
-            pass
+        except (OSError, ValueError, KeyError, TypeError) as ex:
+            record_build_warning("Strategy ownership", ex)
         # strategies: Balanced, then Play safe and Chase rank held to points budgets against it (optimise.strategy_plans).
         # Without field ownership only Balanced is built; the note goes to the Health page via plan_notes.
         plans, plan_notes = optimise.strategy_plans(opt_players, squad_ids, sell, bank, min(ft, 5), gws, options,
@@ -784,10 +793,7 @@ def find_biggest_misses():
 
     misses = []
     for g in [g for g in finished_gws if g >= 3][-4:]:
-        try:
-            pr_g = project(ctx, g, 1, {"use_flags": False})["players"]
-        except Exception:
-            continue
+        pr_g = project(ctx, g, 1, {"use_flags": False})["players"]
         lv_g = {x["id"]: x for x in live[g]["elements"]}
         rows, blame = [], defaultdict(float)
         for pid, r in pr_g.items():
@@ -935,7 +941,7 @@ def build_field_and_leagues():
     crowd_out = None
     try:
         crowd = json.load(open(os.path.join(HERE, "crowd", "latest.json")))
-    except Exception:
+    except (OSError, ValueError):
         crowd = None
     if crowd and not (all(k in crowd for k in ("gw", "built", "near", "top10k", "leagues", "rivals"))
                       and all(isinstance(crowd[k], dict) and "eo" in crowd[k] for k in ("near", "top10k"))):
@@ -988,12 +994,14 @@ def build_field_and_leagues():
                 if len(lg["members"]) > 50 and d["standings"].get("has_next"):
                     try:
                         res_ += get(f"/leagues-classic/{lg['id']}/standings/?page_standings=2")["standings"]["results"]
-                    except Exception as ex_:
+                    except (OSError, HTTPException, ValueError, KeyError) as ex_:
+                        record_build_warning("League standings page two", ex_)
                         print(f"league {lg['id']} standings page 2 failed: {ex_}")
                 for r in res_:
                     fresh[r["entry"]] = r
                 me_rank = next((r for r in res_ if r["entry"] == TEAM_ID), None)
-            except Exception:
+            except (OSError, HTTPException, ValueError, KeyError) as ex:
+                record_build_warning("League standings", ex)
                 me_rank = None
             rows = []
             for mbr in lg["members"]:
@@ -1131,7 +1139,7 @@ def build_weekly_review():
     snapshot (before GW8). Review uses it so "projected before the deadline" is what the app actually showed."""
         try:
             snap = json.load(open(os.path.join(HIST, f"proj_gw{g}.json")))
-        except Exception:
+        except FileNotFoundError:
             return None
         if snap.get("gw") != g:
             return None
@@ -1170,7 +1178,7 @@ def build_weekly_review():
             continue
         try:
             past[g] = picks if g == picks_gw else get(f"/entry/{TEAM_ID}/event/{g}/picks/")
-        except Exception as ex:
+        except (OSError, HTTPException, ValueError) as ex:
             print(f"GW{g} picks not fetched:", type(ex).__name__)
             past[g] = None
             review_skipped.append(g)
@@ -1291,10 +1299,7 @@ def score_decisions():
         sx = pre_deadline_xp(g)
         if sx is None or not pk:   # no saved forecast (GW1-7): not graded, Review says why (F1f)
             continue
-        try:
-            pr = project(ctx, g, 3, {"use_flags": False})["players"]
-        except Exception:
-            continue
+        pr = project(ctx, g, 3, {"use_flags": False})["players"]
         # this gameweek as it was projected before the deadline; the two weeks after it (transfers are judged over 3)
         # from a projection made on data up to that deadline, as before
         xp1 = lambda i: sx.get(i, 0.0)
@@ -1344,7 +1349,7 @@ def define_log_helpers():
             return data, True
         except FileNotFoundError:
             return json.loads(json.dumps(empty)), True
-        except Exception as ex:
+        except (OSError, ValueError) as ex:
             print(f"{os.path.relpath(path, HERE)} unreadable, not updating it:", ex)
             return json.loads(json.dumps(empty)), False
 
@@ -1511,7 +1516,8 @@ def score_you_vs_model():
             st_ = fpl_score.streak([w["res"] for w in vm_weeks], season_from_gw1=vm_weeks[0]["gw"] == 1)
             vs_model = {"from_gw": vm_weeks[0]["gw"], "weeks": vm_weeks, "skipped": vm_skipped, **st_,
                         "next": vm_next}
-    except Exception as ex:   # never let this stop the build; the tab says it's unavailable
+    except (OSError, ValueError) as ex:
+        record_build_warning("You vs the model", ex)
         print("you vs the model not built:", ex)
         vs_model = None
 
@@ -1559,7 +1565,8 @@ def build_decision_journal():
         for e_ in jw:
             e_["outcome"] = decision_journal.outcome(e_, j_played, finished_gws)
         journal = {"weeks": jw, "no_snapshot": j_none, "skipped": j_skip}
-    except Exception as ex:   # never let this stop the build
+    except (OSError, ValueError) as ex:
+        record_build_warning("Decision journal", ex)
         print("decision journal not built:", ex)
         journal = None
 
@@ -1655,7 +1662,7 @@ def build_afg_suggestion():
         try:
             afg_bt = json.load(open(os.path.join(HERE, "afg", "backtest.json")))
             afg_bt.pop("weeks", None)
-        except Exception:
+        except FileNotFoundError:
             afg_bt = None
         afg_show = {i: a for i, a in afg_A.items() if i in squad_ids or a["m"] >= 2 or abs(a["n"]) >= 0.3}
         afg_out = {"gw": next_gw, "season": season, "records_built": afg_rec.get("built"), "seasons": afg_rec.get("seasons", []),
@@ -1665,7 +1672,8 @@ def build_afg_suggestion():
         keep_extra |= set(afg_show)
         keep_extra |= {m[k] for m in (afg_pk or {}).get("punts", []) for k in ("in", "out", "alt") if m.get(k)}
         keep_extra |= {x for w in afg_board for x in [w["afg_cap"], w["model_cap"]] + [m[k] for m in w["punts"] for k in ("in", "out", "alt")] if x}
-    except Exception as ex:
+    except (OSError, ValueError) as ex:
+        record_build_warning("AFG suggestion", ex)
         import traceback
         traceback.print_exc()
         print("AFG suggestion skipped:", ex)
@@ -1821,15 +1829,12 @@ def rate_squad():
     if squad_ids and proj_gws:
         gws_r = proj_gws[:PLAN_GWS]
         budget = bank + sum(sell.values())
-        try:
-            wc = optimise.solve(opt_players, [], {}, budget, 5, gws_r, hit=0, ft_value=0, ft_scale=None, max_moves_week=15, freeze_after=1, time_limit=60)
-        except Exception as ex:
-            print("squad rating solve failed:", ex); wc = None
+        wc = optimise.solve(opt_players, [], {}, budget, 5, gws_r, hit=0, ft_value=0, ft_scale=None, max_moves_week=15, freeze_after=1, time_limit=60)
         field_eo = {}
         try:
             field_eo = {int(k): v / 100 for k, v in json.load(open(os.path.join(HERE, "crowd", "latest.json")))["top10k"]["eo"].items()}
-        except Exception:
-            pass
+        except (OSError, ValueError, KeyError, TypeError) as ex:
+            record_build_warning("Squad rating ownership", ex)
         if wc:
             w0 = wc["weeks"][0]
             rating = {"gws": gws_r, "budget": round(budget, 1),
@@ -1846,13 +1851,13 @@ def fetch_watch_teams():
     watch_out = []
     try:
         wl = [w for w in json.load(open(os.path.join(HERE, "watch.json"))).get("teams", []) if int(w.get("id", 0)) != TEAM_ID]
-    except Exception:
+    except FileNotFoundError:
         wl = []
     try:
         lead = get("/leagues-classic/314/standings/")["standings"]["results"][0]
         wl = [{"id": lead["entry"], "label": "Overall leader", "auto": True}] + [w for w in wl if int(w["id"]) != lead["entry"]]
-    except Exception:
-        pass
+    except (OSError, HTTPException, ValueError, KeyError, IndexError) as ex:
+        record_build_warning("Overall leader", ex)
     for w in wl[:20]:
         try:
             wid = int(w["id"])
@@ -1860,7 +1865,7 @@ def fetch_watch_teams():
             hst = get(f"/entry/{wid}/history/", tries=2)
             g = e.get("current_event")
             pk = get(f"/entry/{wid}/event/{g}/picks/", tries=2) if g else None
-        except Exception as ex:
+        except (OSError, HTTPException, ValueError) as ex:
             watch_out.append({"entry": int(w.get("id", 0)), "label": w.get("label"), "error": str(ex)[:80]})
             continue
         watch_out.append({
@@ -1973,11 +1978,12 @@ def fetch_badges():
                     req = urllib.request.Request(u.format(c=t["code"]), headers={"User-Agent": "Mozilla/5.0 fpl-lab"})
                     with urllib.request.urlopen(req, timeout=15) as r:
                         data_ = r.read()
-                    if data_[:8] == b"\x89PNG\r\n\x1a\n" and len(data_) > 500:
-                        open(dest, "wb").write(data_)
-                        break
-                except Exception:
+                except (OSError, HTTPException):
                     continue
+                if data_[:8] == b"\x89PNG\r\n\x1a\n" and len(data_) > 500:
+                    with open(dest, "wb") as badge:
+                        badge.write(data_)
+                    break
         if os.path.exists(dest):
             badges_ok.append(t["code"])
     out["meta"]["badges"] = badges_ok
@@ -2000,7 +2006,8 @@ def write_shot_maps():
                     smap[fid].append([round(sh[2] * 100, 1), round(sh[3] * 100, 1), round(sh[4], 2), RES.get(sh[5], "M"),
                                       SIT.get(sh[6], "O"), 1 if sh[9] == "Head" else 0, m["date"]])
         json.dump({"built": out["meta"]["built"], "players": smap}, open(os.path.join(os.path.dirname(os.path.abspath(OUT)), "shots.json"), "w"), separators=(",", ":"))
-    except Exception as ex:
+    except FileNotFoundError as ex:
+        record_build_warning("Shot maps", ex)
         print("shot maps skipped:", ex)
 
 
@@ -2011,7 +2018,7 @@ def build_this_week():
     TBS = {t["short_name"]: t["id"] for t in boot["teams"]}
     try:
         euro = json.load(open(os.path.join(HERE, "europe.json")))
-    except Exception:
+    except FileNotFoundError:
         euro = {"competitions": {}}
     if next_ev:
         nx_fx = sorted([f for f in fixtures if f["event"] == next_gw and f["kickoff_time"]], key=lambda f: f["kickoff_time"])
@@ -2035,7 +2042,7 @@ def read_source_stamps():
     def _load(path):
         try:
             return json.load(open(os.path.join(HERE, path)))
-        except Exception:
+        except (OSError, ValueError):
             return None
     po_ = _load("odds/players.json") or {}
     fo_ = _load("odds/upcoming.json") or {}
@@ -2061,7 +2068,7 @@ def build_model_track():
                            "versions": [dict(v, code=(model_track._load(os.path.join(HIST, f"deadline_gw{v['gw']}.json")) or {}).get("code"))
                                         for v in model_track.versions(open(os.path.join(HERE, "docs", "model-log.md")).read(), _dl)
                                         if v["gw"] <= (next_gw or cur_gw or 0)]}
-    except Exception as ex:
+    except (OSError, ValueError) as ex:
         print("model track record not built:", ex)
         model_track_out = {"error": str(ex)}
     out["model_track"] = model_track_out
@@ -2113,6 +2120,8 @@ def build_source_health():
         # pre-deadline snapshots kept (deadline_snapshot.py); data only, not shown yet
         "deadline": {"gws": sorted(int(f_[11:-5]) for f_ in os.listdir(HIST) if f_.startswith("deadline_gw") and f_.endswith(".json"))},
     }
+    if BUILD_WARNINGS:
+        out["sources"]["build_warnings"] = list(BUILD_WARNINGS)
 
 
 def publish_league_awards():
@@ -2126,11 +2135,11 @@ def publish_league_awards():
     aw_ok = True
     try:
         aw_store = json.load(open(aw_f))
-        if not isinstance(aw_store.get("leagues"), dict):
+        if not isinstance(aw_store, dict) or not isinstance(aw_store.get("leagues"), dict):
             raise ValueError("unexpected shape")
     except FileNotFoundError:
         aw_store, aw_ok = {"leagues": {}}, None
-    except Exception as ex_:
+    except (OSError, ValueError) as ex_:
         print("history/awards.json unreadable, not publishing awards:", ex_)
         aw_store, aw_ok = {"leagues": {}}, False
     ids = {str(lg["id"]) for lg in ((out.get("crowd") or {}).get("leagues") or [])}
@@ -2189,6 +2198,7 @@ def main(argv=None):
         TEAM_ID = int(argv[0])
     if len(argv) > 1:
         OUT = argv[1]
+    BUILD_WARNINGS.clear()
     for step in STEPS:
         step()
 
