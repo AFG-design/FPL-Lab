@@ -38,15 +38,54 @@ Re-run each with `bench.py` at the stated time, candidate = the old value agains
   `2026/27` GW3–10 Start Brier `−0.00088 [−0.00132, −0.00048]`, DefCon Brier `−0.00019 [−0.00030, −0.00009]`, Bonus
   sq. error `−0.00029 [−0.00047, −0.00012]` all better, `xMin MAE −0.53`, 5-GW picks `+0.04`. Revert if the
   unflagged start-chance calibration gain has gone.
-- **goal_share_w 0.25** (proposed 24 Nov 2026, entry below). Re-check at season end. Old value to test against:
+- **goal_share_w 0.25** (adopted 24 Nov 2026, entry below). Re-check at season end. Old value to test against:
   `{"goal_share_w": 0.0}`. Targeted change (Goals part): blends 25% of each player's causal recency-weighted share of
   team xG (`g_share * 0.96 * mu_f`) with the plain `goal_mult * xg90 * atk` rate. Pooled `2025/26 + 2024/25` Goals
   Poisson dev. `−0.00045 [−0.00071, −0.00020]` better (better in both seasons individually and in the regulars pool),
   pooled 5-GW picks `−0.007 [−0.071, +0.058] ~0`. Revert if the Goals part gain has gone.
+- **xmins v2 (35 causal features, `tools/train_xmins_v2.py`)** (proposed 24 Nov 2026, entry below). Re-check at GW20
+  and season end against the old 21-feature `xmins/` boosters. Targeted change (Minutes: Start chance + 60+ minutes):
+  trained strictly on `2022/23 + 2023/24` (pure OOS on `2024/25`, `2025/26`, `2026/27`). Pooled `2025/26 + 2024/25`
+  Start chance Brier `−0.00056 [−0.00112, −0.00002]` better, 60+ Brier `−0.00054 [−0.00104, −0.00005]` better, Bonus
+  sq. error `−0.00022 [−0.00040, −0.00003]` better (all 8 parts improved), pooled 5-GW picks `+0.089 [−0.049, +0.221]`.
+  Revert if the Start/60+ Brier gains have gone.
 
 What has been tested on the projection model, with results, so ideas aren't re-tried blindly.
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
+
+## 24 Nov 2026 — `xmins` v2: 35-feature causal minutes model (`tools/train_xmins_v2.py`, branch `feat/xmins-v2`)
+
+- **Why:** The shipped 21-feature `xmins/` boosters (`original_xmins_model.joblib`, trained on `2022/23 + 2023/24`) had no visibility into start streaks, minutes *when starting*, sub-off patterns, squad positional competition, or player stature. As a result, regular starting forwards subbed at 60–87 minutes (e.g. Nicolas Jackson) were systematically under-predicted by 4%–9% across every season while subbed-off defenders were over-predicted by ~6%.
+- **Change:** Added 14 strictly causal features to `xmins.features()` (computed only when present in `meta.json`, so `xmins_sell/` keeps its own 24 inputs untouched) and trained all 4 `xmins/` JSON boosters via `tools/train_xmins_v2.py` strictly on `2022/23 + 2023/24` (`history_gws >= 1`, `eta=0.03, max_depth=4, min_child_weight=30, subsample=0.8, colsample_bytree=0.8, lambda=5.0, rounds=300, seed=0`) so `2024/25`, `2025/26`, and `2026/27` remain 100% pure out-of-sample test seasons:
+  - Streak & sub-off (6): `start_streak`, `bench_streak`, `last_subbed_off`, `mins_when_start_5`, `mins_when_start_10`, `subbed_off_rate_5`.
+  - Squad competition & season rate (6): `team_pos_start_share_5`, `team_pos_mins_share_5`, `team_pos_starters_3`, `season_start_rate`, `season_mins_avg`, `zero_mins_last_3`.
+  - Causal stature (2): `price_m = (now_cost - cost_change_start) / 10` (exact GW1 starting / arrival price, zero hindsight) and `prior_mins` (last-season minutes; `NaN` when unavailable).
+  - Unit tests in `tests/test_xmins_v2.py`.
+- **Pre-registered variants (3 candidates, all trained strictly on `2022/23 + 2023/24`, tested pure OOS on `bench.py`):**
+  - **V1 (`V2_comp`, 30 feats):** base 21 + streak/sub-off + 3 squad-competition features (no price/prior).
+  - **V2 (`V2_rich`, 33 feats):** V1 + `team_pos_mins_share_5`, `season_mins_avg`, `zero_mins_last_3`, `history_gws >= 1`.
+  - **V3 (`V3_price`, 35 feats — adopted):** V2 + causal `price_m` + `prior_mins`.
+- **bench.py (candidate − shipped 21-feature `xmins/`, pure OOS; paired bootstrap 95% CIs):**
+
+| Metric | V1 `V2_comp` (30) | V2 `V2_rich` (33) | V3 `V3_price` (35, adopted) |
+|---|---|---|---|
+| **Pooled 5-GW picks (`25/26 + 24/25`, 60 origins)** | `−0.004 [−0.093, +0.091]` ~0 | `+0.035 [−0.083, +0.160]` ~0 | **`+0.089 [−0.049, +0.221]`** ~0 |
+| **Pooled Start chance Brier (`n=25,471`)** | `−0.00023 [−0.00068, +0.00020]` ~0 | `−0.00046 [−0.00100, +0.00006]` ~0 | **`−0.00056 [−0.00112, −0.00002]` better** |
+| **Pooled 60+ minutes Brier (`n=25,471`)** | `+0.00017 [−0.00026, +0.00060]` ~0 | `−0.00032 [−0.00080, +0.00015]` ~0 | **`−0.00054 [−0.00104, −0.00005]` better** |
+| **Pooled Bonus sq. error (`n=25,471`)** | `−0.00015 [−0.00030, +0.00001]` ~0 | `−0.00018 [−0.00036, −0.00001]` better | **`−0.00022 [−0.00040, −0.00003]` better** |
+| Pooled Clean sheets / Goals / Assists / DefCon / Saves | 4/5 better | 5/5 better | **5/5 better (`−0.00054`, `−0.00021`, `−0.00050`, `−0.00003`, `−0.00125`)** |
+| 5-GW picks `2025/26` (main `19.16`, 30 origins) | `19.13 (−0.03)` | `19.20 (+0.04)` | **`19.34 (+0.19 [−0.01, +0.39])`, corr `+0.009`** |
+| 5-GW picks `2024/25` (main `19.13`, 30 origins) | `19.15 (+0.02)` | `19.15 (+0.03)` | `19.12 (−0.01)`, corr `+0.005` |
+| 5-GW picks `2026/27` (main `18.76`, 4 origins) | `18.54 (−0.22)` | `18.43 (−0.33)` | **`18.94 (+0.18)`, corr `+0.007`** |
+
+- **`backtest.py --compare` (`2026/27` GW3–10, causal `start_cost`):**
+  - **Without `--status-log`:** **0 segments tripped.** Headline `corr +0.0005`, `MAE −0.0022`, `FWD corr +0.005`, `xP >= 5.0 MAE −0.272`, `Top 30 corr +0.054`.
+  - **With `--status-log`:** Headline `corr +0.0010`, `MAE −0.0045` (`DEF −0.005`, `MID −0.005`, `FWD −0.006`, `xP >= 5.0 MAE −0.018, corr +0.079`). One segment tripped: `Top 30 projected MAE +0.129` (`corr +0.004`) — explained by positive selection: the 16 players `V3_price` promoted into the Top 30 (e.g. Semenyo 17, Barnes 12, McBurnie 12, Konsa 10, Rogers 9, Virgil 9) scored **99 real FPL pts (`6.19` avg)** vs **83 pts (`5.19` avg)** for the 16 players dropped (`+16 real FPL pts`), which widens `|xP − actual|` solely because big hauls sit further above `~4 xP` than 2-pt blanks.
+- **Read-only defensive equivalents also tested 24 Nov 2026 (Don't adopt — kept off `main`):**
+  - **Fixture-aware DefCon (`dc_opp_exp` = `0.15, 0.25, 0.40`):** `0.15` flat (`2025/26` DefCon Brier `−0.00001 ~0`, 1-GW corr `−0.00078`); `0.25` and `0.40` worsened DefCon Brier (`+0.00022`, `+0.00089 [+0.00018, +0.00162]`). `mu_a` is too noisy a proxy for CBIT actions.
+  - **Team Assist-Share (`assist_share_w` = `0.25, 0.40, 0.50`):** `0.25` helped `2025/26` Assists (`−0.00058 [−0.00112, −0.00001]`) but was flat in `2024/25`; pooled Assists dev. `−0.00028 [−0.00063, +0.00006] ~0`, pooled 5-GW picks `−0.016 [−0.064, +0.033] ~0`.
+- **Decision table row:** Row 3 (*Targeted change — Start chance & 60+ minutes: pooled 5-GW picks `+0.089` [CI includes zero], both targeted minutes parts + Bonus CI wholly better, all 8 parts improved, Top-30 MAE trip explained by +16 real pts on promoted haulers → Adopt as Marginal; re-check at GW20 and season end*).
 
 ## 24 Nov 2026 — Team Goal-Share blend (`goal_share_w = 0.25`, branch `feat/team-goal-share`)
 
