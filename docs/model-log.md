@@ -31,17 +31,48 @@ Re-run each with `bench.py` at the stated time, candidate = the old value agains
   against: `{"fwd_assist_mult": 1.2}`. Targeted change (Assists part): pooled Assists dev. `−0.00195 [−0.00293, −0.00103]`
   better (`2023/24` OOS `−0.00386 [−0.00573, −0.00211]` better) and pooled 5-GW picks `+0.027 [+0.009, +0.048]`. Revert
   if the Assists part gain has gone.
-- **xmins_fit_div 0.96** (proposed 24 Nov 2026, entry below). Re-check at GW20 and season end. Old value to test
+- **xmins_fit_div 0.96** (adopted 24 Nov 2026, entry below). Re-check at GW20 and season end. Old value to test
   against: `{"xmins_fit_div": 1.0}`. Fixes a known error (double-counting ~4–5% injury risk on next-GW unflagged
   `status == 'a'` starters because `xmins` was trained unconditionally without injury flags while live/`status_log`
   also applies availability flags). Past-season archives lack pre-deadline flags (`+0.000 [+0.000, +0.000]` pooled);
   `2026/27` GW3–10 Start Brier `−0.00088 [−0.00132, −0.00048]`, DefCon Brier `−0.00019 [−0.00030, −0.00009]`, Bonus
   sq. error `−0.00029 [−0.00047, −0.00012]` all better, `xMin MAE −0.53`, 5-GW picks `+0.04`. Revert if the
   unflagged start-chance calibration gain has gone.
+- **goal_share_w 0.25** (proposed 24 Nov 2026, entry below). Re-check at season end. Old value to test against:
+  `{"goal_share_w": 0.0}`. Targeted change (Goals part): blends 25% of each player's causal recency-weighted share of
+  team xG (`g_share * 0.96 * mu_f`) with the plain `goal_mult * xg90 * atk` rate. Pooled `2025/26 + 2024/25` Goals
+  Poisson dev. `−0.00045 [−0.00071, −0.00020]` better (better in both seasons individually and in the regulars pool),
+  pooled 5-GW picks `−0.007 [−0.071, +0.058] ~0`. Revert if the Goals part gain has gone.
 
 What has been tested on the projection model, with results, so ideas aren't re-tried blindly.
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
+
+## 24 Nov 2026 — Team Goal-Share blend (`goal_share_w = 0.25`, branch `feat/team-goal-share`)
+
+- **Why:** Our per-90 goal formula (`goal_mult * xg90 * atk`) scales a player's shrunk personal xG/90 by `atk = mu_f / (league * att)`, which double-shrinks focal strikers (their `xg90` is pulled toward the positional average `~0.35`, and dividing by `rating[tid]["att"]` dampens strong attacks). Blending a causal share of club xG (`g_share * 0.96 * mu_f`) directly ties focal finishers to their team's expected goals (`mu_f`, including bookmaker odds) without scaling up weak-share teammates.
+- **Change:** `DEFAULTS["goal_share_w"] = 0.25` in `fplmodel.py` (strictly validated finite number in `[0, 1]`, not `bool`; `0.0` = bit-for-bit old behaviour). For each player, `g_share` is their recency-weighted (`0.9 ** (as_of - 1 - g)`) share of club xG while on the pitch over causal weeks `g < as_of` (`team_gw_xg_then` when `xg_club_then` is on), shrunk toward prior share (`pr["xg90"] / 1.45`, weight `600/90 * 1.45 * min(1, mins/1500)`) and positional share (`GKP 0.0, DEF 0.04, MID 0.10, FWD 0.24`, weight `3.0 * 1.45`), plus `+0.035` for `penalties_order == 1`. Missing season history falls back cleanly to prior/positional share; weeks with team xG `<= 0.05` are skipped. Blended into `eg`, `fx_out`, and `_sim_fixture`; all non-goal scoring parts are untouched. Unit tests in `tests/test_goal_share.py`.
+- **Pre-registered variants (max 3, all reported; tested off `main` post-PR #295):**
+  - **V1:** `goal_share_w = 0.25` (**Adopt as Marginal**)
+  - **V2:** `goal_share_w = 0.40` (Don't adopt — dipped on `2024/25` 5-GW picks `−0.14 [−0.25, −0.03]`)
+  - **V3:** `goal_share_w = 0.50` (Don't adopt — dipped on `2024/25` 5-GW picks `−0.18 [−0.31, −0.06]`)
+- **bench.py (candidate − main; paired bootstrap 95% CIs):**
+
+| | V1 `goal_share_w = 0.25` | V2 `goal_share_w = 0.40` | V3 `goal_share_w = 0.50` |
+|---|---|---|---|
+| **Pooled Goals Poisson dev. (`n=25,471`)** | **`−0.00045 [−0.00071, −0.00020]` better** | `−0.00055 [−0.00095, −0.00015]` better | `−0.00054 [−0.00105, −0.00004]` better |
+| **Pooled 5-GW picks (60 origins)** | **`−0.007 [−0.071, +0.058]` ~0** | `−0.034 [−0.106, +0.038]` ~0 | `−0.054 [−0.133, +0.025]` ~0 |
+| 5-GW picks 2026/27 (main 18.70, 4 origins) | `18.76, +0.06 [−0.06, +0.18]` ~0 | `+0.10` ~0 | `+0.12` ~0 |
+| 5-GW picks 2025/26 (main 19.10, 30 origins) | `19.16, +0.05 [−0.04, +0.15]` ~0 | `+0.07 [−0.05, +0.19]` ~0 | `+0.07 [−0.06, +0.20]` ~0 |
+| 5-GW picks 2024/25 (main 19.20, 30 origins) | `19.13, −0.07 [−0.17, +0.03]` ~0 | `−0.14 [−0.25, −0.03]` worse | `−0.18 [−0.31, −0.06]` worse |
+| Goals dev. 2025/26 (`n=12,657`) | **`−0.00037 [−0.00064, −0.00012]` better** | `−0.00047` better | `−0.00049` better |
+| Goals dev. 2024/25 (`n=12,814`) | **`−0.00054 [−0.00098, −0.00010]` better** | `−0.00063` better | `−0.00060` better |
+| All 7 other scoring parts (pooled) | `+0.00000 [+0.00000, +0.00000]` ~0 | `+0.00000` ~0 | `+0.00000` ~0 |
+
+- **`backtest.py --compare` (`2026/27` GW3–10, `0.0 → 0.25`):**
+  - **With `--status-log` (matches live):** **0 segments tripped.** Headline corr `+0.0002`, MAE `+0.0001`, bias `−0.025 → −0.022`; `FWD` MAE `−0.006` (Goals MSE `−0.014`); `Top 30` MAE `−0.004`, corr `+0.008`; `xP >= 5.0` (`n=20`) MAE `−0.315`, corr `+0.057`, bias `+0.712` (`−0.93 → −0.21`); Goals dev. `−0.00026 [−0.00111, +0.00046] ~0`.
+  - **Without `--status-log`:** 1 segment tripped (`Top 30 projected` MAE `+0.072` from top-30 membership churn when injured players aren't filtered out; `FWD` MAE `−0.006` and `xP >= 5.0` MAE `−0.077` still better).
+- **Decision table row:** Row 3 (*Targeted change: pooled 5-GW picks CI includes zero, targeted part [Goals Poisson dev.] CI wholly better in both seasons and pooled, no other part worse → Adopt as Marginal; re-check at season end against `{"goal_share_w": 0.0}`*).
 
 ## 24 Nov 2026 — Fit-player `xmins` conditioning (`xmins_fit_div = 0.96`) + projection-compression experiments (branch `feat/fit-xmins-conditioning`)
 
