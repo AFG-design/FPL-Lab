@@ -44,3 +44,7 @@ function playerTags(p, max = 3) {
   const sp = spTag(p), t = [...(sp ? [sp] : []), ...playerTagList(p).slice(0, max)];
   return t.length ? `<span class="ptags">${t.map(([k, l, why]) => `<span class="ptag t-${k}" title="${esc(why)}">${l}</span>`).join("")}</span>` : "";
 }
+
+function squadBadge(id) {
+  return MINE.has(id) ? ' <span class="pill good">Yours</span>' : "";
+}

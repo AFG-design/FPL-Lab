@@ -82,6 +82,29 @@ def check_replan(page):
     if not info["ban"] or not info["lock"]:
         return [f"Re-plan: couldn't pick test players from this data ({info})"]
 
+    # Exercise the booking controls with current player IDs, including edit and removal.
+    sale, weeks = page.evaluate("""() => {
+      S.pview = 'edit'; S.ptab = 'rules'; SB.sel = null; render();
+      return [D.squad.find(s => P[s.id]?.pos === 'DEF').id, PG];
+    }""")
+    page.locator("#bookEditor summary").click()
+    form = page.locator("#bookForm")
+    form.locator("[name=out]").select_option(str(sale))
+    form.locator("[name=buy]").select_option(str(info["lock"]))
+    form.locator("[name=gw]").select_option(str(weeks[-1]))
+    form.locator("button").click()
+    expected = {"gw": weeks[-1], "out": sale, "in": info["lock"]}
+    if page.evaluate("store.get(sbKey()).rules.bookings") != [expected]:
+        fails.append("Booked transfer was not saved with the selected players and gameweek")
+    page.locator("[data-book-edit]").click()
+    form.locator("[name=gw]").select_option(str(weeks[0]))
+    form.locator("button").click()
+    if page.evaluate("SB.rules.bookings[0].gw") != weeks[0]:
+        fails.append("Editing the booked gameweek did not take effect")
+    page.locator("[data-book-remove]").click()
+    if page.evaluate("store.get(sbKey()).rules.bookings"):
+        fails.append("Removing the booking left a saved constraint")
+
     r = page.evaluate(REPLAN, {"ban": [], "lock": []})
     if not r["msg"].startswith("Done"):
         fails.append(f"Re-plan with no rules: {r['msg']}")
@@ -704,7 +727,7 @@ def check_one_scale(page):
     r = page.evaluate("""() => {
       const SCALE = ["Strong", "Marginal", "Coin flip"], WHO = ["Your pick", "Re-plan's pick"];
       S.home = "next"; setView("week");
-      const cards = [...document.querySelectorAll(".dcard h3 .pillwrap")].map(w => [...w.querySelectorAll(".pill")].map(x => x.textContent));
+      const cards = [...document.querySelectorAll(".dcard .pillwrap")].map(w => [...w.querySelectorAll(".pill")].map(x => x.textContent));
       const bad = cards.filter(p => !SCALE.includes(p[0]) || p.slice(1).some(t => t !== "Field's pick"));
       // the lineup verdict follows the bench gap on the one-week scale (CUT_WEEK, FL-127)
       return { n: cards.length, bad, cards };

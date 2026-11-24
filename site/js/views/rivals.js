@@ -41,7 +41,7 @@ function threats(n = 3) {
    remembered per league (fpl.rivalPins); without one, or if that manager has left, the closest manager by official
    season total leads, and a big league (only the top 10 and your neighbours sampled) says "closest tracked rival". */
 const RV_TABS = [["league", "My league"], ["field", "The field"]];
-const LT_TABS = [["standings", "Standings"], ["honours", "Weekly honours"]];
+const LT_TABS = [["standings", "Standings"], ["honours", "Weekly honours"], ["history", "Hall of fame"]];
 const rvPins = () => store.get("fpl.rivalPins") || {};
 const ukStamp = iso => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
 const ukClock = x => new Date(x).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
@@ -61,17 +61,18 @@ function rvLeague(L) {
 }
 function vRivals() {
   const C = D.crowd;
-  if (!C) return `<div class="panel"><h2>Rivals</h2><p class="muted">Ownership data appears after the next gameweek deadline, once managers' teams become public.</p></div>`;
+  const head = `<header class="page-title"><h1>Rivals</h1><p>Your mini-leagues, head-to-head matchups, weekly honours and how your team compares with the field.</p></header>`;
+  if (!C) return `${head}<div class="panel"><p class="muted">Ownership data appears after the next gameweek deadline, once managers' teams become public.</p></div>`;
   const L = C.leagues || [], { lg, note } = rvLeague(L), tab = S.rtab === "field" ? "field" : "league";
   const sel = tab === "league" && L.length ? `<select id="leagueSel" class="sel rv-lsel" aria-label="League">${L.map(l => `<option value="${l.id}" ${l.id === lg.id ? "selected" : ""}>${esc(l.name)} (${l.my_rank ?? "–"}/${l.size.toLocaleString("en-GB")})</option>`).join("")}</select>` : "";
-  return `<div class="rv-head"><h2 class="rv-title">Rivals</h2>${sel}</div>
+  return `<div class="rv-head">${head}${sel}</div>
     ${tabsHtml(RV_TABS, tab, { label: "Rivals", idp: "rvtab", data: "rtab", panel: "rvpanel" })}
     <div id="rvpanel" role="tabpanel" aria-labelledby="rvtab-${tab}" class="rv-body">${tab === "field" ? vField(C) : vLeague(C, lg, note)}</div>`;
 }
 function vLeague(C, lg, note) {
   if (!lg) return stateView({ title: "No mini-leagues yet", body: "Your classic mini-leagues appear here after the next gameweek sample." });
-  const sub = S.ltab === "honours" ? "honours" : "standings";
-  const inner = S.ltab === "honours" ? vHonours(C, lg) : S.ltab === "h2h" ? vH2H(C, lg) : vStandings(C, lg);
+  const sub = S.ltab === "honours" ? "honours" : S.ltab === "history" ? "history" : "standings";
+  const inner = S.ltab === "honours" ? vHonours(C, lg) : S.ltab === "history" ? vLeagueHistory(C, lg) : S.ltab === "h2h" ? vH2H(C, lg) : vStandings(C, lg);
   // FL-185: one toggle for the Current GW pin, worded from the pin as saved: remove it when it's this league, else pin
   // this league ("instead" when it would replace a league or rival pin). No saved pin, or an unreadable one: "Pin".
   const cg = store.get(rivalryKey()), here = cg?.kind === "league" && cg.league === lg.id;
@@ -184,7 +185,7 @@ function rvTable(C, lg, sc, me) {
     const who = r.me ? `<span class="pname">${esc(r.player)}</span> <span class="pill good">You</span>` : `<button type="button" class="pname linkish" data-rvh2h="${r.entry}">${esc(r.player)}</button>${r.entry === pin ? ' <span class="pill warn">Rival</span>' : ""}`;
     return `<tr class="${r.me ? "mine" : ""}${r.entry === pin ? " is-rival" : ""}"><td class="n"><span class="lg-rank"><b>${r.rank ?? "–"}</b>${arrow}</span></td>
       <td class="rv-mgr">${who}${r.chip ? ` <span class="tag">${esc(CHIP_NAME[r.chip] || r.chip)}</span>` : ""}<span class="muted lg-team">${esc(r.team)}</span></td>
-      <td class="n${gw != null && gw > 0 && gw === best ? " lg-best" : ""}"${hitTip(hit, gw)}>${gw ?? "–"}${live && src === "fpl" ? '<sup class="rv-fb" title="FPL league-table figure: no live picks for this manager">*</sup>' : ""}</td>
+      <td class="n${gw != null && gw > 0 && gw === best ? " lg-best" : ""}"${hitTip(hit, gw)}>${gw ?? "–"}${gw > 0 && gw === best ? ' <span role="img" aria-label="Top GW score" title="Top GW score">★</span>' : ""}${live && src === "fpl" ? '<sup class="rv-fb" title="FPL league-table figure: no live picks for this manager">*</sup>' : ""}</td>
       <td class="n rv-hit">${hit == null ? '<span class="muted" title="Not known: no picks for this manager">–</span>' : hit > 0 ? `<span class="down">−${hit}</span>` : '<span class="muted">0</span>'}</td>
       <td class="n"><b>${r.total ?? "–"}</b>${gap == null ? "" : `<small class="rv-gap-sm ${gap > 0 ? "down" : gap < 0 ? "up" : ""}">${signed(gap)}</small>`}</td><td class="n rv-c-gap ${gap > 0 ? "down" : gap < 0 ? "up" : ""}">${gap == null ? "" : signed(gap)}</td><td class="rv-c-chips">${chipBadges(r.chips)}</td></tr>`;
   }).join("");

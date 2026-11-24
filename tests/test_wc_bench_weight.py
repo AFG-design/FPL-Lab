@@ -7,6 +7,8 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 
+from wildcard_fixture import bench_tradeoff
+
 import optimise
 import strategy_replay as sr
 import validate
@@ -57,10 +59,10 @@ class WcBenchWeightTest(unittest.TestCase):
         self.assertEqual([w["bench"] for w in r_a["weeks"]], [w["bench"] for w in r_b["weeks"]])
 
     def test_wildcard_builds_stronger_week1_bench_and_keeps_plain_value(self):
-        players, squad, gws = _synthetic_league()
-        r_old = optimise.solve(players, [], {}, 100.0, 1, gws, hit=0, ft_value=0, ft_scale=None,
+        players, squad, gws = bench_tradeoff()
+        r_old = optimise.solve(players, squad, {}, 2.0, 1, gws, hit=0, ft_value=0, ft_scale=None,
                                max_moves_week=15, freeze_after=1, wc_week=0, wc_bench_w=0.1, time_limit=20)
-        r_new = optimise.solve(players, [], {}, 100.0, 1, gws, hit=0, ft_value=0, ft_scale=None,
+        r_new = optimise.solve(players, squad, {}, 2.0, 1, gws, hit=0, ft_value=0, ft_scale=None,
                                max_moves_week=15, freeze_after=1, wc_week=0, wc_bench_w=1.0, time_limit=20)
         bench1_old = sum(players[i]["xp"][gws[1]] for i in r_old["weeks"][1]["bench"])
         bench1_new = sum(players[i]["xp"][gws[1]] for i in r_new["weeks"][1]["bench"])

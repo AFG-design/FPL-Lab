@@ -87,7 +87,7 @@ function vXpTable() {
         <span class="xwho"><span class="xname"><button data-p="${p.id}" class="pname linkish" title="${esc(p.full || p.name)}">${esc(p.name)}</button>
           <button type="button" class="xstar" data-xstar="${p.id}" aria-pressed="${star}" aria-label="${star ? "Remove" : "Add"} ${esc(p.name)} ${star ? "from" : "to"} starred players">${star ? "★" : "☆"}</button>
           ${p.status !== "a" ? `<span class="pill ${p.status === "d" ? "warn" : "bad"}" title="${esc(p.news || "Flagged")}">${fplChance(p.chance)}</span>` : ""}</span>
-          <span class="muted xmeta">${T[p.team].short} <span class="xpos">${p.pos}</span><span class="xprice"> · ${money(p.price)}</span></span></span></span></td>
+          <span class="muted xmeta">${T[p.team].short}${squadBadge(p.id)} <span class="xpos">${p.pos}</span><span class="xprice"> · ${money(p.price)}</span></span></span></span></td>
       <td class="n xwide">${p.price.toFixed(1)}</td>
       <td class="n xwide">${(t.sum / p.price).toFixed(1)}${part ? "*" : ""}</td>
       ${showLive ? xLiveCell(p, lg) : lg ? `<td class="xlive-off"></td>` : ""}
@@ -98,8 +98,9 @@ function vXpTable() {
   const teamOpts = Object.values(T).sort((a, b) => a.name.localeCompare(b.name)).map(t => `<option value="${t.id}" ${String(S.team) === String(t.id) ? "selected" : ""}>${t.name}</option>`).join("");
   const prices = [4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8, 9, 10, 12, 15];
   const active = [S.pos !== "ALL", S.team !== "ALL", S.maxp, S.q, S.xquick !== "all"].filter(Boolean).length;
-  return `<div class="panel explorer xptable">
-    <div class="bar"><h2>Expected points</h2><span class="muted" aria-live="polite">${rows.length} player${rows.length === 1 ? "" : "s"}${rows.length > 150 ? ", top 150 shown" : ""}</span></div>
+  return `<header class="page-title"><h1>Expected points</h1><p>Every player's projected points week by week over the next ${gws.length} gameweeks.</p></header>
+  <div class="panel explorer xptable">
+    <div class="bar"><h2>xP by gameweek</h2><span class="muted" aria-live="polite">${rows.length} player${rows.length === 1 ? "" : "s"}${rows.length > 150 ? ", top 150 shown" : ""}</span></div>
     <div class="filters">
       <input type="search" id="q" placeholder="Search players" value="${esc(S.q)}" aria-label="Search players">
       <div class="seg" role="group" aria-label="Position">${["ALL", "GKP", "DEF", "MID", "FWD"].map(x => `<button data-fpos="${x}" aria-pressed="${S.pos === x}">${x === "ALL" ? "All" : x}</button>`).join("")}</div>
@@ -111,13 +112,13 @@ function vXpTable() {
       <div class="seg" role="group" aria-label="Gameweeks counted">${fcButtons(gws)}</div>
       ${active ? `<button class="btn ghost sm" data-xclear="1">Clear filters (${active})</button>` : ""}
     </div>
+    ${fdrKey()}
     ${shown.length ? `<div class="tablebox"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`
       : stateView({ title: "No players match", body: S.xquick === "star" ? "You haven't starred anyone yet: tap ☆ next to a name." : "Loosen a filter, or clear them all to see every player.", action: `<button class="btn" data-xclear="1">Clear filters</button>` })}
     <p class="note">${term("xp", "xP")} = projected FPL points for that gameweek from FPL Lab's model (minutes, goals, assists, clean sheets, bonus).
       ${lg ? `Greyed column: projection made before the GW${lg} deadline, with live points. ` : ""}Flagged players' xP already includes their chance of playing.
       Expected total and xP/£m count the next ${hz.length} gameweeks (GW${hz[0]}–${hz[hz.length - 1]}); faded columns are outside that.
       Blank gameweeks count as 0. * = some gameweeks have no projection and are left out. Shading compares the numbers on screen.</p>
-    ${fdrKey()}
   </div>`;
 }
 function bindXp() {

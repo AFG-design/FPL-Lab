@@ -119,6 +119,31 @@ def check_rival_subs(D, errors):
                               f"his picks (starter off, bench player on, each once)")
 
 
+def check_rival_past(D, errors):
+    """FL-254: each past season on a mini-league row is [season_name ('YYYY/YY'), total_points (int), rank (int >= 1)]
+    with no duplicate season names for the same manager. Missing past (None, or crowd sample from before FL-254) is
+    allowed and fetched on demand in Rivals → Hall of fame."""
+    for lg in ((D.get("crowd") or {}).get("leagues") or []):
+        for r in lg.get("rows") or []:
+            past = r.get("past")
+            if past is None:
+                continue
+            if not isinstance(past, list):
+                errors.append(f"Mini-league {lg.get('name')}: {r.get('player')}'s past history must be a list or null")
+                continue
+            seen = set()
+            for item in past:
+                if (not isinstance(item, list) or len(item) != 3 or not isinstance(item[0], str)
+                        or len(item[0]) != 7 or item[0][4] != "/" or not item[0][:4].isdigit() or not item[0][5:].isdigit()
+                        or isinstance(item[1], bool) or not isinstance(item[1], int)
+                        or isinstance(item[2], bool) or not isinstance(item[2], int) or item[2] < 1
+                        or item[0] in seen):
+                    errors.append(f"Mini-league {lg.get('name')}: {r.get('player')}'s past history has invalid or "
+                                  f"duplicate season row {item!r}")
+                    break
+                seen.add(item[0])
+
+
 def check_league_odds(D, errors, warnings):
     """FL-223: mini-league title odds (league_sim.py). Per league with odds: P(1st) and P(last) each sum to 100% and
     P(top 3) to 300% (fewer managers: 100% each); every chance is 0-100%; the managers counted plus those left out are
@@ -310,6 +335,7 @@ def check_sources(D, warnings):
     Missing / late / ambiguous: a section whose key isn't in data.json at all (an older build) is not checked; a
     timestamp that can't be read is reported as unknown age, never treated as fresh.
     """
+    warnings.extend((D.get("sources") or {}).get("build_warnings", []))
     meta = D["meta"]
     if "priors_season" in meta:
         if not meta["priors_season"]:
@@ -1095,6 +1121,7 @@ def main(path):
                           f"chance {pl.get('chance')}, minutes {pl.get('mins')}, news {pl.get('news')!r} don't support it")
     check_arrivals(D, errors)
     check_rival_subs(D, errors)
+    check_rival_past(D, errors)
     check_league_odds(D, errors, warnings)
     check_awards(D, errors, warnings)
     # FL-082: make_priors.py writes start_rate; a prior without it uses fplmodel's minutes guess (inert while start_prior

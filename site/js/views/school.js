@@ -296,10 +296,15 @@ async function schoolShare(kind) {
 
 function vSchool() {
   const relay = D.school?.relay;
+  const head = `<header class="page-title"><h1>FPL School</h1><p>Type any team ID (the number in the address of their Points page on the FPL site) for a rating and one suggested move. Read-only: nothing is saved, and the rest of the app stays on your team.</p></header>`;
   const form = `<form class="filters" id="schoolForm" style="margin:8px 0"><input id="schoolId" inputmode="numeric" pattern="[0-9]*" placeholder="FPL team ID" aria-label="FPL team ID" value="${esc(SCHOOL.id)}" style="max-width:180px" ${relay ? "" : "disabled"}><button class="btn primary" type="submit" ${relay && !SCHOOL.busy ? "" : "disabled"}>${SCHOOL.busy ? "Reviewing…" : "Review"}</button></form>`;
-  const intro = `<p class="note" style="margin-top:0">Type any team ID (the number in the address of their Points page on the FPL site) for a rating and one suggested move. Read-only: nothing is saved, and the rest of the app stays on your team.</p>`;
-  if (!relay) return `<div class="panel"><h2 style="margin-bottom:8px">FPL School</h2>${intro}${form}<p class="verdict">The relay isn't set up yet, so teams can't be fetched. It's a one-time, 5-minute job: see <code>docs/fpl-school-relay.md</code>, then put its address in <code>fpl_school.json</code>.</p></div>`;
-  let body = "";
+  const preview = `<section aria-labelledby="schoolExample"><h3 id="schoolExample">Example report</h3>
+    <p class="note">Illustrative figures for a fictional squad over five gameweeks.</p>
+    <div class="kpis"><div class="kpi"><span class="lbl">Squad rating</span><b>84<small>/100</small></b></div>
+    <div class="kpi"><span class="lbl">Projected points</span><b>270</b></div></div>
+    <h3>One move</h3><p>Swapping a rotation-risk midfielder for a regular starter would add an estimated 3.5 points over those five weeks.</p></section>`;
+  if (!relay) return `${head}<div class="panel"><h2 style="margin-bottom:8px">Review a team</h2>${form}<p class="verdict">The relay isn't set up yet, so teams can't be fetched. It's a one-time, 5-minute job: see <code>docs/fpl-school-relay.md</code>, then put its address in <code>fpl_school.json</code>.</p>${preview}</div>`;
+  let body = SCHOOL.busy ? "" : preview;
   if (SCHOOL.err) body = `<p class="verdict bad" role="alert">${esc(SCHOOL.err)}</p>`;
   else if (SCHOOL.res) {
     const r = SCHOOL.res, score = r.bestNote === "working" ? null : schoolScore(r);
@@ -310,20 +315,26 @@ function vSchool() {
     if (r.notProjected.length) notes.push(`Not in the projections, counted as 0: ${r.notProjected.map(esc).join(", ")}.`);
     body = `<h3 style="margin-top:12px">${esc(r.team || "")} <span class="muted">(${esc(r.manager)})</span></h3>
       <p class="muted">Their GW${r.gw} team, projected over GW${r.gws[0]}–${r.gws[r.gws.length - 1]} with no transfers.</p>
-      ${schoolCardHtml(r)}
-      <div class="bar lu-bar"><h3>GW${r.gws[0]} projection</h3>${lineupToggle()}</div>
-      ${schoolPitch(r)}
-      <div class="kpis" style="margin:10px 0">
-        <div class="kpi"><span class="lbl">Rating</span><b>${score == null ? "…" : score}<small>/100</small></b><span class="delta muted">${score == null ? "working out the best 15" : word}</span></div>
-        <div class="kpi"><span class="lbl">Their squad</span><b>${f1(r.mine)}</b><span class="delta muted">projected points</span></div>
-        ${r.field != null ? `<div class="kpi"><span class="lbl">Top-10k average</span><b>${f1(r.field)}</b><span class="delta ${r.mine >= r.field ? "up" : "down"}">${f1(Math.abs(r.mine - r.field))} ${r.mine >= r.field ? "ahead" : "behind"}</span></div>` : ""}
-        ${r.best != null ? `<div class="kpi"><span class="lbl">Best for ${money(r.budget)}</span><b>${f1(r.best)}</b><span class="delta muted">${f1(r.best - r.mine)} more than theirs</span></div>` : ""}
-      </div>
-      <h3>One move</h3>
-      <p class="verdict">${m ? `${esc(m.outInfo.name)} (${money(m.outInfo.price)}) → <b>${esc(m.inInfo.name)}</b> (${money(m.inInfo.price)}): <b class="up">${sgn(m.gain)}</b> projected points over those weeks.` : "No single transfer adds points: keep the squad."}</p>
-      <p class="note">${notes.join("<br>")}</p>
-      ${score == null ? "" : `<div class="share-row" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px"><button class="btn" type="button" data-share="download">Download image</button><button class="btn" type="button" data-share="copy">Copy image</button><span class="note" aria-live="polite">${esc(SHARE.msg)}</span></div>
-      <p class="note">A 1200×675 card of this review: ${r.lineup?.picked ? `their GW${r.gw} team as picked, with GW${r.lineup.gw} xP` : `their GW${r.lineup?.gw ?? r.gws[0]} best XI`}, the rating and the one move.</p>`}`;
+      <div class="sch-cols">
+        ${schoolCardHtml(r)}
+        <div class="sch-pitch">
+          <div class="bar lu-bar"><h3>GW${r.gws[0]} projection</h3>${lineupToggle()}</div>
+          ${schoolPitch(r)}
+        </div>
+        <div class="sch-side">
+          <div class="kpis">
+            <div class="kpi"><span class="lbl">Rating</span><b>${score == null ? "…" : score}<small>/100</small></b><span class="delta muted">${score == null ? "working out the best 15" : word}</span></div>
+            <div class="kpi"><span class="lbl">Their squad</span><b>${f1(r.mine)}</b><span class="delta muted">projected points</span></div>
+            ${r.field != null ? `<div class="kpi"><span class="lbl">Top-10k average</span><b>${f1(r.field)}</b><span class="delta ${r.mine >= r.field ? "up" : "down"}">${f1(Math.abs(r.mine - r.field))} ${r.mine >= r.field ? "ahead" : "behind"}</span></div>` : ""}
+            ${r.best != null ? `<div class="kpi"><span class="lbl">Best for ${money(r.budget)}</span><b>${f1(r.best)}</b><span class="delta muted">${f1(r.best - r.mine)} more than theirs</span></div>` : ""}
+          </div>
+          <h3>One move</h3>
+          <p class="verdict">${m ? `${esc(m.outInfo.name)} (${money(m.outInfo.price)}) → <b>${esc(m.inInfo.name)}</b> (${money(m.inInfo.price)}): <b class="up">${sgn(m.gain)}</b> projected points over those weeks.` : "No single transfer adds points: keep the squad."}</p>
+          <p class="note">${notes.join("<br>")}</p>
+          ${score == null ? "" : `<div class="share-row" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn" type="button" data-share="download">Download image</button><button class="btn" type="button" data-share="copy">Copy image</button><span class="note" aria-live="polite">${esc(SHARE.msg)}</span></div>
+          <p class="note">A 1200×675 card of this review: ${r.lineup?.picked ? `their GW${r.gw} team as picked, with GW${r.lineup.gw} xP` : `their GW${r.lineup?.gw ?? r.gws[0]} best XI`}, the rating and the one move.</p>`}
+        </div>
+      </div>`;
   }
-  return `<div class="panel"><h2 style="margin-bottom:8px">FPL School</h2>${intro}${form}<p class="st-msg" aria-live="polite">${esc(SCHOOL.msg)}</p>${body}</div>`;
+  return `${head}<div class="panel"><h2 style="margin-bottom:8px">Review a team</h2>${form}<p class="st-msg" aria-live="polite">${esc(SCHOOL.msg)}</p>${body}</div>`;
 }

@@ -75,3 +75,34 @@ test('keeping the suggested sale permits a different legal transfer', async () =
   assert.ok(result.moves.every(m => m.out !== 9));
   assert.ok(Object.values(result.solved).every(w => w.sq.includes(9)));
 });
+
+for (const mode of ["balanced", "safe", "chase"]) {
+  test(`${mode}: Re-plan buys the booked player in the specified week even below the profit threshold`, async () => {
+    const run = planner();
+    run("P[16].xp = {10: 0, 11: 0}; SB.rules.bookings = [{gw: 11, out: 9, in: 16}]");
+    const res = await run(`optimiseMoves("${mode}")`);
+    assert.deepEqual(Array.from(res.moves, m => [m.gw, m.out, m.in]), [[11, 9, 16]]);
+    assert.equal(res.none.moves.length, 0);
+  });
+}
+
+test("an impossible booking leaves the active plan intact and reports the conflict", async () => {
+  const run = planner();
+  run(`SB.rules.bookings = [{gw: 10, out: 9, in: 16}]; P[16].price = 15;
+       performance = {now: () => 0}; render = () => {}; sbKey = () => "team";`);
+  const before = run("JSON.stringify(SB)");
+  await run("runReplan()");
+  assert.match(run("SOLVE.msg"), /£10.0m net with £0.0m available/);
+  assert.equal(run("JSON.stringify(SB)"), before);
+  run("SB.rules.locked = [9]");
+  await assert.rejects(run('optimiseMoves("balanced")'), /locked/);
+});
+
+test("Re-plan identifies a first-week club limit, hit limit, and Free Hit conflict", async () => {
+  const run = planner();
+  run("SB.rules.bookings = [{gw: 10, out: 9, in: 16}]; for (const id of [1,2,3,16]) P[id].team = 1");
+  await assert.rejects(run('optimiseMoves("safe")'), /more than three players from one club/);
+  run("D.manager.free_transfers = 0");
+  await assert.rejects(run('optimiseMoves("balanced")'), /only 0 free/);
+  await assert.rejects(run('optimiseMoves("balanced", {chips:{freehit:10}})'), /Free Hit/);
+});

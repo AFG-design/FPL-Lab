@@ -9,6 +9,8 @@ import math
 
 import pulp
 
+from afg import best_xi
+
 SHAPE = {"GKP": 2, "DEF": 5, "MID": 5, "FWD": 3}
 # FPL's club limit (bootstrap-static game_settings.squad_team_limit = 3). A real move between Premier League clubs can
 # leave you holding more than 3 from one club (FL-074). FPL lets you keep them, but you can't make another transfer
@@ -91,7 +93,7 @@ def ft_bonus(ft_left, ft_value=FT_VALUE, ft_scale=_UNSET):
 def solve(players, squad, sell, bank, ft0, gws, *, decay=DECAY, bench_w=BENCH_W, ft_value=FT_VALUE,
           ft_scale=_UNSET, hit=HIT, week1_moves=None, max_moves_week=MAX_MOVES_WEEK, banned=(), locked=(),
           time_limit=40, eo=None, lam=0.0, eo_weeks=2, freeze_after=None, haul_w=0.0, hit_margin=0.0, nail_w=0.0,
-          floor=None, max_hits=None, wc_week=None, wc_bench_w=WC_BENCH_W):
+          floor=None, max_hits=None, wc_week=None, wc_bench_w=WC_BENCH_W, bookings=(), opposing_fixtures=None, opposing_penalty=0):
     """players: {id: {pos, team, price(£m), xp:{gw: float}, ok:bool}}; squad: list of ids;
     sell: {id: selling price £m}; bank £m; ft0: free transfers for the first gameweek.
 
@@ -121,6 +123,17 @@ def solve(players, squad, sell, bank, ft0, gws, *, decay=DECAY, bench_w=BENCH_W,
         raise ValueError(f"wc_week must be None or an int index in 0..{len(gws) - 1}, got {wc_week!r}")
     # candidate pool: current squad + best options per position by projected points
     pool = set(squad) | {i for i in locked if i in players}  # a lock outside the shortlist must still be honoured
+    seen = set()
+    for move in bookings:
+        gw, out, buy_id = move["gw"], move["out"], move["in"]
+        if (gw not in gws or out not in players or buy_id not in players or out == buy_id
+                or players[out]["pos"] != players[buy_id]["pos"]):
+            raise ValueError("Booked transfers need a plan gameweek and two different players of the same position")
+        for pid in (out, buy_id):
+            if (gw, pid) in seen:
+                raise ValueError(f"GW{gw}: player {pid} appears in two booked transfers")
+            seen.add((gw, pid))
+            pool.add(pid)
     for pos, n in POOL.items():
         c = [i for i, p in players.items() if p["pos"] == pos and p["ok"] and i not in banned]
         c.sort(key=lambda i: -sum(players[i]["xp"].get(g, 0) for g in gws))
@@ -141,6 +154,10 @@ def solve(players, squad, sell, bank, ft0, gws, *, decay=DECAY, bench_w=BENCH_W,
     tout = pulp.LpVariable.dicts("tout", (pool, W), cat=B)
     ft = pulp.LpVariable.dicts("ft", range(len(gws) + 1), lowBound=0, upBound=5, cat="Integer")
     hits = pulp.LpVariable.dicts("hits", W, lowBound=0, cat="Integer")
+    for move in bookings:
+        w = gws.index(move["gw"])
+        m += tout[move["out"]][w] == 1
+        m += tin[move["in"]][w] == 1
     bk = pulp.LpVariable.dicts("bank", W, lowBound=0)
 
     m += ft[0] == ft0
@@ -200,6 +217,20 @@ def solve(players, squad, sell, bank, ft0, gws, *, decay=DECAY, bench_w=BENCH_W,
         d = decay ** w
         bw = wc_bench_w if (wc_week is not None and w == wc_week + 1) else bench_w
         obj.append(d * pulp.lpSum(xp[i, w] * (xi[i][w] + cp[i][w] + bw * (sq[i][w] - xi[i][w])) for i in pool))
+        if opposing_penalty:
+            # Replay only. One cost per starting attacker/defender pairing in each known fixture.
+            for match, (home, away) in enumerate(opposing_fixtures[gws[w]]):
+                for attack, defence in ((home, away), (away, home)):
+                    defenders = [i for i in pool if players[i]["team"] == defence and players[i]["pos"] in ("GKP", "DEF")]
+                    if not defenders:
+                        continue
+                    count = pulp.lpSum(xi[i][w] for i in defenders)
+                    upper = min(len(defenders), 6)  # XI has at most five DEF and one GKP
+                    for i in pool:
+                        if players[i]["team"] == attack and players[i]["pos"] in ("MID", "FWD"):
+                            pairs = pulp.LpVariable(f"opp_{w}_{match}_{i}", lowBound=0)
+                            m += pairs >= count - upper * (1 - xi[i][w])
+                            obj.append(-d * opposing_penalty * pairs)
         if haul_w:
             obj.append(d * haul_w * pulp.lpSum(players[i].get("p10", {}).get(gws[w], 0.0) * (xi[i][w] + cp[i][w]) for i in pool))
         if nail_w:
@@ -250,6 +281,12 @@ def solve(players, squad, sell, bank, ft0, gws, *, decay=DECAY, bench_w=BENCH_W,
             LAST_FAIL[0] = "solver returned a plan with no captain"
             return None
         sqd = [i for i in pool if v(sq[i][w])]
+        # With full bench weight the objective scores all 15. Break the XI tie
+        # within the selected squad, keeping the captain and any strategy preferences.
+        if (wc_week is not None and w == wc_week + 1 and wc_bench_w == 1 and len(lineup) == 11 and cap in lineup
+                and not (haul_w or nail_w or opposing_penalty or (eo and lam and w < eo_weeks))):
+            lineup = best_xi(sorted(sqd), lambda i: math.inf if i == cap else xp[i, w],
+                             {i: players[i]["pos"] for i in sqd})
         bench = sorted([i for i in sqd if i not in lineup], key=lambda i: (players[i]["pos"] != "GKP", -xp[i, w]))
         vice = (sorted([i for i in lineup if i != cap], key=lambda i: -xp[i, w]) or [cap])[0]
         pts = sum(xp[i, w] for i in lineup) + xp[cap, w]
@@ -258,6 +295,10 @@ def solve(players, squad, sell, bank, ft0, gws, *, decay=DECAY, bench_w=BENCH_W,
             "ft": v(ft[w]), "hits": v(hits[w]), "bank": round(bk[w].value() or 0, 1), "xp": round(pts, 2),
         })
     problem = _check(weeks, players, squad, sp, buy, bank, init, locked, banned)
+    for move in bookings:
+        week = weeks[gws.index(move["gw"])]
+        if move["out"] not in week["out"] or move["in"] not in week["in"]:
+            problem = f"GW{move['gw']}: missing booked transfer"
     if problem:
         print(f"optimise.solve: rejected plan ({problem})")
         LAST_FAIL[0] = f"solver's plan broke a rule ({problem})"
@@ -355,7 +396,8 @@ def planner_settings(n_gws):
     return out
 
 
-def strategy_plans(players, squad, sell, bank, ft0, gws, options, eo=None, modes=("balanced", "safe", "chase"), **kw):
+def strategy_plans(players, squad, sell, bank, ft0, gws, options, eo=None, modes=("balanced", "safe", "chase"),
+                   safe_opponents=None, **kw):
     """Plans per strategy and move option. options: [(key, week1_moves)]. Returns ({plan key: plan}, notes).
     Plan keys: "best", "roll", ... for Balanced and "safe_best", "chase_roll", ... for the others.
 
@@ -384,7 +426,9 @@ def strategy_plans(players, squad, sell, bank, ft0, gws, options, eo=None, modes
             free.append((other, r))
         return r
 
-    none = run(week1_moves=0, freeze_after=0)          # keep the squad for the whole plan
+    bookings = kw.get("bookings", ())
+    none = (solve(**{**base, "bookings": (), "locked": (), "banned": ()}, week1_moves=0, freeze_after=0)
+            if bookings else run(week1_moves=0, freeze_after=0))          # keep the squad for the whole plan
     if not none:
         return {}, ["no plan without transfers could be worked out"]
     v0 = none["value"]
@@ -409,7 +453,7 @@ def strategy_plans(players, squad, sell, bank, ft0, gws, options, eo=None, modes
 
     def keep_squad(r, label):
         """FL-073: r if it makes no moves or clears the profit rule; otherwise the keep-squad plan, with a note."""
-        if not sum(len(w["in"]) for w in r["weeks"]) or r["value"] >= v0 + MIN_PROFIT:
+        if bookings or not sum(len(w["in"]) for w in r["weeks"]) or r["value"] >= v0 + MIN_PROFIT:
             return r
         notes.append(f"{label}: {r['value'] - v0:+.1f} vs no transfers, below the {MIN_PROFIT:g} profit rule: keep-squad plan used")
         return copy.deepcopy(none)
@@ -422,37 +466,44 @@ def strategy_plans(players, squad, sell, bank, ft0, gws, options, eo=None, modes
 
     for key, n in options:
         bal = run(week1_moves=n, max_hits=MAX_HITS["balanced"])
-        if not bal:
+        chase_only = not bal and bookings and "chase" in modes and LAST_FAIL[0] == "infeasible"
+        if chase_only:
+            notes.append(f"{key}: no hit-free plan satisfies the bookings")
+        elif not bal:
             if LAST_FAIL[0] == "infeasible":
                 notes.append(f"balanced {key}: needs a hit, and Balanced never takes one: dropped")
             else:   # FL-140: a solver failure isn't a rule; said as one (a warning on Health, not a normal drop)
                 notes.append(f"balanced {key}: {LAST_FAIL[0] or 'no plan'}; option left out")
             continue
-        if key == "roll":   # Play safe and Chase rank are then held to their budgets against the plan Balanced shows
+        if bal and key == "roll":   # Play safe and Chase rank are then held to their budgets against the plan Balanced shows
             bal = keep_squad(bal, "balanced roll")
-        for mode in modes:
+        for mode in (["chase"] if chase_only else modes):
             if mode == "balanced":
                 r = bal
             else:
-                floor = bal["value"] - SAFE_BUDGET - TIE if mode == "safe" else bal["value"] - CHASE_BUDGET
-                if bal["value"] >= v0 + MIN_PROFIT:
+                floor = bal["value"] - SAFE_BUDGET - TIE if mode == "safe" else (bal or none)["value"] - CHASE_BUDGET
+                if not bookings and bal["value"] >= v0 + MIN_PROFIT:
                     floor = max(floor, v0 + MIN_PROFIT)   # still a clear profit on doing nothing
                 st = dict(week1_moves=n, eo=eo, eo_weeks=EO_WEEKS or len(gws), floor=floor, **STRATEGY[mode])
+                if mode == "safe" and safe_opponents is not None:
+                    st.update(opposing_fixtures=safe_opponents, opposing_penalty=0.5)
                 if MAX_HITS[mode]:
                     r = run(**st, max_hits=MAX_HITS[mode])
                     r = hit_rule(r, lambda: run(**st, max_hits=0), f"{mode} {key}") if r else None
                 else:
                     r = run(**st, max_hits=0)
+                if not r and chase_only:
+                    continue
                 r = r or fallback(mode, key)
             if key == "roll" and mode != "balanced":
                 r = keep_squad(r, f"{mode} roll")
             moves = sum(len(w["in"]) for w in r["weeks"])
-            if moves and r["value"] < v0 + MIN_PROFIT:
+            if not bookings and moves and r["value"] < v0 + MIN_PROFIT:
                 notes.append(f"{mode} {key}: {r['value'] - v0:+.1f} vs no transfers, below the {MIN_PROFIT:g} profit rule: dropped")
                 continue
             r = dict(r)   # Play safe / Chase rank may fall back to the Balanced plan object: keep their figures apart
             r["vs_none"] = round(r["value"] - v0, 2)
-            r["vs_balanced"] = round(r["value"] - bal["value"], 2)
+            r["vs_balanced"] = round(r["value"] - bal["value"], 2) if bal else None
             plans[key if mode == "balanced" else f"{mode}_{key}"] = r
     # FL-110: a plan with moves this week must beat rolling this week by MIN_PROFIT (same strategy's Roll plan)
     rolls = {}
@@ -464,8 +515,10 @@ def strategy_plans(players, squad, sell, bank, ft0, gws, options, eo=None, modes
         if ref is None:   # no Roll option asked for: Balanced's Roll plan, solved once, as the yardstick
             if "balanced" not in rolls:
                 r0 = run(week1_moves=0, max_hits=0)
-                rolls["balanced"] = keep_squad(r0, "balanced roll") if r0 else none
+                rolls["balanced"] = keep_squad(r0, "balanced roll") if r0 else (None if bookings else none)
             ref = rolls["balanced"]
+        if ref is None:  # a booking can make rolling impossible
+            continue
         gain = plans[k]["value"] - ref["value"]
         if gain < MIN_PROFIT:
             notes.append(f"{k}: {gain:+.1f} vs rolling this week, below the {MIN_PROFIT:g} profit rule: dropped")

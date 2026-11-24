@@ -1,4 +1,5 @@
 // Football Quiz (#quiz): Daily Mode, Past Questions Archive (practice), 80-point scoring,
+// fuzzy typo tolerance, archive completion marks, next-quiz countdown,
 // localStorage persistence, streak & win-% statistics.
 // Data comes from static site/data/quiz_questions.json (loaded lazily on first visit to #quiz).
 // Missing / late / invalid data: a network error, non-200 status, unreadable JSON or empty question list
@@ -40,6 +41,14 @@ function quizLocalDate(now = new Date()) {
   return `${y}-${m}-${d}`;
 }
 
+function quizNextCountdown(now = new Date()) {
+  const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0);
+  const ms = Math.max(0, nextMidnight - now);
+  const h = Math.floor(ms / 3600000);
+  const m = Math.floor((ms % 3600000) / 60000);
+  return h > 0 ? `${h}h ${m}m` : `${Math.max(1, m)}m`;
+}
+
 function quizDayDiff(a, b) {
   if (typeof a !== "string" || typeof b !== "string") return NaN;
   const pa = a.split("-").map(Number);
@@ -71,16 +80,55 @@ function quizSurname(name) {
   return parts.length ? parts[parts.length - 1] : "";
 }
 
-function quizAnswerMatches(answer, normalizedGuess) {
-  if (!normalizedGuess) return false;
+// Damerau-Levenshtein distance (optimal string alignment: insertion, deletion, substitution, adjacent transposition)
+function quizEditDistance(a, b) {
+  const la = a.length, lb = b.length;
+  if (a === b) return 0;
+  if (!la) return lb;
+  if (!lb) return la;
+  const dp = Array.from({ length: la + 1 }, () => new Array(lb + 1).fill(0));
+  for (let i = 0; i <= la; i++) dp[i][0] = i;
+  for (let j = 0; j <= lb; j++) dp[0][j] = j;
+  for (let i = 1; i <= la; i++) {
+    for (let j = 1; j <= lb; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      dp[i][j] = Math.min(
+        dp[i - 1][j] + 1,
+        dp[i][j - 1] + 1,
+        dp[i - 1][j - 1] + cost
+      );
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        dp[i][j] = Math.min(dp[i][j], dp[i - 2][j - 2] + 1);
+      }
+    }
+  }
+  return dp[la][lb];
+}
+
+function quizCandidateList(answer) {
   const label = quizAnswerLabel(answer);
   const candidates = [label, ...(answer.aliases || [])]
     .map(quizNormalize)
     .filter(Boolean);
-  if (candidates.includes(normalizedGuess)) return true;
-  if (!normalizedGuess.includes(" ") && normalizedGuess.length >= 2) {
-    const surname = quizSurname(label);
-    if (surname && surname === normalizedGuess) return true;
+  const surname = quizSurname(label);
+  if (surname && surname.length >= 2 && !candidates.includes(surname)) {
+    candidates.push(surname);
+  }
+  return candidates;
+}
+
+function quizAnswerMatchesExact(answer, normalizedGuess) {
+  if (!normalizedGuess) return false;
+  return quizCandidateList(answer).includes(normalizedGuess);
+}
+
+function quizAnswerMatchesFuzzy(answer, normalizedGuess) {
+  if (!normalizedGuess || normalizedGuess.length < 5) return false;
+  for (const cand of quizCandidateList(answer)) {
+    if (cand.length < 5) continue;
+    const maxEdits = normalizedGuess.length >= 10 && cand.length >= 10 ? 2 : 1;
+    if (Math.abs(cand.length - normalizedGuess.length) > maxEdits) continue;
+    if (quizEditDistance(cand, normalizedGuess) <= maxEdits) return true;
   }
   return false;
 }
@@ -89,17 +137,23 @@ function quizEvaluateGuess(question, guessedRanks, rawGuess) {
   const q = quizNormalize(rawGuess);
   if (!q) return { kind: "empty" };
   const answers = question?.answers || [];
-  const unguessedMatches = answers.filter(a => !guessedRanks.has(a.rank) && quizAnswerMatches(a, q));
-  if (unguessedMatches.length > 1) {
-    return { kind: "ambiguous", message: "Be more specific!" };
-  }
-  if (unguessedMatches.length === 1) {
-    return { kind: "correct", answer: unguessedMatches[0] };
-  }
-  const guessedMatches = answers.filter(a => guessedRanks.has(a.rank) && quizAnswerMatches(a, q));
-  if (guessedMatches.length > 0) {
-    return { kind: "duplicate", message: "Already guessed!" };
-  }
+
+  // 1. Check exact matches first (unguessed, then already-guessed) so short names never fuzzy-collide
+  const unguessedExact = answers.filter(a => !guessedRanks.has(a.rank) && quizAnswerMatchesExact(a, q));
+  if (unguessedExact.length > 1) return { kind: "ambiguous", message: "Be more specific!" };
+  if (unguessedExact.length === 1) return { kind: "correct", answer: unguessedExact[0], fuzzy: false };
+
+  const guessedExact = answers.filter(a => guessedRanks.has(a.rank) && quizAnswerMatchesExact(a, q));
+  if (guessedExact.length > 0) return { kind: "duplicate", message: "Already guessed!" };
+
+  // 2. Fallback to fuzzy typo-tolerant matching
+  const unguessedFuzzy = answers.filter(a => !guessedRanks.has(a.rank) && quizAnswerMatchesFuzzy(a, q));
+  if (unguessedFuzzy.length > 1) return { kind: "ambiguous", message: "Be more specific!" };
+  if (unguessedFuzzy.length === 1) return { kind: "correct", answer: unguessedFuzzy[0], fuzzy: true };
+
+  const guessedFuzzy = answers.filter(a => guessedRanks.has(a.rank) && quizAnswerMatchesFuzzy(a, q));
+  if (guessedFuzzy.length > 0) return { kind: "duplicate", message: "Already guessed!" };
+
   return { kind: "wrong" };
 }
 
@@ -214,6 +268,14 @@ function quizSaveDayState(dateStr, state) {
       pointsEarned: state.pointsEarned,
     }));
   } catch (e) {}
+}
+
+function quizArchiveOptionLabel(question, dayNumber) {
+  const saved = quizLoadDayState(question.date);
+  const base = `#${dayNumber} · ${question.date} — ${question.category}`;
+  if (!saved || saved.status === "in_progress") return base;
+  const mark = saved.status === "won" ? "✓" : "✗";
+  return `${mark} ${base} (${saved.pointsEarned}/80)`;
 }
 
 function quizSortedAnswers(question) {
@@ -406,11 +468,12 @@ function quizStatsHtml(stats) {
 }
 
 function vQuiz() {
+  const head = `<header class="page-title"><h1>Football Quiz</h1><p>Daily top-5 football trivia with three lives, an 80-point maximum score and a practice archive.</p></header>`;
   if (!QUIZ.loaded && !QUIZ.loading && !QUIZ.error) {
     quizLoadData();
   }
   if (QUIZ.error) {
-    return `<div id="quiz">${stateView({
+    return `<div id="quiz">${head}${stateView({
       kind: "error",
       title: "Football Quiz couldn't load",
       body: esc(QUIZ.error),
@@ -418,7 +481,7 @@ function vQuiz() {
     })}</div>`;
   }
   if (!QUIZ.loaded || !QUIZ.current) {
-    return `<div id="quiz"><div class="panel"><p class="note" role="status">Loading quiz questions…</p></div></div>`;
+    return `<div id="quiz">${head}<div class="panel"><p class="note" role="status">Loading quiz questions…</p></div></div>`;
   }
 
   const q = QUIZ.current;
@@ -427,14 +490,18 @@ function vQuiz() {
   const stats = quizLoadStats();
   const past = quizPastQuestions(QUIZ.questions, QUIZ.today || quizLocalDate());
   const isPractice = QUIZ.mode === "archive";
+  const dailySaved = QUIZ.dailyQuestion ? quizLoadDayState(QUIZ.dailyQuestion.date) : null;
+  const dailyMark = dailySaved && dailySaved.status !== "in_progress"
+    ? `${dailySaved.status === "won" ? "✓ " : "✗ "}`
+    : "";
 
   const archiveHtml = `<div class="qz-archive">
     <label class="qz-archive-lbl" for="quizArchive">Quiz date</label>
     <select id="quizArchive" class="sel qz-archive-sel" aria-label="Past Questions Archive">
-      <option value="daily"${!isPractice ? " selected" : ""}>Today · #${QUIZ.dailyNumber} (${QUIZ.dailyQuestion.date})</option>
+      <option value="daily"${!isPractice ? " selected" : ""}>${dailyMark}Today · #${QUIZ.dailyNumber} (${QUIZ.dailyQuestion.date})</option>
       ${past.length
         ? `<optgroup label="Past Questions Archive (Practice)">${past.map(({ q: pq, dayNumber }) =>
-            `<option value="${esc(pq.date)}"${isPractice && q.date === pq.date ? " selected" : ""}>#${dayNumber} · ${pq.date} — ${esc(pq.category)}</option>`
+            `<option value="${esc(pq.date)}"${isPractice && q.date === pq.date ? " selected" : ""}>${esc(quizArchiveOptionLabel(pq, dayNumber))}</option>`
           ).join("")}</optgroup>`
         : '<option value="" disabled>No past dates in archive yet</option>'}
     </select>
@@ -460,6 +527,7 @@ function vQuiz() {
   }).join("");
 
   const pts = finished ? QUIZ.pointsEarned : quizCalcPoints(QUIZ.guessed.size, QUIZ.lives, QUIZ.status);
+  const nextIn = quizNextCountdown();
   const endHtml = finished ? `<div class="qz-end ${QUIZ.status === "won" ? "win" : "loss"}" role="status">
     <div class="qz-end-top">
       <p class="qz-end-title">${QUIZ.status === "won"
@@ -469,7 +537,7 @@ function vQuiz() {
     </div>
     <p class="note">${isPractice
       ? "Practice replay — your official daily streak and stats are unchanged."
-      : `Daily #${QUIZ.currentNumber} (${q.date}) saved · 🔥 ${stats.currentStreak}-day streak`}</p>
+      : `Daily #${QUIZ.currentNumber} (${q.date}) saved · 🔥 ${stats.currentStreak}-day streak · Next daily quiz in <b class="qz-next-cd">${nextIn}</b>`}</p>
     <div class="qz-end-grid" aria-label="Result grid ${quizEmojiGrid(q, QUIZ.guessed)}">${quizEmojiGrid(q, QUIZ.guessed)}</div>
     <div class="qz-actions">
       <button class="btn primary" type="button" id="quizCopy">Copy Result</button>
@@ -481,6 +549,7 @@ function vQuiz() {
   </div>` : "";
 
   return `<div id="quiz">
+    ${head}
     ${quizStatsHtml(stats)}
 
     <div class="panel">
@@ -525,9 +594,10 @@ function vQuiz() {
 }
 
 function quizPersistProgress(prevStatus) {
-  if (QUIZ.mode !== "daily" || !QUIZ.current) return;
+  if (!QUIZ.current) return;
   const pts = quizCalcPoints(QUIZ.guessed.size, QUIZ.lives, QUIZ.status);
   QUIZ.pointsEarned = pts;
+  if (QUIZ.mode !== "daily") return;
   quizSaveDayState(QUIZ.current.date, {
     guessedRanks: [...QUIZ.guessed],
     livesRemaining: QUIZ.lives,
@@ -562,7 +632,7 @@ function quizHandleSubmit(rawGuess) {
   if (res.kind === "correct") {
     QUIZ.guessed.add(res.answer.rank);
     QUIZ.draft = "";
-    QUIZ.feedback = `Rank #${res.answer.rank} — ${quizAnswerLabel(res.answer)}!`;
+    QUIZ.feedback = `Rank #${res.answer.rank} — ${quizAnswerLabel(res.answer)}!${res.fuzzy ? " (close enough!)" : ""}`;
     QUIZ.feedbackTone = "good";
     if (QUIZ.guessed.size === QUIZ.current.answers.length) {
       QUIZ.status = "won";

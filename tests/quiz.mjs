@@ -1,6 +1,7 @@
 // Football Quiz (#quiz): 50-question daily dataset validation, daily scheduling,
 // localStorage board & stats persistence, 80-point scoring, streak/win-% math,
-// Past Questions Archive isolation, guess matching and Copy Result formatting.
+// Past Questions Archive isolation, fuzzy typo tolerance, archive completion marks,
+// next-quiz countdown, guess matching and Copy Result formatting.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -77,6 +78,36 @@ test("quizNormalize lowercases, trims, collapses whitespace and strips diacritic
   assert.equal(run('quizNormalize("Raúl")'), "raul");
 });
 
+test("fuzzy typo tolerance accepts 1-edit and transposed spellings without false positives on short names", () => {
+  const { run } = quizApp();
+  const data = JSON.parse(readFileSync(new URL("../site/data/quiz_questions.json", import.meta.url), "utf8"));
+  run(`
+    QUIZ.loaded = true;
+    QUIZ.questions = ${JSON.stringify(data)};
+    quizStartArchiveQuestion(QUIZ.questions[3], 4); // Clean sheets: Cech, David James, Mark Schwarzer, David de Gea, David Seaman
+  `);
+
+  // 1-letter insertion typo: "Schwartzer" -> matches Mark Schwarzer (#3)
+  run('quizHandleSubmit("Schwartzer")');
+  assert.equal(run("QUIZ.guessed.has(3)"), true);
+  assert.equal(run("QUIZ.lives"), 3);
+  assert.match(run("QUIZ.feedback"), /close enough!/);
+
+  // Adjacent transposition typo: "Semaan" -> matches David Seaman (#5)
+  run('quizHandleSubmit("Semaan")');
+  assert.equal(run("QUIZ.guessed.has(5)"), true);
+  assert.equal(run("QUIZ.lives"), 3);
+
+  // Fuzzy duplicate of already-guessed Schwarzer does not deduct a life
+  run('quizHandleSubmit("Schwartzer")');
+  assert.equal(run("QUIZ.feedback"), "Already guessed!");
+  assert.equal(run("QUIZ.lives"), 3);
+
+  // Short wrong guess (<5 chars) like "Cechh" (5 chars) vs "Hart" (4 chars)
+  run('quizHandleSubmit("Hart")');
+  assert.equal(run("QUIZ.lives"), 2, "4-char wrong name must not fuzzy-match");
+});
+
 test("daily scheduling selects exact date or falls back cleanly outside range", () => {
   const { run } = quizApp();
   const data = JSON.parse(readFileSync(new URL("../site/data/quiz_questions.json", import.meta.url), "utf8"));
@@ -141,7 +172,7 @@ test("80-point scoring, streak calendar-day math, win percentage and life distri
   assert.equal(run('st.lifeDistribution["0"]'), 1);
 });
 
-test("daily persistence restores board on refresh and archive practice never affects daily stats", () => {
+test("daily persistence restores board on refresh, shows next-quiz countdown & archive completion marks, and archive practice never affects daily stats", () => {
   const { local, run } = quizApp();
   const data = JSON.parse(readFileSync(new URL("../site/data/quiz_questions.json", import.meta.url), "utf8"));
   run(`
@@ -161,6 +192,10 @@ test("daily persistence restores board on refresh and archive practice never aff
   assert.equal(run("QUIZ.status"), "won");
   assert.equal(run("QUIZ.pointsEarned"), 80);
 
+  // End state includes "Next daily quiz in" countdown
+  const wonHtml = run("vQuiz()");
+  assert.match(wonHtml, /Next daily quiz in <b class="qz-next-cd">/);
+
   // Saved under fpl_lab_quiz_day_2026-11-24 and fpl_lab_quiz_stats
   const savedDay = JSON.parse(local.get("fpl_lab_quiz_day_2026-11-24"));
   assert.deepEqual(savedDay.guessedRanks.sort((a, b) => a - b), [1, 2, 3, 4, 5]);
@@ -173,6 +208,16 @@ test("daily persistence restores board on refresh and archive practice never aff
   assert.equal(savedStats.won, 1);
   assert.equal(savedStats.currentStreak, 1);
   assert.equal(savedStats.totalPoints, 80);
+
+  // Archive option label shows ✓ and score when a past date was completed
+  assert.equal(
+    run("quizArchiveOptionLabel(QUIZ.questions[1], 2)"),
+    "✓ #2 · 2026-11-24 — Premier League (80/80)"
+  );
+  assert.equal(
+    run("quizArchiveOptionLabel(QUIZ.questions[0], 1)"),
+    "#1 · 2026-11-23 — Premier League"
+  );
 
   // Copy Result format matches spec
   const share = run("quizShareText(QUIZ.current, QUIZ.currentNumber, QUIZ.guessed, QUIZ.lives, QUIZ.pointsEarned, quizLoadStats(), QUIZ.mode)");
