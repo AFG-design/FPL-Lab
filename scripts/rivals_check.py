@@ -222,9 +222,16 @@ def main():
         page.click('[data-ltab="honours"][role="tab"]'); page.wait_for_selector(".aw-grid")
         page.click('[aria-label="Earlier gameweek"]')
         page.wait_for_function("document.querySelector('#hgwSel') && !document.querySelector('#app').innerText.includes('Loading GW')", timeout=10000)
-        txt = page.inner_text("#app")
-        if "Rebuilt on" not in txt or page.locator(".aw-card").count() != 8:
-            fails.append("behaviour: earlier honours week didn't load with its backfill note")
+        if page.locator(".aw-card").count() != 8:
+            fails.append("behaviour: earlier honours week didn't load 8 award cards")
+        # Once GW11+ settles, stepping back once lands on settled GW10 (no backfill note);
+        # select backfilled GW9 explicitly to verify the 'Rebuilt on' note.
+        if page.locator('#hgwSel option[value="9"]').count():
+            page.select_option("#hgwSel", "9")
+            page.wait_for_function("!document.querySelector('#app').innerText.includes('Loading GW')", timeout=10000)
+            txt = page.inner_text("#app")
+            if "Rebuilt on" not in txt or page.locator(".aw-card").count() != 8:
+                fails.append("behaviour: backfilled honours week didn't load with its backfill note")
         if page.locator(".medal").count() and not page.locator(".medal", has_text="gold").count():
             fails.append("behaviour: medal labels missing")
         for e in errs:
