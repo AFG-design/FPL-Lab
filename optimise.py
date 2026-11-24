@@ -1,4 +1,4 @@
-"""Multi-gameweek transfer optimiser (mixed-integer programme, solved with CBC via PuLP).
+"""Multi-gameweek transfer optimiser (mixed-integer programme, solved with HiGHS via PuLP).
 
 Chooses transfers, lineups and captains for each of the next H gameweeks to
 maximise projected points, respecting budget, squad shape, the 3-per-club rule
@@ -7,6 +7,7 @@ and FPL's free-transfer rules (1 per week, roll up to 5, extra moves cost 4).
 import copy
 import math
 
+import highspy
 import pulp
 
 from afg import best_xi
@@ -258,15 +259,19 @@ def solve(players, squad, sell, bank, ft0, gws, *, decay=DECAY, bench_w=BENCH_W,
     if floor is not None:
         m += value >= floor
     LAST_FAIL[0] = None
-    status = m.solve(pulp.PULP_CBC_CMD(msg=False, timeLimit=time_limit))
-    # CBC can stop at the time limit with or without a plan, and PuLP doesn't always tell the two apart,
-    # so anything short of "no solution exists" is read back and re-checked against the rules below.
-    if m.sol_status in (pulp.LpSolutionInfeasible, pulp.LpSolutionUnbounded) or m.objective is None:
-        print(f"optimise.solve: no usable plan ({pulp.LpStatus[status]}, {pulp.LpSolution.get(m.sol_status)})")
-        # FL-140: why, for strategy_plans' notes. "infeasible": the rules allow no plan (e.g. n moves with no hit);
-        # anything else is the solver failing (no plan found in the time limit)
-        LAST_FAIL[0] = "infeasible" if m.sol_status == pulp.LpSolutionInfeasible else \
-            f"solver found no plan ({pulp.LpSolution.get(m.sol_status, m.sol_status)})"
+    # Match the browser's first-pass gap and keep the server's per-call time budget.
+    # A missing HiGHS installation must fail visibly rather than change planners.
+    m.solve(pulp.HiGHS(msg=False, timeLimit=time_limit, gapRel=0.001, threads=1))
+    # A time limit alone does not establish that an integer plan was found.
+    if (m.sol_status not in (pulp.LpSolutionOptimal, pulp.LpSolutionIntegerFeasible)
+            or m.solverModel.getInfo().primal_solution_status != highspy.kSolutionStatusFeasible
+            or m.objective is None):
+        model_status = m.solverModel.getModelStatus()
+        reason = m.solverModel.modelStatusToString(model_status)
+        # Only proven infeasibility supports the "needs a hit" message.
+        LAST_FAIL[0] = ("infeasible" if model_status == highspy.HighsModelStatus.kInfeasible
+                        else f"solver found no plan ({reason})")
+        print(f"optimise.solve: {LAST_FAIL[0]}")
         return None
     v = lambda x: round(x.value() or 0)
 
@@ -523,7 +528,7 @@ def strategy_plans(players, squad, sell, bank, ft0, gws, options, eo=None, modes
         if gain < MIN_PROFIT:
             notes.append(f"{k}: {gain:+.1f} vs rolling this week, below the {MIN_PROFIT:g} profit rule: dropped")
             del plans[k]
-    # FL-140: a plan from a solve that stopped at its time limit (CBC "Not Solved" with a plan in hand) is kept, but
+    # FL-140: a plan from a solve that stopped at its time limit with a feasible plan in hand is kept, but
     # said: it is the best found, not proven the best
     for k, pl in plans.items():
         if not pl.get("optimal", True):

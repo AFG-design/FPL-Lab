@@ -13,8 +13,13 @@ import solver from "../../site/plan-solver.js";
 const highs = await makeHighs();
 const RULES = JSON.parse(readFileSync(new URL("../fixtures/plan_rules.json", import.meta.url), "utf8"));
 
+test("server and browser use the same HiGHS release", () => {
+  const native = execFileSync("python3", ["-c", "import highspy; print(highspy.Highs().version())"], { encoding: "utf8" });
+  assert.equal(native.trim(), highs.version.string);
+});
+
 // A seeded synthetic league: 20 clubs, 200 players, 5 gameweeks; the squad is a cheap, weak 15. The same case goes to
-// optimise.solve (CBC) and to plan-solver.js (HiGHS); both must reach the same plan value.
+// optimise.solve (native HiGHS) and to plan-solver.js (HiGHS); both must reach the same plan value.
 const PY = `
 import json, random, sys
 import optimise

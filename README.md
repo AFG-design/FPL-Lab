@@ -30,7 +30,7 @@ More: [light mode](docs/screenshots/dashboard-desktop-light.png), [player explor
 | File | What it does |
 | --- | --- |
 | `fplmodel.py` | Projection model: team ratings from xG, minutes, per-90 rates blended with last season, FPL scoring, calibration |
-| `optimise.py` | Multi-gameweek transfer optimiser (integer programme, CBC via PuLP) |
+| `optimise.py` | Multi-gameweek transfer optimiser (integer programme, HiGHS via PuLP) |
 | `backtest.py` | Re-projects past gameweeks to measure the model. It also prints a segment breakdown; `--status-log`, `--json` and `--compare` are for before/after checks (see `CLAUDE.md`) |
 | `strategy_replay.py` | Replays Balanced, Play safe and Chase rank over past seasons (default 2025/26 and 2024/25, from GW5) with the same planning code the site uses, to check each behaves as its name says: real points, hits and how bumpy the ride was against the field |
 | `bench.py` | Test bench for model changes: re-projects every gameweek of this season and of 2025/26, and scores accuracy plus the picks and captains the app would make. `python3 bench.py '{"recency":0.85}'` compares a parameter set with the current model. Also prints a proper score per scoring part and paired 95% intervals pooled over 2024/25 and 2025/26 |
