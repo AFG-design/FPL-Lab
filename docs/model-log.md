@@ -43,16 +43,41 @@ Re-run each with `bench.py` at the stated time, candidate = the old value agains
   team xG (`g_share * 0.96 * mu_f`) with the plain `goal_mult * xg90 * atk` rate. Pooled `2025/26 + 2024/25` Goals
   Poisson dev. `−0.00045 [−0.00071, −0.00020]` better (better in both seasons individually and in the regulars pool),
   pooled 5-GW picks `−0.007 [−0.071, +0.058] ~0`. Revert if the Goals part gain has gone.
-- **xmins v2 (35 causal features, `tools/train_xmins_v2.py`)** (proposed 24 Nov 2026, entry below). Re-check at GW20
+- **xmins v2 (35 causal features, `tools/train_xmins_v2.py`)** (adopted 24 Nov 2026, entry below). Re-check at GW20
   and season end against the old 21-feature `xmins/` boosters. Targeted change (Minutes: Start chance + 60+ minutes):
   trained strictly on `2022/23 + 2023/24` (pure OOS on `2024/25`, `2025/26`, `2026/27`). Pooled `2025/26 + 2024/25`
   Start chance Brier `−0.00056 [−0.00112, −0.00002]` better, 60+ Brier `−0.00054 [−0.00104, −0.00005]` better, Bonus
   sq. error `−0.00022 [−0.00040, −0.00003]` better (all 8 parts improved), pooled 5-GW picks `+0.089 [−0.049, +0.221]`.
   Revert if the Start/60+ Brier gains have gone.
+- **cal_slope 0.90 / cal_int 0.18 + rescaled planner (`FT_SCALE`, `MIN_PROFIT`, `HIT_GAIN`)** (proposed 24 Nov 2026,
+  entry below). Re-check at season end with `strategy_replay.py` against `{"cal_slope": 0.86, "cal_int": 0.33}` +
+  old `FT_SCALE=(2.0, 1.6, 1.3, 1.1), MIN_PROFIT=1.0, HIT_GAIN=2.0`. Adopted at `+118 pts` across 2 seasons × 2
+  strategies (4/4 cells positive), 1-GW corr CI better in both `2025/26` (`+0.00048`) and `2024/25` (`+0.00084`),
+  `2026/27` MAE `−0.0122` (8/8 GWs, 0 segments tripped). Revert if the replay/correlation gain has gone.
 
 What has been tested on the projection model, with results, so ideas aren't re-tried blindly.
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
+
+## 24 Nov 2026 — Halfway calibration (`cal_slope = 0.90, cal_int = 0.18`) + rescaled planner thresholds (branch `feat/cal-slope-090-planner-rescale`)
+
+- **Why:** Post-PR #295/#298/#299, `real ~ raw` across all 3 seasons (`n = 28,900`) sits near `slope ~ 0.97`, so `cal_slope = 0.86, cal_int = 0.33` still compressed top-end `4.0+` projections (`4.44–4.90` vs `4.83–5.49` real). Removing the squeeze completely without adjusting `optimise.py` hurt `Chase` (`−29 pts` in `2024/25`) because every transfer looked bigger against fixed thresholds; rescaling `optimise.py` thresholds proportionally decouples display calibration from transfer discipline.
+- **Change:**
+  - `fplmodel.py`: `DEFAULTS["cal_slope"] = 0.90` (was `0.86`), `DEFAULTS["cal_int"] = 0.18` (was `0.33`).
+  - `optimise.py`: `FT_SCALE = (2.25, 1.8, 1.45, 1.25)` (was `(2.0, 1.6, 1.3, 1.1)`), `MIN_PROFIT = 1.1` (was `1.0`), `HIT_GAIN = 2.75` (was `2.0`).
+  - `tests/test_ft_scale.py` & `tests/fixtures/plan_rules.json`: updated to match the new defaults.
+- **3 variants tested on `strategy_replay.py` (`2024/25` GW5–21 + `2025/26` GW5–23, `chips=none, seed=0, sim=150`):**
+  - **V1 (`0.98 / 0.0` + rescaled planner, no `nail_w`):** `2024/25` Bal `+45`, Chase `−14`; `2025/26` Bal `−21`, Chase `−62` (split 1–3; Don't adopt).
+  - **V2 (`0.98 / 0.0` + `nail_w` in Balanced/Chase + rescaled planner):** `2024/25` Bal `−2`, Chase `−1`; `2025/26` Bal `+18`, Chase `+18` (`+33 pts` total, but tripped `Top 30` / `xP >= 3.5` bias `±0.2` in `backtest.py --compare`).
+  - **V3 (`0.90 / +0.18` + gently rescaled planner — adopted):** **4/4 cells positive (`+118 pts` total):**
+    - `2024/25` (GW5–21): Balanced `1,045 → 1,055 (+10)`, Chase `998 → 1,055 (+57)`.
+    - `2025/26` (GW5–23): Balanced `1,075 → 1,097 (+22)`, Chase `1,068 → 1,097 (+29)`.
+- **`bench.py` (`0.90 / 0.18` vs `0.86 / 0.33`):**
+  - 1-GW corr: **`2025/26` `+0.00048 [+0.00010, +0.00085]` better**, **`2024/25` `+0.00084 [+0.00033, +0.00135]` better** (CI wholly > 0 in both seasons and regulars pool).
+  - 5-GW corr: `2025/26` `0.532 → 0.533`, `2024/25` `0.567 → 0.569`; pooled 5-GW picks `−0.007 [−0.020, +0.005] ~0`.
+  - `2024/25` MAE `1.771 → 1.754 (−0.017)`, bias `+0.05 → +0.01`.
+- **`backtest.py --compare` (`2026/27` GW3–10):** **0 segments tripped** (both with and without `--status-log`). With `--status-log`: Headline `MAE 1.7798 → 1.7676 (−0.0122)`, `corr +0.0006`; MAE improved in **8/8 GWs** and **all 4 positions** (`GKP −0.006, DEF −0.008, MID −0.014, FWD −0.019`); `xP >= 5.0` MAE `−0.148`, corr `+0.016`.
+- **Decision table:** Planner/calibration package wins **4/4 replay cells (`+118 pts`)**, improves 1-GW correlation with 95% CI wholly > 0 in both past seasons, and improves MAE in 8/8 GWs with 0 segments tripped → **Adopt as Marginal (on probation; re-check at season end)**.
 
 ## 24 Nov 2026 — `xmins` v2: 35-feature causal minutes model (`tools/train_xmins_v2.py`, branch `feat/xmins-v2`)
 
