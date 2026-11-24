@@ -138,10 +138,6 @@ function quizAnswerMatchesFuzzy(answer, normalizedGuess) {
   return false;
 }
 
-function quizAnswerMatches(answer, normalizedGuess) {
-  return quizAnswerMatchesExact(answer, normalizedGuess) || quizAnswerMatchesFuzzy(answer, normalizedGuess);
-}
-
 function quizEvaluateGuess(question, guessedRanks, rawGuess, prevMisses = []) {
   const q = quizNormalize(rawGuess);
   if (!q) return { kind: "empty" };
