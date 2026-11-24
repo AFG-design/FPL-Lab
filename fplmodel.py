@@ -140,6 +140,12 @@ DEFAULTS = {
                                   # so ps = av * P(start | fit) obeys Bayes' rule for fit (av=1) and doubtful players
                                   # while out players (av=0) stay 0. Missing snapshot (past-season archives): untouched
                                   # (no silent default). Must be finite in (0.5, 1.0] (1.0 = off); any other value raises.
+    "goal_share_w": 0.25,         # Weight of causal team xG share (player xG / team xG while on pitch, shrunk toward
+                                  # prior and positional share, times 0.96 * mu_f) blended with the plain goal_mult *
+                                  # xg90 * atk rate. 0.0 = old behaviour; must be finite in [0, 1] (not bool), else
+                                  # raises. Missing season history falls back to prior/positional share; weeks with
+                                  # team xG <= 0.05 skipped. Adopt as Marginal (24 Nov 2026, targeted: Goals part);
+                                  # re-check at season end against {"goal_share_w": 0.0}.
 }
 
 
@@ -774,6 +780,9 @@ def project(ctx, as_of, horizon=6, params=None):
     fit_div = P["xmins_fit_div"]
     if isinstance(fit_div, bool) or not isinstance(fit_div, (int, float)) or not math.isfinite(fit_div) or not (0.5 < fit_div <= 1.0):
         raise ValueError(f"xmins_fit_div must be a finite number in (0.5, 1.0], got {fit_div!r}")
+    gsw = P["goal_share_w"]
+    if isinstance(gsw, bool) or not isinstance(gsw, (int, float)) or not math.isfinite(gsw) or not (0.0 <= gsw <= 1.0):
+        raise ValueError(f"goal_share_w must be a finite number in [0, 1], got {gsw!r}")
     elements, teams, pstats, scoring = ctx["elements"], ctx["teams"], ctx["pstats"], ctx["scoring"]
     rating, league = team_ratings(ctx, as_of, P)
     H = P["home"]
@@ -929,6 +938,30 @@ def project(ctx, as_of, horizon=6, params=None):
             return (this + last * w_last_k / 90 + pp[k] * P["w_pos"] / 90) / (wt + w_last_k + P["w_pos"]) * 90
 
         xg90, xa90, bo90, sv90, yc90, dc90 = (rate(k) for k in ("xg", "xa", "bonus", "saves", "yc", "dc"))
+        g_share = 0.0
+        if gsw:
+            # Causal share of club xG while on the pitch (g < as_of), shrunk toward prior & positional share.
+            # Missing season history falls back cleanly to prior/positional share; weeks with team xG <= 0.05 skipped.
+            tgx_ = (ctx.get("team_gw_xg_then") or ctx["team_gw_xg"]) if P["xg_club_then"] else ctx["team_gw_xg"]
+            num_s = den_s = 0.0
+            for g_ in hist_gws:
+                s_ = gs.get(g_)
+                if not s_ or s_["minutes"] <= 0:
+                    continue
+                cl_ = ctx.get("club_then", {}).get((pid, g_), e["team"]) if P["xg_club_then"] else e["team"]
+                tx_ = tgx_.get(cl_, {}).get(g_, 0.0)
+                if tx_ <= 0.05:
+                    continue
+                w_ = 0.9 ** (as_of - 1 - g_)
+                num_s += w_ * float(s_["expected_goals"])
+                den_s += w_ * tx_ * (min(90.0, s_["minutes"]) / 90.0)
+            pr_sh = (pr["xg90"] / 1.45) if pr else 0.0
+            w_pr_s = (600.0 / 90.0 * 1.45) * min(1.0, pr["mins"] / 1500.0) if pr else 0.0
+            pos_sh = {"GKP": 0.0, "DEF": 0.04, "MID": 0.10, "FWD": 0.24}[pos]
+            w_pos_s = 3.0 * 1.45
+            g_share = (num_s + pr_sh * w_pr_s + pos_sh * w_pos_s) / (den_s + w_pr_s + w_pos_s)
+            if e.get("penalties_order") == 1:
+                g_share += 0.035
         sp90 = min(xg90, num["sp"] / (den + P["w_pos"]) * 90) if (sp and P["sp_match"]) else 0.0
         if e.get("penalties_order") == 1:
             xg90 += P["pen_xg"]
@@ -1084,10 +1117,13 @@ def project(ctx, as_of, horizon=6, params=None):
                     xm_next += m          # expected minutes next gameweek, after flags, rotation and return ramp
                 p60 = ps * p60_given_start
                 atk = mu_f / max(0.3, league * rating[tid]["att"])
+                g90_base = P["goal_mult"] * xg90 * atk
+                g90_eff = ((1.0 - gsw) * g90_base + gsw * (g_share * 0.96 * mu_f)) if gsw else g90_base
                 if sp90:  # set-piece threat scales with how much this opponent concedes from set pieces
-                    eg = P["goal_mult"] * ((xg90 - sp90) * atk + sp90 * sp_fac.get(opp, 1.0) ** P["sp_match"]) * m / 90
+                    eg_base = P["goal_mult"] * ((xg90 - sp90) * atk + sp90 * sp_fac.get(opp, 1.0) ** P["sp_match"]) * m / 90
+                    eg = ((1.0 - gsw) * eg_base + gsw * (g_share * 0.96 * mu_f * m / 90)) if gsw else eg_base
                 else:
-                    eg = P["goal_mult"] * xg90 * atk * m / 90
+                    eg = g90_eff * m / 90
                 amult = fam if pos == "FWD" else P["assist_mult"]
                 ea = amult * xa90 * atk * m / 90
                 comp["mins"] += (ps + pb) * scoring["short_play"] + p60 * (scoring["long_play"] - scoring["short_play"])
@@ -1121,7 +1157,7 @@ def project(ctx, as_of, horizon=6, params=None):
                     fx_.setdefault(g, []).append({
                         "h": tid if home else opp, "a": opp if home else tid, "home": home,
                         "args": (pos, min(1.0, ps), min(1.0 - min(1.0, ps), pb), p60_given_start, m_start, m_sub,
-                                 P["goal_mult"] * xg90 * atk, amult * xa90 * atk, mu_f, mu_a,
+                                 g90_eff, amult * xa90 * atk, mu_f, mu_a,
                                  sv90 * (mu_a / league) ** 0.6 if pos == "GKP" else 0.0,
                                  (p_dc, p_dc_sub) if P["dc_fixture"] else p_dc,
                                  bscale * bo90 * (atk ** 0.5 if pos in ("MID", "FWD") else (pcs / 0.3) ** 0.3) * m / 90,
@@ -1138,7 +1174,7 @@ def project(ctx, as_of, horizon=6, params=None):
                     rng = np.random.default_rng(seed_arg)
                     bexp = bscale * bo90 * (atk ** 0.5 if pos in ("MID", "FWD") else (pcs / 0.3) ** 0.3) * m / 90
                     sim_args = (pos, min(1.0, ps), min(1.0 - min(1.0, ps), pb),
-                                p60_given_start, m_start, m_sub, P["goal_mult"] * xg90 * atk,
+                                p60_given_start, m_start, m_sub, g90_eff,
                                 amult * xa90 * atk, mu_f, mu_a,
                                 sv90 * (mu_a / league) ** 0.6 if pos == "GKP" else 0.0,
                                 (p_dc, p_dc_sub) if P["dc_fixture"] else p_dc, bexp, yc90)
