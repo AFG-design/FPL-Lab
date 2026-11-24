@@ -346,7 +346,7 @@
   margin-left: 6px;
 }
 
-/* ---------- guess form & feedback ---------- */
+/* ---------- guess form, autocomplete & feedback ---------- */
 #quiz .qz-form {
   display: flex;
   gap: 8px;
@@ -354,8 +354,15 @@
   flex-wrap: wrap;
 }
 
-#quiz .qz-input {
+#quiz .qz-input-wrap {
+  position: relative;
   flex: 1 1 220px;
+  min-width: 0;
+  display: flex;
+}
+
+#quiz .qz-input {
+  width: 100%;
   min-width: 0;
   min-height: 44px;
   padding: 9px 12px;
@@ -385,10 +392,71 @@
   animation: quiz-shake 340ms var(--ease);
 }
 
-#quiz .qz-submit {
+#quiz .qz-suggest {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 20;
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line-strong);
+  background: var(--raised);
+  box-shadow: var(--shadow);
+  display: grid;
+  gap: 2px;
+}
+
+#quiz .qz-sug {
+  padding: 9px 10px;
+  border-radius: 4px;
+  font-size: var(--fs-sm);
+  color: var(--fg);
+  cursor: pointer;
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  transition: background var(--t-fast) var(--ease);
+}
+
+#quiz .qz-sug.active {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  #quiz .qz-sug:hover {
+    background: var(--accent-soft);
+  }
+}
+
+#quiz .qz-submit,
+#quiz .qz-giveup {
   min-height: 44px;
-  padding: 9px 18px;
+  padding: 9px 16px;
   justify-content: center;
+}
+
+#quiz .qz-misses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+#quiz .qz-miss-chip {
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--bad) 35%, var(--line));
+  color: var(--bad);
 }
 
 #quiz .qz-feedback {
@@ -505,8 +573,13 @@
     flex-direction: column;
   }
 
-  #quiz .qz-submit {
+  #quiz .qz-submit,
+  #quiz .qz-giveup {
     width: 100%;
+  }
+
+  #quiz .qz-sug {
+    min-height: 44px;
   }
 
   #quiz .qz-body {

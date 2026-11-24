@@ -31,10 +31,36 @@ Re-run each with `bench.py` at the stated time, candidate = the old value agains
   against: `{"fwd_assist_mult": 1.2}`. Targeted change (Assists part): pooled Assists dev. `−0.00195 [−0.00293, −0.00103]`
   better (`2023/24` OOS `−0.00386 [−0.00573, −0.00211]` better) and pooled 5-GW picks `+0.027 [+0.009, +0.048]`. Revert
   if the Assists part gain has gone.
+- **xmins_fit_div 0.96** (proposed 24 Nov 2026, entry below). Re-check at GW20 and season end. Old value to test
+  against: `{"xmins_fit_div": 1.0}`. Fixes a known error (double-counting ~4–5% injury risk on next-GW unflagged
+  `status == 'a'` starters because `xmins` was trained unconditionally without injury flags while live/`status_log`
+  also applies availability flags). Past-season archives lack pre-deadline flags (`+0.000 [+0.000, +0.000]` pooled);
+  `2026/27` GW3–10 Start Brier `−0.00088 [−0.00132, −0.00048]`, DefCon Brier `−0.00019 [−0.00030, −0.00009]`, Bonus
+  sq. error `−0.00029 [−0.00047, −0.00012]` all better, `xMin MAE −0.53`, 5-GW picks `+0.04`. Revert if the
+  unflagged start-chance calibration gain has gone.
 
 What has been tested on the projection model, with results, so ideas aren't re-tried blindly.
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
+
+## 24 Nov 2026 — Fit-player `xmins` conditioning (`xmins_fit_div = 0.96`) + projection-compression experiments (branch `feat/fit-xmins-conditioning`)
+
+- **Known error fixed (`xmins_fit_div = 0.96`, Adopt as Marginal):**
+  - `xmins.predict()` (`xmins.py`) was trained on 2022/23–2023/24 without FPL injury flags, so `start_model` outputs unconditional $P(\text{start}) = P(\text{fit}) \times P(\text{start} \mid \text{fit})$. Live and `--status-log` runs also multiply by `availability` flags, double-penalising healthy unflagged (`status == 'a'`) starters (`2026/27` GW3–10 unflagged: `0.50–0.75` pred `0.643` vs actual `0.722`; `0.75–0.85` pred `0.806` vs `0.875`; `xP >= 3.5` pred `0.902` vs `0.938`).
+  - **Fix:** For `k == 0` (next GW) only, when `pid in xm_pred and pid not in xm_sell` and pre-deadline flags are observed (`use_flags=True` or `as_of in status_rows`), scale `p_start = min(0.98, p_start / 0.96)` and `p_sub = min(p_sub, 1.0 - p_start)`, so `ps = av * P(start | fit)` obeys Bayes' rule for fit and doubtful players while out players (`av=0`) stay `0`. Missing snapshot (past-season archives or no `--status-log`): untouched (no silent default).
+  - **3 variants screened on `2026/27` GW3–10 (`--status-log`, vs `1.0`):**
+    - **`div96` (`0.96`, adopted):** Start Brier `−0.00080 [−0.00127, −0.00039]` better, DefCon Brier `−0.00019 [−0.00031, −0.00008]` better, Bonus sq. error `−0.00028 [−0.00045, −0.00011]` better, 60+ Brier `+0.00055 [−0.00002, +0.00121] ~0`, `xMin MAE 19.05 → 18.52` (better in 8/8 GWs and all 4 positions), `xP >= 3.5` bias `−0.529 → −0.368` (MAE `2.936 → 2.865`), 1-GW picks `4.40 → 4.44` (`+0.04 [−0.01, +0.10]`), 5-GW picks `18.66 → 18.70` (`+0.04 [−0.08, +0.22]`). `backtest.py --compare`: **0 segments tripped** (both with and without `--status-log`).
+    - `div95` (`0.95`): Start Brier `−0.00094` better, 1-GW picks `+0.07`, **but** 60+ Brier `+0.00075 [+0.00007, +0.00155]` worse.
+    - `logit +0.35`: Start Brier `−0.00006 ~0`, 60+ Brier `+0.00150 [+0.00007, +0.00273]` worse.
+  - **Past seasons (`bench.py`):** `2025/26` `19.10` (`+0.00`), `2024/25` `19.20` (`+0.00`), pooled 5-GW picks `+0.000 [+0.000, +0.000]` (archives have no status snapshots).
+  - **Decision table row:** Row 2 (*CI includes zero, fixes a known error, no segment worse → Adopt as Marginal; re-check at GW20 and season end*).
+- **Projection-compression alternatives tested read-only (Don't adopt — kept off `main`):**
+  - **Calibration / multiplier un-stacking (`bench.py` pooled `2025/26 + 2024/25` 5-GW picks):**
+    - `V1` (`cal_slope=1.00, cal_int=0.00`): `−0.035 [−0.074, +0.000] ~0` (cut `xP>=3.5` bias to `+0.03/−0.09`, **but** `2024/25` `strategy_replay.py` `seed=0`, `chips=simple`: Balanced `2,351 → 2,342` `−9`, Chase `2,388 → 2,305` `−83`).
+    - `V2` (`cal_slope=0.96, cal_int=0.00, bonus_scale=0.95`): `−0.077 [−0.136, −0.017]` worse (Bonus sq. err `−0.00102` better, but 5-GW picks CI wholly < 0).
+    - `V3` (`+ goal_mult=0.93`): `−0.059 [−0.119, −0.002]` worse (Goals dev `−0.00004 ~0`).
+  - **Positional-prior shrinkage (`w_pos`):** Global `w_pos=200` (`−0.183 [−0.295, −0.076]`) and `w_pos=100` (`−0.226 [−0.352, −0.101]`) both worse (Bonus/Saves blew up). Smart minute-fading `w_pos` on `xG` only (`S2`: `−0.055 [−0.131, +0.020] ~0`) and `xG+xA` (`S3`: `−0.057 [−0.162, +0.036] ~0`) helped `2024/25` (`+0.04 / +0.07`) but hurt `2025/26`.
+  - **Outside-the-box tests:** Top-end hinge (`+0.14 * max(0, raw - 2.4*nfx)`): cut `xP>=5.0` bias (`−0.39 → +0.01` in 25/26, `−2.34 → +0.04` in 26/27) and lifted 5-GW corr `+0.005`, but pooled 5-GW picks `−0.027 [−0.070, +0.011] ~0` (tweak, Don't adopt). Structural event-driven bonus (`eg/ea/pcs` 50% / 100% blend): worsened Bonus sq. error (`+0.00112` / `+0.00527`) and pooled 5-GW picks (`−0.079` / `−0.145`).
 
 ## 24 Nov 2026 — FL-246: Downward-only team goal cap `goal_cap` (Don't adopt as default — keep `None`, opt-in)
 
@@ -120,6 +146,23 @@ from odds/archive/ since PR #24, 31 Oct 2026).
     - De-vigged (`scale = 0.632`): slightly negative point estimate (`w = 0.30: −0.00162 [−0.00664, +0.00353]`, `w = 0.50: −0.00217 [−0.01053, +0.00656]`), but wide CI on 1 GW.
   - **Start chance / bookmaker listing (`books` count, `n = 1,163`):** xMins already tracks bookmaker-count start rates closely (`books=1..4` actual `14.3% / 4.7% / 8.8% / 20.1%` vs xMins `13.1% / 7.5% / 13.6% / 23.3%`; `books=5+` actual `74.4%` vs xMins `69.8%`; `books=0` mostly GKPs `68.3%` vs `60.8%`).
 - **Decision-table row:** Goals worse at every weight → **Don't adopt**; Assists has only 1 post-FL-091 completed GW (`CI includes zero`) → **Hold and re-run `tools/player_odds_eval.py` around GW15** once 5 completed GWs (`GW10–14`) of assist odds are collected.
+
+## 23 Nov 2026 — FL-174 (branch `feat/fl-174-returning-regulars-status`): Returning-regular start chance keyed to a status return (Diagnostic — Don't adopt)
+
+- **Scope:** Read-only diagnostic (`tools/returning_status_diag.py`, `docs/model-log.md`). Zero changes to `fplmodel.py` defaults, `xmins/`, or live projections.
+- **Hypothesis (follow-up to FL-173):** FL-173 failed because a generic 0-minute trigger mixed injured returners with frozen-out players. FL-174 first splits strong-prior regulars (`start_rate >= 0.40` or last-season `mins >= 1,500`) with 0 minutes in the last 3 GWs (and 0 minutes all season) by strictly causal `history/status.json` reason (GWs `<= k` only) across `2026/27` GW3–10.
+- **Diagnostic results (`python3 tools/returning_status_diag.py`):**
+
+| Group (`2026/27` GW3–10) | Scope | `n` | Actual start rate | Model `pred_ps` | Prior `start_rate` | Start Brier (model) | Start Brier (at `prior_sr`) |
+|---|---|---:|---:|---:|---:|---:|---:|
+| **`status_return` (`back`)** | `0 in last 3 GWs` | **8** | **12.5% (1/8)** | `3.3%` | `70.4%` | **`0.1103`** | **`0.4000`** |
+| `never_flagged` (out of favour) | `0 in last 3 GWs` | 144 | 9.0% | `3.9%` | `65.7%` | `0.0894` | `0.4076` |
+| `flagged_now` | `0 in last 3 GWs` | 84 | 0.0% | `0.8%` | `60.5%` | `0.0009` | `0.3837` |
+| **`status_return` (`back`)** | `0 all season` | **3** | **0.0% (0/3)** | `0.7%` | `69.9%` | **`0.0000`** | **`0.4974`** |
+| `never_flagged` (out of favour) | `0 all season` | 106 | 5.7% | `2.6%` | `65.5%` | `0.0644` | `0.4172` |
+
+- **Why lifting `p_start` toward `prior_sr` fails even on `status_return`:** Of the 8 genuine status-return cases, only 1 started (GKP Henderson, GW9); 4 eased back via substitute appearances (Wieffer 26m, Minteh 8m, Rodon 1m, Bentancur 25m) and 3 played 0 minutes (Minteh GW9, Saliba GW10, Smith Rowe GW10). Pulling `p_start` toward `prior_sr` (`~70%`) worsens start-chance Brier nearly 4× (`0.1103 → 0.4000`). In addition, `2024/25` and `2025/26` archives carry no status log, so pooled `bench.py` cannot show a gain (`+0.000`).
+- **Decision-table row:** Diagnostic rules out lifting `p_start` toward `start_rate` (would worsen targeted start-chance Brier; `n = 8` too small; no past-season status log) → **Don't adopt**. Re-check at season end once `history/status.json` covers GW1–38.
 
 ## 23 Nov 2026 — FL-253 (branch `feat/fl-253-wildcard-bench-weight`): Wildcard bench weight `WC_BENCH_W = 1.0` on week `wc_week + 1` (Planner — Adopt)
 
