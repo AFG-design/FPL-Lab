@@ -512,6 +512,7 @@ def print_minutes(mn, title):
 
 # ---------------------------------------------------------------- segment breakdown
 PRICE_BANDS = [("<£5.0m", 0, 50), ("£5.0–6.9m", 50, 70), ("£7.0–9.9m", 70, 100), ("£10m+", 100, 10 ** 6)]
+TOP_XP_BANDS = [("xP >= 3.5", 3.5), ("xP >= 5.0", 5.0)]   # cumulative top-end calibration check; omitted if empty
 COMPARE_MAE, COMPARE_BIAS, COMPARE_N = 0.05, 0.2, 30   # --compare flags a segment past these with n >= 30
 
 
@@ -555,6 +556,9 @@ def segments(ctx, gws, params=None, flag_log=None):
             if flag_log is not None:
                 add("Flag at deadline", "unknown (no log for GW)" if flagged is None
                     else "flagged" if pid in flagged else "unflagged", x, a)
+            for label, lo in TOP_XP_BANDS:
+                if x >= lo:
+                    add("Projected xP", label, x, a)
             add("Last-season prior", "has prior" if r.get("has_prior") else "no prior", x, a)
             add("Gameweek", f"GW{k}", x, a)
         rows.sort(key=lambda t: (t[0], t[1]), reverse=True)   # same order as evaluate()'s top 30
@@ -570,9 +574,11 @@ def segments(ctx, gws, params=None, flag_log=None):
     return out
 
 
-GROUP_ORDER = ["All", "Position", "Price (today's)", "Flag at deadline", "Top 30 projected", "Last-season prior", "Gameweek"]
+GROUP_ORDER = ["All", "Position", "Price (today's)", "Flag at deadline", "Top 30 projected", "Projected xP",
+               "Last-season prior", "Gameweek"]
 NAME_ORDER = {"Position": ["GKP", "DEF", "MID", "FWD"], "Price (today's)": [b[0] for b in PRICE_BANDS],
-              "Flag at deadline": ["flagged", "unflagged", "unknown (no log for GW)"]}
+              "Flag at deadline": ["flagged", "unflagged", "unknown (no log for GW)"],
+              "Projected xP": [b[0] for b in TOP_XP_BANDS]}
 
 
 def _ordered(seg):
