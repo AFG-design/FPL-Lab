@@ -298,8 +298,13 @@ function vSchool() {
   const relay = D.school?.relay;
   const head = `<header class="page-title"><h1>FPL School</h1><p>Type any team ID (the number in the address of their Points page on the FPL site) for a rating and one suggested move. Read-only: nothing is saved, and the rest of the app stays on your team.</p></header>`;
   const form = `<form class="filters" id="schoolForm" style="margin:8px 0"><input id="schoolId" inputmode="numeric" pattern="[0-9]*" placeholder="FPL team ID" aria-label="FPL team ID" value="${esc(SCHOOL.id)}" style="max-width:180px" ${relay ? "" : "disabled"}><button class="btn primary" type="submit" ${relay && !SCHOOL.busy ? "" : "disabled"}>${SCHOOL.busy ? "Reviewing…" : "Review"}</button></form>`;
-  if (!relay) return `${head}<div class="panel"><h2 style="margin-bottom:8px">Review a team</h2>${form}<p class="verdict">The relay isn't set up yet, so teams can't be fetched. It's a one-time, 5-minute job: see <code>docs/fpl-school-relay.md</code>, then put its address in <code>fpl_school.json</code>.</p></div>`;
-  let body = "";
+  const preview = `<section aria-labelledby="schoolExample"><h3 id="schoolExample">Example report</h3>
+    <p class="note">Illustrative figures for a fictional squad over five gameweeks.</p>
+    <div class="kpis"><div class="kpi"><span class="lbl">Squad rating</span><b>84<small>/100</small></b></div>
+    <div class="kpi"><span class="lbl">Projected points</span><b>270</b></div></div>
+    <h3>One move</h3><p>Swapping a rotation-risk midfielder for a regular starter would add an estimated 3.5 points over those five weeks.</p></section>`;
+  if (!relay) return `${head}<div class="panel"><h2 style="margin-bottom:8px">Review a team</h2>${form}<p class="verdict">The relay isn't set up yet, so teams can't be fetched. It's a one-time, 5-minute job: see <code>docs/fpl-school-relay.md</code>, then put its address in <code>fpl_school.json</code>.</p>${preview}</div>`;
+  let body = SCHOOL.busy ? "" : preview;
   if (SCHOOL.err) body = `<p class="verdict bad" role="alert">${esc(SCHOOL.err)}</p>`;
   else if (SCHOOL.res) {
     const r = SCHOOL.res, score = r.bestNote === "working" ? null : schoolScore(r);
