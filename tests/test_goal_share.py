@@ -105,10 +105,13 @@ class TestGoalShare(unittest.TestCase):
 
     def test_sim_uses_blended_g90(self):
         ctx = _make_ctx()
-        b_sim = fplmodel.project(ctx, 5, horizon=1, params={"goal_share_w": 0.0, "sim": 500, "sim_match": False})
-        c_sim = fplmodel.project(ctx, 5, horizon=1, params={"goal_share_w": 0.25, "sim": 500, "sim_match": False})
-        # Focal striker sim haul chance (p10+) rises with higher g90_eff under identical RNG seed
+        # Use w=1.0 and sim=2000 so the g90_eff lift (+17%) clears uncoupled Poisson RNG noise
+        # (rng.poisson consumes a variable draw count per sample, so small deltas at sim=500 are noisy).
+        b_sim = fplmodel.project(ctx, 5, horizon=1, params={"goal_share_w": 0.0, "sim": 2000, "sim_match": False})
+        c_sim = fplmodel.project(ctx, 5, horizon=1, params={"goal_share_w": 1.0, "sim": 2000, "sim_match": False})
+        # Focal striker sim haul chance (p10+) and spread rise with higher blended g90_eff
         self.assertGreater(c_sim["players"][1]["dist"][5]["p10"], b_sim["players"][1]["dist"][5]["p10"])
+        self.assertGreater(c_sim["players"][1]["dist"][5]["sd"], b_sim["players"][1]["dist"][5]["sd"])
 
 
 if __name__ == "__main__":
