@@ -79,7 +79,7 @@ function vFixtures() {
     const tot = mode === "fdr" ? nMatch : sum, totTxt = mode === "fdr" ? String(nMatch) : sum.toFixed(1);
     const strength = mode === "fdr" ? "" : `<td class="n">${Math.round(mode === "att" ? st.att : mode === "def" ? st.def : st.pts)}%</td>`;
     const good = v => mode === "fdr" ? -v : v;   // higher is better for every sort key
-    return { name: t.name, avg: good(avg), total: tot, html: `<tr class="${myTeams.has(t.id) ? "mine" : ""}"><td class="pname sticky-col"><button data-team="${t.id}" class="linkish fx-club" title="${esc(t.name)}" aria-label="${esc(t.name)}">${badge(t.id, 20)}<span class="fx-full">${t.name}</span><span class="fx-short" aria-hidden="true">${t.short}</span></button></td>${cellList.slice(0, lead).join("")}${strength}<td class="n"><b>${avgTxt}</b></td><td class="n">${totTxt}</td>${cellList.slice(lead).join("")}</tr>` };
+    return { name: t.name, avg: good(avg), total: tot, html: `<tr class="${myTeams.has(t.id) ? "mine" : ""}"><td class="pname sticky-col"><button data-team="${t.id}" class="linkish fx-club" title="${esc(t.name)}" aria-label="${esc(t.name)}">${badge(t.id, 20)}<span class="fx-full">${t.name}</span><span class="fx-short" aria-hidden="true">${t.short}</span></button>${myTeams.has(t.id) ? ' <abbr title="Player in your squad" aria-label="Player in your squad">Own</abbr>' : ""}</td>${cellList.slice(0, lead).join("")}${strength}<td class="n"><b>${avgTxt}</b></td><td class="n">${totTxt}</td>${cellList.slice(lead).join("")}</tr>` };
   }).sort((a, b) => sortBy === "team" ? a.name.localeCompare(b.name) : b[sortBy] - a[sortBy] || a.name.localeCompare(b.name));
   const help = {
     fdr: "FPL's official fixture difficulty for each match, 1 easiest to 5 hardest. Easiest run first.",
@@ -92,7 +92,8 @@ function vFixtures() {
   if (allGws.length > (lengths[lengths.length - 1]?.[0] || 0)) lengths.push(["all", `Rest of season`]);
   const totHead = { fdr: "Matches", overall: "Exp. wins", att: "Exp. goals", def: "Exp. CS" }[mode];
   const sortTh = (k, label, cls = "n") => `<th class="${cls}" aria-sort="${sortBy === k ? (k === "team" ? "ascending" : "descending") : "none"}"><button type="button" class="linkish th-sort" data-fxsort="${k}">${label}${sortBy === k ? " ▾" : ""}</button></th>`;
-  return `<div class="panel fixtures"><div class="bar"><h2>Fixtures</h2>
+  return `<header class="page-title"><h1>Fixtures</h1><p>Fixture difficulty, win chance, attack and clean-sheet outlook for every Premier League club.</p></header>
+  <div class="panel fixtures"><div class="bar"><h2>Fixture ticker</h2>
     <div class="fx-controls">
       <div class="seg" role="group" aria-label="Colour by">${[["fdr", "Difficulty"], ["overall", "Win chance"], ["att", "Attack"], ["def", "Clean sheet"]].map(([k, l]) => `<button data-fx="${k}" aria-pressed="${mode === k}">${l}</button>`).join("")}</div>
       <div class="seg" role="group" aria-label="Gameweeks">${lengths.map(([k, l]) => `<button data-fxn="${k}" aria-pressed="${(S.fxN === "all" ? "all" : n) === k}">${l}</button>`).join("")}</div></div></div>

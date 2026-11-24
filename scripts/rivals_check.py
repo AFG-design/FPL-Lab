@@ -139,7 +139,8 @@ def main():
                     page, errs = open_page(ctx, kind, {"fpl.league": LEAGUE}, fail_refresh=kind == "stale")
                     if kind == "stale":
                         page.click("[data-rvrefresh]")
-                        page.wait_for_selector(".rv-stale", timeout=5000)
+                        # Old scores already show .rv-stale before the 503 response arrives.
+                        page.locator(".rv-stale").filter(has_text="Couldn't check for new scores").wait_for(timeout=5000)
                     txt = page.inner_text("#app")   # the Standings state, before any tab is opened
                     screens = [("standings", None)]
                     if kind == "final":

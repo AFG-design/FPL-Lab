@@ -265,10 +265,11 @@ function vPlayers() {
   const side = S.side && sideWide();
   const body = shown.map(p => `<tr class="${[MINE.has(p.id) ? "mine" : "", side && S.side === p.id ? "sel" : ""].join(" ").trim()}">
       <td class="sticky-col"><span class="pcell"><label class="cmp-hit"><input type="checkbox" data-cmp="${p.id}" ${S.cmp.includes(p.id) ? "checked" : ""} aria-label="Compare ${esc(p.name)}"></label>
-        <button data-pside="${p.id}" ${S.side === p.id && side ? 'aria-expanded="true" ' : ""}class="pname linkish">${esc(p.name)}</button>${p.status !== "a" ? `<span class="pill ${p.status === "d" ? "warn" : "bad"}" title="${esc(p.news)}">${fplChance(p.chance)}</span>` : ""}${playerTags(p, 2)}</span></td>
+        <button data-pside="${p.id}" ${S.side === p.id && side ? 'aria-expanded="true" ' : ""}class="pname linkish">${esc(p.name)}</button>${squadBadge(p.id)}${p.status !== "a" ? `<span class="pill ${p.status === "d" ? "warn" : "bad"}" title="${esc(p.news)}">${fplChance(p.chance)}</span>` : ""}${playerTags(p, 2)}</span></td>
       ${cols.map(([k, , n]) => `<td class="${n ? "n" : ""}">${cell[k](p)}</td>`).join("")}</tr>`).join("");
+  const headBar = `<header class="page-title"><h1>Players</h1><p>Filter, sort and compare every player across projections, minutes, underlying numbers and price changes.</p></header>`;
   const main = `<div class="panel explorer${S.pdens === "comfy" ? " dens-comfy" : ""}">
-    <div class="bar"><h2>Players</h2><span class="muted" aria-live="polite">${rows.length} player${rows.length === 1 ? "" : "s"}${rows.length > 150 ? ", top 150 shown" : ""}</span></div>
+    <div class="bar"><h2>All players</h2><span class="muted" aria-live="polite">${rows.length} player${rows.length === 1 ? "" : "s"}${rows.length > 150 ? ", top 150 shown" : ""}</span></div>
     ${pvBar()}
     <div class="filters pl-tools">
       <input type="search" id="q" placeholder="Search players" value="${esc(S.q)}" aria-label="Search players">
@@ -299,7 +300,7 @@ function vPlayers() {
     ${shown.length ? `<div class="tablebox"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`
       : stateView({ title: "No players match", body: "Loosen a filter, or clear them all to see every player.", action: `<button class="btn" data-fclear="1">Clear filters</button>` })}
     <p class="note">Yellow edge = in your squad. Tick players to compare them side by side. Nailed = how sure a player is to start and play most of the game (0–100). xGI/90 L4 = expected goal involvement per 90 over the last 4 gameweeks. xP ${fcLabel()} = projected points over the forecast period you pick above (blank gameweeks count 0; * = some gameweeks have no projection yet, left out); xP next = GW${D.meta.next_gw} only. <span class="asm">Grey italic</span> xP = assumed (no official return date or chance from FPL). Price change = progress towards a change at the next update${nextPriceUpdate() ? ` (${priceUpdateTxt(nextPriceUpdate())})` : ""}.</p></div>`;
-  return side ? `<div class="pl-split">${main}${playerSide(S.side)}</div>` : main;
+  return headBar + (side ? `<div class="pl-split">${main}${playerSide(S.side)}</div>` : main);
 }
 function compareHTML() {
   if (!S.cmp.length) return "";

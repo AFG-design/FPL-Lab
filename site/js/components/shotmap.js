@@ -16,7 +16,11 @@ function shotMapSVG(list) {
   const cls = { G: "g", S: "s", P: "s", B: "b", M: "m", O: "m" };
   const dots = list.slice().sort((a, b) => b[2] - a[2]).map(([x, y, xg, res, sit, head, date]) => {
     const r = 3 + Math.sqrt(xg) * 10;
-    return `<circle cx="${sx(y).toFixed(1)}" cy="${sy(x).toFixed(1)}" r="${r.toFixed(1)}" class="sm-shot sm-${cls[res] || "m"}"><title>${date}: ${({ G: "Goal", S: "Saved", P: "Hit the post", B: "Blocked", M: "Missed", O: "Own goal" })[res] || res}, ${xg.toFixed(2)} xG${head ? ", header" : ""}${sit === "P" ? ", penalty" : sit !== "O" ? ", set piece" : ""}</title></circle>`;
+    const cx = sx(y), cy = sy(x);
+    const goal = res === "G";
+    const shape = goal ? `path d="M ${cx} ${cy-r} L ${cx+r} ${cy} L ${cx} ${cy+r} L ${cx-r} ${cy} Z"`
+      : `circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r.toFixed(1)}"`;
+    return `<${shape} class="sm-shot sm-${cls[res] || "m"}"><title>${date}: ${({ G: "Goal", S: "Saved", P: "Hit the post", B: "Blocked", M: "Missed", O: "Own goal" })[res] || res}, ${xg.toFixed(2)} xG${head ? ", header" : ""}${sit === "P" ? ", penalty" : sit !== "O" ? ", set piece" : ""}</title></${goal ? "path" : "circle"}>`;
   }).join("");
   return `<svg class="shotmap" viewBox="0 -6 ${W} ${H + 8}" role="img" aria-label="Shot map: ${list.length} shots">
     <rect x="0" y="0" width="${W}" height="${H}" class="sm-pitch"/>${box}${dots}</svg>`;
@@ -34,5 +38,5 @@ async function fillShotMap(pid) {
   el.innerHTML = `<h3>Shot map</h3>
     <div class="sm-wrap">${shotMapSVG(list)}
       <div class="brk">${[["Shots", list.length], ["Goals", goals], ["xG", xg.toFixed(1)], ["xG per shot", (xg / list.length).toFixed(2)], ["In the box", Math.round(100 * inBox / list.length) + "%"], ["Big chances", big], ["Headers", list.filter(s => s[5]).length]].map(([l, v]) => `<div><span>${l}</span><b>${v}</b></div>`).join("")}</div></div>
-    <p class="note"><span class="sm-key sm-g"></span>Goal <span class="sm-key sm-s"></span>Saved or post <span class="sm-key sm-m"></span>Missed or blocked. Bigger circles are better chances (higher xG); tap a shot for details. ${understatNote()}</p>`;
+    <p class="note"><span class="sm-key sm-g"></span>Goal <span class="sm-key sm-s"></span>Saved or post <span class="sm-key sm-m"></span>Missed or blocked. Larger marks are better chances (higher xG); tap a shot for details. ${understatNote()}</p>`;
 }

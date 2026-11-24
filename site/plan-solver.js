@@ -67,6 +67,23 @@
       c.sort((a, b) => gws.reduce((s, g) => s + (P[b].xp[g] || 0), 0) - gws.reduce((s, g) => s + (P[a].xp[g] || 0), 0));
       c.slice(0, POOL[pos]).forEach(i => pool.add(i));
     }
+    const bookings = inp.bookings || [];
+    const seen = new Set();
+    for (const move of bookings) {
+      const { gw, out, in: buy } = move;
+      if (!gws.includes(gw)) throw new Error(`GW${gw} is outside this plan's horizon; edit or remove the booking`);
+      if (!P[out] || !P[buy] || P[out].pos !== P[buy].pos || out === buy)
+        throw new Error(`GW${gw}: choose two different available players in the same position`);
+      if (locked.has(out) || banned.has(buy) || !P[buy].ok)
+        throw new Error(`GW${gw}: the booked sale is locked or the purchase is banned or unavailable`);
+      if (inp.chips?.freehit === gw) throw new Error(`GW${gw}: a permanent transfer cannot be booked on a Free Hit`);
+      for (const id of [out, buy]) {
+        const key = gw + ":" + id;
+        if (seen.has(key)) throw new Error(`GW${gw}: a player appears in two booked transfers`);
+        seen.add(key);
+        pool.add(id);
+      }
+    }
     const ids = [...pool];
     const inSquad = new Set(inp.squad);
     const sp = i => (inp.sell && inp.sell[i] != null ? inp.sell[i] : P[i].price);
@@ -77,6 +94,11 @@
     const con = (lhs, op, rhs) => cons.push(` c${k++}:${lhs} ${op} ${n(rhs)}`);
     const sq = (i, w) => `s_${i}_${w}`, xi = (i, w) => `x_${i}_${w}`, cp = (i, w) => `c_${i}_${w}`;
     const ti = (i, w) => `i_${i}_${w}`, to = (i, w) => `o_${i}_${w}`;
+    for (const move of bookings) {
+      const w = gws.indexOf(move.gw);
+      con(` ${to(move.out, w)}`, "=", 1);
+      con(` ${ti(move.in, w)}`, "=", 1);
+    }
     const eoW = inp.eoWeeks;
     const chipAt = chipWeeks(inp);
     // FL-253: apply wcBenchW on the week after a pinned Wildcard (same rule as optimise.solve wc_week / wc_bench_w).
@@ -215,18 +237,44 @@
     return { lp, ids, chipAt };
   }
 
+  // All 15 score equally in the squad-selection objective after a Wildcard.
+  // Keep the chosen captain, fill formation minimums, then take the strongest remaining starters.
+  function strongestXI(inp, squad, captain, gw) {
+    const pos = i => inp.players[i].pos;
+    const xp = i => inp.players[i].xp[gw] || 0;
+    const ranked = squad.slice().sort((a, b) => Number(b === captain) - Number(a === captain) || xp(b) - xp(a) || a - b);
+    const xi = Object.keys(XI_MIN).flatMap(p => ranked.filter(i => pos(i) === p).slice(0, XI_MIN[p]));
+    for (const i of ranked) {
+      if (xi.length === 11) break;
+      if (!xi.includes(i) && xi.filter(j => pos(j) === pos(i)).length < XI_MAX[pos(i)]) xi.push(i);
+    }
+    return xi;
+  }
+
   function readSolution(inp, ids, sol, chipAt = chipWeeks(inp)) {
     const v = name => Math.round((sol.Columns[name] && sol.Columns[name].Primal) || 0);
     const moves = [], weeks = [];
     inp.gws.forEach((g, w) => {
       const ins = ids.filter(i => v(`i_${i}_${w}`)), outs = ids.filter(i => v(`o_${i}_${w}`));
-      const used = new Set();
-      ins.forEach(i => {
+      const booked = (inp.bookings || []).filter(m => m.gw === g);
+      const used = new Set(booked.map(m => m.out));
+      for (const m of booked) {
+        if (!ins.includes(m.in) || !outs.includes(m.out)) throw new Error(`No plan found for booked transfer in GW${g}`);
+        moves.push({ ...m });
+      }
+      ins.filter(i => !booked.some(m => m.in === i)).forEach(i => {
         const o = outs.find(x => !used.has(x) && inp.players[x].pos === inp.players[i].pos);
         if (o != null) { used.add(o); moves.push({ gw: g, out: o, in: i }); }
       });
       const chip = chipAt[g] || null, squad = ids.filter(i => v(`${chip === "freehit" ? "z" : "s"}_${i}_${w}`));
-      weeks.push({ gw: g, xi: ids.filter(i => v(`x_${i}_${w}`)), captain: ids.find(i => v(`c_${i}_${w}`)), hits: v(`h_${w}`), ft: v(`f_${w}`), chip, squad });
+      const captain = ids.find(i => v(`c_${i}_${w}`));
+      const postWildcard = w > 0 && chipAt[inp.gws[w - 1]] === "wildcard";
+      const strategyXI = inp.haulW || inp.nailW || (inp.eo && inp.lam && w < inp.eoWeeks);
+      let xi = ids.filter(i => v(`x_${i}_${w}`));
+      if (postWildcard && (inp.wcBenchW ?? inp.benchW) === 1 && !strategyXI && xi.length === 11 && xi.includes(captain)) {
+        xi = strongestXI(inp, squad, captain, g);
+      }
+      weeks.push({ gw: g, xi, captain, hits: v(`h_${w}`), ft: v(`f_${w}`), chip, squad });
     });
     const ftEnd = v(`f_${inp.gws.length}`), ftValue = inp.ftValue;
     const ftScale = Array.isArray(inp.ftScale) && inp.ftScale.length === 4 ? inp.ftScale : null;

@@ -30,7 +30,7 @@ function saveStatsPrefs() {
   const o = {}; for (const k of Object.keys(STATS_PREFS)) if (S[k] != null) o[k] = S[k];
   store.set("fpl.statsf", o);
 }
-const pcell = p => `<td><button data-p="${p.id}" class="pname linkish">${esc(p.name)}</button> <span class="muted">${T[p.team].short} ${p.pos}</span></td>`;
+const pcell = p => `<td><button data-p="${p.id}" class="pname linkish">${esc(p.name)}</button>${squadBadge(p.id)} <span class="muted">${T[p.team].short} ${p.pos}</span></td>`;
 const leftOut = (n, what) => n ? `<p class="note">${n} player${n === 1 ? "" : "s"} left out: no ${what} in this build.</p>` : "";
 
 /* ---------- Goals & assists ---------- */
@@ -63,7 +63,7 @@ function gaBars(rows, metric) {
     <ol class="gabars" aria-label="${lab[0]} leaders, actual against expected">${top.map(r => {
       const d = val(r) - exp(r);
       return `<li class="${MINE.has(r.p.id) ? "mine" : ""}" title="${esc(`${r.p.name}: ${val(r)} ${lab[0]}, ${exp(r).toFixed(1)} ${lab[1]} (${d >= 0 ? "+" : "−"}${Math.abs(d).toFixed(1)})`)}">
-        <button data-p="${r.p.id}" class="ga-name linkish">${esc(r.p.name)} <span class="muted">${T[r.p.team].short}</span></button>
+        <button data-p="${r.p.id}" class="ga-name linkish">${esc(r.p.name)}${squadBadge(r.p.id)} <span class="muted">${T[r.p.team].short}</span></button>
         <span class="ga-track"><span class="ga-act" style="width:${pc(val(r))}"></span><span class="ga-exp" style="left:${pc(exp(r))}"></span></span>
         <span class="ga-val"><b>${val(r)}</b> <span class="muted">${exp(r).toFixed(1)}</span></span></li>`;
     }).join("")}</ol>`;
@@ -152,7 +152,7 @@ function leadersHTML() {
     <div class="tablebox leaders"><table><thead><tr><th class="sticky-col">Player</th>${LEAD_COLS.map(([k, l]) => sortTh("ldSort", k, l)).join("")}</tr></thead>
     <tbody>${rows.map((p, i) => `<tr class="${MINE.has(p.id) ? "mine" : ""}"><td class="sticky-col"><div class="ld-player" style="--club:${clubCol(p)}">
       <span class="ld-rank${i === 0 ? " first" : ""}">${i + 1}</span><span class="ld-edge" aria-hidden="true"></span>
-      <span class="ld-nm"><button data-p="${p.id}" class="pname linkish">${esc(p.name)}</button><span class="muted">${T[p.team].short} · ${p.pos}<span class="ld-extra"> · ${money(p.price)}${MINE.has(p.id) ? ' <span class="pill good">Yours</span>' : ""}</span></span></span></div></td>${LEAD_COLS.map(c => td(p, c)).join("")}</tr>`).join("") || `<tr><td colspan="${LEAD_COLS.length + 1}" class="muted">No players match these filters.</td></tr>`}</tbody></table></div></div>`;
+      <span class="ld-nm"><button data-p="${p.id}" class="pname linkish">${esc(p.name)}</button><span class="muted">${T[p.team].short} · ${p.pos}<span class="ld-extra"> · ${money(p.price)}</span>${squadBadge(p.id)}</span></span></div></td>${LEAD_COLS.map(c => td(p, c)).join("")}</tr>`).join("") || `<tr><td colspan="${LEAD_COLS.length + 1}" class="muted">No players match these filters.</td></tr>`}</tbody></table></div></div>`;
 }
 
 /* ---------- controls shared by these tabs ---------- */

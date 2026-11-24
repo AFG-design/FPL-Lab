@@ -32,7 +32,7 @@ test('wide screen: the panel opens beside the table and marks the row; narrow: n
   let run = setup(true);
   run('S.side = 2');
   let html = run('vPlayers()');
-  assert.match(html, /^<div class="pl-split">/);
+  assert.match(html, /<header class="page-title"><h1>Players<\/h1>[\s\S]*<div class="pl-split">/);
   assert.match(html, /<tr class="sel">/);
   assert.match(html, /data-pside="2" aria-expanded="true"/);
   run = setup(false);
