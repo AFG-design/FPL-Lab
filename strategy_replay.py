@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Strategy replay: do Balanced, Play safe and Chase rank behave as their names say on real past seasons?
 
+  python3 strategy_replay.py 2024-25 2025-26 --from 1 --to 38 --modes safe,safe_opposing --json pairs.json
+      FL-220 compares ordinary Play safe with a 0.5 point penalty per starting MID/FWD against an opposing
+      starting GKP/DEF per fixture. Only fixtures known at that deadline enter the objective. Captains count once.
+      Both teams share the same initial squad, projections, zero-hit constraint and Balanced points floor.
   python3 strategy_replay.py                  # 2025-26 and 2024-25, from GW5 (no chips, original mode)
   python3 strategy_replay.py 2025-26 --from 1 --to 38 --chips solver --seed 0 --json out.json
 
@@ -547,7 +551,7 @@ def gw_solve_ft(gw, ft):
     return 0 if gw == 1 else min(ft, 5)
 
 
-def solve_mode_plan(m, pl, squad, sell, bank, ft, gws, eo, pick, balanced_hit_margin=None, time_limit=5):
+def solve_mode_plan(m, pl, squad, sell, bank, ft, gws, eo, pick, balanced_hit_margin=None, time_limit=5, safe_opponents=None):
     """Solve one strategy's regular (non-chip) plan for GW gws[0]."""
     m_base, _, hw = m.partition("@")
     keep_hw = optimise.STRATEGY["chase"].get("haul_w")
@@ -564,7 +568,8 @@ def solve_mode_plan(m, pl, squad, sell, bank, ft, gws, eo, pick, balanced_hit_ma
         else:
             opts = [("best", None)]
         plans, _ = optimise.strategy_plans(pl, squad, sell, bank, ft_solve, gws, opts,
-                                           eo=eo, modes=("balanced", m_base), time_limit=time_limit)
+                                           eo=eo, modes=("balanced", m_base), time_limit=time_limit,
+                                           **({"safe_opponents": safe_opponents} if safe_opponents is not None else {}))
         if is_gw1:
             key = "roll" if m_base == "balanced" else f"{m_base}_roll"
             r = plans.get(key) or plans.get("roll")
@@ -591,7 +596,7 @@ def solve_mode_plan(m, pl, squad, sell, bank, ft, gws, eo, pick, balanced_hit_ma
 def choose_chip(chip_mode, k, pl, gws, squad, sell, bank, ft, base_plan,
                 avail_chips, dgw, bgw, simple_sched=None, time_limit=4, wc_cache=None,
                 prev_fh_gw=None, season=None, chip_plan="off", hold_fit="heldout",
-                fh_cache=None, prev_wc_gw=None, meta_out=None):
+                fh_cache=None, prev_wc_gw=None, meta_out=None, wc_bench_w=optimise.WC_BENCH_W):
     """Decide whether to play an available chip on GW k using ONLY projections & causal fixture counts
     (zero real points, zero unconfirmed future doubles/blanks, never consecutive Free Hits).
     Returns (chip_id or None, chip_plan or None).
@@ -622,11 +627,12 @@ def choose_chip(chip_mode, k, pl, gws, squad, sell, bank, ft, base_plan,
         return p
 
     def solve_wc():
-        key = (k, tot_budget)
+        key = (k, tot_budget, wc_bench_w)
         if wc_cache is not None and key in wc_cache:
             return _rebase_plan(wc_cache[key], squad)
         raw = optimise.solve(pl, [], {}, tot_budget, 1, gws, hit=0, ft_value=0, ft_scale=None,
-                             max_moves_week=15, freeze_after=1, time_limit=time_limit)
+                             max_moves_week=15, freeze_after=1, wc_week=0, wc_bench_w=wc_bench_w,
+                             time_limit=time_limit)
         if wc_cache is not None:
             wc_cache[key] = raw
         return _rebase_plan(raw, squad)
@@ -954,7 +960,7 @@ def causal_field_sum(field_by_gw, k):
 def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
            chips="none", switch=False, balanced_hit_margin=None, greedy_hindsight=False,
            field_mode="proxy", cache_dir=None, quiet=False,
-           chip_plan="off", hold_fit="heldout"):
+           chip_plan="off", hold_fit="heldout", wc_bench_w=optimise.WC_BENCH_W):
     plan_parts = parse_chip_plan(chip_plan)
     chip_plan_active = bool(plan_parts)
     if "hold" in plan_parts:
@@ -1013,6 +1019,9 @@ def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
     wc_cache = {}
     fh_cache = {}
 
+    opposing_test = "safe_opposing" in run_names
+    if opposing_test and (chips != "none" or switch or greedy_hindsight):
+        raise ValueError("Run the opposing-pair experiment with fixed strategies and chips off")
     for k in range(k_from, k_to + 1):
         pl_raw, gws = proj_cache[k]
         if not pl_raw:
@@ -1043,6 +1052,9 @@ def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
                     pts.setdefault(i, ctx["pts_gw"].get(i, {}).get(k, 0))
                     mins.setdefault(i, 0)
 
+        if opposing_test:
+            known = causal_fixtures(ctx["fixtures"], season, k, conf_dates, ctx["boot"], last)
+            opponents = {g: [(f["team_h"], f["team_a"]) for f in known if f["event"] == g] for g in gws}
         for name in run_names:
             t = teams[name]
             t["ft"] = apply_ft_topup(t["ft"], season, k)
@@ -1082,7 +1094,7 @@ def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
                                                t["avail_chips"], dgw_k, bgw_k, wc_cache=wc_cache,
                                                prev_fh_gw=t["last_fh_gw"], season=season,
                                                chip_plan=chip_plan, hold_fit=hold_fit, fh_cache=fh_cache,
-                                               prev_wc_gw=t["last_wc_gw"], meta_out=c_meta)
+                                               prev_wc_gw=t["last_wc_gw"], meta_out=c_meta, wc_bench_w=wc_bench_w)
                     used_r = c_plan if c_plan is not None else base_r
                     w0 = used_r["weeks"][0]
                     pre_fh_real = None
@@ -1101,15 +1113,16 @@ def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
                     m_cur = switch_mode(k, sum(t["real"]), cum_field)
                     t["mode_log"].append(m_cur)
                 else:
-                    m_cur = name
+                    m_cur = "safe" if name == "safe_opposing" else name
                 base_r = solve_mode_plan(m_cur, pl, t["squad"], sell, t["bank"], t["ft"], gws, eo, pick,
-                                         balanced_hit_margin=balanced_hit_margin)
+                                         balanced_hit_margin=balanced_hit_margin,
+                                         **({"safe_opponents": opponents} if name == "safe_opposing" else {}))
                 chip_meta = {}
                 c_id, c_plan = choose_chip(chips, k, pl, gws, t["squad"], sell, t["bank"], t["ft"], base_r,
                                            t["avail_chips"], dgw_k, bgw_k, wc_cache=wc_cache,
                                            prev_fh_gw=t["last_fh_gw"], season=season,
                                            chip_plan=chip_plan, hold_fit=hold_fit, fh_cache=fh_cache,
-                                           prev_wc_gw=t["last_wc_gw"], meta_out=chip_meta)
+                                           prev_wc_gw=t["last_wc_gw"], meta_out=chip_meta, wc_bench_w=wc_bench_w)
                 used_r = c_plan if c_plan is not None else base_r
                 w0 = used_r["weeks"][0]
                 pre_fh_real = None
@@ -1120,6 +1133,12 @@ def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
                 allow_hit = (m_base == "chase") or (m_base == "balanced" and balanced_hit_margin is not None)
 
             w0 = used_r["weeks"][0]
+            if opposing_test:
+                attackers = [pl[i]["team"] for i in w0["xi"] if pl[i]["pos"] in ("MID", "FWD")]
+                defenders = [pl[i]["team"] for i in w0["xi"] if pl[i]["pos"] in ("GKP", "DEF")]
+                pairs = sum(attackers.count(h)*defenders.count(a) + attackers.count(a)*defenders.count(h)
+                            for h, a in opponents[k])
+                t.setdefault("opposing_pairs", []).append(pairs)
             hits = apply_week(t, w0, c_id, sell, pl, k, chip_pool, allow_hit, prev_held_over, season=season)
             if c_id is not None:
                 entry = {"chip": c_id, "gw": k, "gw_real": round(real, 1)}
@@ -1170,6 +1189,8 @@ def summary(teams, season=None):
             "violations": len(t.get("violations", [])),
             "violation_list": t.get("violations", [])[:10],
         }
+        if "opposing_pairs" in t:
+            row["opposing_pairs"] = sum(t["opposing_pairs"])
         if t.get("chip_plan_active"):
             row["forced_chips"] = sum(1 for c in chips_log if c.get("forced"))
         out[m] = row
@@ -1194,6 +1215,8 @@ def main():
                     help="FL-157 chip planning (default off): off, horizon, hold, conflict, horizon+conflict, or all")
     ap.add_argument("--hold-fit", choices=("heldout", "2024-25", "2025-26"), default="heldout",
                     help="which season's hold values to use when --chip-plan includes hold (default: heldout)")
+    ap.add_argument("--wc-bench-w", type=float, default=optimise.WC_BENCH_W,
+                    help="FL-253: bench weight on week+1 during Wildcard squad selection (default: optimise.WC_BENCH_W)")
     ap.add_argument("--switch", action="store_true", help="FL-230 Lever 3b: pre-registered strategy-switching rule")
     ap.add_argument("--balanced-hit-margin", type=float, default=None,
                     help="FL-230 Lever 3c: allow Balanced <=1 hit/GW when 5-GW gain > 4 + M")
@@ -1217,7 +1240,7 @@ def main():
             chips=a.chips, switch=a.switch, balanced_hit_margin=a.balanced_hit_margin,
             greedy_hindsight=a.greedy_hindsight, field_mode=a.field,
             cache_dir=a.cache_dir, quiet=a.quiet,
-            chip_plan=a.chip_plan, hold_fit=a.hold_fit,
+            chip_plan=a.chip_plan, hold_fit=a.hold_fit, wc_bench_w=a.wc_bench_w,
         ), season=s)
         chip_plan_hdr = f", chip_plan={a.chip_plan}" if parse_chip_plan(a.chip_plan) else ""
         print(f"\n{s}  (GW{a.k_from}-{a.k_to}, chips={a.chips}{chip_plan_hdr}, field={a.field}, seed={a.seed})")

@@ -104,7 +104,8 @@ function weekTimeline() {
 }
 function vDeadlines() {
   const W = D.week;
-  if (!W) return stateView({ title: "No deadline ahead", body: "The season's deadlines will appear here once FPL publishes the next gameweek." });
+  const head = `<header class="page-title"><h1>Deadlines</h1><p>The next FPL deadline, nightly price-change times, kick-offs and European fixtures.</p></header>`;
+  if (!W) return `${head}${stateView({ title: "No deadline ahead", body: "The season's deadlines will appear here once FPL publishes the next gameweek." })}`;
   const g = W.gw, nx = W.fixtures[0], ahead = (W.deadlines || []).slice(0, 8), now = Date.now();
   // Match countdown()'s floor rounding so e.g. "3d 21h" in the hero never sits above "4 days" in the table.
   // Missing or unparseable deadline date -> "–".
@@ -116,7 +117,7 @@ function vDeadlines() {
     const d = Math.floor(ms / 864e5);
     return `${d} day${d === 1 ? "" : "s"}`;
   };
-  return `<div class="grid2">
+  return `${head}<div class="grid2">
     <div style="display:grid;gap:20px;align-content:start;min-width:0">
       <div class="panel dl-hero"><span class="lbl">GW${g} deadline</span><b id="dlCount">${countdown(W.deadline)}</b><span>${ukTime(W.deadline)}</span>
         ${nx ? `<span class="muted">First kick-off ${ukTime(nx[0])}: ${T[nx[1]].name} v ${T[nx[2]].name}</span>` : ""}

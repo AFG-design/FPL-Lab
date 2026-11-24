@@ -1,6 +1,7 @@
 // Football Quiz (#quiz): 50-question daily dataset validation, daily scheduling,
 // localStorage board & stats persistence, 80-point scoring, streak/win-% math,
-// Past Questions Archive isolation, guess matching and Copy Result formatting.
+// Past Questions Archive isolation, fuzzy typo tolerance, archive completion marks,
+// next-quiz countdown, guess matching and Copy Result formatting.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -77,6 +78,36 @@ test("quizNormalize lowercases, trims, collapses whitespace and strips diacritic
   assert.equal(run('quizNormalize("Raúl")'), "raul");
 });
 
+test("fuzzy typo tolerance accepts 1-edit and transposed spellings without false positives on short names", () => {
+  const { run } = quizApp();
+  const data = JSON.parse(readFileSync(new URL("../site/data/quiz_questions.json", import.meta.url), "utf8"));
+  run(`
+    QUIZ.loaded = true;
+    QUIZ.questions = ${JSON.stringify(data)};
+    quizStartArchiveQuestion(QUIZ.questions[3], 4); // Clean sheets: Cech, David James, Mark Schwarzer, David de Gea, David Seaman
+  `);
+
+  // 1-letter insertion typo: "Schwartzer" -> matches Mark Schwarzer (#3)
+  run('quizHandleSubmit("Schwartzer")');
+  assert.equal(run("QUIZ.guessed.has(3)"), true);
+  assert.equal(run("QUIZ.lives"), 3);
+  assert.match(run("QUIZ.feedback"), /close enough!/);
+
+  // Adjacent transposition typo: "Semaan" -> matches David Seaman (#5)
+  run('quizHandleSubmit("Semaan")');
+  assert.equal(run("QUIZ.guessed.has(5)"), true);
+  assert.equal(run("QUIZ.lives"), 3);
+
+  // Fuzzy duplicate of already-guessed Schwarzer does not deduct a life
+  run('quizHandleSubmit("Schwartzer")');
+  assert.equal(run("QUIZ.feedback"), "Already guessed!");
+  assert.equal(run("QUIZ.lives"), 3);
+
+  // Short wrong guess (<5 chars) like "Cechh" (5 chars) vs "Hart" (4 chars)
+  run('quizHandleSubmit("Hart")');
+  assert.equal(run("QUIZ.lives"), 2, "4-char wrong name must not fuzzy-match");
+});
+
 test("daily scheduling selects exact date or falls back cleanly outside range", () => {
   const { run } = quizApp();
   const data = JSON.parse(readFileSync(new URL("../site/data/quiz_questions.json", import.meta.url), "utf8"));
@@ -141,7 +172,7 @@ test("80-point scoring, streak calendar-day math, win percentage and life distri
   assert.equal(run('st.lifeDistribution["0"]'), 1);
 });
 
-test("daily persistence restores board on refresh and archive practice never affects daily stats", () => {
+test("daily persistence restores board on refresh, shows next-quiz countdown & archive completion marks, and archive practice never affects daily stats", () => {
   const { local, run } = quizApp();
   const data = JSON.parse(readFileSync(new URL("../site/data/quiz_questions.json", import.meta.url), "utf8"));
   run(`
@@ -161,6 +192,10 @@ test("daily persistence restores board on refresh and archive practice never aff
   assert.equal(run("QUIZ.status"), "won");
   assert.equal(run("QUIZ.pointsEarned"), 80);
 
+  // End state includes "Next daily quiz in" countdown
+  const wonHtml = run("vQuiz()");
+  assert.match(wonHtml, /Next daily quiz in <b class="qz-next-cd">/);
+
   // Saved under fpl_lab_quiz_day_2026-11-24 and fpl_lab_quiz_stats
   const savedDay = JSON.parse(local.get("fpl_lab_quiz_day_2026-11-24"));
   assert.deepEqual(savedDay.guessedRanks.sort((a, b) => a - b), [1, 2, 3, 4, 5]);
@@ -174,6 +209,16 @@ test("daily persistence restores board on refresh and archive practice never aff
   assert.equal(savedStats.currentStreak, 1);
   assert.equal(savedStats.totalPoints, 80);
 
+  // Archive option label shows ✓ and score when a past date was completed
+  assert.equal(
+    run("quizArchiveOptionLabel(QUIZ.questions[1], 2)"),
+    "✓ #2 · 2026-11-24 — Premier League (80/80)"
+  );
+  assert.equal(
+    run("quizArchiveOptionLabel(QUIZ.questions[0], 1)"),
+    "#1 · 2026-11-23 — Premier League"
+  );
+
   // Copy Result format matches spec
   const share = run("quizShareText(QUIZ.current, QUIZ.currentNumber, QUIZ.guessed, QUIZ.lives, QUIZ.pointsEarned, quizLoadStats(), QUIZ.mode)");
   assert.equal(
@@ -181,20 +226,131 @@ test("daily persistence restores board on refresh and archive practice never aff
     "FPL Lab Daily Quiz (#2 • 2026-11-24)\n🟩🟩🟩🟩🟩 (80/80 pts)\n❤️❤️❤️ | 🔥 1-Day Streak"
   );
 
-  // Switch to Past Questions Archive (2026-11-23) and lose -> must NOT alter daily stats or day 1 storage
+  // Switch to Past Questions Archive (2026-11-23) and lose -> records checklist mark, never alters daily stats
   run("const past = quizPastQuestions(QUIZ.questions, QUIZ.today); quizStartArchiveQuestion(past[0].q, past[0].dayNumber);");
   assert.equal(run("QUIZ.mode"), "archive");
   assert.equal(run("QUIZ.current.date"), "2026-11-23");
   run('quizHandleSubmit("Wrong 1"); quizHandleSubmit("Wrong 2"); quizHandleSubmit("Wrong 3");');
   assert.equal(run("QUIZ.status"), "lost");
-  assert.equal(local.has("fpl_lab_quiz_day_2026-11-23"), false, "practice must not persist daily state");
+  assert.equal(
+    run("quizArchiveOptionLabel(QUIZ.questions[0], 1)"),
+    "✗ #1 · 2026-11-23 — Premier League (0/80)",
+    "archive completion records checklist status"
+  );
   assert.deepEqual(JSON.parse(local.get("fpl_lab_quiz_stats")), savedStats, "practice must not alter daily stats");
+
+  // Replaying and winning the archived date upgrades the checklist mark to ✓ (80/80), still without altering daily stats
+  run("quizStartArchiveQuestion(QUIZ.questions[0], 1);");
+  for (const g of ["Alan Shearer", "Harry Kane", "Wayne Rooney", "Mohamed Salah", "Andy Cole"]) {
+    run(`quizHandleSubmit(${JSON.stringify(g)})`);
+  }
+  assert.equal(run("QUIZ.status"), "won");
+  assert.equal(
+    run("quizArchiveOptionLabel(QUIZ.questions[0], 1)"),
+    "✓ #1 · 2026-11-23 — Premier League (80/80)"
+  );
+  assert.deepEqual(JSON.parse(local.get("fpl_lab_quiz_stats")), savedStats, "practice win must not alter daily stats");
 
   // Reload daily board -> restores exact won state without double-counting
   run("quizLoadDailyIntoBoard();");
   assert.equal(run("QUIZ.status"), "won");
   assert.equal(run("QUIZ.guessed.size"), 5);
   assert.equal(run("QUIZ.pointsEarned"), 80);
+});
+
+test("wrong-guess chips, duplicate-miss protection and Give up button", () => {
+  const { run } = quizApp();
+  const data = JSON.parse(readFileSync(new URL("../site/data/quiz_questions.json", import.meta.url), "utf8"));
+  run(`
+    QUIZ.loaded = true;
+    QUIZ.questions = ${JSON.stringify(data)};
+    QUIZ.dailyQuestion = QUIZ.questions[0];
+    quizStartArchiveQuestion(QUIZ.questions[0], 1);
+  `);
+
+  run('quizHandleSubmit("Steven Gerrard")');
+  assert.equal(run("QUIZ.lives"), 2);
+  assert.deepEqual(JSON.parse(JSON.stringify(run("QUIZ.misses"))), ["Steven Gerrard"]);
+
+  // Repeating the same wrong guess must NOT deduct a second life
+  run('quizHandleSubmit("  steven gerrard ")');
+  assert.equal(run("QUIZ.lives"), 2, "repeating a wrong guess must not deduct another life");
+  assert.equal(run("QUIZ.feedback"), "Already tried that!");
+  assert.equal(run("QUIZ.misses.length"), 1);
+
+  const midHtml = run("vQuiz()");
+  assert.match(midHtml, /class="qz-miss-chip">✗ Steven Gerrard<\/span>/);
+  assert.match(midHtml, /id="quizGiveUp"/);
+
+  // Guess 1 correct answer, then Give up -> 10/80 pts, status lost, missed answers revealed
+  run('quizHandleSubmit("Shearer")');
+  run("quizHandleGiveUp()");
+  assert.equal(run("QUIZ.lives"), 0);
+  assert.equal(run("QUIZ.status"), "lost");
+  assert.equal(run("QUIZ.pointsEarned"), 10);
+
+  const endHtml = run("vQuiz()");
+  assert.doesNotMatch(endHtml, /id="quizGiveUp"/);
+  assert.match(endHtml, /data-qshare="copy"/);
+  assert.match(endHtml, /data-qshare="download"/);
+});
+
+test("spoiler-free share card data includes rank outcomes and score without answer names", () => {
+  const { run } = quizApp();
+  const data = JSON.parse(readFileSync(new URL("../site/data/quiz_questions.json", import.meta.url), "utf8"));
+  run(`
+    QUIZ.loaded = true;
+    QUIZ.questions = ${JSON.stringify(data)};
+    quizStartArchiveQuestion(QUIZ.questions[0], 1);
+    quizHandleSubmit("Shearer");
+    quizHandleGiveUp();
+  `);
+  const card = JSON.parse(JSON.stringify(run("quizShareCardData()")));
+  assert.equal(card.points, 10);
+  assert.equal(card.foundCount, 1);
+  assert.equal(card.totalCount, 5);
+  assert.deepEqual(card.ranks, [
+    { rank: 1, found: true },
+    { rank: 2, found: false },
+    { rank: 3, found: false },
+    { rank: 4, found: false },
+    { rank: 5, found: false },
+  ]);
+  assert.equal("name" in card.ranks[0], false);
+  assert.equal("display" in card.ranks[0], false);
+});
+
+test("spoiler-safe autocomplete pulls from full pool, starts at 3 chars, strips transfer suffixes and skips taken names", () => {
+  const { run } = quizApp();
+  const data = JSON.parse(readFileSync(new URL("../site/data/quiz_questions.json", import.meta.url), "utf8"));
+  run(`
+    D = {
+      meta: { built: "test-build" },
+      players: [{ full: "Bukayo Saka", name: "Saka" }, { full: "Cole Palmer", name: "Palmer" }],
+      teams: { 1: { name: "Nottingham Forest" } },
+    };
+    QUIZ.loaded = true;
+    QUIZ.questions = ${JSON.stringify(data)};
+    quizStartArchiveQuestion(QUIZ.questions[0], 1);
+  `);
+
+  // Under 3 chars -> empty
+  assert.deepEqual(JSON.parse(JSON.stringify(run('quizSuggestions("Sa")'))), []);
+
+  // Includes FPL player not in Q1 (spoiler-safe) alongside quiz answers
+  const sak = run('quizSuggestions("Sak")');
+  assert.ok(sak.includes("Bukayo Saka"), "should include live FPL players in suggestion pool");
+
+  // Strips " to Man City" / " to Chelsea" from Q32 transfer labels
+  const enzo = run('quizSuggestions("Enz")');
+  assert.ok(enzo.includes("Enzo Fernández"));
+  assert.ok(enzo.every(x => !/ to /i.test(x)), "must not spoil transfer club suffixes");
+
+  // Skips names already guessed or missed this round
+  run('quizHandleSubmit("Alan Shearer")');
+  assert.equal(run('quizSuggestions("Shear").includes("Alan Shearer")'), false);
+  run('quizHandleSubmit("Bukayo Saka")');
+  assert.equal(run('quizSuggestions("Sak").includes("Bukayo Saka")'), false);
 });
 
 test("ambiguous Enzo Fernandez on Q32 warns without deducting a life and resolves with club", () => {

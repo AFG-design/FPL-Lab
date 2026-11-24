@@ -119,6 +119,31 @@ def check_rival_subs(D, errors):
                               f"his picks (starter off, bench player on, each once)")
 
 
+def check_rival_past(D, errors):
+    """FL-254: each past season on a mini-league row is [season_name ('YYYY/YY'), total_points (int), rank (int >= 1)]
+    with no duplicate season names for the same manager. Missing past (None, or crowd sample from before FL-254) is
+    allowed and fetched on demand in Rivals → Hall of fame."""
+    for lg in ((D.get("crowd") or {}).get("leagues") or []):
+        for r in lg.get("rows") or []:
+            past = r.get("past")
+            if past is None:
+                continue
+            if not isinstance(past, list):
+                errors.append(f"Mini-league {lg.get('name')}: {r.get('player')}'s past history must be a list or null")
+                continue
+            seen = set()
+            for item in past:
+                if (not isinstance(item, list) or len(item) != 3 or not isinstance(item[0], str)
+                        or len(item[0]) != 7 or item[0][4] != "/" or not item[0][:4].isdigit() or not item[0][5:].isdigit()
+                        or isinstance(item[1], bool) or not isinstance(item[1], int)
+                        or isinstance(item[2], bool) or not isinstance(item[2], int) or item[2] < 1
+                        or item[0] in seen):
+                    errors.append(f"Mini-league {lg.get('name')}: {r.get('player')}'s past history has invalid or "
+                                  f"duplicate season row {item!r}")
+                    break
+                seen.add(item[0])
+
+
 def check_league_odds(D, errors, warnings):
     """FL-223: mini-league title odds (league_sim.py). Per league with odds: P(1st) and P(last) each sum to 100% and
     P(top 3) to 300% (fewer managers: 100% each); every chance is 0-100%; the managers counted plus those left out are
@@ -310,6 +335,7 @@ def check_sources(D, warnings):
     Missing / late / ambiguous: a section whose key isn't in data.json at all (an older build) is not checked; a
     timestamp that can't be read is reported as unknown age, never treated as fresh.
     """
+    warnings.extend((D.get("sources") or {}).get("build_warnings", []))
     meta = D["meta"]
     if "priors_season" in meta:
         if not meta["priors_season"]:
@@ -1095,6 +1121,7 @@ def main(path):
                           f"chance {pl.get('chance')}, minutes {pl.get('mins')}, news {pl.get('news')!r} don't support it")
     check_arrivals(D, errors)
     check_rival_subs(D, errors)
+    check_rival_past(D, errors)
     check_league_odds(D, errors, warnings)
     check_awards(D, errors, warnings)
     # FL-082: make_priors.py writes start_rate; a prior without it uses fplmodel's minutes guess (inert while start_prior
@@ -1159,17 +1186,19 @@ def main(path):
     rules = D.get("plan_rules") or {}
     if plans and not rules:
         warnings.append("plan_rules missing: the strategy budgets can't be checked")
-    # FL-075: the browser planner (Re-plan, Transfer paths' Optimise) solves with these and refuses without them
-    need_ = ("pool", "decay", "bench_w", "hit", "max_moves_week", "eo_weeks", "ft_value", "variance", "variance_other")
+    # FL-075 / FL-253: the browser planner (Re-plan, Transfer paths' Optimise) solves with these and refuses without them
+    need_ = ("pool", "decay", "bench_w", "wc_bench_w", "hit", "max_moves_week", "eo_weeks", "ft_value", "variance", "variance_other")
     if plans and rules:
         miss_ = [k for k in need_ if rules.get(k) is None]
         if miss_:
             errors.append(f"plan_rules lacks the planner settings {miss_}: Re-plan would refuse to run")
         elif (set(rules["pool"]) != {"GKP", "DEF", "MID", "FWD"} or any(not isinstance(v, int) or v < 1 for v in rules["pool"].values())
-              or not 0 < rules["decay"] <= 1 or not 0 <= rules["bench_w"] <= 1 or rules["eo_weeks"] < 1
+              or not 0 < rules["decay"] <= 1 or not 0 <= rules["bench_w"] <= 1
+              or isinstance(rules["wc_bench_w"], bool) or is_bad(rules["wc_bench_w"]) or not 0 <= rules["wc_bench_w"] <= 1
+              or rules["eo_weeks"] < 1
               or any(len(v) != 2 or is_bad(v[0]) or is_bad(v[1]) for v in list(rules["variance"].values()) + [rules["variance_other"]])):
             errors.append(f"plan_rules planner settings out of range: pool {rules['pool']}, decay {rules['decay']}, "
-                          f"bench_w {rules['bench_w']}, eo_weeks {rules['eo_weeks']}")
+                          f"bench_w {rules['bench_w']}, wc_bench_w {rules['wc_bench_w']}, eo_weeks {rules['eo_weeks']}")
     for k, pl in plans.items():
         if "vs_balanced" not in pl or "vs_none" not in pl:
             if rules:

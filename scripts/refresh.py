@@ -24,7 +24,7 @@ def build(odds_key):
     team = os.environ.get("FPL_TEAM_ID", "8122679")
     # awards.py settles mini-league weekly honours once a gameweek is final; it reads crowd.py's league sample
     for script, args in [("crowd.py", [team]), ("awards.py", [team]), ("understat.py", []),
-                         ("odds.py", []), ("odds_players.py", [])]:
+                         ("odds.py", []), ("odds_players.py", []), ("team_news.py", [])]:
         # These sources are optional. The build can use the last committed sample.
         # odds.py (upcoming fixture odds, FL-092) and odds_players.py share the free Odds API key and its credits
         env = dict(os.environ, ODDS_API_KEY=odds_key) if script in ("odds.py", "odds_players.py") else None
@@ -32,6 +32,11 @@ def build(odds_key):
             print(f"::warning::{script} failed during refresh", flush=True)
     subprocess.run([sys.executable, "build.py", team, "site/data.json"], check=True)
     subprocess.run([sys.executable, "validate.py", "site/data.json"], check=True)
+    # FL-238 prospective forward test (GW12-GW38): save pre-deadline paired forecasts
+    # (baseline direct_w=0.85 vs candidate 0.65) after odds.py fetches fresh snapshots.
+    # Optional/non-fatal so it never blocks the live publish or changes live projections.
+    if subprocess.call([sys.executable, "tools/strong_att_forward.py", "--record-auto"]):
+        print("::warning::strong_att_forward.py failed during refresh", flush=True)
 
 
 def changed(base, tip, *filters):
