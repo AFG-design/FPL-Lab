@@ -73,6 +73,12 @@ for i in squad:
     players[i]["price"] = 4.5
 tot_budget = 100.0
 bank = round(tot_budget - sum(players[i]["price"] for i in squad), 1)
+import sys
+if sys.argv[1] == "tradeoff":
+    sys.path.insert(0, "tests")
+    from wildcard_fixture import bench_tradeoff
+    players, squad, gws = bench_tradeoff()
+    bank = 2.0
 r = optimise.solve(players, squad, {}, bank, 1, gws, hit=0, ft_value=0, ft_scale=None,
                    max_moves_week=15, freeze_after=1, wc_week=0, wc_bench_w=optimise.WC_BENCH_W, time_limit=60)
 r_old = optimise.solve(players, squad, {}, bank, 1, gws, hit=0, ft_value=0, ft_scale=None,
@@ -80,11 +86,11 @@ r_old = optimise.solve(players, squad, {}, bank, 1, gws, hit=0, ft_value=0, ft_s
 bench1_xp = sum(players[i]["xp"][gws[1]] for i in r["weeks"][1]["bench"])
 bench1_xp_old = sum(players[i]["xp"][gws[1]] for i in r_old["weeks"][1]["bench"])
 print(json.dumps({"players": {str(k): v for k, v in players.items()}, "squad": squad, "bank": bank, "gws": gws,
-                  "value": r["value"], "bench1_xp": bench1_xp, "bench1_xp_old": bench1_xp_old}))
+                  "week": r["weeks"][1], "value": r["value"], "bench1_xp": bench1_xp, "bench1_xp_old": bench1_xp_old}))
 `;
 
-test("FL-253 wildcard: browser and server solvers apply the same wc_bench_w rule", async () => {
-  const py = JSON.parse(execFileSync("python3", ["-c", PY_WC], { encoding: "utf8", cwd: new URL("../..", import.meta.url).pathname }));
+for (const scenario of ["seeded", "tradeoff"]) test(`FL-253 wildcard: browser and server agree on the ${scenario} squad`, async () => {
+  const py = JSON.parse(execFileSync("python3", ["-c", PY_WC, scenario], { encoding: "utf8", cwd: new URL("../..", import.meta.url).pathname }));
   const players = Object.fromEntries(Object.entries(py.players).map(([k, v]) => [+k, v]));
   const settings = solver.settingsFrom(RULES);
   assert.equal(settings.wcBenchW, RULES.wc_bench_w);
@@ -98,8 +104,23 @@ test("FL-253 wildcard: browser and server solvers apply the same wc_bench_w rule
   const bench1 = r.weeks[1].squad.filter(i => !r.weeks[1].xi.includes(i)).reduce((s, i) => s + players[i].xp[py.gws[1]], 0);
   const bench1Old = rOld.weeks[1].squad.filter(i => !rOld.weeks[1].xi.includes(i)).reduce((s, i) => s + players[i].xp[py.gws[1]], 0);
   assert.ok(Math.abs(r.value - py.value) <= 0.005 * py.value, `WC value: browser ${r.value.toFixed(2)} v server ${py.value.toFixed(2)}`);
-  assert.ok(bench1 > bench1Old + 2.0, `expected WC bench_w=1.0 to lift week-1 bench xP (${bench1.toFixed(2)} vs ${bench1Old.toFixed(2)})`);
-  assert.ok(py.bench1_xp > py.bench1_xp_old + 2.0, `expected server WC bench_w=1.0 to lift week-1 bench xP (${py.bench1_xp.toFixed(2)} vs ${py.bench1_xp_old.toFixed(2)})`);
+  // A weak player starting over a stronger legal substitute was the original parity failure.
+  for (const week of [py.week, r.weeks[1]]) {
+    const bench = week.bench || week.squad.filter(i => !week.xi.includes(i));
+    for (const sub of bench) for (const starter of week.xi) {
+      if (starter === week.captain) continue;
+      const trial = week.xi.map(i => players[i === starter ? sub : i].pos);
+      const count = pos => trial.filter(p => p === pos).length;
+      if (count("GKP") === 1 && count("DEF") >= 3 && count("MID") >= 2 && count("FWD") >= 1) {
+        assert.ok(players[sub].xp[week.gw] <= players[starter].xp[week.gw], `GW${week.gw}: ${sub} should start over ${starter}`);
+      }
+    }
+  }
+  if (scenario === "tradeoff") {
+    assert.ok(bench1 > bench1Old + 2.0, `expected WC bench_w=1.0 to lift week-1 bench xP (${bench1.toFixed(2)} vs ${bench1Old.toFixed(2)})`);
+    assert.ok(py.bench1_xp > py.bench1_xp_old + 2.0, `expected server WC bench_w=1.0 to lift week-1 bench xP (${py.bench1_xp.toFixed(2)} vs ${py.bench1_xp_old.toFixed(2)})`);
+    assert.ok(r.weeks[1].squad.includes(16) && !r.weeks[1].xi.includes(16));
+  }
   // Older/cached data.json without wcBenchW falls back cleanly to that build's own benchW (matches rOld)
   const { wcBenchW: _, ...noWcBench } = baseInp;
   const rCached = await solver.solve(highs, noWcBench);

@@ -9,6 +9,8 @@ import math
 
 import pulp
 
+from afg import best_xi
+
 SHAPE = {"GKP": 2, "DEF": 5, "MID": 5, "FWD": 3}
 # FPL's club limit (bootstrap-static game_settings.squad_team_limit = 3). A real move between Premier League clubs can
 # leave you holding more than 3 from one club (FL-074). FPL lets you keep them, but you can't make another transfer
@@ -279,6 +281,12 @@ def solve(players, squad, sell, bank, ft0, gws, *, decay=DECAY, bench_w=BENCH_W,
             LAST_FAIL[0] = "solver returned a plan with no captain"
             return None
         sqd = [i for i in pool if v(sq[i][w])]
+        # With full bench weight the objective scores all 15. Break the XI tie
+        # within the selected squad, keeping the captain and any strategy preferences.
+        if (wc_week is not None and w == wc_week + 1 and wc_bench_w == 1 and len(lineup) == 11 and cap in lineup
+                and not (haul_w or nail_w or opposing_penalty or (eo and lam and w < eo_weeks))):
+            lineup = best_xi(sorted(sqd), lambda i: math.inf if i == cap else xp[i, w],
+                             {i: players[i]["pos"] for i in sqd})
         bench = sorted([i for i in sqd if i not in lineup], key=lambda i: (players[i]["pos"] != "GKP", -xp[i, w]))
         vice = (sorted([i for i in lineup if i != cap], key=lambda i: -xp[i, w]) or [cap])[0]
         pts = sum(xp[i, w] for i in lineup) + xp[cap, w]
