@@ -237,6 +237,20 @@
     return { lp, ids, chipAt };
   }
 
+  // All 15 score equally in the squad-selection objective after a Wildcard.
+  // Keep the chosen captain, fill formation minimums, then take the strongest remaining starters.
+  function strongestXI(inp, squad, captain, gw) {
+    const pos = i => inp.players[i].pos;
+    const xp = i => inp.players[i].xp[gw] || 0;
+    const ranked = squad.slice().sort((a, b) => Number(b === captain) - Number(a === captain) || xp(b) - xp(a) || a - b);
+    const xi = Object.keys(XI_MIN).flatMap(p => ranked.filter(i => pos(i) === p).slice(0, XI_MIN[p]));
+    for (const i of ranked) {
+      if (xi.length === 11) break;
+      if (!xi.includes(i) && xi.filter(j => pos(j) === pos(i)).length < XI_MAX[pos(i)]) xi.push(i);
+    }
+    return xi;
+  }
+
   function readSolution(inp, ids, sol, chipAt = chipWeeks(inp)) {
     const v = name => Math.round((sol.Columns[name] && sol.Columns[name].Primal) || 0);
     const moves = [], weeks = [];
@@ -253,7 +267,14 @@
         if (o != null) { used.add(o); moves.push({ gw: g, out: o, in: i }); }
       });
       const chip = chipAt[g] || null, squad = ids.filter(i => v(`${chip === "freehit" ? "z" : "s"}_${i}_${w}`));
-      weeks.push({ gw: g, xi: ids.filter(i => v(`x_${i}_${w}`)), captain: ids.find(i => v(`c_${i}_${w}`)), hits: v(`h_${w}`), ft: v(`f_${w}`), chip, squad });
+      const captain = ids.find(i => v(`c_${i}_${w}`));
+      const postWildcard = w > 0 && chipAt[inp.gws[w - 1]] === "wildcard";
+      const strategyXI = inp.haulW || inp.nailW || (inp.eo && inp.lam && w < inp.eoWeeks);
+      let xi = ids.filter(i => v(`x_${i}_${w}`));
+      if (postWildcard && (inp.wcBenchW ?? inp.benchW) === 1 && !strategyXI && xi.length === 11 && xi.includes(captain)) {
+        xi = strongestXI(inp, squad, captain, g);
+      }
+      weeks.push({ gw: g, xi, captain, hits: v(`h_${w}`), ft: v(`f_${w}`), chip, squad });
     });
     const ftEnd = v(`f_${inp.gws.length}`), ftValue = inp.ftValue;
     const ftScale = Array.isArray(inp.ftScale) && inp.ftScale.length === 4 ? inp.ftScale : null;
