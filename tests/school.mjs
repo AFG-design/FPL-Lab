@@ -56,11 +56,17 @@ test('rating scale: 0 at 30% under the field, 50 at the field, 100 at the best, 
 test('no relay, errors and results are all said', () => {
   let c = setupPitch({ ...D, school: { relay: null, others: [] } });
   assert.match(c.vSchool(), /relay isn't set up yet/);
+  assert.match(c.vSchool(), /Example report/);
   c = setupPitch(D);
+  assert.match(c.vSchool(), /fictional squad/);
+  vm.runInContext('SCHOOL.busy = true', c);
+  assert.doesNotMatch(c.vSchool(), /Example report/);
+  vm.runInContext('SCHOOL.busy = false', c);
   vm.runInContext('SCHOOL.err = "FPL has no team 5."', c);
   assert.match(c.vSchool(), /role="alert">FPL has no team 5\./);
   vm.runInContext('SCHOOL.err = ""; SCHOOL.res = schoolReview(123, ' + JSON.stringify(entry) + ', ' + JSON.stringify(picks(squad.map(p => p.id))) + '); SCHOOL.res.bestNote = "x failed"', c);
   const html = c.vSchool();
+  assert.doesNotMatch(html, /Example report/);
   assert.match(html, /private and can be lower \(assumed\)/);
   assert.match(html, /X failed\./);
   assert.match(html, /One move/);
