@@ -25,7 +25,7 @@ function header() {
     statBadge("Bank", money(m.bank), { sub: `${m.free_transfers} free transfer${m.free_transfers === 1 ? "" : "s"}` });
   // the deadline sits in its own pill beside the team name, so on phones it shares the first row instead of squeezing
   // the three numbers below. No deadline (season over, or FPL hasn't published it): the pill says so, no countdown.
-  $("#dlpill").innerHTML = `<div class="stat deadline${deadlineSoon(meta.deadline) ? " soon" : ""}" role="link" tabindex="0" data-godl="1" title="Open Deadlines"><span id="cd" class="dl-cd">${countdown(meta.deadline)}</span><span class="dl-txt"><span class="dl-l">${meta.next_gw ? `GW${meta.next_gw} deadline` : "Next deadline"}</span><span class="stat-sub">${meta.deadline ? ukTime(meta.deadline) : meta.season_over ? "Season over" : ""}</span></span></div>`;
+  $("#dlpill").innerHTML = `<button type="button" class="stat deadline${deadlineSoon(meta.deadline) ? " soon" : ""}" data-godl="1" title="Open Deadlines"><span id="cd" class="dl-cd">${countdown(meta.deadline)}</span><span class="dl-txt"><span class="dl-l">${meta.next_gw ? `GW${meta.next_gw} deadline` : "Next deadline"}</span><span class="stat-sub">${meta.deadline ? ukTime(meta.deadline) : meta.season_over ? "Season over" : ""}</span></span></button>`;
   // first load only: the rank arrow nudges up and the rank counts in from last week's figure
   if (!RANK_INTRO_DONE) {
     RANK_INTRO_DONE = true;
@@ -46,15 +46,15 @@ function header() {
   const sLabel = syncReady() ? ["Sync on", "Sync on"] : ["Sync plan", "Sync"];
   const lbl = ([full, short]) => full === short ? full : `<span class="lbl-full">${full}</span><span class="lbl-short">${short}</span>`;
   $("#meta").innerHTML = `${h ? healthBanner(h) : ""}
-    <span class="st-when${h ? ` stale ${h.bad ? "bad" : "warn"}` : ""}" role="link" tabindex="0" data-gohealth="1" title="Open Data health">${h ? `${icon("alert")}<span class="st-upd">Updated ${when}</span><span class="st-age">${h.short}</span>` : `<span class="live-dot" aria-hidden="true"></span>Updated ${when}`}</span>
+    <button type="button" class="st-when${h ? ` stale ${h.bad ? "bad" : "warn"}` : ""}" data-gohealth="1" title="Open Data health">${h ? `${icon("alert")}<span class="st-upd">Updated ${when}</span><span class="st-age">${h.short}</span>` : `<span class="live-dot" aria-hidden="true"></span>Updated ${when}`}</button>
     <span class="st-note">Your GW${meta.picks_gw} squad. Transfers made on the FPL site appear after the deadline.</span>
     <span class="st-acts">
       <button class="btn ${h ? "" : "ghost "}sm" data-refresh="1" aria-label="${rLabel[0]}" ${REFRESH.busy ? "aria-busy=\"true\"" : ""}>${icon("refresh")}${lbl(rLabel)}</button>
       <button class="btn ghost sm" data-sync="1" aria-label="${sLabel[0]}">${icon("sync")}${lbl(sLabel)}</button>
     </span>
     <span class="st-msg" id="refreshMsg">${esc(REFRESH.msg)}</span><span class="st-msg" id="syncMsg">${esc(SYNC.msg || "")}</span>`;
-  const hl = $("#meta [data-gohealth]"); if (hl) { hl.onclick = () => setView("health"); hl.onkeydown = e => { if (e.key === "Enter") setView("health"); }; }
-  const dl = $("#dlpill [data-godl]"); if (dl) { dl.onclick = () => setView("deadlines"); dl.onkeydown = e => { if (e.key === "Enter") setView("deadlines"); }; }
+  const hl = $("#meta [data-gohealth]"); if (hl) hl.onclick = () => setView("health");
+  const dl = $("#dlpill [data-godl]"); if (dl) dl.onclick = () => setView("deadlines");
   document.querySelectorAll("#meta [data-refresh]").forEach(rb => rb.onclick = () => { if (!REFRESH.busy) startRefresh(); });
   const sb2 = $("#meta [data-sync]"); if (sb2) sb2.onclick = () => openSync();
 }

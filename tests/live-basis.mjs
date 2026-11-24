@@ -48,7 +48,7 @@ test("Rivals: your row and theirs are before hits, each hit marked", () => {
   // the redesign (Rivals handoff) gives the hit its own column; the score cell keeps the after-hit tooltip
   const html = setup().run('vRivals()');
   assert.match(html, /title="Before the −4 hit: 23 after it">27<\/td>\s*<td class="n rv-hit"><span class="down">−4<\/span><\/td>/);
-  assert.match(html, /title="Before the −8 hit: 52 after it">60<\/td>\s*<td class="n rv-hit"><span class="down">−8<\/span><\/td>/);
+  assert.match(html, /title="Before the −8 hit: 52 after it">60 <span role="img" aria-label="Top GW score" title="Top GW score">★<\/span><\/td>\s*<td class="n rv-hit"><span class="down">−8<\/span><\/td>/);
   assert.match(html, /<td class="n">50<\/td>\s*<td class="n rv-hit"><span class="muted">0<\/span><\/td>/);   // no hit: plain score, a real 0
   assert.doesNotMatch(html, />999</);                     // your row uses your live squad, not the sampled figure
   assert.match(html, /Points are GW11 points before hits, as FPL shows them; Hit is that manager's transfer cost/);

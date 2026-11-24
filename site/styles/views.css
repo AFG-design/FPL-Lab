@@ -561,7 +561,7 @@ tr.is-rival td { background: var(--accent-soft); }
 .hp-gw small { font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; }
 .hp-gw[aria-pressed="true"] { border-color: var(--accent-text); background: var(--accent-soft); }
 .hp-gw:active, .hp-plans button:active { transform: scale(.97); }
-.hp-gw:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.hp-gw:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; }
 
 @media (hover: hover) and (pointer: fine) { .hp-gw:hover { border-color: var(--line-strong); } }
 .hp-note { margin: 0; padding: 8px 12px; font-size: var(--fs-sm); color: var(--fg); background: color-mix(in srgb, var(--info) 14%, var(--surface)); border-radius: var(--r-sm); }
@@ -662,7 +662,7 @@ tr.is-rival td { background: var(--accent-soft); }
 .lm-sc { font-weight: 650; }
 .lm-mine { font-size: var(--fs-xs); color: var(--muted); }
 .gwscores { display: grid; gap: 16px; min-width: 0; }
-.gwscores:focus { outline: none; }
+.gwscores:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 
 /* actual-points cards: match state under the number. Bench and subbed-off players: a dashed border, the muted number
    and the "Not counted" / "Subbed off" line mark them. No opacity: dimming the card took its text below AA (FL-123). */
