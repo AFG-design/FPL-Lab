@@ -73,9 +73,9 @@ def spread(players, mult, eo, gw):
 # Points a free transfer still banked at the end of the plan is worth. Part of every plan's VALUE (below), so it is in
 # vs_none / vs_balanced too; data.json's plan_rules.ft_value carries it to the Planner (FL-125).
 FT_VALUE = 1.5
-# FL-165: falling per-FT value for 2nd..5th banked FT (adopted 20 Nov 2026). Set to None to revert to flat FT_VALUE.
-# Must be 4 non-increasing non-negative numbers so the LP fills them in order.
-FT_SCALE = (2.0, 1.6, 1.3, 1.1)
+# FL-165: falling per-FT value for 2nd..5th banked FT (adopted 20 Nov 2026; rescaled 24 Nov 2026 with cal_slope 0.90).
+# Set to None to revert to flat FT_VALUE. Must be 4 non-increasing non-negative numbers so the LP fills them in order.
+FT_SCALE = (2.25, 1.8, 1.45, 1.25)
 _UNSET = object()
 
 
@@ -337,8 +337,8 @@ SAFE_BUDGET = 0.0
 LAST_FAIL = [None]   # FL-140: why the last solve() returned None ("infeasible" or what went wrong), for the notes
 SKIPPED = []   # week-1 move counts of the solver runs strategy_plans skipped as repeats (FL-118), for the build log
 CHASE_BUDGET = 2.0
-MIN_PROFIT = 1.0
-HIT_GAIN = 2.0   # a plan keeps a hit only if it beats the best plan without hits by this much per hit, after the -4
+MIN_PROFIT = 1.1
+HIT_GAIN = 2.75  # a plan keeps a hit only if it beats the best plan without hits by this much per hit, after the -4
 MAX_HITS = {"balanced": 0, "safe": 0, "chase": 1}   # hits allowed per gameweek: only Chase rank may take a -4
 TIE = 0.1   # rounding room for "the same points" (the solver works to 0.1% gaps)
 EO_WEEKS = None   # weeks the ownership term covers (None = the whole plan, fading with the plan's decay)
