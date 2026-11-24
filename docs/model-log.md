@@ -36,6 +36,37 @@ What has been tested on the projection model, with results, so ideas aren't re-t
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
 
+## 24 Nov 2026 — FL-246: Downward-only team goal cap `goal_cap` (Don't adopt as default — keep `None`, opt-in)
+
+- **Why:** FL-237's two-way `--goal-sum-fix` failed because scaling strong teams *up* inflated Big-6 stars and dumped injured starters' xG onto team-mates. FL-246 tests a **downward-only** cap on each team's summed player expected goals per fixture (`goal_cap * mu_f`): teams that overshoot are scaled down proportionally, teams at or below the cap are never scaled up, and assists/other scoring parts are untouched.
+- **Change:** `DEFAULTS["goal_cap"] = None` in `fplmodel.py` (bit-for-bit identical to `main` when `None`; non-`None` must be a finite number `> 0`, not `bool`, else raises `ValueError`). Unit tests in `tests/test_goal_cap.py`.
+- **Pre-registered variants (max 3, all reported; tested off `main` `db7ae54`):**
+  - **V1:** `{"goal_cap": 1.0}` (cap summed player `eg` at `1.00 * mu_f`)
+  - **V2:** `{"goal_cap": 0.95}` (cap at `0.95 * mu_f`, allowing for `mu_f` overshoot / own goals)
+  - **V3:** `{"goal_cap": 1.05}` (gentler cap at `1.05 * mu_f`, trimming only clear overshoots)
+- **bench.py (candidate − main; paired bootstrap 95% CIs):**
+
+| | V1 `goal_cap = 1.00` | V2 `goal_cap = 0.95` | V3 `goal_cap = 1.05` |
+|---|---|---|---|
+| **Pooled 5-GW picks (60 origins)** | `+0.029 [−0.034, +0.096]` ~0 | `+0.020 [−0.058, +0.094]` ~0 | `+0.016 [−0.019, +0.051]` ~0 |
+| 5-GW picks 2025/26 (main 19.10) | `19.18, +0.07 [−0.03, +0.19]` ~0 | `19.25, +0.14 [+0.01, +0.27]` | `19.14, +0.04 [−0.03, +0.10]` ~0 |
+| 5-GW picks 2024/25 (main 19.20) | `19.18, −0.02 [−0.09, +0.06]` ~0 | `19.09, −0.10 [−0.20, −0.03]` | `19.19, −0.00 [−0.03, +0.02]` ~0 |
+| 5-GW picks this season (main 18.66, 4 origins) | `19.11, +0.46 [+0.16, +0.78]` | `19.18, +0.53 [+0.24, +0.81]` | `18.89, +0.24 [+0.02, +0.62]` |
+| **Pooled Goals Poisson dev. (n=25,471)** | `−0.00013 [−0.00039, +0.00011]` ~0 | `−0.00012 [−0.00051, +0.00027]` ~0 | `−0.00010 [−0.00026, +0.00006]` ~0 |
+| 2025/26 Goals Poisson dev. | `−0.00004 [−0.00048, +0.00039]` ~0 | `−0.00009 [−0.00076, +0.00056]` ~0 | `−0.00001 [−0.00030, +0.00028]` ~0 |
+| 2024/25 Goals Poisson dev. | `−0.00021 [−0.00045, +0.00001]` ~0 | `−0.00014 [−0.00052, +0.00024]` ~0 | `−0.00019 [−0.00033, −0.00007]` better |
+| This season Goals Poisson dev. | `−0.00067 [−0.00250, +0.00066]` ~0 | `−0.00060 [−0.00301, +0.00118]` ~0 | `−0.00056 [−0.00182, +0.00034]` ~0 |
+| 1-GW picks (25/26 · 24/25 · this) | `+0.02 · +0.01 · +0.04` (all ~0) | `+0.04 · −0.00 · +0.04` (all ~0) | `+0.02 · −0.00 · +0.03` (all ~0) |
+| 1-GW corr (25/26 · 24/25 · this) | `−0.00010 · +0.00016 · +0.00089*` | `−0.00007 · −0.00000 · +0.00111*` | `−0.00005 · +0.00016* · +0.00059*` |
+| No-harm trips (1-GW picks, top-5, cap, corr) | None | None | None |
+
+  Every other part score (`Clean sheets`, `Start chance`, `60+ minutes`, `Assists`, `Def. contribution`, `Bonus`, `Saves`) is `+0.00000` in every season.
+- **backtest.py --compare (this season GW3–10, without / with status log):** **0 segments past limits** for all three variants. Base MAE `1.8287` / `1.7692`, corr `0.4299` / `0.4454`; V1 `ΔMAE −0.0046 / −0.0031`, `Δcorr +0.0011 / +0.0009`; V2 `−0.0070 / −0.0051`, `+0.0012 / +0.0011`; V3 `−0.0029 / −0.0019`, `+0.0008 / +0.0006`.
+- **Decision-table row:**
+  - All three variants fall into **`CI includes zero and the change is only a tweak (and doesn't qualify as a targeted change)`** → **Don't adopt as default**.
+  - Pooled 5-GW picks (`+0.029`, `+0.020`, `+0.016`) and pooled Goals Poisson deviance (`−0.00013`, `−0.00012`, `−0.00010`) all move in the right direction without tripping any segment or no-harm check (except V2's `2024/25` 5-GW picks `−0.10 [−0.20, −0.03]`), and `2026/27` 5-GW picks jump `+0.46` / `+0.53` / `+0.24` across the 4 origins so far — but every pooled past-season 95% CI crosses zero.
+  - **Verdict:** Keep `goal_cap = None` as the live default (opt-in flag kept in `fplmodel.py` for easy GW20 re-check once `2026/27` has enough 5-GW origins to count).
+
 ## 24 Nov 2026 — FL-160: Clean sheets (`cs_k`) and defender scoring package on top of the updated DefCon base (Don't adopt — keep `cs_k = 0.9`, `def_bonus_mult = 1.0`)
 
 - **Why:** FL-160 asked to revisit `cs_k` (currently `0.9`) together with defender scoring and check whether the attack and defence views of a match agree, once the individual DefCon pieces (`dc_prior_mins` FL-176, `archive_dc_backfill` FL-212, `dc_r = 10` FL-177, `dc_blend = 15.0` FL-224) and `def_bonus_mult` (PR #246, kept at `1.0`) were settled.

@@ -63,6 +63,10 @@ DEFAULTS = {
                              # at season end against {"fwd_assist_mult": 1.2}, revert if the Assists part gain has gone.
     "goal_mult": 0.88,     # scales goal expectation. FL-114 (13 Nov): 1.0 not adopted (5-GW picks CI includes 0 in
                            # both past seasons); +0.34 this season at 4 origins, so re-check about GW20
+    "goal_cap": None,      # FL-246: optional cap on each team's summed player expected goals per fixture, as a multiple
+                           # of mu_f (e.g. 1.0 = cap at mu_f; scale down teams that overshoot, never scale up).
+                           # None = off (bit-for-bit unchanged). Must be None or a finite number > 0 (not bool);
+                           # any other value raises (no silent default).
     "cs_k": 0.9,           # P(clean sheet) = exp(-cs_k * mu); real CS rates beat a plain Poisson
     "cal_slope": 0.86,     # final calibration: xP = slope * raw + intercept * P(appears)
     "cal_int": 0.33,
@@ -756,6 +760,9 @@ def project(ctx, as_of, horizon=6, params=None):
     fam = P["fwd_assist_mult"]
     if isinstance(fam, bool) or not isinstance(fam, (int, float)) or not math.isfinite(fam) or fam < 0:
         raise ValueError(f"fwd_assist_mult must be a finite number >= 0, got {fam!r}")
+    gcap = P["goal_cap"]
+    if gcap is not None and (isinstance(gcap, bool) or not isinstance(gcap, (int, float)) or not math.isfinite(gcap) or gcap <= 0):
+        raise ValueError(f"goal_cap must be None or a finite number > 0, got {gcap!r}")
     elements, teams, pstats, scoring = ctx["elements"], ctx["teams"], ctx["pstats"], ctx["scoring"]
     rating, league = team_ratings(ctx, as_of, P)
     H = P["home"]
@@ -848,6 +855,9 @@ def project(ctx, as_of, horizon=6, params=None):
         xm_sell, _ = xmins.predict_sell(ctx, as_of, team_gws, kick, upcoming, skip,
                                         ctx.get("moved") if P["new_signings"] else None, require_history=use_nhg)
     out = {}
+    cap_fx = defaultdict(list) if gcap is not None else None
+    cap_sim = defaultdict(list) if (gcap is not None and P["sim"]) else None
+    cap_pplay = {} if gcap is not None else None
     for pid, e in elements.items():
         pos = POS[e["element_type"]]
         gs = pstats.get(pid, {})
@@ -1088,6 +1098,7 @@ def project(ctx, as_of, horizon=6, params=None):
                 bscale = P["bonus_scale"] if (pos in ("MID", "FWD") or dbm == 1.0) else P["bonus_scale"] * dbm
                 comp["bonus"] += bscale * bo90 * m / 90 * (atk ** 0.5 if pos in ("MID", "FWD") else (pcs / 0.3) ** 0.3)
                 comp["cards"] -= yc90 * m / 90
+                fx_idx = None
                 if P["fx_out"] and (ps + pb) > 0.01:
                     # FL-223: the same inputs the sim below passes to _sim_fixture, plus the fixture (home, away),
                     # so league_sim.py can draw one scoreline per fixture and share it out to both clubs' players
@@ -1099,23 +1110,32 @@ def project(ctx, as_of, horizon=6, params=None):
                                  (p_dc, p_dc_sub) if P["dc_fixture"] else p_dc,
                                  bscale * bo90 * (atk ** 0.5 if pos in ("MID", "FWD") else (pcs / 0.3) ** 0.3) * m / 90,
                                  yc90)})
+                    fx_idx = len(fx_[g]) - 1
+                if cap_fx is not None:
+                    cap_fx[(tid, g, j)].append((pid, pos, eg, fx_idx))
                 if P["sim"] and (ps + pb) > 0.01:
                     # one random stream per FIXTURE: in a double gameweek the second match used to reuse the first
                     # one's seed, so both had identical start, rate and team-goal draws (overstated haul and blank
                     # chances). The first fixture keeps its old seed, so single-fixture weeks are unchanged.
                     seed = pid * 1000 + g * 10 + len(detail)
-                    rng = np.random.default_rng(seed if j == 0 else [pid, g, len(detail), j])
+                    seed_arg = seed if j == 0 else [pid, g, len(detail), j]
+                    rng = np.random.default_rng(seed_arg)
                     bexp = bscale * bo90 * (atk ** 0.5 if pos in ("MID", "FWD") else (pcs / 0.3) ** 0.3) * m / 90
-                    sp_, sa_ = _sim_fixture(rng, P["sim"], pos, scoring, P, min(1.0, ps), min(1.0 - min(1.0, ps), pb),
-                                            p60_given_start, m_start, m_sub, P["goal_mult"] * xg90 * atk,
-                                            amult * xa90 * atk, mu_f, mu_a,
-                                            sv90 * (mu_a / league) ** 0.6 if pos == "GKP" else 0.0,
-                                            (p_dc, p_dc_sub) if P["dc_fixture"] else p_dc, bexp, yc90)
+                    sim_args = (pos, min(1.0, ps), min(1.0 - min(1.0, ps), pb),
+                                p60_given_start, m_start, m_sub, P["goal_mult"] * xg90 * atk,
+                                amult * xa90 * atk, mu_f, mu_a,
+                                sv90 * (mu_a / league) ** 0.6 if pos == "GKP" else 0.0,
+                                (p_dc, p_dc_sub) if P["dc_fixture"] else p_dc, bexp, yc90)
+                    if cap_sim is not None:
+                        cap_sim[(pid, g)].append((j, seed_arg, sim_args))
+                    sp_, sa_ = _sim_fixture(rng, P["sim"], sim_args[0], scoring, P, *sim_args[1:])
                     sim_pts = sp_ if sim_pts is None else sim_pts + sp_
                     sim_app = sa_.astype(float) if sim_app is None else sim_app + sa_
             raw = sum(comp.values())
             nfx = len(upcoming[tid].get(g, []))
             pplay = min(1.0, (p_start + p_sub) * av)
+            if cap_pplay is not None and nfx:
+                cap_pplay[(pid, g)] = (pplay, nfx)
             per_gw[g] = P["cal_slope"] * raw + P["cal_int"] * pplay * nfx if nfx else 0.0
             if asm and nfx and per_gw[g] > 0:
                 assumed.add(g)
@@ -1137,6 +1157,39 @@ def project(ctx, as_of, horizon=6, params=None):
             "start_next": start_next, "sub_next": sub_next,
             **({"fx": fx_} if P["fx_out"] else {}),
         }
+    if cap_fx is not None:
+        # FL-246: downward-only cap on each team's summed player expected goals per fixture at gcap * mu_f.
+        # Teams at or below gcap * mu_f are never scaled up; fixtures with mu_f <= 0 or sum_eg <= 0 are untouched.
+        touched = defaultdict(dict)
+        for (tid, g, j), rows in cap_fx.items():
+            mu_f = upcoming[tid][g][j][2]
+            sum_eg = sum(r[2] for r in rows)
+            if mu_f <= 0 or sum_eg <= gcap * mu_f:
+                continue
+            scale = (gcap * mu_f) / sum_eg
+            for pid, pos, eg, fx_idx in rows:
+                delta = eg * (scale - 1.0) * scoring["goals_scored"][pos]
+                out[pid]["detail"][g]["goals"] += delta
+                touched[(pid, g)][j] = scale
+                if fx_idx is not None:
+                    a = out[pid]["fx"][g][fx_idx]["args"]
+                    out[pid]["fx"][g][fx_idx]["args"] = a[:6] + (a[6] * scale,) + a[7:]
+        for (pid, g), scales in touched.items():
+            raw_new = sum(out[pid]["detail"][g].values())
+            pplay, nfx = cap_pplay[(pid, g)]
+            out[pid]["xp"][g] = P["cal_slope"] * raw_new + P["cal_int"] * pplay * nfx
+            if cap_sim is not None and (pid, g) in cap_sim:
+                sim_pts = sim_app = None
+                for j, seed_arg, a in cap_sim[(pid, g)]:
+                    sc = scales.get(j, 1.0)
+                    rng = np.random.default_rng(seed_arg)
+                    sp_, sa_ = _sim_fixture(rng, P["sim"], a[0], scoring, P, a[1], a[2], a[3], a[4], a[5],
+                                            a[6] * sc, a[7], a[8], a[9], a[10], a[11], a[12], a[13])
+                    sim_pts = sp_ if sim_pts is None else sim_pts + sp_
+                    sim_app = sa_.astype(float) if sim_app is None else sim_app + sa_
+                if sim_pts is not None:
+                    out[pid]["dist"][g] = _dist(sim_pts, sim_app > 0, out[pid]["xp"][g] if P["sim_match"] else None,
+                                                np.random.default_rng(pid * 7 + g))
     return {"players": out, "rating": rating, "league": league, "gws": gws, "upcoming": upcoming}
 
 
