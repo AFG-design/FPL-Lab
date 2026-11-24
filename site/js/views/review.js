@@ -87,8 +87,8 @@ function vReview() {
     <tbody>${R.weeks.slice().reverse().map(x => `<tr><td>${x.gw}</td><td class="n"><b>${x.pts}</b>${x.hits ? ` <span class="down">−${x.hits}</span>` : ""}</td><td class="n">${x.avg ?? "–"}</td><td class="n">${rankFmt(x.rank)}</td><td>${nm(x.captain)} <span class="muted">${x.cap_pts}</span></td><td class="n ${x.cap_lost ? "down" : ""}">${x.cap_lost ? "−" + x.cap_lost : "0"}</td><td class="n">${x.bench_pts}</td><td class="n">${x.best_possible}</td><td class="n">${x.xi_proj != null ? `${f1(x.xi_proj)} → ${x.xi_actual}` : `<span class="muted" title="No forecast was saved before the GW${x.gw} deadline">No saved forecast</span>`}</td><td>${x.chip ? `<span class="tag">${({ "3xc": "TC", bboost: "BB", freehit: "FH", wildcard: "WC" })[x.chip] || x.chip}</span>` : ""}</td></tr>`).join("")}</tbody></table></div></div>
   <div class="statgrid"><div class="panel"><h3>Best transfers</h3>${txl(best)}</div><div class="panel"><h3>Worst transfers</h3>${txl(worst)}</div></div>
   <div class="grid2"><div class="panel"><h3>Overall rank</h3>${rankChart(h)}</div>
-    <div class="panel"><h3>Points per gameweek</h3><div class="gwbars">${h.map(x => `<div title="GW${x.gw}: ${x.pts} pts"><span class="num" style="color:var(--fg);font-weight:600">${x.pts}</span><i style="height:${x.pts / mx * 60}px;${x.chip ? "background:var(--armband)" : ""}"></i>${x.gw}</div>`).join("")}</div>
-    <p class="note">Gold bars = chip weeks.</p></div></div>`;
+    <div class="panel"><h3>Points per gameweek</h3><div class="gwbars">${h.map(x => `<div title="GW${x.gw}: ${x.pts} pts${x.chip ? ` · ${esc(CHIP_NAME[x.chip] || x.chip)}` : ""}"><span class="num" style="color:var(--fg);font-weight:600">${x.pts}</span><i style="height:${x.pts / mx * 60}px;${x.chip ? "background:var(--armband)" : ""}"></i><span>${x.gw}${x.chip ? ` · ${esc(CHIP_SHORT[x.chip] || x.chip)}` : ""}</span></div>`).join("")}</div>
+    <p class="note">Chip weeks show WC (Wildcard), FH (Free Hit), BB (Bench Boost) or TC (Triple Captain).</p></div></div>`;
 }
 
 /* ---------- your team in any past gameweek: real points on the pitch, with the projection made before it ---------- */

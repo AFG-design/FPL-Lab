@@ -242,7 +242,7 @@ tr.mine td:first-child { box-shadow: inset 3px 0 0 var(--hi-text); } /* FL-181: 
 .cb { display: grid; grid-template-columns: minmax(0, 140px) minmax(0, 1fr) 52px; gap: 10px; align-items: center; }
 .cb .track { height: 10px; background: var(--sunk); border-radius: 5px; overflow: hidden; }
 .cb .fill { height: 100%; background: var(--accent); border-radius: 5px; }
-.cb.top .fill { background: var(--hi); }
+.cb.top .fill { background: var(--hi-text); }
 .cb .val { font-family: var(--display); font-weight: 700; font-size: 20px; text-align: right; }
 .cb .why { grid-column: 1 / 4; font-size: var(--fs-xs); color: var(--muted); margin-top: -6px; }
 
@@ -382,7 +382,7 @@ svg text { fill: var(--muted); font-family: var(--font); font-size: 11px; }
 .chart polyline.s3 { stroke-dasharray: 5 3; }
 .legend i.s3 { background: repeating-linear-gradient(to right, var(--warn) 0 5px, transparent 5px 8px); }
 .s4 { stroke: var(--bad); background: var(--bad); }
-.gwbars { display: flex; gap: 5px; align-items: flex-end; height: 96px; }
+.gwbars { overflow-x: auto; display: flex; gap: 5px; align-items: flex-end; height: 96px; }
 .gwbars div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; height: 100%; font-size: 11px; color: var(--muted); }
 .gwbars i { display: block; width: 100%; background: var(--accent); border-radius: 3px 3px 0 0; }
 
@@ -470,6 +470,7 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
 #searchDlg[open] { display: flex; flex-direction: column; max-height: 75vh; }
 .search-box { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
 .search-box .ic { width: 18px; height: 18px; color: var(--muted); flex: none; }
+.search-box:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
 .search-box input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--fg); font: inherit; font-size: var(--fs-md); padding: 6px 0; outline: none; }
 #searchList { list-style: none; margin: 0; padding: 6px; overflow: auto; }
 #searchList li[role="option"] { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: var(--r-sm); cursor: pointer; }
@@ -651,9 +652,9 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
 .sm-shot { stroke-width: 1.4; }
 .sm-g { fill: var(--good); stroke: var(--good); }
 .sm-s { fill: rgb(255 255 255 / 55%); stroke: #fff; }
-.sm-b, .sm-m { fill: rgb(0 0 0 / 25%); stroke: rgb(255 255 255 / 70%); }
+.sm-b, .sm-m { fill: transparent; stroke: rgb(255 255 255 / 70%); }
 .sm-key { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin: 0 4px 0 8px; vertical-align: -1px; border: 1.4px solid; }
-.sm-key.sm-g { background: var(--good); border-color: var(--good); }
+.sm-key.sm-g { transform: rotate(45deg); border-radius: 0; background: var(--good); border-color: var(--good); }
 .sm-key.sm-s { background: #bbb; border-color: #888; }
 .sm-key.sm-m { background: transparent; border-color: var(--muted); }
 
