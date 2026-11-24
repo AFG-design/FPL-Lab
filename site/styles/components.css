@@ -502,6 +502,7 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
 .g-B { background: color-mix(in srgb, var(--info) 12%, transparent); color: color-mix(in srgb, var(--info) 85%, var(--fg)); }   /* plain --info was 4.0:1 in light (FL-123) */
 .g-C { background: color-mix(in srgb, var(--warn) 18%, transparent); color: color-mix(in srgb, var(--warn) 85%, var(--fg)); }   /* plain --warn was 4.32:1 on --sunk in light */
 .g-D { background: color-mix(in srgb, var(--bad) 18%, transparent); color: var(--bad); }
+:root[data-theme="light"] .g-D { color: color-mix(in srgb, var(--bad) 80%, var(--fg)); }
 
 /* ---------- compare any team ---------- */
 .chiprow { display: flex; flex-wrap: wrap; gap: 6px; }
