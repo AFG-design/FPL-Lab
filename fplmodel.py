@@ -132,6 +132,14 @@ DEFAULTS = {
                                   # (which sent NaN down the starter branch -> ~0.94 p_start for unused bench players).
                                   # Uses last-season start_rate where available, else 0 (then FL-030 ARRIVAL_START).
                                   # Must be bool; False = old behaviour for bench.py pairing.
+    "xmins_fit_div": 0.96,        # Fit-player conditioning for plain xMins on next GW (k==0) only: xmins was trained
+                                  # without injury flags (~4-5% unconditional absence baked in), while live/status-log
+                                  # runs also multiply by availability flags (av). Whenever pre-deadline flags are
+                                  # observed for as_of (use_flags or as_of in status_rows), scale p_start to
+                                  # P(start | fit) = min(0.98, p_start / xmins_fit_div) and cap p_sub <= 1 - p_start,
+                                  # so ps = av * P(start | fit) obeys Bayes' rule for fit (av=1) and doubtful players
+                                  # while out players (av=0) stay 0. Missing snapshot (past-season archives): untouched
+                                  # (no silent default). Must be finite in (0.5, 1.0] (1.0 = off); any other value raises.
 }
 
 
@@ -763,6 +771,9 @@ def project(ctx, as_of, horizon=6, params=None):
     gcap = P["goal_cap"]
     if gcap is not None and (isinstance(gcap, bool) or not isinstance(gcap, (int, float)) or not math.isfinite(gcap) or gcap <= 0):
         raise ValueError(f"goal_cap must be None or a finite number > 0, got {gcap!r}")
+    fit_div = P["xmins_fit_div"]
+    if isinstance(fit_div, bool) or not isinstance(fit_div, (int, float)) or not math.isfinite(fit_div) or not (0.5 < fit_div <= 1.0):
+        raise ValueError(f"xmins_fit_div must be a finite number in (0.5, 1.0], got {fit_div!r}")
     elements, teams, pstats, scoring = ctx["elements"], ctx["teams"], ctx["pstats"], ctx["scoring"]
     rating, league = team_ratings(ctx, as_of, P)
     H = P["home"]
@@ -1034,8 +1045,13 @@ def project(ctx, as_of, horizon=6, params=None):
         if pid in xm_sell:   # selling-informed values for the next GW (gws[0]) only, same combine rule
             xs_, xc_, xms_, xmc_ = xm_sell[pid]
             sell_min = (xs_, min(xc_, 1 - xs_), xms_, xmc_)   # bench chance capped at 1 - start chance, as above
+        st_as_of = ctx.get("status_rows", {}).get(as_of) if (not P["use_flags"] and P["hist_flags"]) else None
         for k, g in enumerate(gws):
             p_start, p_sub, m_start, m_sub = sell_min if (k == 0 and pid in xm_sell) else base_min
+            if k == 0 and fit_div < 1.0 and pid in xm_pred and pid not in xm_sell and p_start > 0.0:
+                if P["use_flags"] or st_as_of is not None:
+                    p_start = min(0.98, p_start / fit_div)
+                    p_sub = min(p_sub, 1.0 - p_start)
             ko = kick.get((tid, g))
             if P["use_flags"]:
                 av, asm = availability_info(e, k, ko, ret, today)
