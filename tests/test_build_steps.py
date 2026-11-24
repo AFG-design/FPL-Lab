@@ -63,7 +63,7 @@ class OnlyDefinitionsAtTopLevel(unittest.TestCase):
         self.assertTrue(set(names) <= set(defs))
         self.assertEqual(names, [d for d in defs if d in names], "STEPS runs in the order the steps are written")
         # every other function is a helper, not a forgotten step
-        self.assertEqual(sorted(set(defs) - set(names)), ["get", "main"])
+        self.assertEqual(sorted(set(defs) - set(names)), ["get", "main", "record_build_warning"])
 
 
 class ReplayClock(unittest.TestCase):

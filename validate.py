@@ -335,6 +335,7 @@ def check_sources(D, warnings):
     Missing / late / ambiguous: a section whose key isn't in data.json at all (an older build) is not checked; a
     timestamp that can't be read is reported as unknown age, never treated as fresh.
     """
+    warnings.extend((D.get("sources") or {}).get("build_warnings", []))
     meta = D["meta"]
     if "priors_season" in meta:
         if not meta["priors_season"]:
