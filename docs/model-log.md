@@ -36,6 +36,45 @@ What has been tested on the projection model, with results, so ideas aren't re-t
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
 
+## 24 Nov 2026 — FL-160: Clean sheets (`cs_k`) and defender scoring package on top of the updated DefCon base (Don't adopt — keep `cs_k = 0.9`, `def_bonus_mult = 1.0`)
+
+- **Why:** FL-160 asked to revisit `cs_k` (currently `0.9`) together with defender scoring and check whether the attack and defence views of a match agree, once the individual DefCon pieces (`dc_prior_mins` FL-176, `archive_dc_backfill` FL-212, `dc_r = 10` FL-177, `dc_blend = 15.0` FL-224) and `def_bonus_mult` (PR #246, kept at `1.0`) were settled.
+- **Match-view diagnostic on `main` (`ff18878`, 1-fixture team-games, `n = 680` per past season):**
+  - **2024/25:** Attack `real_gf = 1.451` vs `mu_f = 1.525` (`r/p = 0.952`) and `sum(player eg)` with `goal_mult = 0.88` = `1.399` (`r/p = 1.037`). Defence `real_ga = 1.475` vs `mu_a = 1.535` (`r/p = 0.961`) and `0.9 * mu_a = 1.381` (`r/p = 1.068`). Clean sheets: `real = 0.235`, `exp(-0.9 * mu_a) = 0.275` (`r/p = 0.854`), `exp(-1.0 * mu_a) = 0.241` (`r/p = 0.976`). Goals conceded `floor(GA/2)`: `real = 0.515`, at `0.9 * mu_a = 0.463` (`r/p = 1.112`), at `1.0 * mu_a = 0.535` (`r/p = 0.963`).
+  - **2025/26:** Attack `real_gf = 1.376` vs `mu_f = 1.413` (`r/p = 0.974`) and `sum(player eg) = 1.351` (`r/p = 1.019`). Defence `real_ga = 1.382` vs `mu_a = 1.416` (`r/p = 0.976`) and `0.9 * mu_a = 1.274` (`r/p = 1.085`). Clean sheets: `real = 0.244`, `exp(-0.9 * mu_a) = 0.298` (`r/p = 0.818`), `exp(-1.0 * mu_a) = 0.263` (`r/p = 0.929`). Goals conceded `floor(GA/2)`: `real = 0.454`, at `0.9 * mu_a = 0.412` (`r/p = 1.103`), at `1.0 * mu_a = 0.478` (`r/p = 0.952`). Raw DefCon is now near level (`ALL 1.09`, `DEF 1.07`).
+  - **2026/27 (this season, GW3–10, status log):** Clean sheets are running high (`ALL 1.18`, `GKP 1.11`, `DEF 1.16`, `MID 1.30`), goals conceded `1.00`, DefCon `1.13` (`DEF 1.17`, top 30 `0.99`), DEF bonus `1.21`.
+  - **Takeaway on match views:** `mu_f` and `mu_a` agree with each other (`~0.96–0.98` of real goals) and `goal_mult = 0.88` brings summed player xG to `1.02–1.04` of real goals. Applying `cs_k = 0.9` to `mu_a` over-projects clean sheets and under-projects `floor(GA/2)` in both past seasons, while `cs_k = 1.0` aligns both levels — **and** in `fplmodel.py` raising `cs_k` also lowers DEF/GKP bonus via `(pcs / 0.3) ** 0.3`.
+- **Pre-registered variants (max 3, all reported; tested off `main` `ff18878` with no code changes):**
+  - **V1:** `{"cs_k": 0.95}` (half-step toward plain Poisson on the updated DefCon base)
+  - **V2:** `{"cs_k": 1.0}` (full `1.0 * mu_a` for clean sheets and goals conceded)
+  - **V3 (linked package):** `{"cs_k": 1.0, "def_bonus_mult": 1.1}` (`cs_k = 1.0` paired with `def_bonus_mult = 1.1` to offset the DEF/GKP bonus drop caused by lower `pcs`)
+- **bench.py (candidate − main; paired bootstrap 95% CIs):**
+
+| | V1 `cs_k = 0.95` | V2 `cs_k = 1.00` | V3 `cs_k = 1.00, def_bonus_mult = 1.1` |
+|---|---|---|---|
+| **Pooled 5-GW picks (60 origins)** | `+0.003 [−0.027, +0.037]` ~0 | `−0.018 [−0.064, +0.030]` ~0 | `+0.004 [−0.036, +0.046]` ~0 |
+| 5-GW picks 2025/26 (main 19.10) | `19.14, +0.04 [+0.00, +0.10]` | `19.14, +0.04 [−0.02, +0.10]` ~0 | `19.14, +0.03 [−0.00, +0.08]` ~0 |
+| 5-GW picks 2024/25 (main 19.20) | `19.16, −0.04 [−0.08, +0.00]` ~0 | `19.13, −0.07 [−0.15, −0.00]` | `19.17, −0.03 [−0.10, +0.05]` ~0 |
+| 5-GW picks this season (main 18.66, 4 origins) | `18.63, −0.03 [−0.08, +0.00]` ~0 | `18.63, −0.03 [−0.08, +0.00]` ~0 | `18.63, −0.03 [−0.08, +0.00]` ~0 |
+| **Pooled Clean sheets log-loss (n=22,561)** | `−0.00058 [−0.00157, +0.00049]` ~0 | `−0.00031 [−0.00227, +0.00181]` ~0 | `−0.00031 [−0.00227, +0.00181]` ~0 |
+| 2025/26 Clean sheets log-loss | `−0.00102 [−0.00255, +0.00058]` ~0 | `−0.00118 [−0.00421, +0.00199]` ~0 | `−0.00118 [−0.00421, +0.00199]` ~0 |
+| 2024/25 Clean sheets log-loss | `−0.00015 [−0.00152, +0.00138]` ~0 | `+0.00053 [−0.00217, +0.00357]` ~0 | `+0.00053 [−0.00217, +0.00357]` ~0 |
+| This season Clean sheets log-loss | `+0.00290 [−0.00016, +0.00562]` ~0 | `+0.00659 [+0.00052, +0.01198]` worse | `+0.00659 [+0.00052, +0.01198]` worse |
+| **Pooled Bonus sq. error (n=25,471)** | `+0.00001 [−0.00001, +0.00004]` ~0 | `+0.00003 [−0.00002, +0.00009]` ~0 | `−0.00009 [−0.00018, −0.00001]` better |
+| 1-GW picks (25/26 · 24/25 · this) | `−0.01 · −0.00 · +0.03` (all ~0) | `−0.01 · +0.00 · +0.03` (all ~0) | `−0.01 · +0.00 · +0.03` (all ~0) |
+| 1-GW corr (25/26 · 24/25 · this) | `+0.00067 · +0.00113* · −0.00042` | `+0.00105 · +0.00188* · −0.00111` | `+0.00101 · +0.00180* · −0.00085` |
+| No-harm trips (1-GW picks, top-5, cap, corr) | None | None | None |
+
+  Every other part score (`Start chance`, `60+ minutes`, `Goals`, `Assists`, `Def. contribution`, `Saves`) is `+0.00000` in every season.
+- **backtest.py --compare & 2025/26 segments:**
+  - This season GW3–10 (without / with status log): **0 segments past limits** (`MAE +0.05`, `bias ±0.2`, `n >= 30`) for all three variants. Base MAE `1.8287` / `1.7692`, corr `0.4299` / `0.4454`; V1 `−0.0071 / −0.0064` (DEF `Δbias −0.057 / −0.055`, GKP `−0.085 / −0.084`), V2 `−0.0133 / −0.0120` (DEF `−0.111 / −0.108`, GKP `−0.166 / −0.164`), V3 `−0.0126 / −0.0114` (DEF `−0.102 / −0.099`, GKP `−0.152 / −0.150`).
+  - **2025/26 GW4–38 position segments:** **0 segments past limits** for all three (V1 DEF `ΔMAE −0.0154, Δbias −0.051`, GKP `−0.0213, −0.064`; V2 DEF `−0.0294, −0.100`, GKP `−0.0407, −0.125`; V3 DEF `−0.0272, −0.091`, GKP `−0.0380, −0.116`; FWD `+0.0000 / +0.000`).
+- **Decision-table row:**
+  - All three variants fall into **`CI includes zero and the change is only a tweak (and doesn't qualify as a targeted change)`** → **Don't adopt**.
+  - Pooled 5-GW picks CI includes zero for all three (`+0.003`, `−0.018`, `+0.004`), and the Clean sheets log-loss pooled CI includes zero for all three (`−0.00058`, `−0.00031`, `−0.00031`), while this season's Clean sheets log-loss is significantly worse at `cs_k = 1.0` (`+0.00659 [+0.00052, +0.01198]`).
+  - Note on V3's Bonus sq. error (`−0.00009 [−0.00018, −0.00001]`): `cs_k = 1.0` drops DEF/GKP bonus by ~3–4% via `(pcs / 0.3) ** 0.3`, so `def_bonus_mult = 1.1` nets to ~`1.06x` bonus; V3 is a two-part package whose primary clean-sheet target did not clear zero, so it does not qualify as a single-part targeted change.
+  - **Verdict:** Keep `cs_k = 0.9` and `def_bonus_mult = 1.0` unchanged on `main`. FL-160 is complete as a model-log entry (all constituent levers — `dc_prior_mins`, `archive_dc_backfill`, `dc_r`, `dc_blend`, `def_bonus_mult`, and `cs_k` / package — have now been tested on the full bench).
+
 ## 23 Nov 2026 — FL-253 (branch `feat/fl-253-wildcard-bench-weight`): Wildcard bench weight `WC_BENCH_W = 1.0` on week `wc_week + 1` (Planner — Adopt)
 
 - **Scope:** Planner Wildcard squad selection only (`optimise.py`, `site/plan-solver.js`, `validate.py`, `strategy_replay.py`, `tests/fixtures/plan_rules.json`, `tests/parity/planner-parity.mjs`, `tests/test_wc_bench_weight.py`). No changes to `fplmodel.py` projections, non-Wildcard transfers, or Bench Boost timing.
