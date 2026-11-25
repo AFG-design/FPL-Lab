@@ -74,52 +74,54 @@ TRANSLIT = str.maketrans({
 # ESPN position.abbreviation -> (row, col, pos_group, clean_label)
 # Rows go 1 (GK, top of pitch) -> 5 (ST, bottom of pitch).
 # Columns are sorted descending in team.js so higher col = left flank, lower col = right flank.
+# Central paired roles keep distinct columns so each slot is tracked separately, but use clean
+# non-directional labels (CB, DM, CM, AM, ST) instead of LCB/RCB or LCM/RCM.
 ESPN_POS_MAP = {
     "G": (1, 3, "G", "GK"),
     "GK": (1, 3, "G", "GK"),
     # Defence (row 2)
     "RB": (2, 1, "D", "RB"),
     "RWB": (2, 1, "D", "RWB"),
-    "CD-R": (2, 2, "D", "RCB"),
-    "RCB": (2, 2, "D", "RCB"),
+    "CD-R": (2, 2, "D", "CB"),
+    "RCB": (2, 2, "D", "CB"),
     "CD": (2, 3, "D", "CB"),
     "CB": (2, 3, "D", "CB"),
     "D": (2, 3, "D", "CB"),
-    "CD-L": (2, 4, "D", "LCB"),
-    "LCB": (2, 4, "D", "LCB"),
+    "CD-L": (2, 4, "D", "CB"),
+    "LCB": (2, 4, "D", "CB"),
     "LB": (2, 5, "D", "LB"),
     "LWB": (2, 5, "D", "LWB"),
     # Midfield (row 3)
     "RM": (3, 1, "M", "RM"),
-    "DM-R": (3, 2, "M", "RDM"),
-    "CM-R": (3, 2, "M", "RCM"),
-    "RCM": (3, 2, "M", "RCM"),
-    "DM": (3, 3, "M", "CDM"),
-    "CDM": (3, 3, "M", "CDM"),
+    "DM-R": (3, 2, "M", "DM"),
+    "CM-R": (3, 2, "M", "CM"),
+    "RCM": (3, 2, "M", "CM"),
+    "DM": (3, 3, "M", "DM"),
+    "CDM": (3, 3, "M", "DM"),
     "CM": (3, 3, "M", "CM"),
     "M": (3, 3, "M", "CM"),
-    "DM-L": (3, 4, "M", "LDM"),
-    "CM-L": (3, 4, "M", "LCM"),
-    "LCM": (3, 4, "M", "LCM"),
+    "DM-L": (3, 4, "M", "DM"),
+    "CM-L": (3, 4, "M", "CM"),
+    "LCM": (3, 4, "M", "CM"),
     "LM": (3, 5, "M", "LM"),
     # Attacking midfield / wingers (row 4)
     "AM-R": (4, 1, "M", "RW"),
     "RW": (4, 1, "M", "RW"),
-    "CF-R": (4, 2, "M", "RAM"),
-    "AM": (4, 3, "M", "CAM"),
-    "CAM": (4, 3, "M", "CAM"),
-    "CF-L": (4, 4, "M", "LAM"),
+    "CF-R": (4, 2, "M", "AM"),
+    "AM": (4, 3, "M", "AM"),
+    "CAM": (4, 3, "M", "AM"),
+    "CF-L": (4, 4, "M", "AM"),
     "AM-L": (4, 5, "M", "LW"),
     "LW": (4, 5, "M", "LW"),
     # Forwards (row 5)
     "RF": (5, 1, "F", "RW"),
-    "F-R": (5, 2, "F", "RST"),
-    "ST-R": (5, 2, "F", "RST"),
+    "F-R": (5, 2, "F", "ST"),
+    "ST-R": (5, 2, "F", "ST"),
     "F": (5, 3, "F", "ST"),
     "CF": (5, 3, "F", "ST"),
     "ST": (5, 3, "F", "ST"),
-    "F-L": (5, 4, "F", "LST"),
-    "ST-L": (5, 4, "F", "LST"),
+    "F-L": (5, 4, "F", "ST"),
+    "ST-L": (5, 4, "F", "ST"),
     "LF": (5, 5, "F", "LW"),
 }
 
@@ -166,17 +168,43 @@ def parse_clock(clock_str):
     return min(90, max(0, int(m.group(1)))), int(m.group(2) or 0)
 
 
-def pos_info(abbr):
+def pos_info(abbr, formation=""):
     a = (abbr or "").strip().upper()
+    f = (formation or "").strip()
+    # Formation-aware fixes for ESPN's quirks:
+    # - 4-2-3-1: ESPN tags the double pivot as LM/RM; they are central DMs.
+    if f == "4-2-3-1" and a in ("LM", "RM"):
+        return (3, 4 if a == "LM" else 2, "M", "DM")
+    # - 4-3-3: ESPN tags the two wider CMs as LM/RM; all three are CMs.
+    if f == "4-3-3" and a in ("LM", "RM"):
+        return (3, 4 if a == "LM" else 2, "M", "CM")
+    # - 4-1-4-1 / 3-1-4-2: put the single pivot on row 3 (DM) and the 4-man midfield on row 4.
+    if f in ("4-1-4-1", "3-1-4-2"):
+        if a in ("DM", "SW"):
+            return (3, 3, "M", "DM")
+        if a == "RM":
+            return (4, 1, "M", "RM")
+        if a == "CM-R":
+            return (4, 2, "M", "CM")
+        if a == "CM-L":
+            return (4, 4, "M", "CM")
+        if a == "LM":
+            return (4, 5, "M", "LM")
+    # - 2-striker shapes: ESPN tags the strike pair as CF-L/CF-R; they are STs on row 5.
+    if f in ("4-4-2", "3-5-2", "5-3-2", "3-1-4-2") and a in ("CF-L", "CF-R"):
+        return (5, 4 if a == "CF-L" else 2, "F", "ST")
+    # - 3-4-2-1: wide players in the 4-man midfield are wing-backs (LWB/RWB).
+    if f == "3-4-2-1" and a in ("LM", "RM"):
+        return (3, 5 if a == "LM" else 1, "M", "LWB" if a == "LM" else "RWB")
     if a in ESPN_POS_MAP:
         return ESPN_POS_MAP[a]
     if a.startswith("G"):
         return (1, 3, "G", "GK")
     if a.startswith(("D", "CD", "CB", "LB", "RB", "WB")):
-        return (2, 3, "D", a or "DEF")
+        return (2, 3, "D", "CB")
     if a.startswith(("F", "ST", "CF")):
-        return (5, 3, "F", a or "ST")
-    return (3, 3, "M", a or "MID")
+        return (5, 3, "F", "ST")
+    return (3, 3, "M", "CM")
 
 
 def extract_espn_match(event_id, summary):
@@ -335,7 +363,7 @@ def build_slot_minutes(matches, fpl_teams, fpl_players):
                     player_names[(fpl_tid, pid)] = p["name"]
                 abbr = (p.get("pos") or "").strip().upper()
                 if abbr and abbr != "SUB":
-                    _, _, grp, _ = pos_info(abbr)
+                    _, _, grp, _ = pos_info(abbr, r.get("formation") or "")
                     player_pos_counts[(fpl_tid, pid)][grp] += 1
             for p in r.get("subs") or []:
                 pid = str(p.get("id") or "")
@@ -405,7 +433,7 @@ def build_slot_minutes(matches, fpl_teams, fpl_players):
                     continue
                 if p.get("name"):
                     player_names[(fpl_tid, pid)] = p["name"]
-                row, col, grp, lbl = pos_info(p.get("pos"))
+                row, col, grp, lbl = pos_info(p.get("pos"), formation)
                 grid = f"{row}:{col}"
                 if used_grids[grid] > 0:
                     # Disambiguate rare duplicate generic abbreviations in the same XI
