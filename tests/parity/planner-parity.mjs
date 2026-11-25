@@ -158,3 +158,34 @@ print(json.dumps(dict(players=players, squad=squad, booking=booking, value=plans
   assert.deepEqual(r.moves, [py.booking]);
   assert.ok(Math.abs(r.value - py.value) < 0.01);
 });
+
+for (const [chip, arg] of [["bboost", "bb_week=1"], ["3xc", "tc_week=2"]]) {
+  test(`chip-aware parity (${chip}): server and browser reach the same plan value`, async () => {
+    const py = JSON.parse(execFileSync("python3", ["-c", `
+import json, random, optimise
+rng = random.Random(11)
+pos = ["GKP"] * 10 + ["DEF"] * 25 + ["MID"] * 30 + ["FWD"] * 15
+gws = [11, 12, 13]
+players = {}
+for k, p in enumerate(pos, start=1):
+    base = rng.uniform(1.0, 6.5)
+    players[k] = {"pos": p, "team": 1 + k % 20, "price": round(4.0 + base * 1.2 + rng.uniform(-0.5, 0.5), 1),
+                  "xp": {g: round(max(0.0, base + rng.uniform(-1.5, 1.5)), 2) for g in gws}, "ok": True,
+                  "p10": {g: round(min(0.4, base / 20), 3) for g in gws}, "nailed": 100}
+squad = [1, 2] + [11 + i for i in range(5)] + [36 + i for i in range(5)] + [66 + i for i in range(3)]
+for i in squad:
+    players[i]["xp"] = {g: 1.0 for g in gws}
+    players[i]["price"] = 4.5
+r = optimise.solve(players, squad, {}, 2.0, 1, gws, max_hits=0, time_limit=60, ${arg})
+print(json.dumps({"players": {str(k): v for k, v in players.items()}, "squad": squad, "gws": gws, "value": r["value"]}))
+`], { encoding: "utf8", cwd: new URL("../..", import.meta.url).pathname }));
+    const players = Object.fromEntries(Object.entries(py.players).map(([k, v]) => [+k, v]));
+    const chipGw = chip === "bboost" ? py.gws[1] : py.gws[2];
+    const r = await solver.solve(highs, {
+      ...solver.settingsFrom(RULES), players, squad: py.squad, sell: {}, bank: 2.0, ft0: 1,
+      gws: py.gws, maxHits: 0, chips: { [chip]: chipGw },
+    });
+    assert.ok(Math.abs(r.value - py.value) <= 0.002 * py.value, `${chip}: browser ${r.value.toFixed(2)} v server ${py.value.toFixed(2)}`);
+  });
+}
+

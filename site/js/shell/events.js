@@ -126,6 +126,7 @@ function bind() {
   on("[data-undoplan]", () => { undoPlan(); render(); });
   on("[data-v-go]", b => setView(b.dataset.vGo));
   document.querySelectorAll("[data-chippin]").forEach(el => { el.onchange = e => { setChipPin(el.dataset.chippin, e.target.value); render(); }; });
+  on("[data-chipplan]", b => { const [chip, gw] = b.dataset.chipplan.split(":"); setChipPin(chip, +gw); setView("planner"); runReplan(); });
   on("[data-sbgw]", b => { SB.gw = +b.dataset.sbgw; SB.sel = null; SB.pick = null; render(); });
   // selecting a player: his actions open in the tools panel. Where that panel is out of sight (one column up to 1000px,
   // or a short landscape screen) it's scrolled into view, and focus moves to its heading so keyboard and screen-reader

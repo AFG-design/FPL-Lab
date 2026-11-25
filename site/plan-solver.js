@@ -271,7 +271,7 @@
       const postWildcard = w > 0 && chipAt[inp.gws[w - 1]] === "wildcard";
       const strategyXI = inp.haulW || inp.nailW || (inp.eo && inp.lam && w < inp.eoWeeks);
       let xi = ids.filter(i => v(`x_${i}_${w}`));
-      if (postWildcard && (inp.wcBenchW ?? inp.benchW) === 1 && !strategyXI && xi.length === 11 && xi.includes(captain)) {
+      if (((postWildcard && (inp.wcBenchW ?? inp.benchW) === 1) || chip === "bboost") && !strategyXI && xi.length === 11 && xi.includes(captain)) {
         xi = strongestXI(inp, squad, captain, g);
       }
       weeks.push({ gw: g, xi, captain, hits: v(`h_${w}`), ft: v(`f_${w}`), chip, squad });
