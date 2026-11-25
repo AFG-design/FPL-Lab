@@ -75,9 +75,11 @@ function slotMinutesHTML(t) {
     if (selSlot) S.teamSlot = selSlot.grid;
   }
 
-  const formSeg = `<div class="seg tm-forms" role="group" aria-label="Formations used">${forms.map(f =>
-    `<button type="button" data-tform="${esc(f.name)}" aria-pressed="${f.name === activeForm.name}"><span>${esc(f.name)}</span> <small>${Math.round(f.share_pct)}%</small></button>`
-  ).join("")}</div>`;
+  const formCtrl = forms.length > 1
+    ? `<div class="seg tm-forms" role="group" aria-label="Starting formations used">${forms.map(f =>
+        `<button type="button" data-tform="${esc(f.name)}" aria-pressed="${f.name === activeForm.name}"><span>${esc(f.name)}</span> <small>${Math.round(f.share_pct)}%</small></button>`
+      ).join("")}</div>`
+    : `<span class="pill mut tm-oneform">${esc(activeForm.name)} · ${activeForm.matches}/${sl.matches} starts</span>`;
 
   const pitchHTML = `<div class="tm-pitch" role="group" aria-label="${esc(t.name)} ${esc(activeForm.name)} minute share by pitch slot">
     ${pitchRows.map(row => `<div class="tm-prow">${row.map(slot => {
@@ -88,7 +90,7 @@ function slotMinutesHTML(t) {
       const on = selSlot && selSlot.grid === slot.grid;
       const owned = top?.id && MINE.has(top.id);
       return `<button type="button" class="tm-slot ${tier.cls}${on ? " sel" : ""}${owned ? " mine" : ""}" data-tslot="${esc(slot.grid)}" aria-pressed="${on}" aria-label="${esc(`${slot.label}: ${top?.name || "–"}, ${Math.round(pct)}% of slot minutes${extra > 0 ? `, plus ${extra} other${extra === 1 ? "" : "s"}` : ""}`)}">
-        <span class="tm-sl-top"><span class="tm-sl-pos">${esc(slot.label)}</span>${extra > 0 ? `<span class="tm-sl-more">+${extra}</span>` : ""}</span>
+        <span class="tm-sl-pos">${esc(slot.label)}${extra > 0 ? ` <span class="tm-sl-more">+${extra}</span>` : ""}</span>
         <span class="tm-sl-name">${esc(top?.name || "–")}</span>
         <span class="tm-sl-pct">${Math.round(pct)}%</span>
       </button>`;
@@ -98,7 +100,7 @@ function slotMinutesHTML(t) {
     <span><i class="tm-dot nailed"></i>85%+ nailed</span>
     <span><i class="tm-dot regular"></i>60–84% regular</span>
     <span><i class="tm-dot rotated"></i>&lt;60% rotated</span>
-    <span>Tap any slot for its full minute share</span>
+    <span>Tap any slot for its full split</span>
   </div>`;
 
   const drillHTML = selSlot ? `<div class="tm-drill">
@@ -125,14 +127,14 @@ function slotMinutesHTML(t) {
 
   return `<div class="panel">
     <div class="bar">
-      <div><h3>Formations &amp; minute share by slot</h3><p class="note" style="margin:2px 0 0">${sl.matches} finished match${sl.matches === 1 ? "" : "es"} (${sl.total_mins}' total) · ${esc(activeForm.name)} used in ${activeForm.matches} match${activeForm.matches === 1 ? "" : "es"} (${activeForm.mins}', ${activeForm.share_pct.toFixed(1)}%)</p></div>
-      ${formSeg}
+      <div><h3>Formations &amp; minute share by slot</h3><p class="note" style="margin:2px 0 0">${sl.matches} finished match${sl.matches === 1 ? "" : "es"} (${sl.total_mins}' total) · ${esc(activeForm.name)} started ${activeForm.matches} time${activeForm.matches === 1 ? "" : "s"} (${activeForm.share_pct.toFixed(1)}%)</p></div>
+      ${formCtrl}
     </div>
     <div class="tm-slot-grid">
       <div class="tm-pitch-col">${pitchHTML}</div>
       ${drillHTML}
     </div>
-    <p class="note" style="margin-top:10px">Minute share by slot measures how a club's minutes in each tactical slot of a formation are divided between players. Red cards stop a slot's clock; out-of-position subs are tracked separately.</p>
+    <p class="note" style="margin-top:10px">Formations reflect each match's starting XI shape (free feeds do not track mid-match switches). Red cards stop a slot's clock; out-of-position subs are tracked separately.</p>
   </div>`;
 }
 
@@ -165,30 +167,30 @@ function vTeam() {
 
   return `<header class="page-title">
       <h1>Team</h1>
-      <p>Formations, minute share by slot, fixtures, set pieces and squad depth for every Premier League club.</p>
+      <p>Starting formations, minute share by slot, fixtures, set pieces and squad depth.</p>
     </header>
 
-    <div class="panel tm-picker">
-      <div class="tm-pick-head">
+    <div class="tm-picker">
+      <div class="tm-pick-mobile">
         <label class="tm-pick-lbl" for="clubSelect">Club</label>
         <select id="clubSelect" class="sel" data-club-sel aria-label="Select Premier League club">
           ${clubs.map(c => `<option value="${c.id}" ${c.id === tid ? "selected" : ""}>${esc(c.name)}${ownedByClub[c.id] ? ` (${ownedByClub[c.id]} in squad)` : ""}</option>`).join("")}
         </select>
       </div>
-      <div class="tm-chips" role="group" aria-label="Quick club selector">
+      <div class="tm-chips" role="group" aria-label="Select Premier League club">
         ${clubs.map(c => `<button type="button" class="tm-chip${c.id === tid ? " on" : ""}${ownedByClub[c.id] ? " has-mine" : ""}" data-club="${c.id}" aria-pressed="${c.id === tid}" title="${esc(c.name)}">${badge(c.id, 18)}<span>${esc(c.short)}</span></button>`).join("")}
       </div>
     </div>
 
     <div class="panel tm-hero">
       <div class="tm-hero-id">
-        ${badge(tid, 44)}
+        ${badge(tid, 40)}
         <div>
           <h2>${esc(t.name)}</h2>
           <p class="muted" style="margin:2px 0 0;font-size:var(--fs-sm)">${mine.length ? `You own ${mine.map(nm).join(", ")}` : "No players in your squad"}</p>
         </div>
       </div>
-      <dl class="ph-stats" style="margin-top:14px">
+      <dl class="ph-stats" style="margin-top:12px">
         ${statBadge("Record", `${rec.W}-${rec.D}-${rec.L}`, { sub: `goals ${rec.gf}–${rec.ga} · xG ${rec.xgf.toFixed(1)}–${rec.xga.toFixed(1)}` })}
         ${statBadge("Strength", Math.round(st.pts) + "%", { sub: `win vs average ${Math.round(st.win)}%` })}
         ${statBadge("Attack", Math.round(st.att) + "%", { sub: "goals vs league average" })}
