@@ -413,6 +413,21 @@ def build_player_stats():
     except (OSError, ValueError):
         US = {"meta": {}, "players": {}}
 
+    # Slot minutes (API-Football v3, slot_minutes.py): optional. Missing file -> None ("Not collected");
+    # unreadable file -> ok=False so Data health and validate.py warn instead of silently hiding it.
+    global SM, SM_OK
+    SM, SM_OK = None, None
+    _sm_path = os.path.join(HERE, "slot_minutes", "summary.json")
+    if os.path.exists(_sm_path):
+        try:
+            _sm_raw = json.load(open(_sm_path))
+            if isinstance(_sm_raw, dict) and isinstance(_sm_raw.get("teams"), dict):
+                SM, SM_OK = _sm_raw, True
+            else:
+                SM_OK = False
+        except (OSError, ValueError):
+            SM_OK = False
+
 
     def shot_stats(pid, mins4):
         u = US["players"].get(str(pid))
@@ -1616,6 +1631,7 @@ def build_team_trends():
                                   "ga": f["team_a_score"] if home else f["team_h_score"]})
         usT = US.get("teams", {}).get(str(tid))
         team_out[tid] = {"id": tid, "short": t["short_name"], "name": t["name"], "code": t["code"],
+                         "slots": (SM.get("teams") or {}).get(str(tid)) if SM else None,
                          "sp": ({"for": round(usT.get("sp_for", 0) / max(1, usT["games"]), 2), "against": round(usT.get("sp_against", 0) / max(1, usT["games"]), 2),
                                  "op_for": round(usT.get("op_for", 0) / max(1, usT["games"]), 2), "op_against": round(usT.get("op_against", 0) / max(1, usT["games"]), 2),
                                  "games": int(usT["games"])} if usT else None),
@@ -2099,6 +2115,11 @@ def build_source_health():
     out["sources"] = {
         "fpl": {"built": out["meta"]["built"], "gw": cur_gw, "players": len(elements)},
         "understat": US.get("meta") or None,
+        "slot_minutes": (
+            {**(SM.get("meta") or {}), "ok": True} if SM else
+            ({"ok": False, "skipped": "slot_minutes/summary.json unreadable"} if SM_OK is False else
+             {"ok": None, "skipped": "API_FOOTBALL_KEY not set"})
+        ),
         "odds": out["meta"].get("odds"),
         "player_odds": {"built": po_.get("built"), "gw": po_.get("gw"), "fixtures": len(po_.get("fixtures") or {}),
                         "credits_left": po_.get("credits_left"), "unmatched": len(po_.get("unmatched_players") or []),

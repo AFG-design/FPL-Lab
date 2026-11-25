@@ -1,7 +1,7 @@
 // App state, constants and small formatting helpers.
 const REPO = "AFG-design/FPL-Lab";
 const S = { view: "week", plan: null, fxMode: "att", sort: "xp5", dir: -1, pos: "ALL", team: "ALL", maxp: "", q: "", cmp: [],
-  stSort: "xgi90_4", stPos: "ATT", trendTeam: null, pitch: "plan" };
+  stSort: "xgi90_4", stPos: "ATT", trendTeam: null, pitch: "plan", club: null, teamForm: null, teamSlot: null };
 let D, P, T, GWS, PG, MINE, SB;
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -13,7 +13,7 @@ const rankFmt = n => n == null ? "–" : n.toLocaleString("en-GB");
 const CLUB_COL = { ARS: "#db0007", AVL: "#670e36", BOU: "#da291c", BRE: "#e30613", BHA: "#0057b8", CHE: "#034694", COV: "#6cc5ef", CRY: "#1b458f", EVE: "#003399", FUL: "#8c8c8c", HUL: "#f5a12d", IPS: "#3a64a3", LEE: "#ffcd00", LIV: "#c8102e", MCI: "#6cabdd", MUN: "#da291c", NEW: "#8c8c8c", NFO: "#dd0000", SUN: "#eb172b", TOT: "#7a8bb0", WOL: "#fdb913", WHU: "#7a263a", BUR: "#6c1d45" };
 const clubCol = p => CLUB_COL[T[p.team]?.short] || "var(--line-strong)";
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
-const VIEWS = ["week", "afg", "planner", "rivals", "deadlines", "review", "fixtures", "players", "stats", "xptable", "chips", "model", "health", "vsmodel", "school", "quiz"];
+const VIEWS = ["week", "afg", "planner", "rivals", "deadlines", "review", "fixtures", "team", "players", "stats", "xptable", "chips", "model", "health", "vsmodel", "school", "quiz"];
 { const v = store.get("fpl.view"); if (VIEWS.includes(v)) S.view = v; }
 S.mode = ["balanced", "safe", "chase"].includes(store.get("fpl.mode")) ? store.get("fpl.mode") : "balanced";
 S.ptab = ["suggest", "captains", "rules", "drafts"].includes(store.get("fpl.ptab")) ? store.get("fpl.ptab") : "suggest";

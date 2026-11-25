@@ -1441,8 +1441,65 @@ h4.rv-h { font-size: 20px; }
 .hof-avg-row th, .hof-avg-row td { border-top: 2px solid var(--line-strong); background: var(--sunk); }
 .hof-disclaimer { margin-top: -4px; }
 
+/* ---------- Team tab (club picker, formations & minute share by slot) ---------- */
+.tm-picker { display: flex; flex-direction: column; gap: 10px; margin-bottom: var(--gap); }
+.tm-pick-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.tm-pick-lbl { font-size: var(--fs-xs); font-weight: 700; letter-spacing: var(--ls-label); text-transform: uppercase; color: var(--muted); }
+.tm-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.tm-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px 10px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--raised); color: var(--fg); font-size: var(--fs-xs); font-weight: 600; cursor: pointer; }
+.tm-chip:hover { border-color: var(--line-strong); }
+.tm-chip.has-mine { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.tm-chip.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); }
+.tm-hero { margin-bottom: var(--gap); }
+.tm-hero-id { display: flex; align-items: center; gap: 12px; }
+.tm-hero-id h2 { margin: 0; font-size: var(--fs-xl); line-height: 1.15; }
+.tm-forms { flex-wrap: wrap; }
+.tm-forms button small { opacity: 0.78; margin-left: 3px; font-variant-numeric: tabular-nums; }
+.tm-slot-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: var(--gap); align-items: start; margin-top: 12px; }
+.tm-pitch { display: flex; flex-direction: column; gap: 12px; padding: 18px 12px; border-radius: var(--r); border: 1px solid var(--on-turf-line); background: repeating-linear-gradient(180deg, var(--turf) 0 42px, var(--turf-2) 42px 84px); }
+.tm-prow { display: flex; justify-content: space-evenly; align-items: stretch; gap: 8px; flex-wrap: nowrap; }
+.tm-slot { flex: 1 1 0; min-width: 0; max-width: 128px; min-height: 68px; padding: 7px 6px; border-radius: var(--r-sm); border: 1px solid var(--on-turf-line); background: var(--on-turf-glass); color: var(--on-turf); display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 3px; text-align: center; cursor: pointer; }
+.tm-slot:hover { border-color: var(--on-turf); }
+.tm-slot.sel { border-color: var(--hi); box-shadow: 0 0 0 2px var(--hi); }
+.tm-slot.mine { border-top: 3px solid var(--accent); }
+.tm-sl-top { display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--on-turf-muted); }
+.tm-sl-more { font-size: 11px; padding: 1px 4px; border-radius: 999px; background: rgb(255 255 255 / 16%); color: var(--on-turf); }
+.tm-sl-name { font-size: var(--fs-xs); font-weight: 700; line-height: 1.15; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tm-sl-pct { font-family: var(--display); font-size: 18px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.tm-slot.nailed .tm-sl-pct { color: var(--on-turf-good); }
+.tm-slot.regular .tm-sl-pct { color: var(--on-turf-warn); }
+.tm-slot.rotated .tm-sl-pct { color: var(--on-turf-bad); }
+.tm-dot { display: inline-block; width: 8px; height: 8px; border-radius: 999px; margin-right: 4px; vertical-align: middle; }
+.tm-dot.nailed { background: var(--good); }
+.tm-dot.regular { background: var(--warn); }
+.tm-dot.rotated { background: var(--bad); }
+.tm-drill { padding: 14px; border-radius: var(--r); border: 1px solid var(--line); background: var(--raised); }
+.tm-drill h4 { margin: 0; font-size: var(--fs-md); }
+.tm-bars { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.tm-bars li.mine { padding: 6px 8px; margin: -6px -8px; border-radius: var(--r-sm); background: var(--accent-soft); }
+.tm-bhead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: var(--fs-sm); margin-bottom: 4px; }
+.tm-bval { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tm-btrack { height: 8px; border-radius: 999px; background: var(--sunk); overflow: hidden; }
+.tm-bfill { display: block; height: 100%; border-radius: 999px; }
+.tm-bfill.nailed { background: var(--good); }
+.tm-bfill.regular { background: var(--warn); }
+.tm-bfill.rotated { background: var(--bad); }
+.tm-tactical { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.tm-tlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-sm); }
+.tm-tlist li { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.tm-likely h4 { margin: 0; font-size: var(--fs-md); }
+
+@media (max-width: 900px) {
+  .tm-slot-grid { grid-template-columns: 1fr; }
+}
+
 /* FL-130: one vertical page scroll on phones; retain horizontal table scrolling. */
 @media (max-width: 600px) {
+  .tm-pitch { padding: 12px 6px; gap: 8px; }
+  .tm-prow { gap: 4px; }
+  .tm-slot { padding: 6px 3px; min-height: 62px; }
+  .tm-sl-name { font-size: 11px; }
+  .tm-sl-pct { font-size: 16px; }
   .explorer > .tablebox, .xptable > .tablebox { max-height: none; }
   .explorer > .tablebox th, .xptable > .tablebox th { transform: translateY(var(--phone-head-offset, 0)); }
 }
@@ -1450,6 +1507,8 @@ h4.rv-h { font-size: 20px; }
 /* Touch screens: iOS zooms the page into any field under 16px and doesn't zoom back, so fields are 16px there.
    Mouse screens keep their smaller size. Last in the last stylesheet so it wins over .filters and .search-box. */
 @media (pointer: coarse) {
+  .tm-likely .xi-lines { row-gap: 12px; }
+  .tm-likely .xi-lines dd { padding: 8px 0; }
   .filters select, .filters input, .sel, .search-box input, input:not([type="checkbox"], [type="radio"]), select, textarea { font-size: 16px; }
 }
 

@@ -34,6 +34,10 @@ function bind() {
   on("[data-fx]", b => { S.fxMode = b.dataset.fx; store.set("fpl.fxMode", S.fxMode); render(); });
   on("[data-fxn]", b => { S.fxN = b.dataset.fxn === "all" ? "all" : +b.dataset.fxn; render(); });
   on("[data-fxsort]", b => { S.fxSort = b.dataset.fxsort; render(); });
+  on("[data-club]", b => { teamSelectClub(+b.dataset.club); render(); });
+  on("[data-club-sel]", b => { teamSelectClub(+b.value); render(); $("#clubSelect")?.focus(); }, "onchange");
+  on("[data-tform]", b => { S.teamForm = b.dataset.tform; S.teamSlot = null; render(); });
+  on("[data-tslot]", b => { S.teamSlot = b.dataset.tslot; render(); $(`[data-tslot="${CSS.escape(S.teamSlot)}"]`)?.focus({ preventScroll: true }); });
   on("[data-field]", b => { S.field = b.dataset.field; render(); });
   on("[data-mode]", b => {
     const mode = b.dataset.mode, k = SB.source.startsWith("plan:") && recommendedPlan(mode);

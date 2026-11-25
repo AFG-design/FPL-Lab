@@ -20,7 +20,7 @@ function openTeam(tid) {
   const mine = D.squad.map(s => P[s.id]).filter(p => p && p.team === tid);
   const sw = typeof swings === "function" ? swings().filter(r => r.t.id === tid && Math.abs(r.d) > (r.kind === "att" ? 0.12 : 0.04)) : [];
   $("#dlgBody").innerHTML = `<button class="x" aria-label="Close" id="dlgX">×</button>
-    <div><p class="ph-club">Team profile${mine.length ? ` · you own ${mine.map(nm).join(", ")}` : ""}</p><h2 class="tm-title">${badge(tid, 40)}${esc(t.name)}</h2></div>
+    <div class="bar" style="padding-right:34px"><div><p class="ph-club">Team profile${mine.length ? ` · you own ${mine.map(nm).join(", ")}` : ""}</p><h2 class="tm-title">${badge(tid, 40)}${esc(t.name)}</h2></div><button type="button" class="btn ghost sm" data-open-team-tab="${tid}">Open Team tab →</button></div>
     <dl class="ph-stats">
       ${statBadge("Strength", Math.round(st.pts) + "%", { sub: `win vs average ${Math.round(st.win)}%` })}
       ${statBadge("Attack", Math.round(st.att) + "%", { sub: "goals vs league average" })}
@@ -46,6 +46,8 @@ function openTeam(tid) {
 }
 // team names and players inside dialogs open their profiles
 document.addEventListener("click", e => {
+  const ot = e.target.closest("[data-open-team-tab]");
+  if (ot) { e.preventDefault(); $("#dlg")?.close(); teamSelectClub(+ot.dataset.openTeamTab); setView("team"); return; }
   const tb = e.target.closest("[data-team]");
   if (tb) { e.preventDefault(); openTeam(+tb.dataset.team); return; }
   const pb = e.target.closest("#dlg [data-p]");
