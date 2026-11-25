@@ -1513,6 +1513,8 @@ h4.rv-h { font-size: 20px; }
 @media (pointer: coarse) {
   .tm-likely .xi-lines { row-gap: 12px; }
   .tm-likely .xi-lines dd { padding: 8px 0; }
+  .tm-tlist li { min-height: 40px; }
+  .tm-bars { gap: 14px; }
   .filters select, .filters input, .sel, .search-box input, input:not([type="checkbox"], [type="radio"]), select, textarea { font-size: 16px; }
 }
 

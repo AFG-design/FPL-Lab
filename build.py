@@ -1706,6 +1706,13 @@ def build_afg_suggestion():
     keep |= {int(i) for w in (vs_model or {}).get("weeks", []) for i in w["xp"]}
     keep |= {int(i) for w in (journal or {}).get("weeks", []) for i in w["players"]}
     keep |= {x[0] for t in template for k in ("missing", "diffs") for x in t[k]}
+    keep |= {
+        p_["id"]
+        for t_ in team_out.values()
+        for fm in (t_.get("slots") or {}).get("formations") or []
+        for p_ in [pl for sl in fm.get("slots") or [] for pl in sl.get("players") or []] + (fm.get("tactical_subs") or [])
+        if p_.get("id") is not None
+    }
     keep = {i for i in keep if i in players}
     for i in set().union(*[set(w["in"]) | set(w["xi"]) | set(w["bench"]) for pl in plans.values() for w in pl["weeks"]]) if plans else set():
         keep.add(i)
