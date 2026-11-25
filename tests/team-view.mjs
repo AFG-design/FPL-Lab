@@ -62,7 +62,7 @@ test('Team view shows honest Not collected state and model Likely XI when slot m
   const ctx = makeCtx(null);
   const html = vm.runInContext('vTeam()', ctx);
   assert.match(html, /Not collected/);
-  assert.match(html, /API_FOOTBALL_KEY/);
+  assert.match(html, /ESPN/);
   assert.match(html, /Model likely XI/);
   assert.match(html, /Start chance from model \(not slot minutes\)/);
   assert.doesNotMatch(html, /class="tm-pitch"/);

@@ -34,8 +34,8 @@ function slotMinutesHTML(t) {
     const why = smSrc?.ok === false
       ? "The slot-minutes file was unreadable in this build, so formation splits are omitted."
       : smSrc?.error?.message
-        ? `Last API-Football refresh failed (${esc(smSrc.error.message)}).`
-        : "Slot minutes have not been collected yet. Add API_FOOTBALL_KEY (API-Football free tier) to GitHub Actions secrets and run Refresh to load formations and minute share by pitch slot.";
+        ? `Last slot-minutes refresh failed (${esc(smSrc.error.message)}).`
+        : "Slot minutes have not been collected yet. Run Refresh to load formations and minute share by pitch slot from ESPN match lineups.";
     const xi = likelyXI(t.id);
     const rows = ["GKP", "DEF", "MID", "FWD"].map(pos => [pos, xi.filter(p => p.pos === pos)]);
     return `<div class="panel">

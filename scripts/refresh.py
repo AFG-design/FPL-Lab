@@ -20,7 +20,7 @@ def revision(ref):
     return git("rev-parse", ref, capture_output=True, text=True).stdout.strip()
 
 
-def build(odds_key, api_football_key=""):
+def build(odds_key):
     team = os.environ.get("FPL_TEAM_ID", "8122679")
     # awards.py settles mini-league weekly honours once a gameweek is final; it reads crowd.py's league sample
     for script, args in [("crowd.py", [team]), ("awards.py", [team]), ("understat.py", []),
@@ -28,12 +28,7 @@ def build(odds_key, api_football_key=""):
                          ("slot_minutes.py", [])]:
         # These sources are optional. The build can use the last committed sample.
         # odds.py (upcoming fixture odds, FL-092) and odds_players.py share the free Odds API key and its credits
-        if script in ("odds.py", "odds_players.py"):
-            env = dict(os.environ, ODDS_API_KEY=odds_key)
-        elif script == "slot_minutes.py":
-            env = dict(os.environ, API_FOOTBALL_KEY=api_football_key)
-        else:
-            env = None
+        env = dict(os.environ, ODDS_API_KEY=odds_key) if script in ("odds.py", "odds_players.py") else None
         if subprocess.call([sys.executable, script, *args], env=env):
             print(f"::warning::{script} failed during refresh", flush=True)
     subprocess.run([sys.executable, "build.py", team, "site/data.json"], check=True)
@@ -111,8 +106,7 @@ def changed_index():
 if __name__ == "__main__":
     try:
         odds_key = os.environ.pop("ODDS_API_KEY", "")
-        api_football_key = os.environ.pop("API_FOOTBALL_KEY", "")
-        refresh(lambda: build(odds_key, api_football_key))
+        refresh(lambda: build(odds_key))
     except (OSError, RuntimeError, subprocess.CalledProcessError) as exc:
         title = "Refresh failed"
         try:
