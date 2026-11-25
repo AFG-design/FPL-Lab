@@ -340,7 +340,7 @@
         const xiName = scList ? `x_s${s}_` : "x_";
         const captain = ids.find(i => v(`${capName}${i}_${w}`));
         let xi = ids.filter(i => v(`${xiName}${i}_${w}`));
-        if (postWildcard && (inp.wcBenchW ?? inp.benchW) === 1 && !strategyXI && xi.length === 11 && xi.includes(captain)) {
+        if (((postWildcard && (inp.wcBenchW ?? inp.benchW) === 1) || chip === "bboost") && !strategyXI && xi.length === 11 && xi.includes(captain)) {
           xi = strongestXI(inp, squad, captain, g, i => xpOf(s, i, g));
         }
         const ptsW = (chip === "bboost" ? squad : xi).reduce((b, i) => b + xpOf(s, i, g), 0)

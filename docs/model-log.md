@@ -63,6 +63,15 @@ What has been tested on the projection model, with results, so ideas aren't re-t
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
 
+## 25 Nov 2026 — Multi-season finishing skill `goals / xG` (Do not adopt)
+
+- **Why:** Single-season finishing skill (`fin_k25`) previously leaned positive (`+0.054 [-0.007, +0.122]` pooled 5-GW picks) but suffered from small-sample noise. Tested a multi-season causal finishing multiplier using prior 2 seasons' `goals_scored` and `expected_goals` from `archive/<season>/players_raw.csv` (weighted `0.5×` two seasons ago + `1.0×` last season + `1.0×` current season `g < as_of`): `fin_mult = clip((prior_g + cur_g + K) / (prior_xg + cur_xg + K), 0.80, 1.25)`.
+- **3 pre-registered shrinkage priors tested on 3-season `bench.py` (`2024/25 + 2025/26` pooled, `n = 25,471`, plus `2026/27`):**
+  - `fin_k15`: pooled 5-GW picks `+0.047 [-0.067, +0.169] ~0`; pooled Goals Poisson dev. `-0.00014 [-0.00073, +0.00040] ~0`.
+  - `fin_k25`: pooled 5-GW picks `+0.021 [-0.075, +0.131] ~0`; pooled Goals Poisson dev. `-0.00022 [-0.00067, +0.00018] ~0`.
+  - `fin_k40`: pooled 5-GW picks `+0.014 [-0.059, +0.099] ~0`; pooled Goals Poisson dev. `-0.00022 [-0.00054, +0.00007] ~0`.
+- **Decision table row:** Row 2 (*both pooled 5-GW picks and targeted Goals Poisson deviance CIs include zero across all 3 `K` values → Do not adopt*).
+
 ## 24 Nov 2026 — Bonus calibration (`bonus_scale = 0.95`, branch `feat/bonus-scale-095`)
 
 - **Why:** Across all 3 seasons (`n = 28,900`), `bonus_scale = 0.8` systematically under-predicted Bonus by 14%–21% overall (`r/p` `1.21` in `2024/25`, `1.18` in `2025/26`, `1.14` in `2026/27`) and by 31%–36% on Top-30 players (`1.35`, `1.31`, `1.36`).
