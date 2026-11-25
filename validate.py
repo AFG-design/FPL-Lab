@@ -606,6 +606,64 @@ def check_setpieces(D, errors, warnings):
         warnings.append("Set-piece history is out of order (newest change should come first)")
 
 
+def check_slot_minutes(D, errors, warnings):
+    """Slot minutes (slot_minutes.py -> team.slots): verify minute sums, share percentages and FPL player ids.
+    Missing data (API_FOOTBALL_KEY not set) is fine and reported in sources.slot_minutes; an unreadable file
+    (ok is False) is a warning; malformed slot shares or unknown player ids are hard errors."""
+    sm_src = (D.get("sources") or {}).get("slot_minutes") or {}
+    if sm_src.get("ok") is False:
+        warnings.append("slot_minutes/summary.json was unreadable: Team tab slot minutes are omitted")
+    pids = {p["id"] for p in (D.get("players") or [])}
+    for tid, t in (D.get("teams") or {}).items():
+        sl = t.get("slots")
+        if sl is None:
+            continue
+        if not isinstance(sl, dict):
+            errors.append(f"teams[{tid}].slots must be a dict")
+            continue
+        tot = sl.get("total_mins")
+        forms = sl.get("formations")
+        if not isinstance(tot, (int, float)) or tot <= 0 or not isinstance(forms, list) or not forms:
+            errors.append(f"teams[{tid}].slots has invalid total_mins or empty formations")
+            continue
+        form_sum = sum(f.get("mins", 0) for f in forms if isinstance(f, dict))
+        if abs(form_sum - tot) > max(1, len(forms)):
+            errors.append(f"teams[{tid}].slots formation minutes ({form_sum}) do not match total_mins ({tot})")
+        for fm in forms:
+            fname = fm.get("name") or "?"
+            fshare = fm.get("share_pct")
+            if not isinstance(fshare, (int, float)) or not (0 <= fshare <= 100.5):
+                errors.append(f"teams[{tid}].slots[{fname}] share_pct out of range: {fshare}")
+            for slot in fm.get("slots") or []:
+                st = slot.get("total_mins")
+                ps = slot.get("players") or []
+                if not isinstance(st, (int, float)) or st <= 0 or not ps:
+                    errors.append(f"teams[{tid}].slots[{fname}][{slot.get('grid')}] has invalid total_mins or empty players")
+                    continue
+                p_mins = 0
+                p_pct = 0.0
+                for pl in ps:
+                    m = pl.get("mins")
+                    spct = pl.get("share_pct")
+                    if not isinstance(m, (int, float)) or m < 0:
+                        errors.append(f"teams[{tid}].slots[{fname}][{slot.get('grid')}] negative minutes: {m}")
+                    else:
+                        p_mins += m
+                    if not isinstance(spct, (int, float)) or not (0 <= spct <= 100.5):
+                        errors.append(f"teams[{tid}].slots[{fname}][{slot.get('grid')}] share_pct out of range: {spct}")
+                    else:
+                        p_pct += spct
+                    if pl.get("id") is not None and pl["id"] not in pids:
+                        errors.append(f"teams[{tid}].slots[{fname}][{slot.get('grid')}] unknown player id {pl['id']}")
+                if abs(p_mins - st) > 1:
+                    errors.append(f"teams[{tid}].slots[{fname}][{slot.get('grid')}] player mins ({p_mins}) != slot total ({st})")
+                if not (98.0 <= p_pct <= 102.0):
+                    errors.append(f"teams[{tid}].slots[{fname}][{slot.get('grid')}] player share_pct sum ({p_pct:.1f}%) not ~100%")
+            for ts in fm.get("tactical_subs") or []:
+                if ts.get("id") is not None and ts["id"] not in pids:
+                    errors.append(f"teams[{tid}].slots[{fname}].tactical_subs unknown player id {ts['id']}")
+
+
 def check_season_end(meta, errors, warnings):
     """FL-060: after GW38's deadline FPL lists no next gameweek, and build.py publishes a season-end build (no forecasts
     or plans, season stats and live scores only) with meta.season_over set.
@@ -1162,6 +1220,7 @@ def main(path):
     check_model_track(D, errors, warnings)
     check_season_end(D["meta"], errors, warnings)
     check_setpieces(D, errors, warnings)
+    check_slot_minutes(D, errors, warnings)
     check_picks_sections(D, warnings)
     # Planner strategy tabs (views/planner.js): each tab shows one optimiser plan per strategy. Every plan must name
     # players we list and field a legal XI; a strategy with no plans (build.py drops Play safe and Chase rank when the
