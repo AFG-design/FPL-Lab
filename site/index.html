@@ -23,6 +23,7 @@
 <link rel="stylesheet" href="styles/layout.css">
 <link rel="stylesheet" href="styles/components.css">
 <link rel="stylesheet" href="styles/views.css">
+<link rel="stylesheet" href="styles/quiz.css">
 </head>
 <body>
 <a class="skip" href="#app">Skip to content</a>
@@ -39,7 +40,7 @@
     <header class="topbar">
       <div class="team">
         <span class="wordmark mobile-only" aria-hidden="true"><span class="wm-mark"></span>FPL LAB</span>
-        <h1 id="teamName">Your team</h1>
+        <p class="team-name" id="teamName">Your team</p>
         <span class="sub" id="mgr">Loading your squad</span>
       </div>
       <button class="searchbtn" type="button" data-search aria-label="Search players, clubs and sections" aria-keyshortcuts="/"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4"/></svg><span>Search</span><kbd>/</kbd></button>
@@ -77,7 +78,9 @@
 <script src="js/views/tpaths.js" defer></script>
 <script src="js/views/decisions.js" defer></script>
 <script src="js/views/rivals.js" defer></script>
+<script src="js/views/rivals-hof.js" defer></script>
 <script src="js/views/fixtures.js" defer></script>
+<script src="js/views/team.js" defer></script>
 <script src="js/views/players.js" defer></script>
 <script src="js/views/stats.js" defer></script>
 <script src="js/views/stats-more.js" defer></script>
@@ -88,6 +91,7 @@
 <script src="js/views/model.js" defer></script>
 <script src="js/views/health.js" defer></script>
 <script src="js/views/school.js" defer></script>
+<script src="js/views/quiz.js" defer></script>
 <script src="js/components/shotmap.js" defer></script>
 <script src="js/components/player-sheet.js" defer></script>
 <script src="js/components/team-sheet.js" defer></script>

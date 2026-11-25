@@ -44,8 +44,11 @@ class PerFixture(unittest.TestCase):
         nxt = next(e["id"] for e in boot["events"] if e["is_next"])
         new = project(ctx, nxt, 1, {"sim": 0})["players"]
         old = project(ctx, nxt, 1, {"sim": 0, "dc_fixture": False})["players"]
-        # a defender who is mostly a sub: the old rule gave him no DC points off the bench
-        subs = [p for p, r in new.items() if r["p_sub"] > 0.4 and r["p_start"] < 0.2 and r["dc90"] > 8
+        # a fit player who is mostly a sub: the old rule gave him no DC points off the bench.
+        # Filter to available players (status == "a") because p_start/p_sub are fit-conditional
+        # and a ruled-out player (e.g. 0% chance) rightly projects 0.0 DC under both rules.
+        fit = {e["id"] for e in boot["elements"] if e.get("status") == "a"}
+        subs = [p for p, r in new.items() if p in fit and r["p_sub"] > 0.4 and r["p_start"] < 0.2 and r["dc90"] > 8
                 and nxt in r["detail"]]
         self.assertTrue(subs)
         self.assertTrue(all(new[p]["detail"][nxt]["dc"] > old[p]["detail"][nxt]["dc"] for p in subs))

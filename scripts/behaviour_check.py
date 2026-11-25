@@ -82,6 +82,29 @@ def check_replan(page):
     if not info["ban"] or not info["lock"]:
         return [f"Re-plan: couldn't pick test players from this data ({info})"]
 
+    # Exercise the booking controls with current player IDs, including edit and removal.
+    sale, weeks = page.evaluate("""() => {
+      S.pview = 'edit'; S.ptab = 'rules'; SB.sel = null; render();
+      return [D.squad.find(s => P[s.id]?.pos === 'DEF').id, PG];
+    }""")
+    page.locator("#bookEditor summary").click()
+    form = page.locator("#bookForm")
+    form.locator("[name=out]").select_option(str(sale))
+    form.locator("[name=buy]").select_option(str(info["lock"]))
+    form.locator("[name=gw]").select_option(str(weeks[-1]))
+    form.locator("button").click()
+    expected = {"gw": weeks[-1], "out": sale, "in": info["lock"]}
+    if page.evaluate("store.get(sbKey()).rules.bookings") != [expected]:
+        fails.append("Booked transfer was not saved with the selected players and gameweek")
+    page.locator("[data-book-edit]").click()
+    form.locator("[name=gw]").select_option(str(weeks[0]))
+    form.locator("button").click()
+    if page.evaluate("SB.rules.bookings[0].gw") != weeks[0]:
+        fails.append("Editing the booked gameweek did not take effect")
+    page.locator("[data-book-remove]").click()
+    if page.evaluate("store.get(sbKey()).rules.bookings"):
+        fails.append("Removing the booking left a saved constraint")
+
     r = page.evaluate(REPLAN, {"ban": [], "lock": []})
     if not r["msg"].startswith("Done"):
         fails.append(f"Re-plan with no rules: {r['msg']}")
@@ -130,7 +153,63 @@ def check_replan(page):
         if not r["cleared"]:
             fails.append(f"Re-plan lineups ({mode}): editing the plan didn't clear Re-plan's lineups")
 
-    page.evaluate("() => { SB.rules.banned = []; SB.rules.locked = []; SB.moves = []; SB.solved = null; S.mode = 'balanced'; }")
+    # FL-253: Wildcard Re-plan through the normal browser UI — reads plan_rules.wc_bench_w = 1.0, returns a valid
+    # 15-player squad, leaves Bench Boost timing flexible, and still succeeds on older/cached data lacking wc_bench_w.
+    wc = page.evaluate("""async () => {
+      const keepWcW = D.plan_rules?.wc_bench_w;
+      const keepChips = { ...(SB.chips || {}) };
+      const keepDChips = JSON.parse(JSON.stringify(D.chips || []));
+      try {
+        // Ensure a Wildcard is available for PG[0] in this browser check even if the live team already used WC1
+        D.chips = keepDChips.map(c => c.key === "wildcard" && c.from <= PG[0] && c.to >= PG[0] ? { ...c, available: true } : c);
+        if (!D.chips.some(c => c.key === "wildcard" && c.available && c.from <= PG[0] && c.to >= PG[0])) {
+          D.chips.push({ key: "wildcard", available: true, from: PG[0], to: PG[PG.length - 1] });
+        }
+        const shipped = D.plan_rules?.wc_bench_w;
+        const parsed = window.FPLSolver.settingsFrom(D.plan_rules)?.wcBenchW;
+        SB.rules.banned = []; SB.rules.locked = []; SB.moves = []; SB.ov = {}; S.mode = "balanced";
+        setChipPin("wildcard", PG[0]);
+        await runReplan();
+        const freshMsg = SOLVE.msg;
+        const bbPinned = SB.chips.bboost != null;
+        const sc = scoreMoves(SB.moves);
+        const w0 = sc.weeks[0];
+        const sq = w0 ? squadAt(PG[0], SB.moves, SB.chips) : [];
+        const shape = { GKP: 0, DEF: 0, MID: 0, FWD: 0 };
+        const clubs = {};
+        sq.forEach(i => { const p = P[i]; if (p) { shape[p.pos] = (shape[p.pos] || 0) + 1; clubs[p.team] = (clubs[p.team] || 0) + 1; } });
+        const maxClub = Math.max(0, ...Object.values(clubs));
+        const validSquad = sq.length === 15 && shape.GKP === 2 && shape.DEF === 5 && shape.MID === 5 && shape.FWD === 3
+          && maxClub <= 3 && w0 && w0.team.xi.length === 11 && w0.team.xi.includes(w0.team.cap)
+          && w0.bank >= -0.05 && w0.hits === 0;
+        // Older/cached data.json (pre-FL-253) lacks plan_rules.wc_bench_w: must still succeed cleanly
+        delete D.plan_rules.wc_bench_w;
+        SB.moves = []; SB.ov = {}; setChipPin("wildcard", PG[0]);
+        await runReplan();
+        const cachedMsg = SOLVE.msg;
+        const cachedSq = squadAt(PG[0], SB.moves, SB.chips);
+        return {
+          shipped, parsed, freshMsg, bbPinned, validSquad, sqLen: sq.length, shape, maxClub,
+          bank: w0?.bank, hits: w0?.hits, xiLen: w0?.team?.xi?.length, cachedMsg, cachedSqLen: cachedSq.length,
+        };
+      } finally {
+        if (keepWcW !== undefined) D.plan_rules.wc_bench_w = keepWcW;
+        D.chips = keepDChips;
+        SB.chips = keepChips;
+      }
+    }""")
+    if wc["shipped"] != 1 or wc["parsed"] != 1:
+        fails.append(f"FL-253 Wildcard: expected wc_bench_w=1.0, got shipped={wc['shipped']!r} parsed={wc['parsed']!r}")
+    if not wc["freshMsg"].startswith("Done"):
+        fails.append(f"FL-253 Wildcard Re-plan failed: {wc['freshMsg']}")
+    elif not wc["validSquad"]:
+        fails.append(f"FL-253 Wildcard Re-plan invalid squad (len={wc['sqLen']}, shape={wc['shape']}, maxClub={wc['maxClub']}, bank={wc['bank']}, hits={wc['hits']}, xi={wc['xiLen']})")
+    if wc["bbPinned"]:
+        fails.append("FL-253 Wildcard Re-plan unexpectedly pinned Bench Boost")
+    if not wc["cachedMsg"].startswith("Done") or wc["cachedSqLen"] != 15:
+        fails.append(f"FL-253 Wildcard cached-data fallback failed: msg={wc['cachedMsg']!r} sqLen={wc['cachedSqLen']}")
+
+    page.evaluate("() => { SB.rules.banned = []; SB.rules.locked = []; SB.moves = []; SB.chips = {}; SB.solved = null; S.mode = 'balanced'; }")
     return fails
 
 
@@ -289,13 +368,17 @@ TPATHS = r"""async () => {
   _pv = { key: "", res: {} }; // discard rows calculated with the live allowance
   setDrafts([]); setPlan([], "custom"); SB.ov = {}; S.mode = "balanced"; setHorizon(5);
   const g = PG[0], g2 = PG[1], sq = squadAt(g), bank = D.manager.bank;
-  const best = (pos, not, cap) => D.players.filter(p => p.pos === pos && !not.includes(p.id) && p.ok !== false && p.price <= cap + 1e-9).sort((a, b) => xpFrom(b.id, g, 5) - xpFrom(a.id, g, 5))[0];
+  const best = (pos, not, cap, curSq) => {
+    const cc = clubCounts(curSq);
+    return D.players.filter(p => p.pos === pos && !not.includes(p.id) && p.ok !== false && p.price <= cap + 1e-9 && (cc[p.team] || 0) < 3).sort((a, b) => xpFrom(b.id, g, 5) - xpFrom(a.id, g, 5))[0];
+  };
   // a player you own whose selling price differs from his market price, if there is one
   const sv = D.squad.find(s => Math.abs(s.sell - P[s.id].price) > 0.05) || D.squad.find(s => P[s.id].pos !== "GKP");
-  const inn = best(P[sv.id].pos, sq, sv.sell + bank);
+  const inn = best(P[sv.id].pos, sq, sv.sell + bank, sq.filter(i => i !== sv.id));
   const free = [{ gw: g, out: sv.id, in: inn.id }];
   const sq2 = sq.map(i => i === sv.id ? inn.id : i), used = [...sq2], outs = sq2.filter(i => P[i].pos === "DEF" && i !== inn.id).slice(0, 3);
-  const paid = [...free, ...outs.map(o => { const b = best("DEF", used, sellPrice(o)); used.push(b.id); return { gw: g2, out: o, in: b.id }; })];
+  let curSq = [...sq2];
+  const paid = [...free, ...outs.map(o => { const b = best("DEF", used, sellPrice(o), curSq.filter(i => i !== o)); used.push(b.id); curSq = curSq.map(i => i === o ? b.id : i); return { gw: g2, out: o, in: b.id }; })];
   const rich = D.players.filter(p => p.pos === "FWD" && !sq.includes(p.id)).sort((a, b) => b.price - a.price)[0];
   const cheapF = sq.filter(i => P[i].pos === "FWD").sort((a, b) => sellPrice(a) - sellPrice(b))[0];
   const broke = [{ gw: g, out: cheapF, in: rich.id }];
@@ -644,7 +727,7 @@ def check_one_scale(page):
     r = page.evaluate("""() => {
       const SCALE = ["Strong", "Marginal", "Coin flip"], WHO = ["Your pick", "Re-plan's pick"];
       S.home = "next"; setView("week");
-      const cards = [...document.querySelectorAll(".dcard h3 .pillwrap")].map(w => [...w.querySelectorAll(".pill")].map(x => x.textContent));
+      const cards = [...document.querySelectorAll(".dcard .pillwrap")].map(w => [...w.querySelectorAll(".pill")].map(x => x.textContent));
       const bad = cards.filter(p => !SCALE.includes(p[0]) || p.slice(1).some(t => t !== "Field's pick"));
       // the lineup verdict follows the bench gap on the one-week scale (CUT_WEEK, FL-127)
       return { n: cards.length, bad, cards };
@@ -737,7 +820,8 @@ def check_fixture_horizon(page):
       out.est = document.querySelectorAll(".fixtures .fx-est").length;
       out.estInModelWeeks = [...document.querySelectorAll(".fixtures tbody tr:first-child td.fxc")].slice(0, GWS.length).some(td => td.querySelector(".fx-est"));
       S.fxSort = "team"; render();
-      const names = [...document.querySelectorAll(".fixtures tbody .fx-club")].map(x => x.lastElementChild.textContent);
+      // The full name, which the page sorts by. Since FL-193 the cell also holds a short code (.fx-short) after it.
+      const names = [...document.querySelectorAll(".fixtures tbody .fx-club .fx-full")].map(x => x.textContent);
       out.sortedTeam = names.join("|") === [...names].sort((a, b) => a.localeCompare(b)).join("|");
       S.fxSort = "total"; render();
       const tots = [...document.querySelectorAll(".fixtures tbody tr")].map(tr => +tr.children[3].textContent);
@@ -1009,7 +1093,8 @@ PLANNER_FLOWS = r"""async () => {
   if (!SB.moves.some(x => x.in === n.id) || S.mode !== "safe") out.push("Make active didn't apply the draft and its strategy");
   if (!myTeam().xi.concat(myTeam().bench).includes(n.id)) out.push("This week doesn't follow the activated draft");
   if (typeof recTeam === "function" && !(n.id in recTeam().mult) && myTeam().xi.includes(n.id)) out.push("Rivals doesn't follow the activated draft");
-  setView("week"); if (!document.querySelector("#app").innerText.includes(P[n.id].name)) out.push("This week page doesn't show the activated draft's signing");
+  // FL-240: during a live matchday Home opens on Current GW; switch to Next GW to verify the draft signing.
+  S.home = "next"; setView("week"); if (!document.querySelector("#app").innerText.includes(P[n.id].name)) out.push("This week page doesn't show the activated draft's signing");
   setView("planner");
   if (!document.querySelector(".pe-active [data-undoplan]")) out.push("no Undo next to the active plan after Make active");
   document.querySelector(".pe-active [data-undoplan]").click();

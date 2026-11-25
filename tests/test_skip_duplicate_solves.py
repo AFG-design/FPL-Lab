@@ -18,7 +18,7 @@ def stub(best_moves=2, optimal=True):
         free = n is None
         n = best_moves if free else n
         frozen = a.get("freeze_after") == 0
-        value = 100.0 if frozen else 110.0 - abs(n - best_moves) - (0.5 if a.get("lam") else 0)
+        value = 100.0 if frozen else 110.0 - 2 * abs(n - best_moves) - (0.5 if a.get("lam") else 0)
         return {"weeks": [{"in": list(range(n)), "out": list(range(10, 10 + n)), "hits": 0}], "value": value,
                 "xp_total": value, "ft_left": 1, "optimal": optimal if free else True,
                 "tag": (n, a.get("lam"), a.get("floor"), a.get("max_hits"))}

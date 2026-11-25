@@ -77,6 +77,7 @@ jobs:
             crowd/
             understat/
             odds/
+            slot_minutes/
             ${{ runner.temp }}/refresh-attempt-*.tar.gz
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5

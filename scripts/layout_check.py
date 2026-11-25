@@ -1,4 +1,4 @@
-"""Phone and desktop layout check: opens every screen at 390px and 1280px wide and fails on problems.
+"""Phone, desktop and widescreen layout check: opens every screen at 390px, 1280px and 1440px wide and fails on problems.
 
     python3 scripts/layout_check.py              # needs site/data.json (see "Run locally" in the README)
     python3 scripts/layout_check.py --out shots  # also where the screenshots go (default: layout-shots/)
@@ -19,15 +19,100 @@ Files from other sites (e.g. kit images) are not this check's business; their fa
 
 Needs Python Playwright: pip install playwright && python3 -m playwright install chromium
 """
-import argparse, functools, http.server, re, socketserver, sys, threading
+import argparse, functools, http.server, json, re, socketserver, sys, threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
-WIDTHS = {"phone": (390, 844), "desktop": (1280, 900)}
+WIDTHS = {"phone": (390, 844), "desktop": (1280, 900), "wide": (1440, 900)}  # wide: FL-203, big monitors
 # extra states to open, set through localStorage before the page loads: (view, name, localStorage key, value)
 VARIANTS = [("week", "current", "fpl.home", "current"), ("planner", "paths", "fpl.pview", "compare"), ("week", "kits", "fpl.lineup", "kits")]
+# FL-241: synthetic live-matchday states tested by contrast_check.py and tap_check.py even between gameweeks
+LIVE_VARIANTS = [("week", "live-matchday", "fpl.home", "current"), ("xptable", "live-matchday", "fpl.xlive", False)]
+# FL-245: synthetic flagged-squad states tested by contrast_check.py even when no squad player is flagged live
+FLAG_VARIANTS = [
+    ("week", "flagged-cards", "fpl.lineup", "cards"),
+    ("week", "flagged-kits", "fpl.lineup", "kits"),
+    ("planner", "flagged", "fpl.pview", "edit"),
+    ("players", "flagged", None, None),
+]
+FLAG_STATES = [
+    ("d", 75, "Knock - 75% chance of playing"),
+    ("d", 50, "Hamstring - 50% chance of playing"),
+    ("d", 25, "Ankle - 25% chance of playing"),
+    ("i", 0, "Knee injury - Expected back next month"),
+    ("s", 0, "Suspended for 1 match"),
+    ("u", 0, "Unavailable - on loan"),
+    ("n", None, "Ineligible to face parent club"),
+]
+
+
+def flagged_squad_variant(data):
+    """Return a copy of data.json with every CSS flag state (d 75/50/25%, i, s, u, n) applied to squad players
+    and cur_finished=True (so Home opens Next GW), ensuring contrast_check.py always measures every flag pill
+    on Cards, Kits, Planner and Players even when nobody in the live squad is flagged."""
+    d = json.loads(json.dumps(data))
+    if d.get("meta"):
+        d["meta"]["cur_finished"] = True
+    if d.get("live"):
+        d["live"]["finished"] = True
+        d["live"]["in_play"] = False
+    squad_ids = [s["id"] for s in (d.get("squad") or [])]
+    by_id = {p["id"]: p for p in (d.get("players") or [])}
+    for pid, (st, ch, news) in zip(squad_ids, FLAG_STATES):
+        if pid in by_id:
+            by_id[pid]["status"] = st
+            by_id[pid]["chance"] = ch
+            by_id[pid]["news"] = news
+    return d
+
+
+def live_matchday_variant(data):
+    """Return a copy of data.json forced into a live-matchday state (matches in play & still to play),
+    so contrast_check.py and tap_check.py always exercise Yet-to-play pills, bench rows and the xP-table
+    live-column toggle regardless of whether the build ran mid-matchday or between gameweeks."""
+    d = json.loads(json.dumps(data))
+    if d.get("meta"):
+        d["meta"]["cur_finished"] = False
+    if d.get("crowd"):
+        d["crowd"]["in_play"] = True
+    L = d.get("live")
+    if L:
+        L["finished"] = False
+        L["in_play"] = True
+        if d.get("meta") and d["meta"].get("cur_gw"):
+            L["gw"] = d["meta"]["cur_gw"]
+        rows = L.get("rows") or []
+        # Ensure at least the bench rows' clubs have an unstarted fixture so .lv-st.lv-toplay and .lv-bench render
+        L["chip"] = None  # The synthetic case needs a bench even in a Bench Boost week.
+        bench = [r for r in rows if r["pos"] > 11]
+        bench_teams = {r["team"] for r in bench}
+        for i, f in enumerate(L.get("fixtures") or ()):
+            if f.get("h") in bench_teams or f.get("a") in bench_teams or i >= len(L["fixtures"]) // 2:
+                f["started"] = False
+                f["done"] = False
+            else:
+                f["started"] = True
+                f["done"] = i == 0
+        for r in bench:
+            r["mins"] = 0
+            r["pts"] = 0
+            r["state"] = "to play"
+    return d
+
+
+def check_live_view(page, view):
+    # Fail if the page loaded but the live controls we intended to measure are missing.
+    selector = {"week": ".live-panel .lv-bench .lv-toplay", "xptable": 'button[data-xlive="1"]'}[view]
+    page.locator(selector).first.wait_for(state="visible", timeout=5000)
+
+
+def check_flagged_view(page, view):
+    # FL-245: fail loudly if the synthetic flagged squad didn't render every CSS flag state (d, i, s, u, n).
+    if view in ("week", "planner"):
+        for st in ("d", "i", "s", "u", "n"):
+            page.locator(f".flag.{st}").first.wait_for(state="visible", timeout=5000)
 
 
 def views():
@@ -122,7 +207,7 @@ def main():
         for f in failures:
             print("  - " + f)
         sys.exit(1)
-    print(f"All {len(vs)} views fine at {' and '.join(f'{w}px' for w, _ in WIDTHS.values())}.")
+    print(f"All {len(vs)} views fine at {', '.join(f'{w}px' for w, _ in WIDTHS.values())}.")
 
 
 if __name__ == "__main__":

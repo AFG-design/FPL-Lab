@@ -1,0 +1,2779 @@
+[
+  {
+    "id": "pl-all-time-scorers",
+    "date": "2026-11-23",
+    "category": "Premier League",
+    "question": "Top 5 all-time Premier League goalscorers",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Alan Shearer",
+        "stat": "260 goals",
+        "aliases": [
+          "alan shearer",
+          "shearer"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "Harry Kane",
+        "stat": "213 goals",
+        "aliases": [
+          "harry kane",
+          "kane"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Wayne Rooney",
+        "stat": "208 goals",
+        "aliases": [
+          "wayne rooney",
+          "rooney"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Mohamed Salah",
+        "stat": "193 goals",
+        "aliases": [
+          "mohamed salah",
+          "salah",
+          "mo salah"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Andrew Cole",
+        "stat": "187 goals",
+        "aliases": [
+          "andrew cole",
+          "cole",
+          "andy cole"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pl-all-time-assists",
+    "date": "2026-11-24",
+    "category": "Premier League",
+    "question": "Top 5 all-time Premier League assist providers",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Ryan Giggs",
+        "stat": "162 assists",
+        "aliases": [
+          "ryan giggs",
+          "giggs"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "Kevin De Bruyne",
+        "stat": "119 assists",
+        "aliases": [
+          "kevin de bruyne",
+          "de bruyne",
+          "bruyne",
+          "kdb"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Cesc Fàbregas",
+        "stat": "111 assists",
+        "aliases": [
+          "cesc fabregas",
+          "fabregas"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Wayne Rooney",
+        "stat": "103 assists",
+        "aliases": [
+          "wayne rooney",
+          "rooney"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Frank Lampard",
+        "stat": "102 assists",
+        "aliases": [
+          "frank lampard",
+          "lampard"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pl-most-appearances",
+    "date": "2026-11-25",
+    "category": "Premier League",
+    "question": "Top 5 players with the most Premier League appearances",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "James Milner",
+        "stat": "658 appearances",
+        "aliases": [
+          "james milner",
+          "milner"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "Gareth Barry",
+        "stat": "653 appearances",
+        "aliases": [
+          "gareth barry",
+          "barry"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Ryan Giggs",
+        "stat": "632 appearances",
+        "aliases": [
+          "ryan giggs",
+          "giggs"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Frank Lampard",
+        "stat": "609 appearances",
+        "aliases": [
+          "frank lampard",
+          "lampard"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "David James",
+        "stat": "572 appearances",
+        "aliases": [
+          "david james",
+          "james"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pl-most-clean-sheets",
+    "date": "2026-11-26",
+    "category": "Premier League",
+    "question": "Top 5 goalkeepers with the most Premier League clean sheets",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Petr Čech",
+        "stat": "202 clean sheets",
+        "aliases": [
+          "petr cech",
+          "cech"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "David James",
+        "stat": "169 clean sheets",
+        "aliases": [
+          "david james",
+          "james"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Mark Schwarzer",
+        "stat": "152 clean sheets",
+        "aliases": [
+          "mark schwarzer",
+          "schwarzer"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "David de Gea",
+        "stat": "147 clean sheets",
+        "aliases": [
+          "david de gea",
+          "de gea",
+          "gea",
+          "ddg"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "David Seaman",
+        "stat": "141 clean sheets",
+        "aliases": [
+          "david seaman",
+          "seaman"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pl-most-hat-tricks",
+    "date": "2026-11-27",
+    "category": "Premier League",
+    "question": "Top 5 players with the most Premier League hat-tricks",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Sergio Agüero",
+        "stat": "12 hat-tricks",
+        "aliases": [
+          "sergio aguero",
+          "aguero",
+          "kun aguero"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "Alan Shearer",
+        "stat": "11 hat-tricks",
+        "aliases": [
+          "alan shearer",
+          "shearer"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Robbie Fowler",
+        "stat": "9 hat-tricks",
+        "aliases": [
+          "robbie fowler",
+          "fowler"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Thierry Henry",
+        "stat": "8 hat-tricks",
+        "aliases": [
+          "thierry henry",
+          "henry"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Harry Kane",
+        "stat": "8 hat-tricks",
+        "aliases": [
+          "harry kane",
+          "kane",
+          "michael owen",
+          "owen",
+          "erling haaland",
+          "haaland"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "eng-top-flight-titles",
+    "date": "2026-11-28",
+    "category": "Premier League",
+    "question": "Top 5 clubs with the most English top-flight league titles (all-time)",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Liverpool",
+        "stat": "20 titles",
+        "aliases": [
+          "liverpool",
+          "liverpool fc",
+          "lfc"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "Manchester United",
+        "stat": "20 titles",
+        "aliases": [
+          "manchester united",
+          "man united",
+          "man utd",
+          "manchester utd",
+          "mufc"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Arsenal",
+        "stat": "14 titles",
+        "aliases": [
+          "arsenal",
+          "arsenal fc",
+          "afc"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Manchester City",
+        "stat": "10 titles",
+        "aliases": [
+          "manchester city",
+          "man city",
+          "mcfc"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Everton",
+        "stat": "9 titles",
+        "aliases": [
+          "everton",
+          "everton fc",
+          "efc"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pl-most-titles-players",
+    "date": "2026-11-29",
+    "category": "Premier League",
+    "question": "Top 5 players with the most Premier League titles",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Ryan Giggs",
+        "stat": "13 titles",
+        "aliases": [
+          "ryan giggs",
+          "giggs"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "Paul Scholes",
+        "stat": "11 titles",
+        "aliases": [
+          "paul scholes",
+          "scholes"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Gary Neville",
+        "stat": "8 titles",
+        "aliases": [
+          "gary neville",
+          "neville"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Denis Irwin",
+        "stat": "7 titles",
+        "aliases": [
+          "denis irwin",
+          "irwin"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Roy Keane",
+        "stat": "7 titles",
+        "aliases": [
+          "roy keane",
+          "keane"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pl-club-penalties",
+    "date": "2026-11-30",
+    "category": "Premier League",
+    "question": "Top 5 Premier League clubs by total penalties scored",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Chelsea",
+        "stat": "163 penalties",
+        "aliases": [
+          "chelsea",
+          "chelsea fc",
+          "cfc"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "Liverpool",
+        "stat": "156 penalties",
+        "aliases": [
+          "liverpool",
+          "liverpool fc",
+          "lfc"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Manchester United",
+        "stat": "147 penalties",
+        "aliases": [
+          "manchester united",
+          "man united",
+          "man utd",
+          "manchester utd",
+          "mufc"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Arsenal",
+        "stat": "140 penalties",
+        "aliases": [
+          "arsenal",
+          "arsenal fc",
+          "afc"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Manchester City",
+        "stat": "129 penalties",
+        "aliases": [
+          "manchester city",
+          "man city",
+          "mcfc"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pl-most-yellow-cards",
+    "date": "2026-12-01",
+    "category": "Premier League",
+    "question": "Top 5 players with the most Premier League yellow cards",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Gareth Barry",
+        "stat": "124 yellow cards",
+        "aliases": [
+          "gareth barry",
+          "barry"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "Wayne Rooney",
+        "stat": "102 yellow cards",
+        "aliases": [
+          "wayne rooney",
+          "rooney"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Lee Bowyer",
+        "stat": "100 yellow cards",
+        "aliases": [
+          "lee bowyer",
+          "bowyer"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Kevin Davies",
+        "stat": "100 yellow cards",
+        "aliases": [
+          "kevin davies",
+          "davies"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Paul Scholes",
+        "stat": "96 yellow cards",
+        "aliases": [
+          "paul scholes",
+          "scholes"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pl-five-goals-one-match",
+    "date": "2026-12-02",
+    "category": "Premier League",
+    "question": "Top 5 players who scored 5 goals in a single Premier League match",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Andy Cole",
+        "stat": "1995 · Man Utd vs Ipswich",
+        "aliases": [
+          "andy cole",
+          "cole",
+          "andrew cole"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "Alan Shearer",
+        "stat": "1999 · Newcastle vs Sheffield Wed",
+        "aliases": [
+          "alan shearer",
+          "shearer"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Jermain Defoe",
+        "stat": "2009 · Spurs vs Wigan",
+        "aliases": [
+          "jermain defoe",
+          "defoe"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Dimitar Berbatov",
+        "stat": "2010 · Man Utd vs Blackburn",
+        "aliases": [
+          "dimitar berbatov",
+          "berbatov"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Sergio Agüero",
+        "stat": "2015 · Man City vs Newcastle",
+        "aliases": [
+          "sergio aguero",
+          "aguero",
+          "kun aguero"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "fa-cup-most-titles",
+    "date": "2026-12-03",
+    "category": "Premier League",
+    "question": "Top 5 clubs with the most FA Cup titles",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Arsenal",
+        "stat": "14 titles",
+        "aliases": [
+          "arsenal",
+          "arsenal fc",
+          "afc"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "Manchester United",
+        "stat": "13 titles",
+        "aliases": [
+          "manchester united",
+          "man united",
+          "man utd",
+          "manchester utd",
+          "mufc"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Chelsea",
+        "stat": "8 titles",
+        "aliases": [
+          "chelsea",
+          "chelsea fc",
+          "cfc"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Liverpool",
+        "stat": "8 titles",
+        "aliases": [
+          "liverpool",
+          "liverpool fc",
+          "lfc"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Tottenham Hotspur",
+        "stat": "8 titles",
+        "aliases": [
+          "tottenham hotspur",
+          "tottenham",
+          "spurs",
+          "manchester city",
+          "man city"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pl-goals-single-club",
+    "date": "2026-12-04",
+    "category": "Premier League",
+    "question": "Top 5 players with the most Premier League goals for a single club",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Harry Kane",
+        "stat": "213 goals · Spurs",
+        "aliases": [
+          "harry kane",
+          "kane"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "Mohamed Salah",
+        "stat": "191 goals · Liverpool",
+        "aliases": [
+          "mohamed salah",
+          "salah",
+          "mo salah"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Sergio Agüero",
+        "stat": "184 goals · Man City",
+        "aliases": [
+          "sergio aguero",
+          "aguero",
+          "kun aguero"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Wayne Rooney",
+        "stat": "183 goals · Man Utd",
+        "aliases": [
+          "wayne rooney",
+          "rooney"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Thierry Henry",
+        "stat": "175 goals · Arsenal",
+        "aliases": [
+          "thierry henry",
+          "henry"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ucl-all-time-scorers",
+    "date": "2026-12-05",
+    "category": "Champions League",
+    "question": "Top 5 all-time UEFA Champions League goalscorers (excl. qualifying)",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Cristiano Ronaldo",
+        "stat": "140 goals",
+        "aliases": [
+          "cristiano ronaldo",
+          "ronaldo",
+          "cr7"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "Lionel Messi",
+        "stat": "129 goals",
+        "aliases": [
+          "lionel messi",
+          "messi",
+          "leo messi"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Robert Lewandowski",
+        "stat": "105+ goals",
+        "aliases": [
+          "robert lewandowski",
+          "lewandowski",
+          "lewy"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Karim Benzema",
+        "stat": "90 goals",
+        "aliases": [
+          "karim benzema",
+          "benzema"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Raúl",
+        "stat": "71 goals",
+        "aliases": [
+          "raul",
+          "raul gonzalez"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ucl-most-appearances",
+    "date": "2026-12-06",
+    "category": "Champions League",
+    "question": "Top 5 players with the most UEFA Champions League appearances",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Cristiano Ronaldo",
+        "stat": "183 appearances",
+        "aliases": [
+          "cristiano ronaldo",
+          "ronaldo",
+          "cr7"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "Iker Casillas",
+        "stat": "177 appearances",
+        "aliases": [
+          "iker casillas",
+          "casillas"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Manuel Neuer",
+        "stat": "164+ appearances",
+        "aliases": [
+          "manuel neuer",
+          "neuer"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Lionel Messi",
+        "stat": "163 appearances",
+        "aliases": [
+          "lionel messi",
+          "messi",
+          "leo messi"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Thomas Müller",
+        "stat": "163 appearances",
+        "aliases": [
+          "thomas muller",
+          "muller"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ucl-most-titles-clubs",
+    "date": "2026-12-07",
+    "category": "Champions League",
+    "question": "Top 5 clubs with the most European Cup / Champions League titles",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Real Madrid",
+        "stat": "15 titles",
+        "aliases": [
+          "real madrid",
+          "real",
+          "madrid"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "AC Milan",
+        "stat": "7 titles",
+        "aliases": [
+          "ac milan",
+          "milan"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Bayern Munich",
+        "stat": "6 titles",
+        "aliases": [
+          "bayern munich",
+          "bayern",
+          "fc bayern",
+          "bayern munchen"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Liverpool",
+        "stat": "6 titles",
+        "aliases": [
+          "liverpool",
+          "liverpool fc",
+          "lfc"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Barcelona",
+        "stat": "5 titles",
+        "aliases": [
+          "barcelona",
+          "fc barcelona",
+          "barca"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ucl-most-titles-nations",
+    "date": "2026-12-08",
+    "category": "Champions League",
+    "question": "Top 5 nations whose clubs have won the most European Cups / UCL titles",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Spain",
+        "stat": "20 titles",
+        "aliases": [
+          "spain"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "England",
+        "stat": "15 titles",
+        "aliases": [
+          "england"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Italy",
+        "stat": "12 titles",
+        "aliases": [
+          "italy"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Germany",
+        "stat": "8 titles",
+        "aliases": [
+          "germany"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Netherlands",
+        "stat": "6 titles",
+        "aliases": [
+          "netherlands",
+          "holland"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ballon-dor-most-wins",
+    "date": "2026-12-09",
+    "category": "Champions League",
+    "question": "Top 5 players with the most Ballon d'Or awards",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Lionel Messi",
+        "stat": "8 awards",
+        "aliases": [
+          "lionel messi",
+          "messi",
+          "leo messi"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "Cristiano Ronaldo",
+        "stat": "5 awards",
+        "aliases": [
+          "cristiano ronaldo",
+          "ronaldo",
+          "cr7"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Michel Platini",
+        "stat": "3 awards",
+        "aliases": [
+          "michel platini",
+          "platini"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Johan Cruyff",
+        "stat": "3 awards",
+        "aliases": [
+          "johan cruyff",
+          "cruyff",
+          "cruijff",
+          "johan cruijff"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Marco van Basten",
+        "stat": "3 awards",
+        "aliases": [
+          "marco van basten",
+          "van basten",
+          "basten"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ucl-most-final-wins-players",
+    "date": "2026-12-10",
+    "category": "Champions League",
+    "question": "Top 5 players with the most European Cup / UCL final wins",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Dani Carvajal",
+        "stat": "6 wins",
+        "aliases": [
+          "dani carvajal",
+          "carvajal"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "Luka Modrić",
+        "stat": "6 wins",
+        "aliases": [
+          "luka modric",
+          "modric"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Paco Gento",
+        "stat": "6 wins",
+        "aliases": [
+          "paco gento",
+          "gento",
+          "francisco gento"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Cristiano Ronaldo",
+        "stat": "5 wins",
+        "aliases": [
+          "cristiano ronaldo",
+          "ronaldo",
+          "cr7"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Toni Kroos",
+        "stat": "5 wins",
+        "aliases": [
+          "toni kroos",
+          "kroos",
+          "karim benzema",
+          "benzema",
+          "paolo maldini",
+          "maldini",
+          "alfredo di stefano",
+          "di stefano"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ucl-most-finals-clubs",
+    "date": "2026-12-11",
+    "category": "Champions League",
+    "question": "Top 5 clubs with the most European Cup / UCL final appearances",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Real Madrid",
+        "stat": "18 finals",
+        "aliases": [
+          "real madrid",
+          "real",
+          "madrid"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "AC Milan",
+        "stat": "11 finals",
+        "aliases": [
+          "ac milan",
+          "milan"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Bayern Munich",
+        "stat": "11 finals",
+        "aliases": [
+          "bayern munich",
+          "bayern",
+          "fc bayern",
+          "bayern munchen"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Liverpool",
+        "stat": "10 finals",
+        "aliases": [
+          "liverpool",
+          "liverpool fc",
+          "lfc"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Juventus",
+        "stat": "9 finals",
+        "aliases": [
+          "juventus",
+          "juve"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ucl-titles-multiple-clubs",
+    "date": "2026-12-12",
+    "category": "Champions League",
+    "question": "Top 5 players with the most Champions League titles won across multiple clubs",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Toni Kroos",
+        "stat": "6 titles",
+        "aliases": [
+          "toni kroos",
+          "kroos"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "Cristiano Ronaldo",
+        "stat": "5 titles",
+        "aliases": [
+          "cristiano ronaldo",
+          "ronaldo",
+          "cr7"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Clarence Seedorf",
+        "stat": "4 titles",
+        "aliases": [
+          "clarence seedorf",
+          "seedorf"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Gerard Piqué",
+        "stat": "4 titles",
+        "aliases": [
+          "gerard pique",
+          "pique"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "David Alaba",
+        "stat": "4 titles",
+        "aliases": [
+          "david alaba",
+          "alaba",
+          "mateo kovacic",
+          "kovacic"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "euros-most-titles",
+    "date": "2026-12-13",
+    "category": "Champions League",
+    "question": "Top 5 nations with the most UEFA European Championship (Euros) titles",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Spain",
+        "stat": "4 titles",
+        "aliases": [
+          "spain"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "Germany",
+        "stat": "3 titles",
+        "aliases": [
+          "germany",
+          "west germany"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Italy",
+        "stat": "2 titles",
+        "aliases": [
+          "italy"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "France",
+        "stat": "2 titles",
+        "aliases": [
+          "france"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Portugal",
+        "stat": "1 title",
+        "aliases": [
+          "portugal",
+          "netherlands",
+          "holland",
+          "denmark",
+          "greece"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "wc-most-titles-2026",
+    "date": "2026-12-14",
+    "category": "World Cup",
+    "question": "Top 5 nations with the most FIFA World Cup titles (incl. 2026)",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Brazil",
+        "stat": "5 titles",
+        "aliases": [
+          "brazil",
+          "brasil"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "Germany",
+        "stat": "4 titles",
+        "aliases": [
+          "germany",
+          "west germany"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Italy",
+        "stat": "4 titles",
+        "aliases": [
+          "italy"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Argentina",
+        "stat": "3 titles",
+        "aliases": [
+          "argentina"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Spain",
+        "stat": "2 titles",
+        "aliases": [
+          "spain",
+          "france",
+          "uruguay"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "wc-all-time-scorers-2026",
+    "date": "2026-12-15",
+    "category": "World Cup",
+    "question": "Top 5 all-time FIFA World Cup goalscorers (incl. 2026)",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Kylian Mbappé",
+        "stat": "22 goals",
+        "aliases": [
+          "kylian mbappe",
+          "mbappe"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "Lionel Messi",
+        "stat": "21 goals",
+        "aliases": [
+          "lionel messi",
+          "messi",
+          "leo messi"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Miroslav Klose",
+        "stat": "16 goals",
+        "aliases": [
+          "miroslav klose",
+          "klose"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Ronaldo Nazário",
+        "stat": "15 goals",
+        "aliases": [
+          "ronaldo nazario",
+          "nazario",
+          "ronaldo",
+          "r9"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Gerd Müller",
+        "stat": "14 goals",
+        "aliases": [
+          "gerd muller",
+          "muller",
+          "harry kane",
+          "kane"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "intl-all-time-scorers",
+    "date": "2026-12-16",
+    "category": "World Cup",
+    "question": "Top 5 men's international goalscorers of all time",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Cristiano Ronaldo",
+        "stat": "146 goals",
+        "aliases": [
+          "cristiano ronaldo",
+          "ronaldo",
+          "cr7"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "Lionel Messi",
+        "stat": "126 goals",
+        "aliases": [
+          "lionel messi",
+          "messi",
+          "leo messi"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Ali Daei",
+        "stat": "108 goals",
+        "aliases": [
+          "ali daei",
+          "daei"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Sunil Chhetri",
+        "stat": "95 goals",
+        "aliases": [
+          "sunil chhetri",
+          "chhetri"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Romelu Lukaku",
+        "stat": "94 goals",
+        "aliases": [
+          "romelu lukaku",
+          "lukaku"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "intl-most-capped",
+    "date": "2026-12-17",
+    "category": "World Cup",
+    "question": "Top 5 most-capped men's international footballers of all time",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Cristiano Ronaldo",
+        "stat": "234 caps",
+        "aliases": [
+          "cristiano ronaldo",
+          "ronaldo",
+          "cr7"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "Lionel Messi",
+        "stat": "208 caps",
+        "aliases": [
+          "lionel messi",
+          "messi",
+          "leo messi"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Luka Modrić",
+        "stat": "208 caps",
+        "aliases": [
+          "luka modric",
+          "modric"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Bader Al-Mutawa",
+        "stat": "202 caps",
+        "aliases": [
+          "bader al-mutawa",
+          "al-mutawa",
+          "al mutawa",
+          "mutawa"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Soh Chin Ann",
+        "stat": "195 caps",
+        "aliases": [
+          "soh chin ann",
+          "chin ann",
+          "ann",
+          "soh"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "copa-america-most-titles",
+    "date": "2026-12-18",
+    "category": "World Cup",
+    "question": "Top 5 nations with the most Copa América titles",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Argentina",
+        "stat": "16 titles",
+        "aliases": [
+          "argentina"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "Uruguay",
+        "stat": "15 titles",
+        "aliases": [
+          "uruguay"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Brazil",
+        "stat": "9 titles",
+        "aliases": [
+          "brazil",
+          "brasil"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Peru",
+        "stat": "2 titles",
+        "aliases": [
+          "peru"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Chile",
+        "stat": "2 titles",
+        "aliases": [
+          "chile",
+          "paraguay"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "wc-most-finals",
+    "date": "2026-12-19",
+    "category": "World Cup",
+    "question": "Top 5 nations with the most FIFA World Cup final appearances",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Germany",
+        "stat": "8 finals",
+        "aliases": [
+          "germany",
+          "west germany"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "Brazil",
+        "stat": "7 finals",
+        "aliases": [
+          "brazil",
+          "brasil"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Argentina",
+        "stat": "6 finals",
+        "aliases": [
+          "argentina"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Italy",
+        "stat": "6 finals",
+        "aliases": [
+          "italy"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "France",
+        "stat": "4 finals",
+        "aliases": [
+          "france"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "wc-single-tournament-scorers",
+    "date": "2026-12-20",
+    "category": "World Cup",
+    "question": "Top 5 players with the most goals in a single World Cup tournament",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Just Fontaine",
+        "stat": "13 goals · 1958",
+        "aliases": [
+          "just fontaine",
+          "fontaine"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "Sándor Kocsis",
+        "stat": "11 goals · 1954",
+        "aliases": [
+          "sandor kocsis",
+          "kocsis"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Gerd Müller",
+        "stat": "10 goals · 1970",
+        "aliases": [
+          "gerd muller",
+          "muller"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Ademir",
+        "stat": "9 goals · 1950",
+        "aliases": [
+          "ademir",
+          "ademir de menezes"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Eusébio",
+        "stat": "9 goals · 1966",
+        "aliases": [
+          "eusebio"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "euro-most-international-caps",
+    "date": "2026-12-21",
+    "category": "World Cup",
+    "question": "Top 5 European players with the most men's international caps",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Cristiano Ronaldo",
+        "stat": "234 caps",
+        "aliases": [
+          "cristiano ronaldo",
+          "ronaldo",
+          "cr7"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "Luka Modrić",
+        "stat": "208 caps",
+        "aliases": [
+          "luka modric",
+          "modric"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Sergio Ramos",
+        "stat": "180 caps",
+        "aliases": [
+          "sergio ramos",
+          "ramos"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Gianluigi Buffon",
+        "stat": "176 caps",
+        "aliases": [
+          "gianluigi buffon",
+          "buffon",
+          "gigi buffon"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Robert Lewandowski",
+        "stat": "172 caps",
+        "aliases": [
+          "robert lewandowski",
+          "lewandowski",
+          "lewy"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "wc-two-time-hosts-pre-2026",
+    "date": "2026-12-22",
+    "category": "World Cup",
+    "question": "Name the 5 nations that had hosted the FIFA World Cup twice prior to 2026",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Italy",
+        "stat": "1934, 1990",
+        "aliases": [
+          "italy"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "France",
+        "stat": "1938, 1998",
+        "aliases": [
+          "france"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Brazil",
+        "stat": "1950, 2014",
+        "aliases": [
+          "brazil",
+          "brasil"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Germany",
+        "stat": "1974, 2006",
+        "aliases": [
+          "germany",
+          "west germany"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Mexico",
+        "stat": "1970, 1986",
+        "aliases": [
+          "mexico"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "transfers-most-expensive-all-time",
+    "date": "2026-12-23",
+    "category": "Transfer Records",
+    "question": "Top 5 most expensive football transfers of all time (initial fee in €)",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Neymar",
+        "stat": "€222m",
+        "aliases": [
+          "neymar",
+          "neymar jr"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "Kylian Mbappé",
+        "stat": "€180m",
+        "aliases": [
+          "kylian mbappe",
+          "mbappe"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Enzo Fernández",
+        "stat": "€145.8m · 2026",
+        "aliases": [
+          "enzo fernandez",
+          "fernandez",
+          "enzo"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Alexander Isak",
+        "stat": "€144.5m · 2025",
+        "aliases": [
+          "alexander isak",
+          "isak"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Morgan Rogers",
+        "stat": "€137.3m · 2026",
+        "aliases": [
+          "morgan rogers",
+          "rogers"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "transfers-pl-most-expensive-signings",
+    "date": "2026-12-24",
+    "category": "Transfer Records",
+    "question": "Top 5 most expensive signings by Premier League clubs (in £)",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Enzo Fernández to Man City",
+        "stat": "£125m",
+        "aliases": [
+          "enzo fernandez to man city",
+          "enzo fernandez",
+          "enzo",
+          "enzo to man city",
+          "enzo man city",
+          "enzo fernandez man city"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "Alexander Isak to Liverpool",
+        "stat": "£125m",
+        "aliases": [
+          "alexander isak to liverpool",
+          "liverpool",
+          "alexander isak",
+          "isak",
+          "isak liverpool"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Morgan Rogers to Chelsea",
+        "stat": "£117m",
+        "aliases": [
+          "morgan rogers to chelsea",
+          "morgan rogers",
+          "rogers",
+          "rogers chelsea"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Elliot Anderson to Man City",
+        "stat": "£116m",
+        "aliases": [
+          "elliot anderson to man city",
+          "elliot anderson",
+          "anderson",
+          "anderson man city"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Enzo Fernández to Chelsea",
+        "stat": "£106.8m",
+        "aliases": [
+          "enzo fernandez to chelsea",
+          "enzo fernandez",
+          "enzo",
+          "enzo to chelsea",
+          "enzo chelsea",
+          "enzo fernandez chelsea"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "transfers-arsenal-record-signings",
+    "date": "2026-12-25",
+    "category": "Transfer Records",
+    "question": "Top 5 most expensive signings in Arsenal FC history",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Declan Rice",
+        "stat": "£100m",
+        "aliases": [
+          "declan rice",
+          "rice"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "Bruno Guimarães",
+        "stat": "£75m · 2026",
+        "aliases": [
+          "bruno guimaraes",
+          "guimaraes",
+          "bruno"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Nicolas Pépé",
+        "stat": "£72m",
+        "aliases": [
+          "nicolas pepe",
+          "pepe"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Kai Havertz",
+        "stat": "£62m",
+        "aliases": [
+          "kai havertz",
+          "havertz"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Eberechi Eze",
+        "stat": "£60m · 2025",
+        "aliases": [
+          "eberechi eze",
+          "eze"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "transfers-pl-record-sales",
+    "date": "2026-12-26",
+    "category": "Transfer Records",
+    "question": "Top 5 most expensive players sold by Premier League clubs (in €)",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Enzo Fernández",
+        "stat": "€145.8m",
+        "aliases": [
+          "enzo fernandez",
+          "fernandez",
+          "enzo"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "Alexander Isak",
+        "stat": "€144.5m",
+        "aliases": [
+          "alexander isak",
+          "isak"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Morgan Rogers",
+        "stat": "€137.3m",
+        "aliases": [
+          "morgan rogers",
+          "rogers"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Elliot Anderson",
+        "stat": "€135.5m",
+        "aliases": [
+          "elliot anderson",
+          "anderson"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Philippe Coutinho",
+        "stat": "€118.4m",
+        "aliases": [
+          "philippe coutinho",
+          "coutinho"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "transfers-most-expensive-defenders",
+    "date": "2026-12-27",
+    "category": "Transfer Records",
+    "question": "Top 5 most expensive defenders of all time (in €)",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Joško Gvardiol",
+        "stat": "€90m",
+        "aliases": [
+          "josko gvardiol",
+          "gvardiol"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "Harry Maguire",
+        "stat": "€86.6m",
+        "aliases": [
+          "harry maguire",
+          "maguire"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Virgil van Dijk",
+        "stat": "€84.4m",
+        "aliases": [
+          "virgil van dijk",
+          "van dijk",
+          "dijk",
+          "vvd"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Wesley Fofana",
+        "stat": "€80.9m",
+        "aliases": [
+          "wesley fofana",
+          "fofana"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Lucas Hernandez",
+        "stat": "€80m",
+        "aliases": [
+          "lucas hernandez",
+          "hernandez"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "transfers-man-city-record-signings",
+    "date": "2026-12-28",
+    "category": "Transfer Records",
+    "question": "Top 5 most expensive signings in Manchester City history (in £)",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Enzo Fernández",
+        "stat": "£125m",
+        "aliases": [
+          "enzo fernandez",
+          "fernandez",
+          "enzo"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "Elliot Anderson",
+        "stat": "£116m",
+        "aliases": [
+          "elliot anderson",
+          "anderson"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Jack Grealish",
+        "stat": "£100m",
+        "aliases": [
+          "jack grealish",
+          "grealish"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Ayyoub Bouaddi",
+        "stat": "£81.4m",
+        "aliases": [
+          "ayyoub bouaddi",
+          "bouaddi"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Joško Gvardiol",
+        "stat": "£77m",
+        "aliases": [
+          "josko gvardiol",
+          "gvardiol"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "club-arsenal-scorers",
+    "date": "2026-12-29",
+    "category": "Club Records",
+    "question": "Arsenal's top 5 all-time goalscorers (all competitions)",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Thierry Henry",
+        "stat": "228 goals",
+        "aliases": [
+          "thierry henry",
+          "henry"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "Ian Wright",
+        "stat": "185 goals",
+        "aliases": [
+          "ian wright",
+          "wright"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Cliff Bastin",
+        "stat": "178 goals",
+        "aliases": [
+          "cliff bastin",
+          "bastin"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "John Radford",
+        "stat": "149 goals",
+        "aliases": [
+          "john radford",
+          "radford"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Jimmy Brain",
+        "stat": "139 goals",
+        "aliases": [
+          "jimmy brain",
+          "brain",
+          "ted drake",
+          "drake"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "club-man-utd-scorers",
+    "date": "2026-12-30",
+    "category": "Club Records",
+    "question": "Manchester United's top 5 all-time goalscorers (all competitions)",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Wayne Rooney",
+        "stat": "253 goals",
+        "aliases": [
+          "wayne rooney",
+          "rooney"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "Bobby Charlton",
+        "stat": "249 goals",
+        "aliases": [
+          "bobby charlton",
+          "charlton",
+          "sir bobby charlton"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Denis Law",
+        "stat": "237 goals",
+        "aliases": [
+          "denis law",
+          "law"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Jack Rowley",
+        "stat": "211 goals",
+        "aliases": [
+          "jack rowley",
+          "rowley"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "George Best",
+        "stat": "179 goals",
+        "aliases": [
+          "george best",
+          "best",
+          "dennis viollet",
+          "viollet"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "club-liverpool-scorers",
+    "date": "2026-12-31",
+    "category": "Club Records",
+    "question": "Liverpool's top 5 all-time goalscorers (all competitions)",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Ian Rush",
+        "stat": "346 goals",
+        "aliases": [
+          "ian rush",
+          "rush"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "Roger Hunt",
+        "stat": "285 goals",
+        "aliases": [
+          "roger hunt",
+          "hunt"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Mohamed Salah",
+        "stat": "257 goals",
+        "aliases": [
+          "mohamed salah",
+          "salah",
+          "mo salah"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Gordon Hodgson",
+        "stat": "241 goals",
+        "aliases": [
+          "gordon hodgson",
+          "hodgson"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Billy Liddell",
+        "stat": "228 goals",
+        "aliases": [
+          "billy liddell",
+          "liddell"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "club-chelsea-scorers",
+    "date": "2027-01-01",
+    "category": "Club Records",
+    "question": "Chelsea's top 5 all-time goalscorers (all competitions)",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Frank Lampard",
+        "stat": "211 goals",
+        "aliases": [
+          "frank lampard",
+          "lampard"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "Bobby Tambling",
+        "stat": "202 goals",
+        "aliases": [
+          "bobby tambling",
+          "tambling"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Kerry Dixon",
+        "stat": "193 goals",
+        "aliases": [
+          "kerry dixon",
+          "dixon"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Didier Drogba",
+        "stat": "164 goals",
+        "aliases": [
+          "didier drogba",
+          "drogba"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Peter Osgood",
+        "stat": "150 goals",
+        "aliases": [
+          "peter osgood",
+          "osgood",
+          "roy bentley",
+          "bentley"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "club-spurs-scorers",
+    "date": "2027-01-02",
+    "category": "Club Records",
+    "question": "Tottenham Hotspur's top 5 all-time goalscorers (all competitions)",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Harry Kane",
+        "stat": "280 goals",
+        "aliases": [
+          "harry kane",
+          "kane"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "Jimmy Greaves",
+        "stat": "266 goals",
+        "aliases": [
+          "jimmy greaves",
+          "greaves"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Bobby Smith",
+        "stat": "208 goals",
+        "aliases": [
+          "bobby smith",
+          "smith"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Martin Chivers",
+        "stat": "174 goals",
+        "aliases": [
+          "martin chivers",
+          "chivers"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Son Heung-min",
+        "stat": "173 goals",
+        "aliases": [
+          "son heung-min",
+          "heung-min",
+          "son",
+          "heung-min son",
+          "heung min son",
+          "sonny"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "club-man-city-scorers",
+    "date": "2027-01-03",
+    "category": "Club Records",
+    "question": "Manchester City's top 5 all-time goalscorers (all competitions)",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Sergio Agüero",
+        "stat": "260 goals",
+        "aliases": [
+          "sergio aguero",
+          "aguero",
+          "kun aguero"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "Eric Brook",
+        "stat": "177 goals",
+        "aliases": [
+          "eric brook",
+          "brook"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Tommy Johnson",
+        "stat": "166 goals",
+        "aliases": [
+          "tommy johnson",
+          "johnson"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Colin Bell",
+        "stat": "153 goals",
+        "aliases": [
+          "colin bell",
+          "bell"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Joe Hayes",
+        "stat": "152 goals",
+        "aliases": [
+          "joe hayes",
+          "hayes",
+          "billy meredith",
+          "meredith"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "club-real-madrid-scorers",
+    "date": "2027-01-04",
+    "category": "Club Records",
+    "question": "Real Madrid's top 5 all-time goalscorers (all competitions)",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Cristiano Ronaldo",
+        "stat": "450 goals",
+        "aliases": [
+          "cristiano ronaldo",
+          "ronaldo",
+          "cr7"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "Karim Benzema",
+        "stat": "354 goals",
+        "aliases": [
+          "karim benzema",
+          "benzema"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Raúl",
+        "stat": "323 goals",
+        "aliases": [
+          "raul",
+          "raul gonzalez"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Alfredo Di Stéfano",
+        "stat": "308 goals",
+        "aliases": [
+          "alfredo di stefano",
+          "di stefano",
+          "stefano"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Santillana",
+        "stat": "290 goals",
+        "aliases": [
+          "santillana",
+          "carlos santillana"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "club-barcelona-scorers",
+    "date": "2027-01-05",
+    "category": "Club Records",
+    "question": "FC Barcelona's top 5 all-time goalscorers (all competitions)",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Lionel Messi",
+        "stat": "672 goals",
+        "aliases": [
+          "lionel messi",
+          "messi",
+          "leo messi"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "César Rodríguez",
+        "stat": "232 goals",
+        "aliases": [
+          "cesar rodriguez",
+          "rodriguez",
+          "cesar"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Luis Suárez",
+        "stat": "198 goals",
+        "aliases": [
+          "luis suarez",
+          "suarez"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "László Kubala",
+        "stat": "194 goals",
+        "aliases": [
+          "laszlo kubala",
+          "kubala"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Josep Samitier",
+        "stat": "184 goals",
+        "aliases": [
+          "josep samitier",
+          "samitier"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "h2h-arsenal-man-city",
+    "date": "2027-01-06",
+    "category": "Fixture H2H",
+    "question": "Top 5 all-time goalscorers in Arsenal vs. Manchester City matches",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Sergio Agüero",
+        "stat": "11 goals",
+        "aliases": [
+          "sergio aguero",
+          "aguero",
+          "kun aguero"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "John Radford",
+        "stat": "10 goals",
+        "aliases": [
+          "john radford",
+          "radford"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Kevin De Bruyne",
+        "stat": "8 goals",
+        "aliases": [
+          "kevin de bruyne",
+          "de bruyne",
+          "bruyne",
+          "kdb"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Jimmy Bloomfield",
+        "stat": "7 goals",
+        "aliases": [
+          "jimmy bloomfield",
+          "bloomfield"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Doug Lishman",
+        "stat": "7 goals",
+        "aliases": [
+          "doug lishman",
+          "lishman"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "h2h-north-london-derby",
+    "date": "2027-01-07",
+    "category": "Fixture H2H",
+    "question": "Top 5 all-time goalscorers in the North London Derby (Arsenal vs. Spurs)",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Harry Kane",
+        "stat": "14 goals",
+        "aliases": [
+          "harry kane",
+          "kane"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "Emmanuel Adebayor",
+        "stat": "10 goals",
+        "aliases": [
+          "emmanuel adebayor",
+          "adebayor"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Bobby Smith",
+        "stat": "10 goals",
+        "aliases": [
+          "bobby smith",
+          "smith"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Son Heung-min",
+        "stat": "9 goals",
+        "aliases": [
+          "son heung-min",
+          "heung-min",
+          "son",
+          "heung-min son",
+          "heung min son",
+          "sonny"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Robert Pires",
+        "stat": "8 goals",
+        "aliases": [
+          "robert pires",
+          "pires"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "h2h-liverpool-man-utd",
+    "date": "2027-01-08",
+    "category": "Fixture H2H",
+    "question": "Top 5 all-time goalscorers in Liverpool vs. Manchester United matches",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Mohamed Salah",
+        "stat": "16 goals",
+        "aliases": [
+          "mohamed salah",
+          "salah",
+          "mo salah"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "Steven Gerrard",
+        "stat": "9 goals",
+        "aliases": [
+          "steven gerrard",
+          "gerrard"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "George Wall",
+        "stat": "9 goals",
+        "aliases": [
+          "george wall",
+          "wall"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Sandy Turnbull",
+        "stat": "9 goals",
+        "aliases": [
+          "sandy turnbull",
+          "turnbull"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Stan Pearson",
+        "stat": "8 goals",
+        "aliases": [
+          "stan pearson",
+          "pearson",
+          "dick forshaw",
+          "forshaw"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "h2h-merseyside-derby",
+    "date": "2027-01-09",
+    "category": "Fixture H2H",
+    "question": "Top 5 all-time goalscorers in the Merseyside Derby (Liverpool vs. Everton)",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Ian Rush",
+        "stat": "25 goals",
+        "aliases": [
+          "ian rush",
+          "rush"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "Dixie Dean",
+        "stat": "19 goals",
+        "aliases": [
+          "dixie dean",
+          "dean"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Alex Young",
+        "stat": "12 goals",
+        "aliases": [
+          "alex young",
+          "young"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Steven Gerrard",
+        "stat": "10 goals",
+        "aliases": [
+          "steven gerrard",
+          "gerrard"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Mohamed Salah",
+        "stat": "9 goals",
+        "aliases": [
+          "mohamed salah",
+          "salah",
+          "mo salah"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "h2h-manchester-derby",
+    "date": "2027-01-10",
+    "category": "Fixture H2H",
+    "question": "Top 5 all-time goalscorers in the Manchester Derby (Man Utd vs. Man City)",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Wayne Rooney",
+        "stat": "11 goals",
+        "aliases": [
+          "wayne rooney",
+          "rooney"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "Joe Hayes",
+        "stat": "10 goals",
+        "aliases": [
+          "joe hayes",
+          "hayes"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Francis Lee",
+        "stat": "10 goals",
+        "aliases": [
+          "francis lee",
+          "lee"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Sergio Agüero",
+        "stat": "9 goals",
+        "aliases": [
+          "sergio aguero",
+          "aguero",
+          "kun aguero"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Bobby Charlton",
+        "stat": "9 goals",
+        "aliases": [
+          "bobby charlton",
+          "charlton",
+          "sir bobby charlton",
+          "erling haaland",
+          "haaland"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "h2h-el-clasico",
+    "date": "2027-01-11",
+    "category": "Fixture H2H",
+    "question": "Top 5 all-time goalscorers in El Clásico (Real Madrid vs. Barcelona)",
+    "answers": [
+      {
+        "rank": 1,
+        "display": "Lionel Messi",
+        "stat": "26 goals",
+        "aliases": [
+          "lionel messi",
+          "messi",
+          "leo messi"
+        ]
+      },
+      {
+        "rank": 2,
+        "display": "Cristiano Ronaldo",
+        "stat": "18 goals",
+        "aliases": [
+          "cristiano ronaldo",
+          "ronaldo",
+          "cr7"
+        ]
+      },
+      {
+        "rank": 3,
+        "display": "Alfredo Di Stéfano",
+        "stat": "18 goals",
+        "aliases": [
+          "alfredo di stefano",
+          "di stefano",
+          "stefano"
+        ]
+      },
+      {
+        "rank": 4,
+        "display": "Karim Benzema",
+        "stat": "16 goals",
+        "aliases": [
+          "karim benzema",
+          "benzema"
+        ]
+      },
+      {
+        "rank": 5,
+        "display": "Raúl",
+        "stat": "15 goals",
+        "aliases": [
+          "raul",
+          "raul gonzalez"
+        ]
+      }
+    ]
+  }
+]

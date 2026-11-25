@@ -119,6 +119,85 @@ def check_rival_subs(D, errors):
                               f"his picks (starter off, bench player on, each once)")
 
 
+def check_rival_past(D, errors):
+    """FL-254: each past season on a mini-league row is [season_name ('YYYY/YY'), total_points (int), rank (int >= 1)]
+    with no duplicate season names for the same manager. Missing past (None, or crowd sample from before FL-254) is
+    allowed and fetched on demand in Rivals → Hall of fame."""
+    for lg in ((D.get("crowd") or {}).get("leagues") or []):
+        for r in lg.get("rows") or []:
+            past = r.get("past")
+            if past is None:
+                continue
+            if not isinstance(past, list):
+                errors.append(f"Mini-league {lg.get('name')}: {r.get('player')}'s past history must be a list or null")
+                continue
+            seen = set()
+            for item in past:
+                if (not isinstance(item, list) or len(item) != 3 or not isinstance(item[0], str)
+                        or len(item[0]) != 7 or item[0][4] != "/" or not item[0][:4].isdigit() or not item[0][5:].isdigit()
+                        or isinstance(item[1], bool) or not isinstance(item[1], int)
+                        or isinstance(item[2], bool) or not isinstance(item[2], int) or item[2] < 1
+                        or item[0] in seen):
+                    errors.append(f"Mini-league {lg.get('name')}: {r.get('player')}'s past history has invalid or "
+                                  f"duplicate season row {item!r}")
+                    break
+                seen.add(item[0])
+
+
+def check_league_odds(D, errors, warnings):
+    """FL-223: mini-league title odds (league_sim.py). Per league with odds: P(1st) and P(last) each sum to 100% and
+    P(top 3) to 300% (fewer managers: 100% each); every chance is 0-100%; the managers counted plus those left out are
+    the league; the run covers every gameweek from the next one to the last. The simulated average of every player
+    in the sim is within 0.1 of his xP next gameweek, and that xP is the published one (so the season-long projection
+    the sim uses agrees with the site's). A league with no odds must say why. Data from before FL-223: not checked."""
+    cr = D.get("crowd") or {}
+    meta = D.get("meta") or {}
+    nxt, last = meta.get("next_gw"), meta.get("last_gw") or 38
+    for lg in cr.get("leagues") or []:
+        o, tag = lg.get("odds"), f"League odds {lg.get('name')}"
+        if o is None:
+            continue
+        if not o.get("ok"):
+            if not o.get("why"):
+                errors.append(f"{tag}: no odds and no reason given")
+            continue
+        rows = o.get("rows") or []
+        n = len(rows)
+        if n != o.get("n") or n + len(o.get("left_out") or []) != o.get("m") or n < 2:
+            errors.append(f"{tag}: {n} rows, n={o.get('n')}, {len(o.get('left_out') or [])} left out, m={o.get('m')}")
+        for k, want in (("p1", 1), ("plast", 1), ("p3", min(3, n))):
+            tot = sum(r.get(k) or 0 for r in rows)
+            if abs(tot - want) > 0.005 * max(1, n / 10):
+                errors.append(f"{tag}: {k} sums to {tot:.3f}, expected {want}")
+        if any(not (0 <= r.get(k, -1) <= 1) for r in rows for k in ("p1", "p3", "plast")):
+            errors.append(f"{tag}: a chance outside 0-100%")
+        want_gws = (last - nxt + 1) if nxt else 0
+        if o.get("n_gws") != want_gws or (o.get("gws") or [None])[0] != nxt:
+            errors.append(f"{tag}: simulates {o.get('n_gws')} GWs from GW{(o.get('gws') or [None])[0]}, expected "
+                          f"{want_gws} from GW{nxt}")
+        cap = o.get("captain")
+        if cap and (len(cap.get("options") or []) > 3 or any(not (0 <= c.get("p1", -1) <= 1) for c in cap["options"])):
+            errors.append(f"{tag}: captain comparison has more than 3 options or a chance outside 0-100%")
+        if cap and "distinguishable" in cap and not isinstance(cap["distinguishable"], bool):
+            errors.append(f"{tag}: captain distinguishable must be a bool")
+        if cap and "margin" in cap and (isinstance(cap["margin"], bool) or not isinstance(cap["margin"], (int, float)) or not (0 <= cap["margin"] <= 1)):
+            errors.append(f"{tag}: captain margin {cap['margin']!r} outside 0-1")
+        if o.get("left_out"):
+            warnings.append(f"{tag}: {len(o['left_out'])} of {o.get('m')} managers left out "
+                            f"({', '.join(sorted({x['why'] for x in o['left_out']}))})")
+    chk = cr.get("odds_check")
+    if chk and chk.get("means"):
+        xp = {str(p["id"]): (p.get("xp") or {}).get(str(chk.get("gw")), 0.0) for p in D.get("players") or []}
+        bad = [(k, m, x) for k, (m, x) in chk["means"].items() if abs(m - x) > 0.1]
+        if bad:
+            errors.append(f"League odds: {len(bad)} players' simulated average is more than 0.1 from their xP, e.g. "
+                          f"player {bad[0][0]}: {bad[0][1]:.2f} v {bad[0][2]:.2f}")
+        off = [k for k, (m, x) in chk["means"].items() if k in xp and abs(x - xp[k]) > 0.011]
+        if off:
+            errors.append(f"League odds: the season-long projection disagrees with the published GW{chk.get('gw')} xP "
+                          f"for {len(off)} players, e.g. player {off[0]}")
+
+
 def check_awards(D, errors, warnings):
     """Weekly honours (awards.py -> data.json "awards"): each league's latest settled week. Medals follow competition
     ranking within an award: values best first, equal values share a rank, the next rank skips (1, 1, 3), only ranks 1-3
@@ -256,6 +335,7 @@ def check_sources(D, warnings):
     Missing / late / ambiguous: a section whose key isn't in data.json at all (an older build) is not checked; a
     timestamp that can't be read is reported as unknown age, never treated as fresh.
     """
+    warnings.extend((D.get("sources") or {}).get("build_warnings", []))
     meta = D["meta"]
     if "priors_season" in meta:
         if not meta["priors_season"]:
@@ -524,6 +604,64 @@ def check_setpieces(D, errors, warnings):
             errors.append(f"Set-piece change {c}: unknown type, team or date")
     if any(a.get("date", "") < b.get("date", "") for a, b in zip(ch, ch[1:])):
         warnings.append("Set-piece history is out of order (newest change should come first)")
+
+
+def check_slot_minutes(D, errors, warnings):
+    """Slot minutes (slot_minutes.py -> team.slots): verify minute sums, share percentages and FPL player ids.
+    Missing data (API_FOOTBALL_KEY not set) is fine and reported in sources.slot_minutes; an unreadable file
+    (ok is False) is a warning; malformed slot shares or unknown player ids are hard errors."""
+    sm_src = (D.get("sources") or {}).get("slot_minutes") or {}
+    if sm_src.get("ok") is False:
+        warnings.append("slot_minutes/summary.json was unreadable: Team tab slot minutes are omitted")
+    pids = {p["id"] for p in (D.get("players") or [])}
+    for tid, t in (D.get("teams") or {}).items():
+        sl = t.get("slots")
+        if sl is None:
+            continue
+        if not isinstance(sl, dict):
+            errors.append(f"teams[{tid}].slots must be a dict")
+            continue
+        tot = sl.get("total_mins")
+        forms = sl.get("formations")
+        if not isinstance(tot, (int, float)) or tot <= 0 or not isinstance(forms, list) or not forms:
+            errors.append(f"teams[{tid}].slots has invalid total_mins or empty formations")
+            continue
+        form_sum = sum(f.get("mins", 0) for f in forms if isinstance(f, dict))
+        if abs(form_sum - tot) > max(1, len(forms)):
+            errors.append(f"teams[{tid}].slots formation minutes ({form_sum}) do not match total_mins ({tot})")
+        for fm in forms:
+            fname = fm.get("name") or "?"
+            fshare = fm.get("share_pct")
+            if not isinstance(fshare, (int, float)) or not (0 <= fshare <= 100.5):
+                errors.append(f"teams[{tid}].slots[{fname}] share_pct out of range: {fshare}")
+            for slot in fm.get("slots") or []:
+                st = slot.get("total_mins")
+                ps = slot.get("players") or []
+                if not isinstance(st, (int, float)) or st <= 0 or not ps:
+                    errors.append(f"teams[{tid}].slots[{fname}][{slot.get('grid')}] has invalid total_mins or empty players")
+                    continue
+                p_mins = 0
+                p_pct = 0.0
+                for pl in ps:
+                    m = pl.get("mins")
+                    spct = pl.get("share_pct")
+                    if not isinstance(m, (int, float)) or m < 0:
+                        errors.append(f"teams[{tid}].slots[{fname}][{slot.get('grid')}] negative minutes: {m}")
+                    else:
+                        p_mins += m
+                    if not isinstance(spct, (int, float)) or not (0 <= spct <= 100.5):
+                        errors.append(f"teams[{tid}].slots[{fname}][{slot.get('grid')}] share_pct out of range: {spct}")
+                    else:
+                        p_pct += spct
+                    if pl.get("id") is not None and pl["id"] not in pids:
+                        errors.append(f"teams[{tid}].slots[{fname}][{slot.get('grid')}] unknown player id {pl['id']}")
+                if abs(p_mins - st) > 1:
+                    errors.append(f"teams[{tid}].slots[{fname}][{slot.get('grid')}] player mins ({p_mins}) != slot total ({st})")
+                if not (98.0 <= p_pct <= 102.0):
+                    errors.append(f"teams[{tid}].slots[{fname}][{slot.get('grid')}] player share_pct sum ({p_pct:.1f}%) not ~100%")
+            for ts in fm.get("tactical_subs") or []:
+                if ts.get("id") is not None and ts["id"] not in pids:
+                    errors.append(f"teams[{tid}].slots[{fname}].tactical_subs unknown player id {ts['id']}")
 
 
 def check_season_end(meta, errors, warnings):
@@ -831,10 +969,18 @@ def main(path):
                         f"(e.g. {', '.join(off_total[:3])})")
 
     # minutes model: if xMins is on, every player with a next-GW fixture must have been projected by it
+    # (except zero-history players guarded by FL-175, min_src="no_history", who intentionally bypass xMins)
     mm = D["meta"].get("minutes_model")
     if mm and mm.get("xmins_on") and mm.get("counts"):
         errors.append(f"xMins minutes model is on but {mm['counts']} players with a GW{g} fixture fell back to the "
-                      f"old counts ({mm.get('xmins', 0)} used xMins)")
+                      f"old counts ({mm.get('xmins', 0)} used xMins, {mm.get('no_history', 0)} had no history)")
+    if mm and mm.get("no_history") is not None:
+        nh = mm["no_history"]
+        if isinstance(nh, bool) or not isinstance(nh, int) or nh < 0:
+            errors.append(f"minutes_model.no_history must be a non-negative int, got {nh!r}")
+        elif mm.get("fixture_players") is not None and mm.get("xmins", 0) + nh + mm.get("counts", 0) != mm["fixture_players"]:
+            errors.append(f"minutes_model counts don't add up: xmins {mm.get('xmins', 0)} + no_history {nh} + "
+                          f"counts {mm.get('counts', 0)} != fixture_players {mm['fixture_players']}")
 
     # selling-informed xMins (selling.py): coverage and ranges; warnings while it is a shadow, errors once it is live
     if mm and "sell" in mm:
@@ -1033,6 +1179,8 @@ def main(path):
                           f"chance {pl.get('chance')}, minutes {pl.get('mins')}, news {pl.get('news')!r} don't support it")
     check_arrivals(D, errors)
     check_rival_subs(D, errors)
+    check_rival_past(D, errors)
+    check_league_odds(D, errors, warnings)
     check_awards(D, errors, warnings)
     # FL-082: make_priors.py writes start_rate; a prior without it uses fplmodel's minutes guess (inert while start_prior
     # is 0). Warn rather than fail: priors.json built before FL-082 has none until the Monday Priors run.
@@ -1041,6 +1189,19 @@ def main(path):
     if _pp and _no_sr:
         warnings.append(f"priors.json: {_no_sr} of {len(_pp)} priors have no start_rate (built before FL-082, or a season "
                         f"with no starts); the model's start prior would guess it from minutes (start_prior is off)")
+    # FL-176: DefCon's prior weight comes from dc_mins (minutes of seasons that recorded DefCon). Warn, with counts, on
+    # each fallback: no dc_mins (priors.json from before FL-176: all minutes used, so a season without DefCon counts as
+    # 0 DefCon) and dc_mins 0 (no recorded season: the DefCon prior gets no weight). dc_mins outside 0..mins is an error:
+    # it can't happen from make_priors.py and would over-weight the prior.
+    _no_dcm = sum(1 for v in _pp.values() if "dc_mins" not in v)
+    _dcm0 = sum(1 for v in _pp.values() if v.get("dc_mins") == 0)
+    _bad_dcm = [k for k, v in _pp.items() if "dc_mins" in v and not (0 <= v["dc_mins"] <= v.get("mins", 0))]
+    if _pp and (_no_dcm or _dcm0):
+        warnings.append(f"priors.json DefCon prior (FL-176): {_no_dcm} of {len(_pp)} priors have no dc_mins, so all their "
+                        f"minutes are used (a season without DefCon counts as 0); {_dcm0} have dc_mins 0 (no season with "
+                        f"DefCon), so their DefCon prior gets no weight")
+    if _bad_dcm:
+        errors.append(f"priors.json: {len(_bad_dcm)} priors have dc_mins outside 0..mins (e.g. id {_bad_dcm[0]})")
     # FL-113: priors only from the seasons make_priors.py lists in priors.json "seasons" (the two calendar seasons
     # before this one). A file written before that field existed is not checked.
     pri = load(os.path.join(HERE, "priors.json")) or {}
@@ -1059,6 +1220,7 @@ def main(path):
     check_model_track(D, errors, warnings)
     check_season_end(D["meta"], errors, warnings)
     check_setpieces(D, errors, warnings)
+    check_slot_minutes(D, errors, warnings)
     check_picks_sections(D, warnings)
     # Planner strategy tabs (views/planner.js): each tab shows one optimiser plan per strategy. Every plan must name
     # players we list and field a legal XI; a strategy with no plans (build.py drops Play safe and Chase rank when the
@@ -1083,17 +1245,19 @@ def main(path):
     rules = D.get("plan_rules") or {}
     if plans and not rules:
         warnings.append("plan_rules missing: the strategy budgets can't be checked")
-    # FL-075: the browser planner (Re-plan, Transfer paths' Optimise) solves with these and refuses without them
-    need_ = ("pool", "decay", "bench_w", "hit", "max_moves_week", "eo_weeks", "ft_value", "variance", "variance_other")
+    # FL-075 / FL-253: the browser planner (Re-plan, Transfer paths' Optimise) solves with these and refuses without them
+    need_ = ("pool", "decay", "bench_w", "wc_bench_w", "hit", "max_moves_week", "eo_weeks", "ft_value", "variance", "variance_other")
     if plans and rules:
         miss_ = [k for k in need_ if rules.get(k) is None]
         if miss_:
             errors.append(f"plan_rules lacks the planner settings {miss_}: Re-plan would refuse to run")
         elif (set(rules["pool"]) != {"GKP", "DEF", "MID", "FWD"} or any(not isinstance(v, int) or v < 1 for v in rules["pool"].values())
-              or not 0 < rules["decay"] <= 1 or not 0 <= rules["bench_w"] <= 1 or rules["eo_weeks"] < 1
+              or not 0 < rules["decay"] <= 1 or not 0 <= rules["bench_w"] <= 1
+              or isinstance(rules["wc_bench_w"], bool) or is_bad(rules["wc_bench_w"]) or not 0 <= rules["wc_bench_w"] <= 1
+              or rules["eo_weeks"] < 1
               or any(len(v) != 2 or is_bad(v[0]) or is_bad(v[1]) for v in list(rules["variance"].values()) + [rules["variance_other"]])):
             errors.append(f"plan_rules planner settings out of range: pool {rules['pool']}, decay {rules['decay']}, "
-                          f"bench_w {rules['bench_w']}, eo_weeks {rules['eo_weeks']}")
+                          f"bench_w {rules['bench_w']}, wc_bench_w {rules['wc_bench_w']}, eo_weeks {rules['eo_weeks']}")
     for k, pl in plans.items():
         if "vs_balanced" not in pl or "vs_none" not in pl:
             if rules:
@@ -1132,6 +1296,7 @@ def main(path):
     # the same keep-the-squad baseline for every plan (one figure, one baseline). Plans without these fields were
     # already reported above.
     ftv = rules.get("ft_value")
+    ftsc = rules.get("ft_scale")
     if plans and rules and (is_bad(ftv) or ftv < 0):
         errors.append(f"plan_rules.ft_value is {ftv!r}: the Planner's 'vs no transfers' can't match the plans")
     elif plans and rules:
@@ -1139,8 +1304,9 @@ def main(path):
         for k, pl in plans.items():
             if any(is_bad(pl.get(f)) for f in ("value", "xp_total", "ft_left", "vs_none")):
                 continue
-            if abs(pl["value"] - (pl["xp_total"] + ftv * pl["ft_left"])) > 0.02:
-                errors.append(f"Plan {k}: value {pl['value']} isn't xP {pl['xp_total']} + {ftv:g} x {pl['ft_left']} FTs banked")
+            bonus = sum(ftsc[:max(0, int(pl["ft_left"]) - 1)]) if isinstance(ftsc, list) and len(ftsc) == 4 else ftv * pl["ft_left"]
+            if abs(pl["value"] - (pl["xp_total"] + bonus)) > 0.02:
+                errors.append(f"Plan {k}: value {pl['value']} isn't xP {pl['xp_total']} + {bonus:.2f} for {pl['ft_left']} FTs banked")
             bases[k] = pl["value"] - pl["vs_none"]
         if bases and max(bases.values()) - min(bases.values()) > 0.03:
             errors.append(f"Plans disagree on the no-transfers baseline (value - vs_none from {min(bases.values()):.2f} "

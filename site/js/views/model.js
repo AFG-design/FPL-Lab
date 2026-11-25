@@ -13,6 +13,7 @@ function noiseNote(A) {
 /* ---------- Model ---------- */
 function vModel() {
   const A = D.accuracy;
+  const head = `<header class="page-title"><h1>Model</h1><p>How accurate the projections have been, head-to-head against FPL's own forecasts, and how the model works.</p></header>`;
   const acc = A ? `<div class="panel"><h2 style="margin-bottom:10px">How accurate is it?</h2>
     <p>Each finished gameweek (GW${A.gws[0]}–${A.gws[A.gws.length - 1]}) was projected again using only the data available before it, then compared with the real points of ${A.n.toLocaleString("en-GB")} player appearances.</p>
     <div class="kpis"><div class="kpi"><span class="lbl">Correlation with real points</span><b>${A.corr.toFixed(2)}</b><span class="delta muted">recent-points average: ${A.base_corr.toFixed(2)}</span></div>
@@ -23,12 +24,12 @@ function vModel() {
     <p class="note">${noiseNote(A)} The value is in ranking players sensibly and avoiding bad bets, not in calling exact scores.</p></div>
     ${A.weeks && A.weeks.length ? `<div class="panel"><h3>Week by week</h3>
       <p class="note" style="margin-top:0"><b>Re-run</b> = the current model projecting each past week from data before it. <b>Live</b> = the projections actually shown before the deadline, saved each week from GW8, next to FPL's own projected points for the same players.</p>
-      ${lineChart([{ cls: "s1", vals: A.weeks.map(w => w.corr) }, { cls: "s2", vals: A.weeks.map(w => w.live?.corr ?? null) }, { cls: "s4", vals: A.weeks.map(w => w.live?.fpl_corr ?? null), dash: true }], A.weeks.map(w => "GW" + w.gw), { h: 170, yfmt: v => v.toFixed(1) })}
+      ${lineChart([{ cls: "s1", vals: A.weeks.map(w => w.corr) }, { cls: "s2", vals: A.weeks.map(w => w.live?.corr ?? null) }, { cls: "s4", vals: A.weeks.map(w => w.live?.fpl_corr ?? null), dash: true }], A.weeks.map(w => "GW" + w.gw), { fit: true, h: 170, yfmt: v => v.toFixed(1) })}
       <div class="legend"><span><i class="s1"></i>Re-run</span><span><i class="s2"></i>Live</span><span><i class="s4"></i>FPL's own (live)</span></div>
       <div class="tablebox" style="margin-top:10px"><table><thead><tr><th>GW</th><th class="n">Players</th><th class="n">Correlation</th><th class="n">Avg miss</th><th class="n">Top 30: projected → actual</th><th class="n">Live corr</th><th class="n">FPL's corr</th><th class="n">Live miss / FPL's</th></tr></thead>
       <tbody>${A.weeks.slice().reverse().map(w => `<tr><td>GW${w.gw}</td><td class="n">${w.n}</td><td class="n"><b>${w.corr.toFixed(2)}</b></td><td class="n">${w.mae.toFixed(2)}</td><td class="n">${w.top_pred.toFixed(1)} → ${w.top_act.toFixed(1)}</td><td class="n">${w.live?.corr != null ? w.live.corr.toFixed(2) : "–"}</td><td class="n">${w.live?.fpl_corr != null ? w.live.fpl_corr.toFixed(2) : "–"}</td><td class="n">${w.live?.mae != null ? `${w.live.mae.toFixed(2)} / ${w.live.fpl_mae.toFixed(2)}` : "–"}</td></tr>`).join("")}</tbody></table></div>
       <p class="note">Live figures start from GW8, the first week the snapshot was saved before the deadline.</p></div>` : ""}` : "";
-  return `${h2hPanel()}${trackPanel()}${missesPanel()}${acc}${comparePanel()}<div class="panel" style="max-width:800px"><h2 style="margin-bottom:10px">How the projections work</h2>
+  return `${head}${h2hPanel()}${trackPanel()}${missesPanel()}${acc}${comparePanel()}<div class="panel" style="max-width:800px"><h2 style="margin-bottom:10px">How the projections work</h2>
   <ul>
     <li><b>Team strength.</b> Attack and defence ratings from expected goals for and against in every match (70%) plus real goals (30%). They're adjusted for the opponents each team has faced and for home advantage, and pulled towards average while the sample is small.</li>
     <li><b>Betting markets.</b> Team ratings blend 70% from betting-market odds on every match so far with 30% from xG. When a fixture's own odds are published (usually a few days before), its projected goals come 85% from those odds. Odds are from football-data.co.uk${D.meta.odds ? ` (${D.meta.odds.matches} matches, ${D.meta.odds.upcoming} upcoming)` : ""}. In a one-off backtest on 22 Oct 2026 (this season's GW3–7), adding the odds lifted the correlation with real points from 0.40 to 0.42; that test has not been re-run since.</li>
@@ -125,7 +126,7 @@ function h2hPanel() {
     ${scoreline("FPL Lab", "FPL", score)}
     <p class="note" style="margin:-6px 0 12px">Gameweeks won: the one with the lower average miss that week takes it.${W.length < 4 ? " Too early to judge: give it 4–6 weeks." : ""}</p>
     <div class="kpis">${kpi("Average miss, season", S.ours.mae, S.fpl.mae)}${kpi("Typical miss (RMSE), season", S.ours.rmse, S.fpl.rmse)}${kpi("Correlation, season", S.ours.corr, S.fpl.corr, false)}</div>
-    ${W.length > 1 ? `${lineChart([{ cls: "s1", vals: W.map(w => w.ours.corr) }, { cls: "s4", vals: W.map(w => w.fpl.corr), dash: true }], W.map(w => "GW" + w.gw), { h: 160, yfmt: v => v.toFixed(1), title: "Correlation with real points each gameweek" })}
+    ${W.length > 1 ? `${lineChart([{ cls: "s1", vals: W.map(w => w.ours.corr) }, { cls: "s4", vals: W.map(w => w.fpl.corr), dash: true }], W.map(w => "GW" + w.gw), { fit: true, h: 160, yfmt: v => v.toFixed(1), title: "Correlation with real points each gameweek" })}
       <div class="legend"><span><i class="s1"></i>FPL Lab correlation</span><span><i class="s4"></i>FPL's own</span></div>` : ""}
     <div class="statgrid" style="margin-top:12px"><div><h3 style="margin-bottom:8px">Week by week</h3>
       <div class="tablebox"><table><thead><tr><th>GW</th><th class="n">FPL Lab miss</th><th class="n">FPL miss</th><th>Closer</th><th class="n">FPL Lab corr</th><th class="n">FPL corr</th><th class="n">Players</th></tr></thead><tbody>${weekRows}</tbody></table></div></div>

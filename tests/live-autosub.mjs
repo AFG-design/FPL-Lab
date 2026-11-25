@@ -74,7 +74,7 @@ test('Rivals uses shared own live total and says every row includes auto-subs (F
   const f = setup();
   f.D.crowd = { gw: 11, in_play: true, top10k: { eo: {}, own: {}, cap: {}, n: 1 }, leagues: [{ id: 1, size: 1, rows: [{ me: true, player: 'Me', team: 'Team', live: 999 }] }] };
   const html = f.run('vRivals()');
-  assert.match(html, /lg-best" title="Before the −4 hit: 18 after it">22<\/td>\s*<td class="n rv-hit"><span class="down">−4<\/span>/);   // FL-078: before hits
+  assert.match(html, /lg-best" title="Before the −4 hit: 18 after it">22 <span role="img" aria-label="Top GW score" title="Top GW score">★<\/span><\/td>\s*<td class="n rv-hit"><span class="down">−4<\/span>/);   // FL-078: before hits
   assert.doesNotMatch(html, />999</);
   assert.match(html, /Live points include provisional bonus and automatic substitutions once a starter's matches are over/);
   assert.doesNotMatch(html, /rivals' live points exclude/);

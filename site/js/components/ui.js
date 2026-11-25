@@ -7,6 +7,7 @@ const ICON_PATHS = {
   planner: "M4 5h16v15H4zM4 10h16M9 5v15",
   rivals: "M8 4h8v4a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 12v4M8.5 20h7M10 16h4v4h-4z",
   players: "M12 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM5 20a7 7 0 0 1 14 0",
+  team: "M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z",
   fixtures: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2",
   stats: "M5 20V10M10 20V4M15 20v-7M20 20v-4",
   chips: "M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z",
@@ -17,6 +18,7 @@ const ICON_PATHS = {
   more: "M5 12h.01M12 12h.01M19 12h.01",
   vsmodel: "M4 6h6v12H4zM14 6h6v12h-6zM10 12h4",
   school: "M2 9l10-5 10 5-10 5zM6 11v5c3 2.5 9 2.5 12 0v-5M22 9v6",   // FL-147: mortarboard
+  quiz: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.2a2.6 2.6 0 0 1 5 1c0 1.6-2.5 2-2.5 3.3M12 17h.01",
   afg: "M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z",
   sun: "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4",
   moon: "M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z",
@@ -102,8 +104,8 @@ function stateView({ kind = "empty", title, body = "", action = "" }) {
 }
 
 /* FL-122: a strip of tabs or options that is wider than its box scrolls sideways; fade the edge that has more, so it
-   shows there is more to swipe to, and bring the selected option into view. Used on Fixtures and Stats (bind() in
-   shell/events.js); the Planner's tabs are left alone (FL-090). A strip that fits gets no fade. */
+   shows there is more to swipe to, and bring the selected option into view. Used on Fixtures and Stats, and the
+   Planner's strategy cards (FL-208), from bind() in shell/events.js; the Planner's tabs are left alone (FL-090). A strip that fits gets no fade. */
 function scrollStrips(sel) {
   document.querySelectorAll(sel).forEach(row => {
     const edge = () => { row.classList.toggle("more-r", row.scrollLeft + row.clientWidth < row.scrollWidth - 4); row.classList.toggle("more-l", row.scrollLeft > 4); };

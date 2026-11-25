@@ -342,6 +342,63 @@ function selPanel() {
     <p class="note" style="margin:6px 0 10px">Captain, vice and bench choices apply to GW${g} only. A locked player is kept by Re-plan.</p>
     ${candidates()}`;
 }
+// Bookings are squad-scoped rules. Keep out-of-horizon bookings visible so the manager can edit them.
+function bookedTransfersHTML() {
+  const bookings = SB.rules.bookings || [];
+  const name = id => esc(P[id]?.name || `Player ${id}`);
+  const rows = bookings.map((m, index) => `<div>GW${m.gw} · ${name(m.out)} → ${name(m.in)}
+    <button class="btn sm" type="button" data-book-edit="${index}">Edit</button>
+    <button class="btn sm" type="button" data-book-remove="${index}">Remove</button></div>`).join("");
+  return `<div class="booked-transfers">${rows}<details id="bookEditor"><summary>Book a transfer</summary>
+    <form id="bookForm"><label>Gameweek <select class="sel" name="gw" required></select></label>
+    <label>Sell <select class="sel" name="out" required></select></label>
+    <label>Buy <select class="sel" name="buy" required></select></label>
+    <button class="btn" type="submit">Save booking</button></form></details></div>`;
+}
+
+function bindBookedTransfers() {
+  const form = $("#bookForm");
+  if (!form) return;
+  const bookings = SB.rules.bookings || [];
+  const { gw, out, buy } = form.elements;
+  const players = D.players.slice().sort((a, b) => a.name.localeCompare(b.name));
+  const option = p => new Option(`${p.name} · ${T[p.team]?.short || p.pos}`, p.id);
+  const fillBuy = () => {
+    buy.replaceChildren(new Option("Choose a player", ""), ...players.filter(p =>
+      p.id !== +out.value && p.pos === P[+out.value]?.pos && p.ok !== false).map(option));
+  };
+  function edit(index) {
+    const m = bookings[index];
+    form.dataset.index = index;
+    gw.replaceChildren(...PG.map(g => new Option(`GW${g}`, g)));
+    gw.value = m ? m.gw : PG.includes(SB.gw) ? SB.gw : PG[0];
+    // Include planned and booked signings so a later sale can be part of a transfer chain.
+    const possible = new Set([...D.squad.map(p => p.id), ...SB.moves.map(b => b.in), ...bookings.map(b => b.in), m?.out]);
+    out.replaceChildren(new Option("Choose a player", ""), ...players.filter(p => possible.has(p.id)).map(option));
+    if (m) out.value = m.out;
+    fillBuy();
+    if (m) buy.value = m.in;
+  }
+  const editor = $("#bookEditor");
+  editor.ontoggle = () => { if (editor.open && form.dataset.index == null) edit(-1); };
+  out.onchange = fillBuy;
+  document.querySelectorAll("[data-book-edit]").forEach(b => b.onclick = () => {
+    edit(+b.dataset.bookEdit); editor.open = true; gw.focus();
+  });
+  document.querySelectorAll("[data-book-remove]").forEach(b => b.onclick = () => {
+    SB.rules.bookings = bookings.filter((_, i) => i !== +b.dataset.bookRemove);
+    saveSandbox(); render();
+  });
+  form.onsubmit = e => {
+    e.preventDefault();
+    const m = { gw: +gw.value, out: +out.value, in: +buy.value };
+    const next = bookings.slice(), index = Number(form.dataset.index);
+    if (index >= 0) next[index] = m; else next.push(m);
+    SB.rules.bookings = next;
+    saveSandbox(); render();
+  };
+}
+
 function replanPanel(inner) {
   const R = SB.rules, nm = i => esc(P[i]?.name || "?");
   const chips = (list, kind) => list.length ? list.map(i => `<button class="btn" data-unrule="${kind}:${i}" aria-label="Remove ${nm(i)}">${nm(i)} ✕</button>`).join(" ") : `<span class="muted">none</span>`;
@@ -351,6 +408,7 @@ function replanPanel(inner) {
     <div class="rules">
       <span class="lbl">Keep</span><div>${chips(R.locked, "locked")}</div>
       <span class="lbl">Never pick</span><div>${chips(R.banned, "banned")} <span class="note">Ban a player from his info panel.</span></div>
+      <span class="lbl">Booked transfers</span>${bookedTransfersHTML()}
       <span class="lbl">Captains</span><div>${caps || '<span class="muted">chosen by the optimiser</span>'}</div>
       <span class="lbl">Chips</span><div>${chipPinsHTML()}</div>
       <span class="lbl">Hits</span><div>${S.mode === "chase" ? `<select id="hitsSel" aria-label="Hits allowed" class="sel">${[["", "At most 1 a week, when it pays"], ["0", "No hits"]].map(([v, l]) => `<option value="${v}" ${String(R.maxHits ?? "") === v ? "selected" : ""}>${l}</option>`).join("")}</select>` : `<span class="muted">None: ${MODES[S.mode]} never takes a hit</span>`}</div>
@@ -387,9 +445,9 @@ function vsCurrentTeam() {
   const base = baseScore(), plan = scoreMoves(SB.moves);
   const rows = plan.weeks.map((w, k) => { const b = base.weeks[k].team.pts, v = w.team.pts - 4 * w.hits;
     return `<tr><td>GW${w.gw}</td><td class="n">${w.n}${w.hits ? ` <span class="down">−${4 * w.hits}</span>` : ""}</td><td class="n">${f1(b)}</td><td class="n">${f1(v)}</td><td class="n ${v - b > 0.05 ? "up" : v - b < -0.05 ? "down" : ""}">${sgn(v - b)}</td></tr>`; }).join("");
-  const gain = gainVsNone(plan, base), ftGap = plan.ftLeft - base.ftLeft;
+  const gain = gainVsNone(plan, base), ftGap = plan.ftLeft - base.ftLeft, ftDelta = ftBonus(plan.ftLeft) - ftBonus(base.ftLeft);
   return `<div class="vscur"><div class="bar" style="margin:14px 0 6px"><h3>${SB.moves.length ? "Your plan" : "No moves yet"} vs no transfers</h3><b class="${gain > 0.05 ? "up" : gain < -0.05 ? "down" : ""}" style="font-size:var(--fs-lg)">${sgn(gain)}</b></div>
-    <p class="note" style="margin-top:0">Over ${PG.length} GWs, after hits: ${f1(plan.tot)} projected points vs ${f1(base.tot)} if you keep your squad and just pick the best XI and captain each week.${ftGap ? ` The plan leaves ${plan.ftLeft} free transfer${plan.ftLeft === 1 ? "" : "s"} banked at the end against ${base.ftLeft} if you keep your squad, so the figure above ${ftGap < 0 ? "takes off" : "adds"} ${f1(Math.abs(ftGap) * ftValue())} (${f1(ftValue())} a transfer); the weekly gains below are points only.` : ""}</p>
+    <p class="note" style="margin-top:0">Over ${PG.length} GWs, after hits: ${f1(plan.tot)} projected points vs ${f1(base.tot)} if you keep your squad and just pick the best XI and captain each week.${ftGap ? ` The plan leaves ${plan.ftLeft} free transfer${plan.ftLeft === 1 ? "" : "s"} banked at the end against ${base.ftLeft} if you keep your squad, so the figure above ${ftDelta < 0 ? "takes off" : "adds"} ${f1(Math.abs(ftDelta))} (${ftScale() ? `falling scale ${ftScale().map(f1).join("/")}` : `${f1(ftValue())} a transfer`}); the weekly gains below are points only.` : ""}</p>
     <div class="tablebox"><table><thead><tr><th>GW</th><th class="n">Moves</th><th class="n">Keep team</th><th class="n">Plan</th><th class="n">Gain</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
 }
 // what the strategy did to the team: upside (haul chance), how template it is, how nailed the starters are
@@ -428,6 +486,22 @@ async function getHighs() {
 // over PG for one strategy from your confirmed squad, with the rules given: locks and bans (rules.locked/banned), a
 // stricter hit limit (rules.maxHits) and any captains you fixed (ov[gw].cap). Returns { moves, solved, none } or throws
 // with a reason you can act on. status(msg) reports progress.
+function bookingConflict(input) {
+  const moves = input.bookings.map(m => `GW${m.gw} ${P[m.out]?.name || m.out} → ${P[m.in]?.name || m.in}`).join(", ");
+  const first = input.bookings.filter(m => m.gw === input.gws[0]);
+  const wildcard = input.chips.wildcard === input.gws[0];
+  let why = "check the available budget, club places, free transfers and other rules";
+  if (!wildcard && first.length > input.ft0) {
+    why = `the first week has ${first.length} booked transfers and only ${input.ft0} free`;
+  } else if (!wildcard && first.length && first.length === Math.min(input.ft0, input.maxMovesWeek)) {
+    const cost = first.reduce((n, m) => n + P[m.in].price - (input.sell[m.out] ?? P[m.out].price), 0);
+    const sold = new Set(first.map(m => m.out));
+    const clubs = input.squad.filter(i => !sold.has(i)).concat(first.map(m => m.in)).map(i => P[i].team);
+    if (cost > input.bank + 0.001) why = `the booked moves cost £${cost.toFixed(1)}m net with £${input.bank.toFixed(1)}m available`;
+    else if (clubs.some(t => clubs.filter(c => c === t).length > 3)) why = "the booked moves leave more than three players from one club";
+  }
+  return `no legal hit-free plan found for ${moves}: ${why}`;
+}
 async function optimiseMoves(mode, { ov = {}, rules = SB.rules, poolExtra = [], status = () => {}, chips = {}, week1Moves = null } = {}) {
   const highs = await getHighs();
   status("Planning…");
@@ -450,7 +524,7 @@ async function optimiseMoves(mode, { ov = {}, rules = SB.rules, poolExtra = [], 
   if (mode !== "balanced" && !eoFrac) throw new Error(`${MODES[mode]} needs the field-ownership data, which isn't in this build`);
   const common = { players, squad: D.squad.map(s => s.id), sell: Object.fromEntries(D.squad.map(s => [s.id, s.sell])), bank: D.manager.bank,
     ft0: Math.min(5, D.manager.free_transfers), gws: PG, locked: rules.locked, banned: rules.banned, captains,
-    maxHits: 0, poolExtra, ...settings, chips, week1Moves };
+    maxHits: 0, poolExtra, ...settings, chips, week1Moves, bookings: rules.bookings || [] };
   // FL-005: keeping the squad still plays a pinned Bench Boost or Triple Captain (not transfers); a Wildcard or Free
   // Hit needs moves, so the no-transfers yardstick goes without them, as baseScore does
   const holdChips = Object.fromEntries(Object.entries(chips).filter(([k]) => k === "bboost" || k === "3xc"));
@@ -475,22 +549,30 @@ async function optimiseMoves(mode, { ov = {}, rules = SB.rules, poolExtra = [], 
   const forced = [...common.banned.filter(i => owned.has(i)), ...common.locked.filter(i => !owned.has(i))];
   // Captain overrides belong to the real plan: a planned signing is absent from this baseline squad.
   // With no override, the baseline chooses its best projected captain each week (also when no captain was set).
-  const none = await solveP({ ...common, locked: [], banned: [], captains: {}, maxMovesWeek: 0, chips: holdChips });
+  const none = await solveP({ ...common, bookings: [], locked: [], banned: [], captains: {}, maxMovesWeek: 0, chips: holdChips });
   let bal;
   try { bal = await solveP(common); } catch (e) {
     // no plan meets your locks and bans: say which ones force it rather than quietly handing back an unchanged squad
-    if (forced.length) throw new Error(`no plan meets your locks and bans (${forced.map(i => P[i]?.name || i).join(", ")} ${forced.length === 1 ? "forces a move" : "force moves"}). Check you have enough free transfers and money, or lift a lock or ban`);
-    bal = { ...none, moves: [] };
+    if (common.bookings.length) {
+      if (!/^No plan found/.test(e.message)) throw e;
+      if (mode !== "chase" || !chaseCap) throw new Error(bookingConflict(common));
+      // Chase may pay for a forced move, but it must still clear the hit rule against holding.
+      bal = null;
+    } else {
+      if (forced.length) throw new Error(`no plan meets your locks and bans (${forced.map(i => P[i]?.name || i).join(", ")} ${forced.length === 1 ? "forces a move" : "force moves"}). Check you have enough free transfers and money, or lift a lock or ban`);
+      bal = { ...none, moves: [] };
+    }
   }
   let res = bal, stratInp = null;
   if (mode !== "balanced") {
     status(`Planning ${MODES[mode]}…`); await new Promise(r => setTimeout(r, 30));
     const st = R.strategy?.[mode] || {};
-    let floor = mode === "safe" ? bal.value - R.safe_budget - R.tie : bal.value - R.chase_budget;
-    if (!forced.length && bal.value >= none.value + R.min_profit) floor = Math.max(floor, none.value + R.min_profit);
+    let floor = mode === "safe" ? bal.value - R.safe_budget - R.tie : (bal || none).value - R.chase_budget;
+    if (!common.bookings.length && !forced.length && bal.value >= none.value + R.min_profit) floor = Math.max(floor, none.value + R.min_profit);
     const inp = { ...common, eo: eoFrac, floor, lam: st.lam || 0, haulW: st.haul_w || 0, nailW: st.nail_w || 0, hitMargin: st.hit_margin || 0 };
     if (mode === "chase" && chaseCap > 0) inp.maxHits = chaseCap;
     try { res = (await hitRule(await solveP(inp), { ...inp, maxHits: 0 })) || bal; } catch (e) { res = bal; }
+    if (!res) throw new Error(bookingConflict(common) + "; Chase also requires any paid move to cover its hit threshold");
     stratInp = inp;
   }
   // no moves for the sake of it (optimise.strategy_plans, FL-110; forced moves always stay): moves this week must beat
@@ -512,7 +594,7 @@ async function optimiseMoves(mode, { ov = {}, rules = SB.rules, poolExtra = [], 
     }
     if (roll && res.value < roll.value + R.min_profit) res = roll;
   }
-  if (!forced.length && res.moves.length && res.value < none.value + R.min_profit) res = { ...none, moves: [] };
+  if (!common.bookings.length && !forced.length && res.moves.length && res.value < none.value + R.min_profit) res = { ...none, moves: [] };
   // keep the optimiser's own lineup and captain with its moves, so what's shown (and the gain) is the plan that
   // passed the points budget, not one re-picked by the browser's milder rules
   // a Free Hit week's squad comes back from the solver as that week's squad, not as transfers: turn it into that
@@ -545,8 +627,10 @@ async function runReplan() {
   try {
     const t0 = performance.now();
     const scope = sbKey();
+    const request = JSON.stringify([S.mode, SB.rules, SB.moves, SB.ov, SB.chips, PG]);
     const res = await optimiseMoves(S.mode, { ov: SB.ov, rules: SB.rules, poolExtra: SB.moves.map(m => m.in), chips: SB.chips || {}, status: m => { SOLVE.msg = m; render(); } });
     if (scope !== sbKey()) throw new Error("Your starting squad changed during Re-plan");
+    if (request !== JSON.stringify([S.mode, SB.rules, SB.moves, SB.ov, SB.chips, PG])) throw new Error("Your plan settings changed during Re-plan");
     const before = scoreMoves(SB.moves).tot;
     setPlan(res.moves, "replan:" + S.mode, res.solved);
     const after = scoreMoves(SB.moves).tot, cur = baseScore().tot;
@@ -598,7 +682,7 @@ function replacePreview(g, out, inn) {
       <div><dt>Hit cost</dt><dd class="${hitsA > hitsB ? "down" : ""}">${hitsA > hitsB ? "−" + 4 * (hitsA - hitsB) : "No hit"}</dd><dd class="pe-s">${hitsA > hitsB ? "included in team points" : `${Math.max(0, wk.ft - wk.n)} free transfer${wk.ft - wk.n === 1 ? "" : "s"} left in GW${g}`}</dd></div>
       <div><dt>Bank after GW${g}</dt><dd class="${wk.bank < 0 ? "down" : ""}">${money(wk.bank)}</dd><dd class="pe-s">${wk.next} free transfer${wk.next === 1 ? "" : "s"} next week</dd></div>
     </dl>
-    <p class="rp-val">Planning value ${sgn(value)}: team points plus ${f1(ftValue())} for each free transfer banked at the end (${after.ftLeft} vs ${before.ftLeft}). Not projected points.${SB.solved ? " The optimiser's own lineups are replaced by automatic picks once you edit, and that is counted in team points." : ""}</p>
+    <p class="rp-val">Planning value ${sgn(value)}: ${ftScale() ? `team points plus banked free transfers at the end on a falling scale (${ftScale().map(f1).join("/")}; ${after.ftLeft} vs ${before.ftLeft})` : `team points plus ${f1(ftValue())} for each free transfer banked at the end (${after.ftLeft} vs ${before.ftLeft})`}. Not projected points.${SB.solved ? " The optimiser's own lineups are replaced by automatic picks once you edit, and that is counted in team points." : ""}</p>
     ${Math.abs(ind - team) > 0.05 ? `<p class="rp-val">The team figure differs from the player figure because only starters and the captain score: ${esc(pi.name)} may not start every week, lineups and captains are re-picked${gone.length ? ", and the move it replaces no longer counts" : ""}.</p>` : ""}
     ${gone.length ? `<p class="rp-warn">This replaces your planned ${gone.map(m => `GW${m.gw} move ${esc(P[m.out].name)} → ${esc(P[m.in].name)}`).join(" and ")}, which is counted in the team figure.</p>` : ""}
     ${later.length ? `<p class="rp-warn">${later.join(". ")}. You can still add it and fix that week later.</p>` : ""}

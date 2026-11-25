@@ -42,6 +42,16 @@ def variant(d, kind):
     d = json.loads(json.dumps(d))
     C, L = d["crowd"], d.get("live")
     if kind in ("final", "long"):
+        # FL-240: a mid-matchday data.json has crowd.in_play=True; force settled-GW state so "final" and "long"
+        # always test the post-GW view (including .rv-moment) regardless of when the build ran.
+        C["in_play"] = False
+        if d.get("meta"):
+            d["meta"]["cur_finished"] = True
+        if L:
+            L.update(finished=True, in_play=False)
+            for f in L.get("fixtures") or ():
+                f["started"] = True
+                f["done"] = True
         if kind == "long":   # long names: the longest FPL allows and then some, unbroken
             lg = next(l for l in C["leagues"] if l["id"] == LEAGUE)
             lg["rows"][1].update(player="Maximilian-Alexander Featherstonehaugh-Wolstenholme", team="Abcdefghijklmnopqrstuvwxyz0123")
@@ -129,7 +139,8 @@ def main():
                     page, errs = open_page(ctx, kind, {"fpl.league": LEAGUE}, fail_refresh=kind == "stale")
                     if kind == "stale":
                         page.click("[data-rvrefresh]")
-                        page.wait_for_selector(".rv-stale", timeout=5000)
+                        # Old scores already show .rv-stale before the 503 response arrives.
+                        page.locator(".rv-stale").filter(has_text="Couldn't check for new scores").wait_for(timeout=5000)
                     txt = page.inner_text("#app")   # the Standings state, before any tab is opened
                     screens = [("standings", None)]
                     if kind == "final":
@@ -211,9 +222,16 @@ def main():
         page.click('[data-ltab="honours"][role="tab"]'); page.wait_for_selector(".aw-grid")
         page.click('[aria-label="Earlier gameweek"]')
         page.wait_for_function("document.querySelector('#hgwSel') && !document.querySelector('#app').innerText.includes('Loading GW')", timeout=10000)
-        txt = page.inner_text("#app")
-        if "Rebuilt on" not in txt or page.locator(".aw-card").count() != 8:
-            fails.append("behaviour: earlier honours week didn't load with its backfill note")
+        if page.locator(".aw-card").count() != 8:
+            fails.append("behaviour: earlier honours week didn't load 8 award cards")
+        # Once GW11+ settles, stepping back once lands on settled GW10 (no backfill note);
+        # select backfilled GW9 explicitly to verify the 'Rebuilt on' note.
+        if page.locator('#hgwSel option[value="9"]').count():
+            page.select_option("#hgwSel", "9")
+            page.wait_for_function("!document.querySelector('#app').innerText.includes('Loading GW')", timeout=10000)
+            txt = page.inner_text("#app")
+            if "Rebuilt on" not in txt or page.locator(".aw-card").count() != 8:
+                fails.append("behaviour: backfilled honours week didn't load with its backfill note")
         if page.locator(".medal").count() and not page.locator(".medal", has_text="gold").count():
             fails.append("behaviour: medal labels missing")
         for e in errs:

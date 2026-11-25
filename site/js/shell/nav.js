@@ -25,7 +25,7 @@ function header() {
     statBadge("Bank", money(m.bank), { sub: `${m.free_transfers} free transfer${m.free_transfers === 1 ? "" : "s"}` });
   // the deadline sits in its own pill beside the team name, so on phones it shares the first row instead of squeezing
   // the three numbers below. No deadline (season over, or FPL hasn't published it): the pill says so, no countdown.
-  $("#dlpill").innerHTML = `<div class="stat deadline${deadlineSoon(meta.deadline) ? " soon" : ""}" role="link" tabindex="0" data-godl="1" title="Open Deadlines"><span id="cd" class="dl-cd">${countdown(meta.deadline)}</span><span class="dl-txt"><span class="dl-l">${meta.next_gw ? `GW${meta.next_gw} deadline` : "Next deadline"}</span><span class="stat-sub">${meta.deadline ? ukTime(meta.deadline) : meta.season_over ? "Season over" : ""}</span></span></div>`;
+  $("#dlpill").innerHTML = `<button type="button" class="stat deadline${deadlineSoon(meta.deadline) ? " soon" : ""}" data-godl="1" title="Open Deadlines"><span id="cd" class="dl-cd">${countdown(meta.deadline)}</span><span class="dl-txt"><span class="dl-l">${meta.next_gw ? `GW${meta.next_gw} deadline` : "Next deadline"}</span><span class="stat-sub">${meta.deadline ? ukTime(meta.deadline) : meta.season_over ? "Season over" : ""}</span></span></button>`;
   // first load only: the rank arrow nudges up and the rank counts in from last week's figure
   if (!RANK_INTRO_DONE) {
     RANK_INTRO_DONE = true;
@@ -46,15 +46,15 @@ function header() {
   const sLabel = syncReady() ? ["Sync on", "Sync on"] : ["Sync plan", "Sync"];
   const lbl = ([full, short]) => full === short ? full : `<span class="lbl-full">${full}</span><span class="lbl-short">${short}</span>`;
   $("#meta").innerHTML = `${h ? healthBanner(h) : ""}
-    <span class="st-when${h ? ` stale ${h.bad ? "bad" : "warn"}` : ""}" role="link" tabindex="0" data-gohealth="1" title="Open Data health">${h ? `${icon("alert")}<span class="st-upd">Updated ${when}</span><span class="st-age">${h.short}</span>` : `<span class="live-dot" aria-hidden="true"></span>Updated ${when}`}</span>
+    <button type="button" class="st-when${h ? ` stale ${h.bad ? "bad" : "warn"}` : ""}" data-gohealth="1" title="Open Data health">${h ? `${icon("alert")}<span class="st-upd">Updated ${when}</span><span class="st-age">${h.short}</span>` : `<span class="live-dot" aria-hidden="true"></span>Updated ${when}`}</button>
     <span class="st-note">Your GW${meta.picks_gw} squad. Transfers made on the FPL site appear after the deadline.</span>
     <span class="st-acts">
       <button class="btn ${h ? "" : "ghost "}sm" data-refresh="1" aria-label="${rLabel[0]}" ${REFRESH.busy ? "aria-busy=\"true\"" : ""}>${icon("refresh")}${lbl(rLabel)}</button>
       <button class="btn ghost sm" data-sync="1" aria-label="${sLabel[0]}">${icon("sync")}${lbl(sLabel)}</button>
     </span>
     <span class="st-msg" id="refreshMsg">${esc(REFRESH.msg)}</span><span class="st-msg" id="syncMsg">${esc(SYNC.msg || "")}</span>`;
-  const hl = $("#meta [data-gohealth]"); if (hl) { hl.onclick = () => setView("health"); hl.onkeydown = e => { if (e.key === "Enter") setView("health"); }; }
-  const dl = $("#dlpill [data-godl]"); if (dl) { dl.onclick = () => setView("deadlines"); dl.onkeydown = e => { if (e.key === "Enter") setView("deadlines"); }; }
+  const hl = $("#meta [data-gohealth]"); if (hl) hl.onclick = () => setView("health");
+  const dl = $("#dlpill [data-godl]"); if (dl) dl.onclick = () => setView("deadlines");
   document.querySelectorAll("#meta [data-refresh]").forEach(rb => rb.onclick = () => { if (!REFRESH.busy) startRefresh(); });
   const sb2 = $("#meta [data-sync]"); if (sb2) sb2.onclick = () => openSync();
 }
@@ -63,10 +63,11 @@ function header() {
 const NAV = [
   ["Matchday", [["week", "This week"], ["planner", "Planner"], ["rivals", "Rivals"], ["deadlines", "Deadlines"]]],
   ["AFG", [["afg", "AFG suggestion"]]],
-  ["Analysis", [["players", "Players"], ["fixtures", "Fixtures"], ["school", "FPL School"]]],
+  ["Analysis", [["players", "Players"], ["team", "Team"], ["fixtures", "Fixtures"], ["school", "FPL School"]]],
   ["Season", [["chips", "Chips"], ["review", "Review"], ["vsmodel", "You vs the model"], ["model", "Model"]]],
+  ["Play", [["quiz", "Football Quiz"]]],
 ];
-const MORE = [["deadlines", "Deadlines", "Deadline countdown, price changes, kick-offs"], ["fixtures", "Fixtures", "Fixture difficulty for every team"], ["chips", "Chips", "When to play each chip"], ["review", "Review", "Your gameweeks and season so far"], ["vsmodel", "You vs the model", "Your points against the model's target each week"], ["model", "Model", "How accurate the projections are, and data health"], ["afg", "AFG suggestion", "A fan's-eye punt on top of the model"], ["school", "FPL School", "Rate any team by its ID, with one suggested move"]];
+const MORE = [["deadlines", "Deadlines", "Deadline countdown, price changes, kick-offs"], ["team", "Team", "Club formations, minute share by slot, fixtures and picks"], ["fixtures", "Fixtures", "Fixture difficulty for every team"], ["chips", "Chips", "When to play each chip"], ["review", "Review", "Your gameweeks and season so far"], ["vsmodel", "You vs the model", "Your points against the model's target each week"], ["model", "Model", "How accurate the projections are, and data health"], ["afg", "AFG suggestion", "A fan's-eye punt on top of the model"], ["school", "FPL School", "Rate any team by its ID, with one suggested move"], ["quiz", "Football Quiz", "Top-5 ranked football trivia"]];
 const BOTTOM = [["week", "Home"], ["planner", "Plan"], ["rivals", "Rivals"], ["players", "Players"], ["more", "More"]];
 // Pages reached from a sibling's tabs rather than their own nav entry: Stats and the xP table sit with Players, Data health with Model.
 const SUBNAV = [[["players", "Players"], ["stats", "Stats"], ["xptable", "xP table"]], [["model", "Model"], ["health", "Data health"]]];
@@ -99,7 +100,7 @@ function setView(v, { push = true } = {}) {
 // back/forward buttons and links like #fixtures
 addEventListener("hashchange", () => { const v = location.hash.slice(1); if (VIEWS.includes(v) && v !== S.view) setView(v, { push: false }); });
 
-const VIEW_FN = () => ({ health: vHealth, deadlines: vDeadlines, week: vWeek, afg: vAfg, planner: vPlanner, rivals: vRivals, review: vReview, fixtures: vFixtures, players: vPlayers, stats: vStats, xptable: vXpTable, chips: vChips, season: vReview, model: vModel, vsmodel: vVsModel, school: vSchool });
+const VIEW_FN = () => ({ health: vHealth, deadlines: vDeadlines, week: vWeek, afg: vAfg, planner: vPlanner, rivals: vRivals, review: vReview, fixtures: vFixtures, team: vTeam, players: vPlayers, stats: vStats, xptable: vXpTable, chips: vChips, season: vReview, model: vModel, vsmodel: vVsModel, school: vSchool, quiz: vQuiz });
 function render() {
   const navV = PARENT[S.view] || S.view, inMore = MORE.some(m => m[0] === navV);
   document.querySelectorAll("#sidenav [data-v], #bottomnav [data-v]").forEach(b => {
@@ -119,6 +120,7 @@ function render() {
   }
   const fn = VIEW_FN()[S.view] || vWeek;
   let html;
+  FIT_CHARTS.length = 0; // FL-182: this render's fit charts (views/stats.js)
   try { html = fn(); } catch (e) {
     console.error(e);
     html = stateView({ kind: "error", title: "This section couldn't be drawn", body: "Something in the latest data didn't match what this page expects. Other sections should still work, and the next data refresh may fix it.", action: `<button class="btn" data-v-go="week">Go to This week</button>` });
@@ -131,6 +133,7 @@ function render() {
   const fold = $("#app .livefold"); if (fold) fold.addEventListener("toggle", () => { if (fold.open && typeof railToNow === "function") railToNow(); });
   bind();
   updatePhoneTableHeaders();
+  fitCharts();
 }
 
 // FL-130: horizontal overflow creates a scroll container even without a height cap,
@@ -154,3 +157,6 @@ function schedulePhoneTableHeaders() {
 }
 addEventListener("scroll", schedulePhoneTableHeaders, { passive: true });
 addEventListener("resize", schedulePhoneTableHeaders);
+// FL-182: redraw fit charts (views/stats.js) at their new width, once per frame
+let fitFrame = 0;
+addEventListener("resize", () => { if (!fitFrame) fitFrame = requestAnimationFrame(() => { fitFrame = 0; fitCharts(); }); });

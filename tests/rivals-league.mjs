@@ -99,3 +99,41 @@ test('award cards: visible medal words, shared medals, nobody qualified, unavail
   assert.equal(ctx.awVal('shuffler', { value: 6, chip: 'wildcard' }), '6 · WC');
   assert.equal(ctx.awVal('bench', { value: 1 }), '1 pt');
 });
+
+test('FL-243 league odds captain line: indistinguishable says no real difference with percentages; distinguishable ranks by p1', () => {
+  const ctx = app();
+  ctx.f1 = n => Number(n).toFixed(1);
+  ctx.P = { 1: { name: 'Haaland' }, 2: { name: 'Salah' }, 3: { name: 'Palmer' } };
+  const baseLg = cap => ({
+    rows: [row(1, 1, { me: true, player: 'Ade' }), row(2, 2, { player: 'Max' })],
+    odds: {
+      ok: true, n: 2, m: 2, runs: 2000, gws: [12, 38], picks_gw: 11, in_play: false,
+      rows: [{ entry: 1, p1: 0.68, p3: 1, plast: 0.32 }, { entry: 2, p1: 0.32, p3: 1, plast: 0.68 }],
+      captain: cap,
+    },
+  });
+  const flat = ctx.rvOdds({ gw: 11 }, baseLg({
+    gw: 12, distinguishable: false, margin: 0.014,
+    options: [{ id: 1, xp: 6.8, p1: 0.68 }, { id: 2, xp: 6.5, p1: 0.67 }, { id: 3, xp: 6.4, p1: 0.68 }],
+  }));
+  assert.match(flat, /no real difference/);
+  assert.match(flat, /68%/);
+  assert.match(flat, /67%/);
+  assert.match(flat, /±1\.4 pp/);
+  assert.ok(flat.indexOf('Haaland') < flat.indexOf('Salah') && flat.indexOf('Salah') < flat.indexOf('Palmer'));
+
+  const legacy = ctx.rvOdds({ gw: 11 }, baseLg({
+    gw: 12, options: [{ id: 1, xp: 6.8, p1: 0.67 }, { id: 2, xp: 6.5, p1: 0.679 }],
+  }));
+  assert.doesNotMatch(legacy, /no real difference|simulation margin/);
+  assert.match(legacy, /Haaland.*67%.*Salah.*68%/);
+
+  const clear = ctx.rvOdds({ gw: 11 }, baseLg({
+    gw: 12, distinguishable: true, margin: 0.018,
+    options: [{ id: 1, xp: 6.8, p1: 0.60 }, { id: 2, xp: 6.5, p1: 0.72 }, { id: 3, xp: 6.4, p1: 0.65 }],
+  }));
+  assert.doesNotMatch(clear, /no real difference/);
+  assert.match(clear, /72%/);
+  assert.ok(clear.indexOf('Salah') < clear.indexOf('Palmer') && clear.indexOf('Palmer') < clear.indexOf('Haaland'));
+});
+

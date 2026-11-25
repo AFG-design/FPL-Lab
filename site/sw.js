@@ -1,5 +1,5 @@
 // FPL Lab offline cache: the page and your last data stay available without signal.
-const CACHE = "fpl-lab-v44";
+const CACHE = "fpl-lab-v52";
 const SHELL = [
   "./",
   "index.html",
@@ -13,6 +13,7 @@ const SHELL = [
   "styles/layout.css",
   "styles/components.css",
   "styles/views.css",
+  "styles/quiz.css",
   "js/core/state.js",
   "js/core/model.js",
   "js/components/ui.js",
@@ -33,7 +34,9 @@ const SHELL = [
   "js/views/tpaths.js",
   "js/views/decisions.js",
   "js/views/rivals.js",
+  "js/views/rivals-hof.js",
   "js/views/fixtures.js",
+  "js/views/team.js",
   "js/views/players.js",
   "js/views/stats.js",
   "js/views/stats-more.js",
@@ -44,6 +47,7 @@ const SHELL = [
   "js/views/model.js",
   "js/views/health.js",
   "js/views/school.js",
+  "js/views/quiz.js",
   "js/components/shotmap.js",
   "js/components/player-sheet.js",
   "js/components/team-sheet.js",

@@ -10,9 +10,11 @@ function vHealth() {
   const pill = (ok, warn) => ok ? '<span class="pill good">OK</span>' : warn ? '<span class="pill warn">Check</span>' : '<span class="pill bad">Problem</span>';
   const po = S_.player_odds, poErr = po?.error && po.error.at && (!po.built || po.error.at > po.built) ? po.error.message : null;
   const fo = S_.fixture_odds, foErr = fo?.error && fo.error.at && (!fo.built || fo.error.at > fo.built) ? fo.error.message : null;
+  const sm = S_.slot_minutes, smErr = sm?.error && sm.error.at && (!sm.built || sm.error.at > sm.built) ? sm.error.message : null;
   const rows = [
     ["FPL data", S_.fpl?.built, `GW${S_.fpl?.gw} · ${S_.fpl?.players} players`, ageH(S_.fpl?.built) < (inPlay ? 0.5 : 1.5), ageH(S_.fpl?.built) < 3, inPlay ? "Every 10 minutes during matches, otherwise hourly" : "Hourly; every 30 minutes in the 6 hours before a deadline and every 10 during matches"],
     ["Understat shots", S_.understat?.built, S_.understat ? `${S_.understat.matches} matches · ${S_.understat.players} players matched (${S_.understat.unmatched} not)` : "", ageH(S_.understat?.built) < 6, ageH(S_.understat?.built) < 48, "New matches each refresh"],
+    ["Slot minutes", sm?.built, sm?.built ? `${sm.matches} matches · ${sm.teams} clubs${sm.unmatched_players ? ` · ${sm.unmatched_players} unmatched` : ""}` : (sm?.skipped ? `Not collected: ${sm.skipped}` : "Not collected"), !!sm?.built && !smErr && ageH(sm.built) < 48, !!sm?.built || sm?.ok === null, "After finished matches (ESPN)"],
     ["Match odds", S_.odds?.built, S_.odds ? `${S_.odds.matches} matches, ${S_.odds.upcoming} upcoming${S_.odds.upcoming_api != null ? ` (${S_.odds.upcoming_api} from The Odds API)` : ""}` : "", ageH(S_.odds?.built) < 6, ageH(S_.odds?.built) < 48, "football-data.co.uk, each refresh"],
     ["Upcoming match odds", fo?.built, fo?.built ? `GW${fo.gw} ${fo.label === "early" ? "early" : `${fo.label} h`} snapshot · ${fo.fixtures} fixtures · ${fo.credits_left ?? "–"} credits left` : (fo?.skipped ? `Not collected: ${esc(fo.skipped)}` : "Not collected"), !!fo?.built && !foErr && fo.gw >= (D.meta.next_gw || 0), !!fo?.built, "72, 24 and 3 h before each deadline (The Odds API)"],
     ["Player odds", po?.built, po ? `GW${po.gw} · ${po.fixtures} fixtures · ${po.credits_left ?? "–"} credits left${po.unmatched ? ` · ${po.unmatched} names unmatched` : ""}` : "Not collected", !!po && !poErr && po.gw >= (D.meta.cur_gw || 0), !!po, "Before each deadline (The Odds API)"],
@@ -32,15 +34,19 @@ function vHealth() {
   const maxGap = gaps.length ? Math.max(...gaps) : null;
   const runRows = runs.map(r => `<tr><td>${ukTime(r.created_at)}</td><td>${esc(trig(r))}</td><td>${r.status !== "completed" ? '<span class="pill mut">Running</span>' : r.conclusion === "success" ? '<span class="pill good">Done</span>' : r.conclusion === "skipped" ? '<span class="pill mut">Skipped</span>' : `<span class="pill bad">${esc(r.conclusion || "failed")}</span>`}</td><td class="n">${r.updated_at && r.status === "completed" ? Math.max(1, Math.round((new Date(r.updated_at) - new Date(r.run_started_at || r.created_at)) / 6e4)) + " min" : "–"}</td><td><a href="${r.html_url}" target="_blank" rel="noopener">Log ↗</a></td></tr>`).join("");
   const A = D.accuracy?.absence || [];
-  return `<div class="kpis" style="margin-bottom:16px">
+  // FL-179: Status sits next to Source and the long Details / How often cells wrap (.srctable td.wrap), so the
+  // pills stay in view at any width. No data change: a source with no record still shows "–" / "Not collected".
+  return `<header class="page-title"><h1>Data health</h1><p>When each data source last updated, recent refresh runs, validation checks and history logs.</p></header>
+    <div class="kpis" style="margin-bottom:16px">
       <div class="kpi"><span class="lbl">Site data</span><b>${ageTxt(D.meta.built)}</b><span class="delta muted">${ukTime(D.meta.built)}, took ${D.meta.build_secs ?? "–"}s</span></div>
       <div class="kpi"><span class="lbl">Last refresh run</span><b class="${HEALTH.last && HEALTH.last.conclusion !== "success" ? "down" : ""}">${HEALTH.last ? (HEALTH.last.conclusion === "success" ? "Worked" : esc(HEALTH.last.conclusion || "–")) : "–"}</b><span class="delta muted">${HEALTH.last ? ageTxt(HEALTH.last.updated_at) : "checking GitHub…"}</span></div>
       <div class="kpi"><span class="lbl">Longest gap between runs</span><b class="${maxGap > 75 ? "down" : ""}">${maxGap == null ? "–" : maxGap < 90 ? Math.round(maxGap) + " min" : (maxGap / 60).toFixed(1) + " h"}</b><span class="delta muted">over the last ${runs.length} runs</span></div>
     </div>
-    <div class="panel"><h3>Sources</h3><div class="tablebox"><table><thead><tr><th>Source</th><th>Updated</th><th>Details</th><th>How often</th><th>Status</th></tr></thead><tbody>
-      ${rows.map(([n, at, det, ok, warn, how]) => `<tr><td><b>${n}</b></td><td>${ageTxt(at)}</td><td class="muted">${esc(det)}</td><td class="muted">${how}</td><td>${pill(ok, warn)}</td></tr>`).join("")}</tbody></table></div>
+    <div class="panel"><h3>Sources</h3><div class="tablebox"><table class="srctable"><thead><tr><th>Source</th><th>Status</th><th>Updated</th><th>Details</th><th>How often</th></tr></thead><tbody>
+      ${rows.map(([n, at, det, ok, warn, how]) => `<tr><td><b>${n}</b></td><td>${pill(ok, warn)}</td><td>${ageTxt(at)}</td><td class="muted wrap">${esc(det)}</td><td class="muted wrap">${how}</td></tr>`).join("")}</tbody></table></div>
       ${poErr ? `<p class="verdict" style="border-color:var(--bad);margin-top:10px">Player odds failed at ${ukTime(po.error.at)}: ${esc(poErr.slice(0, 160))}</p>` : ""}
-      ${foErr ? `<p class="verdict" style="border-color:var(--bad);margin-top:10px">Upcoming match odds failed at ${ukTime(fo.error.at)}: ${esc(foErr.slice(0, 160))}</p>` : ""}</div>
+      ${foErr ? `<p class="verdict" style="border-color:var(--bad);margin-top:10px">Upcoming match odds failed at ${ukTime(fo.error.at)}: ${esc(foErr.slice(0, 160))}</p>` : ""}
+      ${smErr ? `<p class="verdict" style="border-color:var(--bad);margin-top:10px">Slot minutes failed at ${ukTime(sm.error.at)}: ${esc(smErr.slice(0, 160))}</p>` : ""}</div>
     ${D.health ? `<div class="panel"><div class="bar"><h3>Data checks</h3>${pill(D.health.ok && !D.health.warnings.length, D.health.ok)}</div>
       ${D.health.warnings.length ? `<ul class="alerts">${D.health.warnings.map(w => `<li><span>${esc(w)}</span></li>`).join("")}</ul>` : `<p class="muted" style="margin:0">All checks passed.</p>`}
       <p class="note">Run on every build (validate.py). A failed hard check stops the refresh, so the last good data stays live; warnings are listed here.</p></div>` : ""}

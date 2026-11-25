@@ -9,7 +9,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # run as scripts/refresh.py from the repo root
 from scripts.push_data import push_head  # noqa: E402  the one push step every data workflow uses (FL-117)
 
-DATA = ("crowd", "understat", "odds", "history", "site/badges")
+DATA = ("crowd", "understat", "odds", "history", "site/badges", "slot_minutes")
 
 
 def git(*args, **kwargs):
@@ -24,7 +24,8 @@ def build(odds_key):
     team = os.environ.get("FPL_TEAM_ID", "8122679")
     # awards.py settles mini-league weekly honours once a gameweek is final; it reads crowd.py's league sample
     for script, args in [("crowd.py", [team]), ("awards.py", [team]), ("understat.py", []),
-                         ("odds.py", []), ("odds_players.py", [])]:
+                         ("odds.py", []), ("odds_players.py", []), ("team_news.py", []),
+                         ("slot_minutes.py", [])]:
         # These sources are optional. The build can use the last committed sample.
         # odds.py (upcoming fixture odds, FL-092) and odds_players.py share the free Odds API key and its credits
         env = dict(os.environ, ODDS_API_KEY=odds_key) if script in ("odds.py", "odds_players.py") else None
@@ -32,12 +33,23 @@ def build(odds_key):
             print(f"::warning::{script} failed during refresh", flush=True)
     subprocess.run([sys.executable, "build.py", team, "site/data.json"], check=True)
     subprocess.run([sys.executable, "validate.py", "site/data.json"], check=True)
+    # FL-238 prospective forward test (GW12-GW38): save pre-deadline paired forecasts
+    # (baseline direct_w=0.85 vs candidate 0.65) after odds.py fetches fresh snapshots.
+    # Optional/non-fatal so it never blocks the live publish or changes live projections.
+    if subprocess.call([sys.executable, "tools/strong_att_forward.py", "--record-auto"]):
+        print("::warning::strong_att_forward.py failed during refresh", flush=True)
 
 
 def changed(base, tip, *filters):
     names = git("diff", "--no-renames", "--name-only", "-z", *filters, base, tip,
                 "--", *DATA, capture_output=True).stdout
     return {os.fsdecode(name) for name in names.split(b"\0") if name}
+
+
+def existing_data():
+    """DATA paths that exist on disk: optional collectors (e.g. slot_minutes before API_FOOTBALL_KEY is set)
+    may not have created their directory yet, and git add / git archive fail on missing pathspecs."""
+    return [p for p in DATA if Path(p).exists()]
 
 
 def refresh(build_data):
@@ -48,7 +60,9 @@ def refresh(build_data):
         base = revision("HEAD")
         print(f"Refresh attempt {attempt}/3 on {base}", flush=True)
         build_data()
-        git("add", "--", *DATA)
+        paths = existing_data()
+        if paths:
+            git("add", "--", *paths)
         if pending_merge or changed_index():
             git("commit", "-m", "Data update")
         # Push even an unchanged tree: a build from an outdated base must retry too.
@@ -57,9 +71,9 @@ def refresh(build_data):
             return
         # The job may fail on a later retry. Keep each rejected sample for the
         # recovery artifact even if the next build stops before making a commit.
-        if "RUNNER_TEMP" in os.environ:
+        if "RUNNER_TEMP" in os.environ and paths:
             archive = Path(os.environ["RUNNER_TEMP"]) / f"refresh-attempt-{attempt}.tar.gz"
-            git("archive", "--format=tar.gz", "-o", str(archive), "HEAD", *DATA)
+            git("archive", "--format=tar.gz", "-o", str(archive), "HEAD", *paths)
         latest, candidate = revision("FETCH_HEAD"), revision("HEAD")   # push_head fetched main
         if latest == base or attempt == 3:
             raise RuntimeError(f"Could not publish refresh attempt {attempt} ({candidate})")

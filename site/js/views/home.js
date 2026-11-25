@@ -46,9 +46,11 @@ function vHome() {
   const hint = v === "next" && gwInProgress() ? `<span class="home-hint"><span class="live-dot" aria-hidden="true"></span>GW${cg} is under way: its points are in Current GW.</span>`
     : v === "current" && ng ? `<span class="home-hint">Plan changes apply to the GW${ng} deadline.</span>` : "";
   let body;
-  try { body = v === "current" ? rivalrySummary() + vCurrent() : seasonOver() ? seasonOverView("plan") : vNext(); } catch (e) {
+  try { body = v === "current" ? rivalrySummary() + vCurrent() : seasonOver() ? `<header class="page-title"><h1>Next deadline</h1></header>${seasonOverView("plan")}` : vNext(); } catch (e) {
     console.error(e);
-    body = stateView({ kind: "error", title: "This view couldn't be drawn", body: "Something in the latest data didn't match what this page expects. The other view should still work." });
+    const title = HOME_VIEWS.find(([key]) => key === v)[1];
+    const alert = stateView({ kind: "error", title: "This view couldn't be drawn", body: "Something in the latest data didn't match what this page expects. The other view should still work." });
+    body = `<header class="page-title"><h1>${title}</h1></header>${alert}`;
   }
   return `<div class="homeswitch"><div class="seg hometabs" role="tablist" aria-label="Homepage view">${tabs}</div>${hint}</div>
     <div id="homepanel" role="tabpanel" aria-labelledby="hometab-${v}" class="home home-${v}">${body}</div>`;
@@ -78,7 +80,7 @@ function planKind() {
 /* ---------- Next deadline ---------- */
 function vNext() {
   const c = weekCalls();
-  if (!c) return stateView({ title: "No gameweek to plan", body: "The next deadline appears here once FPL publishes it." });
+  if (!c) return `<header class="page-title"><h1>Next deadline</h1></header>${stateView({ title: "No gameweek to plan", body: "The next deadline appears here once FPL publishes it." })}`;
   const { g, me, w0, moves0 } = c, k = planKind(), n = moves0.length;
   const intro = !WEEK_INTRO_DONE; WEEK_INTRO_DONE = true;   // entrance motion on the first draw only
   const why = k.kind === "model" ? `Straight from the optimiser's ${MODES[S.mode]} strategy (${esc(k.plan)}). Change anything and it becomes your draft.`
@@ -119,7 +121,7 @@ function vNext() {
         <div><dt>Projected vs rolling</dt><dd>${sgn(c.ptsVsRoll)} xP</dd></div>
         <div><dt>Banked transfers (assumed)</dt><dd>${sgn(c.ftValue)}</dd></div>
       </dl>
-      <p class="dc-sub">The ${horizon} projection includes lineup, captaincy and all transfer hits. The verdict also values each extra free transfer left at the end at ${ftValue()} points.</p>
+      <p class="dc-sub">The ${horizon} projection includes lineup, captaincy and all transfer hits. ${ftScale() ? `The verdict also values banked free transfers left at the end on a falling scale (${ftScale().map(f1).join("/")} for the 2nd–5th).` : `The verdict also values each extra free transfer left at the end at ${ftValue()} points.`}</p>
     </details>`;
   const tAct = `${n || decisionAlternative() ? '<button class="btn sm" data-decision="roll">Compare with saving the transfer</button>' : '<span class="note">Saving is recommended; no valid transfer alternative is available.</span>'}<button class="btn sm" data-plgo="edit:suggest">Compare transfers →</button>${n ? `<button class="btn sm" data-howto="${g}">Make these moves on FPL</button>` : ""}`;
 
@@ -159,7 +161,7 @@ function vNext() {
   const tKey = n ? key(`${sgn(c.ptsVsRoll)}`, `xP vs rolling, ${PG.length} GW${PG.length === 1 ? "" : "s"}`) : g < 38 ? key(String(w0.next), `free transfer${w0.next === 1 ? "" : "s"} for GW${g + 1}`) : "";
   const cKey = key(f1(xpg(me.cap, g) * 2), "captain xP");
   const lKey = c.benchFirst && c.weakest ? key(f1(c.benchGap), "xP closest gap") : "";
-  const dcard = (t, v, kv, body, act) => `<article class="dcard"><h3>${t}<span class="pillwrap">${vPill(v)}</span>${kv}</h3><div class="dc-body">${body}</div><div class="dc-acts">${act}</div></article>`;
+  const dcard = (t, v, kv, body, act) => `<article class="dcard"><p class="dc-head">${t}<span class="pillwrap">${vPill(v)}</span>${kv}</p><div class="dc-body">${body}</div><div class="dc-acts">${act}</div></article>`;
   const board = `<section class="panel dboard" aria-label="GW${g} decisions"><div class="side-h"><h3>GW${g} decisions</h3></div>
     ${dcard("Transfers", c.tV, tKey, tBody, tAct)}${dcard("Captain", c.cV, cKey, cBody, cAct)}${dcard("Lineup", c.lV, lKey, lBody, lAct)}</section>`;
 
@@ -196,7 +198,7 @@ function vNext() {
         return `<li><button class="linkish pname" data-p="${i}">${esc(P[i].name)}</button> · ${money(P[i].price)}${dp ? ` <span class="${dp > 0 ? "up" : "down"}">${dp > 0 ? "▲" : "▼"}${Math.abs(dp).toFixed(1)}</span>` : ""} · ${f1(xpFrom(i, g, PG.length))} xP over ${PG.length} GWs</li>`; }).join("")}
       ${news.slice(0, 3).map(([t, id, , cur]) => `<li class="${newsCls(cur[0])}"><button class="linkish pname" data-p="${id}">${esc(P[id].name)}</button>: ${newsLine(cur)} <span class="muted">· ${agoTxt(t)}</span></li>`).join("")}</ul>`
     : `<p class="muted side-empty">Nobody on your watchlist and no news on your players this week. Star a player from his info panel to follow him.</p>`,
-    `<button class="btn sm" data-scrollto="watchlist">Open watchlist →</button>`, `<span class="muted">${stars.length} starred</span>`);
+    "", `<span class="muted">${stars.length} starred</span>`);
 
   // needs attention: availability, minutes, money and plan validity
   const att = c.risks.filter(r => r[0] === "bad" || r[0] === "warn");
@@ -206,8 +208,8 @@ function vNext() {
     att.length > 3 ? `<button class="btn sm" data-showall="1" aria-expanded="false">Show all ${att.length}</button>` : "",
     att.length ? `<span class="pill warn">${att.length} to check</span>` : `<span class="pill good">Clear</span>`);
 
-  return `${hero}<div class="home-main">${left}<div class="home-side">${board}${na}${qr}${wl}</div></div>${prevGwStrip()}
-    <div class="grid2">${squadRatingPanel()}<div id="watchlist" tabindex="-1">${starsPanel()}</div></div>`;
+  return `${hero}<div class="home-main">${left}<div class="home-side">${board}<div class="home-side2">${na}${qr}${wl}</div></div></div>${prevGwStrip()}
+    ${squadRatingPanel()}`;
 }
 // The pitch's plan-week preview: which plan and which of its gameweeks the pitch shows. In memory only, so every visit
 // (and every reload) opens on your own plan's next-deadline team; nothing here changes your plan or the Planner's state.
@@ -259,9 +261,9 @@ function rowMatch(r, L) {
 function vCurrent() {
   const cg = D.meta.cur_gw, ng = D.meta.next_gw, L = D.live;
   const planBtn = `<button class="btn primary" data-plgo="edit">Continue planning${ng ? ` for GW${ng}` : ""}</button>`;
-  if (cg == null) return stateView({ title: "No gameweek has started yet", body: `Your submitted squad and its points appear here after the GW${ng || 1} deadline.`, action: planBtn });
+  if (cg == null) return `<header class="page-title"><h1>Current GW</h1></header>${stateView({ title: "No gameweek has started yet", body: `Your submitted squad and its points appear here after the GW${ng || 1} deadline.`, action: planBtn })}`;
   const s = L && L.gw === cg ? liveState() : null;
-  if (!s) return stateView({ title: `GW${cg} scores aren't available`, body: `The latest data has no live scores for GW${cg}${L ? ` (it has GW${L.gw})` : ""}. They usually return with the next refresh: hourly, and every 10 minutes during matches.`, action: planBtn });
+  if (!s) return `<header class="page-title"><h1>GW${cg}</h1></header>${stateView({ title: `GW${cg} scores aren't available`, body: `The latest data has no live scores for GW${cg}${L ? ` (it has GW${L.gw})` : ""}. They usually return with the next refresh: hourly, and every 10 minutes during matches.`, action: planBtn })}`;
 
   const allDone = L.fixtures.length > 0 && L.fixtures.every(f => f.done);
   const phase = D.meta.cur_finished ? "final" : allDone ? "awaiting" : L.fixtures.some(f => f.started) ? "live" : "pre";
@@ -299,24 +301,24 @@ function vCurrent() {
   let rankTile;
   if ((phase === "live" || phase === "awaiting") && s.rank) {
     const b = L.rank_before, mv = b ? b - s.rank.r : 0;
-    rankTile = `<h3>${term("liverank", "Live rank estimate")}</h3><div class="dash-big"><b>${s.rank.edge === "above" ? "Top " : s.rank.edge === "below" ? "Below " : "~"}${rankShort(s.rank.r)}</b></div>
+    rankTile = `<p class="dash-lbl">${term("liverank", "Live rank estimate")}</p><div class="dash-big"><b>${s.rank.edge === "above" ? "Top " : s.rank.edge === "below" ? "Below " : "~"}${rankShort(s.rank.r)}</b></div>
       <p class="dash-sub">Provisional, from a sample of ${rankFmt(L.sample_n || 0)} managers${b ? ` · <span class="${mv > 0 ? "up" : mv < 0 ? "down" : ""}">${mv > 0 ? "▲" : mv < 0 ? "▼" : ""} ${rankShort(Math.abs(mv))}</span> from ${rankShort(b)}` : ""}. Updated ${hm(D.meta.built)}.</p>`;
   } else if (phase === "final" && hc?.rank) {
     const mv = hp?.rank ? hp.rank - hc.rank : 0;
-    rankTile = `<h3>Overall rank · official</h3><div class="dash-big"><b>${rankFmt(hc.rank)}</b></div>
+    rankTile = `<p class="dash-lbl">Overall rank · official</p><div class="dash-big"><b>${rankFmt(hc.rank)}</b></div>
       <p class="dash-sub">${mv ? `<span class="${mv > 0 ? "up" : "down"}">${mv > 0 ? "▲" : "▼"} ${rankFmt(Math.abs(mv))}</span> since GW${cg - 1}. ` : ""}${hc.gw_rank ? `Gameweek rank ${rankFmt(hc.gw_rank)}.` : ""}</p>`;
   } else {
-    rankTile = `<h3>Live rank estimate</h3><div class="dash-big"><b class="mr-na">Unavailable</b></div>
+    rankTile = `<p class="dash-lbl">Live rank estimate</p><div class="dash-big"><b class="mr-na">Unavailable</b></div>
       <p class="dash-sub">${phase === "pre" ? "Appears once matches are under way." : "FPL's rank sample isn't in this update, so there's no estimate."}</p>`;
   }
   const capR = s.capOut ? (s.vice && s.vice.mins > 0 ? s.vice : null) : s.cap;
   let capTile;
   if (capR) {
     const m = s.mult(capR), rs = st.get(capR);
-    capTile = `<h3>Captain${s.capOut ? " · vice took over" : ""}</h3><div class="dash-big"><b>${esc(P[capR.id]?.name)}</b><span>${rs.key === "toplay" && !rs.played ? "yet to play" : `${capR.live * m} pts`}</span></div>
+    capTile = `<p class="dash-lbl">Captain${s.capOut ? " · vice took over" : ""}</p><div class="dash-big"><b>${esc(P[capR.id]?.name)}</b><span>${rs.key === "toplay" && !rs.played ? "yet to play" : `${capR.live * m} pts`}</span></div>
       <p class="dash-sub">${capR.live} pts × ${m}${L.chip === "3xc" ? " (Triple Captain)" : ""} = his contribution${provisional ? ", provisional" : ""}.${s.capOut ? ` ${esc(P[s.cap.id]?.name)} didn't play.` : ""}</p>`;
   } else {
-    capTile = `<h3>Captain</h3><div class="dash-big"><b>${esc(P[s.cap?.id]?.name || "–")}</b></div>
+    capTile = `<p class="dash-lbl">Captain</p><div class="dash-big"><b>${esc(P[s.cap?.id]?.name || "–")}</b></div>
       <p class="dash-sub">${s.capOut ? `Didn't play. The armband passes to ${esc(P[s.vice?.id]?.name || "your vice")} if he plays.` : `${capX === 3 ? "Triple Captain: points ×3" : "Points ×2"} once he plays.`}</p>`;
   }
   const tiles = `<div class="dash gwtiles"><div class="dash-tile">${rankTile}</div><div class="dash-tile">${capTile}</div></div>`;

@@ -8,7 +8,7 @@ function flashMove(g, inId) {
 function bind() {
   document.querySelectorAll("[data-decision]").forEach(b => b.onclick = () => openDecision(b.dataset.decision, +b.dataset.keep));
   const on = (sel, fn, ev = "onclick") => document.querySelectorAll(sel).forEach(el => el[ev] = () => fn(el));
-  on("[data-rivalry-remove]", () => { rivalryPin(null); render(); toast("Current GW pin removed."); });
+  on("[data-rivalry-remove]", () => { rivalryPin(null); render(); $("[data-rivalry-league]")?.focus({ preventScroll: true }); toast("Current GW pin removed."); });
   on("[data-p]", b => openPlayer(+b.dataset.p));
   // FL-156: a name in the Players table opens details beside the table on wide screens (the sheet otherwise); the
   // table keeps its scroll position and the row stays selected; closing returns focus to the name
@@ -34,6 +34,10 @@ function bind() {
   on("[data-fx]", b => { S.fxMode = b.dataset.fx; store.set("fpl.fxMode", S.fxMode); render(); });
   on("[data-fxn]", b => { S.fxN = b.dataset.fxn === "all" ? "all" : +b.dataset.fxn; render(); });
   on("[data-fxsort]", b => { S.fxSort = b.dataset.fxsort; render(); });
+  on("[data-club]", b => { teamSelectClub(+b.dataset.club); render(); });
+  on("[data-club-sel]", b => { teamSelectClub(+b.value); render(); $("#clubSelect")?.focus(); }, "onchange");
+  on("[data-tform]", b => { S.teamForm = b.dataset.tform; S.teamSlot = null; render(); });
+  on("[data-tslot]", b => { S.teamSlot = b.dataset.tslot; render(); $(`[data-tslot="${CSS.escape(S.teamSlot)}"]`)?.focus({ preventScroll: true }); });
   on("[data-field]", b => { S.field = b.dataset.field; render(); });
   on("[data-mode]", b => {
     const mode = b.dataset.mode, k = SB.source.startsWith("plan:") && recommendedPlan(mode);
@@ -43,6 +47,7 @@ function bind() {
   });
   on("[data-sync]", () => openSync());
   on("[data-bbweek]", b => { BB_COMPARE[b.dataset.bbweek] = +b.value; render(); document.querySelector(`[data-bbweek="${b.dataset.bbweek}"]`)?.focus(); }, "onchange");
+  bindBookedTransfers();
   on("[data-replan]", () => runReplan());
   on("[data-setcap]", b => { const [g, id] = b.dataset.setcap.split(":").map(Number); setOv(g, o => { o.cap = id || null; }); render(); });
   on("[data-horizon]", b => { setHorizon(+b.dataset.horizon); render(); });
@@ -121,6 +126,7 @@ function bind() {
   on("[data-undoplan]", () => { undoPlan(); render(); });
   on("[data-v-go]", b => setView(b.dataset.vGo));
   document.querySelectorAll("[data-chippin]").forEach(el => { el.onchange = e => { setChipPin(el.dataset.chippin, e.target.value); render(); }; });
+  on("[data-chipplan]", b => { const [chip, gw] = b.dataset.chipplan.split(":"); setChipPin(chip, +gw); setView("planner"); runReplan(); });
   on("[data-sbgw]", b => { SB.gw = +b.dataset.sbgw; SB.sel = null; SB.pick = null; render(); });
   // selecting a player: his actions open in the tools panel. Where that panel is out of sight (one column up to 1000px,
   // or a short landscape screen) it's scrolled into view, and focus moves to its heading so keyboard and screen-reader
@@ -210,9 +216,13 @@ function bind() {
   bindTpEdit();   // "Editing saved path" bar in Your plan
   bindPlannerViews();   // Planner view tabs (views/planner-views.js)
   bindStatsMore();   // Goals & assists, Defence and Points leaders controls (views/stats-more.js)
-  // FL-122: strips that scroll sideways show it with a faded edge (components/ui.js), on Fixtures and Stats only
+  // FL-122: strips that scroll sideways show it with a faded edge (components/ui.js), on Fixtures and Stats.
+  // FL-208: and the Planner's strategy cards on My team. Never the Planner's tabs (.pviews, .gwsel, .pvstratseg: FL-090).
+  // The edge is checked on render and on scroll only, so a resize or late font can leave it stale until the next scroll.
   if (S.view === "fixtures" || S.view === "stats") scrollStrips("#app .seg");
+  if (S.view === "planner" && S.pview === "mine") scrollStrips("#app .pvcards");
   if (S.view === "fixtures") bindFixtures();
+  if (S.view === "quiz") bindQuiz();
 }
 
 /* Rivals: tabs (arrow keys move between them, as the Planner's and Home's), the remembered league, head-to-head with a
@@ -229,10 +239,9 @@ function bindRivals() {
     if (j == null) return;
     e.preventDefault(); tabs[(j + tabs.length) % tabs.length].click();
   });
-  const ls = $("#leagueSel"); if (ls) ls.onchange = e => { store.set("fpl.league", +e.target.value); S.rival = null; S.hgw = null; if (S.ltab === "h2h") S.ltab = "standings"; render(); refocus("#leagueSel"); };
+  const ls = $("#leagueSel"); if (ls) ls.onchange = e => { store.set("fpl.league", +e.target.value); S.rival = null; S.hgw = null; HOF.customLg = null; HOF.spot = null; if (S.ltab === "h2h") S.ltab = "standings"; render(); refocus("#leagueSel"); };
   on("[data-rvh2h]", b => { S.rival = +b.dataset.rvh2h || null; S.ltab = "h2h"; render(); window.scrollTo({ top: 0 }); refocus("#h2h-h"); });
-  on("[data-rivalry-rival]", b => { const [lg, entry] = b.dataset.rivalryRival.split(":").map(Number); rivalryPin("rival", lg, entry); render(); toast("Rival pinned to Current GW."); });
-  on("[data-rivalry-league]", b => { rivalryPin("league", +b.dataset.rivalryLeague); render(); toast("League pinned to Current GW."); });
+  on("[data-rivalry-league]", b => { rivalryPin("league", +b.dataset.rivalryLeague); render(); refocus("[data-rivalry-remove]"); toast("League pinned to Current GW."); });
   on("[data-rvpin]", b => {
     const lg = rvLeague(D.crowd?.leagues || []).lg; if (!lg) return;
     const pins = rvPins(), v = +b.dataset.rvpin, was = pins[lg.id];
@@ -252,4 +261,5 @@ function bindRivals() {
   });
   const hs = $("#hgwSel"); if (hs) hs.onchange = () => { S.hgw = +hs.value; render(); refocus("#hgwSel"); };
   on("[data-awretry]", () => { AW.err = null; loadAwards(); render(); });
+  bindLeagueHistory();
 }

@@ -14,6 +14,8 @@
     if (!rules) return null;
     const s = { pool: rules.pool, decay: rules.decay, benchW: rules.bench_w, hit: rules.hit, maxMovesWeek: rules.max_moves_week,
       eoWeeks: rules.eo_weeks, ftValue: rules.ft_value, variance: rules.variance, varianceOther: rules.variance_other };
+    if (rules.ft_scale != null) s.ftScale = rules.ft_scale;
+    if (rules.wc_bench_w != null) s.wcBenchW = rules.wc_bench_w;
     return NEEDED.every(k => s[k] != null) ? s : null;
   }
   function variance(inp, pos, x) { const [a, b] = inp.variance[pos] || inp.varianceOther; return a * x + b * x * x; }
@@ -26,7 +28,8 @@
 
   /* input: { players:{id:{pos,team,price,xp:{gw:x},ok}}, squad:[ids], sell:{id:£m}, bank, ft0, gws:[..],
               locked:[ids], banned:[ids], captains:{gw:id}, maxHits: 0|1|2|null(any), eo:{id:frac}|null, lam,
-              haulW, hitMargin, nailW (strategy extras), decay, benchW, ftValue, maxMovesWeek, week1Moves (fixes the
+              haulW, hitMargin, nailW (strategy extras), decay, benchW, wcBenchW (FL-253: bench weight on the week
+              after a pinned Wildcard), ftValue, maxMovesWeek, week1Moves (fixes the
               number of moves in the first gameweek, as optimise.py's week1_moves), poolExtra:[ids],
               freezeAfter: no moves from this week index on (optimise.py freeze_after; FL-147's best 15 for the money),
               floor: minimum plan value (plain xP over the plan, minus 4 per hit, plus ftValue per FT banked at the end),
@@ -64,6 +67,23 @@
       c.sort((a, b) => gws.reduce((s, g) => s + (P[b].xp[g] || 0), 0) - gws.reduce((s, g) => s + (P[a].xp[g] || 0), 0));
       c.slice(0, POOL[pos]).forEach(i => pool.add(i));
     }
+    const bookings = inp.bookings || [];
+    const seen = new Set();
+    for (const move of bookings) {
+      const { gw, out, in: buy } = move;
+      if (!gws.includes(gw)) throw new Error(`GW${gw} is outside this plan's horizon; edit or remove the booking`);
+      if (!P[out] || !P[buy] || P[out].pos !== P[buy].pos || out === buy)
+        throw new Error(`GW${gw}: choose two different available players in the same position`);
+      if (locked.has(out) || banned.has(buy) || !P[buy].ok)
+        throw new Error(`GW${gw}: the booked sale is locked or the purchase is banned or unavailable`);
+      if (inp.chips?.freehit === gw) throw new Error(`GW${gw}: a permanent transfer cannot be booked on a Free Hit`);
+      for (const id of [out, buy]) {
+        const key = gw + ":" + id;
+        if (seen.has(key)) throw new Error(`GW${gw}: a player appears in two booked transfers`);
+        seen.add(key);
+        pool.add(id);
+      }
+    }
     const ids = [...pool];
     const inSquad = new Set(inp.squad);
     const sp = i => (inp.sell && inp.sell[i] != null ? inp.sell[i] : P[i].price);
@@ -74,8 +94,24 @@
     const con = (lhs, op, rhs) => cons.push(` c${k++}:${lhs} ${op} ${n(rhs)}`);
     const sq = (i, w) => `s_${i}_${w}`, xi = (i, w) => `x_${i}_${w}`, cp = (i, w) => `c_${i}_${w}`;
     const ti = (i, w) => `i_${i}_${w}`, to = (i, w) => `o_${i}_${w}`;
+    for (const move of bookings) {
+      const w = gws.indexOf(move.gw);
+      con(` ${to(move.out, w)}`, "=", 1);
+      con(` ${ti(move.in, w)}`, "=", 1);
+    }
     const eoW = inp.eoWeeks;
     const chipAt = chipWeeks(inp);
+    // FL-253: apply wcBenchW on the week after a pinned Wildcard (same rule as optimise.solve wc_week / wc_bench_w).
+    // Older/cached data.json from before FL-253 lacks plan_rules.wc_bench_w; fall back to that build's own benchW
+    // (not a hard-coded copy) so Wildcard Re-plan keeps working offline/mid-deploy, while rejecting invalid values.
+    const wcWeek = gws.findIndex(g => chipAt[g] === "wildcard");
+    let wcBenchW = benchW;
+    if (wcWeek >= 0 && inp.wcBenchW != null) {
+      if (typeof inp.wcBenchW !== "number" || !Number.isFinite(inp.wcBenchW) || inp.wcBenchW < 0 || inp.wcBenchW > 1) {
+        throw new Error(`wcBenchW must be a finite number in [0, 1], got ${inp.wcBenchW}`);
+      }
+      wcBenchW = inp.wcBenchW;
+    }
     const fz = (i, w) => `z_${i}_${w}`;   // Free Hit squad (only in a Free Hit week)
     // the squad's value at the start of week w as a linear expression (bank + value of the squad held after week w-1)
     const val = i => (inSquad.has(i) ? sp(i) : P[i].price);
@@ -83,6 +119,7 @@
     for (const w of W) {
       const g = gws[w], d = Math.pow(decay, w), chip = chipAt[g];
       const fh = chip === "freehit", own = fh ? fz : sq;   // the squad the XI is picked from this week
+      const bw = (wcWeek >= 0 && w === wcWeek + 1) ? wcBenchW : benchW;
       for (const i of ids) {
         [sq(i, w), xi(i, w), cp(i, w), ti(i, w), to(i, w)].forEach(v => bin.push(v));
         if (fh) { bin.push(fz(i, w)); if (banned.has(i) || !P[i].ok) con(` ${fz(i, w)}`, "=", 0); }
@@ -100,7 +137,7 @@
         const x = P[i].xp[g] || 0;
         // bench boost: every squad player scores, so the whole squad counts in full and the XI adds nothing more;
         // triple captain: the armband counts twice on top of the XI, not once
-        let cx = chip === "bboost" ? 0 : d * (x - benchW * x), cc = d * x * (chip === "3xc" ? 2 : 1), cs = d * (chip === "bboost" ? 1 : benchW) * x;
+        let cx = chip === "bboost" ? 0 : d * (x - bw * x), cc = d * x * (chip === "3xc" ? 2 : 1), cs = d * (chip === "bboost" ? 1 : bw) * x;
         if (inp.eo && inp.lam && w < eoW && x > 0) {
           const v = variance(inp, P[i].pos, x), e = inp.eo[i] || 0;
           const kx = 1 - 2 * e, kc = 3 - 2 * e;
@@ -176,20 +213,42 @@
       obj.push(term(-d * (hit + (inp.hitMargin || 0)), `h_${w}`));
       gen.push(`h_${w}`);
     }
-    obj.push(term(ftValue, `f_${gws.length}`));
+    const ftScale = Array.isArray(inp.ftScale) && inp.ftScale.length === 4 ? inp.ftScale : null;
+    if (ftScale) {
+      con(` f_${gws.length} - ftb_0 - ftb_1 - ftb_2 - ftb_3`, "=", 1);
+      ftScale.forEach((w, i) => obj.push(term(w, `ftb_${i}`)));
+    } else {
+      obj.push(term(ftValue, `f_${gws.length}`));
+    }
     if (inp.floor != null) {
       let val = "";
       W.forEach(w => { const g = gws[w], c = chipAt[g], own = c === "freehit" ? fz : sq; ids.forEach(i => { const x = P[i].xp[g] || 0;
         if (x) val += (c === "bboost" ? term(x, own(i, w)) : term(x, xi(i, w))) + term(x * (c === "3xc" ? 2 : 1), cp(i, w)); }); val += term(-hit, `h_${w}`); });
-      val += term(ftValue, `f_${gws.length}`);
+      if (ftScale) ftScale.forEach((w, i) => { val += term(w, `ftb_${i}`); });
+      else val += term(ftValue, `f_${gws.length}`);
       con(val, ">=", inp.floor);
     }
     for (let w = 0; w <= gws.length; w++) gen.push(`f_${w}`);
     const bounds = [` f_0 = ${inp.ft0}`];
     for (let w = 1; w <= gws.length; w++) bounds.push(` 1 <= f_${w} <= 5`);
+    if (ftScale) for (let i = 0; i < 4; i++) bounds.push(` 0 <= ftb_${i} <= 1`);
     W.forEach(w => bounds.push(` h_${w} >= 0`, ` b_${w} >= 0`));
     const lp = `Maximize\n obj:${obj.join("")}\nSubject To\n${cons.join("\n")}\nBounds\n${bounds.join("\n")}\nGeneral\n ${gen.join(" ")}\nBinary\n ${bin.join(" ")}\nEnd\n`;
     return { lp, ids, chipAt };
+  }
+
+  // All 15 score equally in the squad-selection objective after a Wildcard.
+  // Keep the chosen captain, fill formation minimums, then take the strongest remaining starters.
+  function strongestXI(inp, squad, captain, gw) {
+    const pos = i => inp.players[i].pos;
+    const xp = i => inp.players[i].xp[gw] || 0;
+    const ranked = squad.slice().sort((a, b) => Number(b === captain) - Number(a === captain) || xp(b) - xp(a) || a - b);
+    const xi = Object.keys(XI_MIN).flatMap(p => ranked.filter(i => pos(i) === p).slice(0, XI_MIN[p]));
+    for (const i of ranked) {
+      if (xi.length === 11) break;
+      if (!xi.includes(i) && xi.filter(j => pos(j) === pos(i)).length < XI_MAX[pos(i)]) xi.push(i);
+    }
+    return xi;
   }
 
   function readSolution(inp, ids, sol, chipAt = chipWeeks(inp)) {
@@ -197,19 +256,33 @@
     const moves = [], weeks = [];
     inp.gws.forEach((g, w) => {
       const ins = ids.filter(i => v(`i_${i}_${w}`)), outs = ids.filter(i => v(`o_${i}_${w}`));
-      const used = new Set();
-      ins.forEach(i => {
+      const booked = (inp.bookings || []).filter(m => m.gw === g);
+      const used = new Set(booked.map(m => m.out));
+      for (const m of booked) {
+        if (!ins.includes(m.in) || !outs.includes(m.out)) throw new Error(`No plan found for booked transfer in GW${g}`);
+        moves.push({ ...m });
+      }
+      ins.filter(i => !booked.some(m => m.in === i)).forEach(i => {
         const o = outs.find(x => !used.has(x) && inp.players[x].pos === inp.players[i].pos);
         if (o != null) { used.add(o); moves.push({ gw: g, out: o, in: i }); }
       });
       const chip = chipAt[g] || null, squad = ids.filter(i => v(`${chip === "freehit" ? "z" : "s"}_${i}_${w}`));
-      weeks.push({ gw: g, xi: ids.filter(i => v(`x_${i}_${w}`)), captain: ids.find(i => v(`c_${i}_${w}`)), hits: v(`h_${w}`), ft: v(`f_${w}`), chip, squad });
+      const captain = ids.find(i => v(`c_${i}_${w}`));
+      const postWildcard = w > 0 && chipAt[inp.gws[w - 1]] === "wildcard";
+      const strategyXI = inp.haulW || inp.nailW || (inp.eo && inp.lam && w < inp.eoWeeks);
+      let xi = ids.filter(i => v(`x_${i}_${w}`));
+      if (((postWildcard && (inp.wcBenchW ?? inp.benchW) === 1) || chip === "bboost") && !strategyXI && xi.length === 11 && xi.includes(captain)) {
+        xi = strongestXI(inp, squad, captain, g);
+      }
+      weeks.push({ gw: g, xi, captain, hits: v(`h_${w}`), ft: v(`f_${w}`), chip, squad });
     });
     const ftEnd = v(`f_${inp.gws.length}`), ftValue = inp.ftValue;
+    const ftScale = Array.isArray(inp.ftScale) && inp.ftScale.length === 4 ? inp.ftScale : null;
+    const ftBonus = ftScale ? ftScale.slice(0, Math.max(0, ftEnd - 1)).reduce((a, b) => a + b, 0) : ftValue * ftEnd;
     const x = (i, g) => inp.players[i]?.xp[g] || 0;
     const pts = weeks.reduce((a, w) => a + (w.chip === "bboost" ? w.squad : w.xi).reduce((b, i) => b + x(i, w.gw), 0)
       + x(w.captain, w.gw) * (w.chip === "3xc" ? 2 : 1) - inp.hit * w.hits, 0);
-    return { moves, weeks, objective: sol.ObjectiveValue, ftLeft: ftEnd, value: pts + ftValue * ftEnd };
+    return { moves, weeks, objective: sol.ObjectiveValue, ftLeft: ftEnd, value: pts + ftBonus };
   }
 
   // HiGHS (wasm) sometimes aborts or runs off its memory on a real input; the module can't be trusted after that,

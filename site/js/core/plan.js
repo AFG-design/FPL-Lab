@@ -65,7 +65,7 @@ function loadSandbox() {
   const scope = sbKey(), sameSquad = SB?.scope === scope;
   if (!sameSquad) TP.undo = null;
   const saved = store.get(scope);
-  SB = { moves: [], source: "", gw: keepGw, sel: keepSel, q: SB?.q || "", scope, prev: sameSquad ? SB.prev : null, ov: {}, solved: null, chips: {}, rules: { locked: [], banned: [], maxHits: null } };
+  SB = { moves: [], source: "", gw: keepGw, sel: keepSel, q: SB?.q || "", scope, prev: sameSquad ? SB.prev : null, ov: {}, solved: null, chips: {}, rules: { locked: [], banned: [], maxHits: null, bookings: [] } };
   if (saved && Array.isArray(saved.moves)) {
     SB.updated = saved.updated || 0;
     applyExtras(saved); SB.sel = keepSel;
@@ -101,7 +101,9 @@ function undoPlan() {
 function sbState() { return { ...completePlan(), source: SB.source, updated: SB.updated, rules: SB.rules, drafts: store.get(sbKey() + ".drafts") || [] }; }
 function applyExtras(src) {
   applyPlan(src, src.source);
-  SB.rules = Object.assign({ locked: [], banned: [], maxHits: null }, src.rules || {});
+  SB.rules = Object.assign({ locked: [], banned: [], maxHits: null, bookings: [] }, src.rules || {});
+  SB.rules.bookings = (Array.isArray(SB.rules.bookings) ? SB.rules.bookings : []).filter(m =>
+    m && [m.gw, m.out, m.in].every(Number.isSafeInteger));
   SB.rules.locked = SB.rules.locked.filter(i => P[i]); SB.rules.banned = SB.rules.banned.filter(i => P[i]);
 }
 function saveSandbox() { SB.updated = Date.now(); _base = null; store.set(sbKey(), sbState()); syncPush(); }
@@ -247,8 +249,12 @@ const baseScore = () => _base || (_base = scoreMoves([], null, baseChips()));
 // plan_rules.ft_value -> 1.5, optimise.FT_VALUE; validate.py errors when plans are published without it, so the
 // fallback only covers an old copy cached on the device.
 const ftValue = () => D.plan_rules?.ft_value ?? 1.5;
-const gainVsNone = (sc, base) => sc.tot - base.tot + ftValue() * (sc.ftLeft - base.ftLeft);
-const GAIN_NOTE = () => `after hits, with each free transfer banked at the end worth ${f1(ftValue())}`;
+const ftScale = () => Array.isArray(D.plan_rules?.ft_scale) ? D.plan_rules.ft_scale : null;
+const ftBonus = n => { const sc = ftScale(); return sc ? sc.slice(0, Math.max(0, n - 1)).reduce((a, b) => a + b, 0) : ftValue() * n; };
+const gainVsNone = (sc, base) => sc.tot - base.tot + ftBonus(sc.ftLeft) - ftBonus(base.ftLeft);
+const GAIN_NOTE = () => ftScale()
+  ? `after hits, with banked free transfers valued on a falling scale (${ftScale().map(f1).join("/")})`
+  : `after hits, with each free transfer banked at the end worth ${f1(ftValue())}`;
 function sandboxSummary() {
   const sc = scoreMoves(SB.moves), base = baseScore();
   sc.weeks.forEach((w, i) => w.base = base.weeks[i].team.pts);
