@@ -2118,7 +2118,7 @@ def build_source_health():
         "slot_minutes": (
             {**(SM.get("meta") or {}), "ok": True} if SM else
             ({"ok": False, "skipped": "slot_minutes/summary.json unreadable"} if SM_OK is False else
-             {"ok": None, "skipped": "API_FOOTBALL_KEY not set"})
+             {"ok": None, "skipped": "Not collected yet"})
         ),
         "odds": out["meta"].get("odds"),
         "player_odds": {"built": po_.get("built"), "gw": po_.get("gw"), "fixtures": len(po_.get("fixtures") or {}),
