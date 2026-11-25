@@ -51,6 +51,12 @@ def changed(base, tip, *filters):
     return {os.fsdecode(name) for name in names.split(b"\0") if name}
 
 
+def existing_data():
+    """DATA paths that exist on disk: optional collectors (e.g. slot_minutes before API_FOOTBALL_KEY is set)
+    may not have created their directory yet, and git add / git archive fail on missing pathspecs."""
+    return [p for p in DATA if Path(p).exists()]
+
+
 def refresh(build_data):
     git("fetch", "origin", "main")
     git("reset", "--hard", "FETCH_HEAD")
@@ -59,7 +65,9 @@ def refresh(build_data):
         base = revision("HEAD")
         print(f"Refresh attempt {attempt}/3 on {base}", flush=True)
         build_data()
-        git("add", "--", *DATA)
+        paths = existing_data()
+        if paths:
+            git("add", "--", *paths)
         if pending_merge or changed_index():
             git("commit", "-m", "Data update")
         # Push even an unchanged tree: a build from an outdated base must retry too.
@@ -68,9 +76,9 @@ def refresh(build_data):
             return
         # The job may fail on a later retry. Keep each rejected sample for the
         # recovery artifact even if the next build stops before making a commit.
-        if "RUNNER_TEMP" in os.environ:
+        if "RUNNER_TEMP" in os.environ and paths:
             archive = Path(os.environ["RUNNER_TEMP"]) / f"refresh-attempt-{attempt}.tar.gz"
-            git("archive", "--format=tar.gz", "-o", str(archive), "HEAD", *DATA)
+            git("archive", "--format=tar.gz", "-o", str(archive), "HEAD", *paths)
         latest, candidate = revision("FETCH_HEAD"), revision("HEAD")   # push_head fetched main
         if latest == base or attempt == 3:
             raise RuntimeError(f"Could not publish refresh attempt {attempt} ({candidate})")
