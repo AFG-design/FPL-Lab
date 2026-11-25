@@ -1,6 +1,6 @@
 // Team view: club formations, minute share by pitch slot, likely XI, fixtures, form, set pieces and squad depth.
-// Slot minutes come from slot_minutes.py (API-Football v3) when collected. When unavailable (e.g. API_FOOTBALL_KEY
-// not yet set), the page says so plainly instead of faking formation shares, and shows the model's Likely XI labelled
+// Slot minutes come from slot_minutes.py (ESPN public API) when collected. When unavailable (e.g. not collected
+// yet or ESPN unreachable), the page says so plainly instead of faking formation shares, and shows the model's Likely XI labelled
 // as start chances rather than slot minutes.
 
 function teamDefaultId() {
@@ -57,7 +57,7 @@ function slotMinutesHTML(t) {
   S.teamForm = activeForm.name;
 
   // Group slots by grid row (1 = GK at top, max row = FWD at bottom, matching PitchView).
-  // Within each row, API-Football orders columns right-to-left (1 = right flank, N = left flank),
+  // Within each row, slot_minutes.py orders columns right-to-left (1 = right flank, N = left flank),
   // so sort col descending to display left flank on the left and right flank on the right.
   const byRow = new Map();
   activeForm.slots.forEach(s => {

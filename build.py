@@ -414,7 +414,7 @@ def build_player_stats():
     except (OSError, ValueError):
         US = {"meta": {}, "players": {}}
 
-    # Slot minutes (API-Football v3, slot_minutes.py): optional. Missing file -> None ("Not collected");
+    # Slot minutes (ESPN public API, slot_minutes.py): optional. Missing file -> None ("Not collected");
     # unreadable file -> ok=False so Data health and validate.py warn instead of silently hiding it.
     global SM, SM_OK
     SM, SM_OK = None, None

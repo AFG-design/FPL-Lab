@@ -608,7 +608,7 @@ def check_setpieces(D, errors, warnings):
 
 def check_slot_minutes(D, errors, warnings):
     """Slot minutes (slot_minutes.py -> team.slots): verify minute sums, share percentages and FPL player ids.
-    Missing data (API_FOOTBALL_KEY not set) is fine and reported in sources.slot_minutes; an unreadable file
+    Missing data (slot_minutes/ not collected yet) is fine and reported in sources.slot_minutes; an unreadable file
     (ok is False) is a warning; malformed slot shares or unknown player ids are hard errors."""
     sm_src = (D.get("sources") or {}).get("slot_minutes") or {}
     if sm_src.get("ok") is False:
