@@ -40,6 +40,10 @@
 
 /* ---------- player detail ---------- */
 #dlg:has(.phead) { width: min(680px, calc(100vw - 32px)); }
+
+/* At 640px and below every dialog becomes a full-width bottom sheet (components.css). This ID rule outranks that one, so
+   without this the player sheet stayed 32px narrow and, with margin auto 0 0, sat against the left edge. */
+@media (max-width: 640px) { #dlg:has(.phead) { width: 100vw; } }
 .phead { padding-right: 36px; }
 .ph-main { display: grid; gap: 4px; min-width: 0; }
 .ph-club { font-size: var(--fs-sm); color: var(--muted); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
