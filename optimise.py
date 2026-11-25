@@ -91,10 +91,47 @@ def ft_bonus(ft_left, ft_value=FT_VALUE, ft_scale=_UNSET):
     return ft_value * ft_left
 
 
+def _validate_solver_scenarios(scenarios):
+    """Validate and normalise solver scenarios into [{name, prob, xp, p10}, ...].
+    Raises ValueError on empty list, duplicate/blank names, invalid probabilities, or sum != 1.0.
+    """
+    if not isinstance(scenarios, (list, tuple)) or not scenarios:
+        raise ValueError("scenarios must be a non-empty list of scenario dicts")
+    out = []
+    seen = set()
+    total_p = 0.0
+    for idx, sc in enumerate(scenarios):
+        if not isinstance(sc, dict):
+            raise ValueError(f"scenario[{idx}] must be a dict")
+        name = sc.get("name")
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError(f"scenario[{idx}] must have a non-empty string 'name'")
+        if name in seen:
+            raise ValueError(f"duplicate scenario name: {name!r}")
+        seen.add(name)
+        p = sc.get("prob")
+        if isinstance(p, bool) or not isinstance(p, (int, float)) or not math.isfinite(p) or not (0.0 < p <= 1.0):
+            raise ValueError(f"scenario {name!r} prob must be a finite number in (0, 1], got {p!r}")
+        total_p += float(p)
+        if "xp" in sc and isinstance(sc["xp"], dict):
+            xp_map = sc["xp"]
+            p10_map = sc.get("p10")
+        elif "players" in sc and isinstance(sc["players"], dict):
+            xp_map = {pid: r.get("xp", {}) for pid, r in sc["players"].items()}
+            p10_map = {pid: r.get("p10", {}) for pid, r in sc["players"].items() if r.get("p10")} or None
+        else:
+            raise ValueError(f"scenario {name!r} must provide an 'xp' or 'players' dict")
+        out.append({"name": name, "prob": float(p), "xp": xp_map, "p10": p10_map})
+    if abs(total_p - 1.0) > 1e-6:
+        raise ValueError(f"scenario probabilities must sum to 1.0 (got {total_p:.6f})")
+    return out
+
+
 def solve(players, squad, sell, bank, ft0, gws, *, decay=DECAY, bench_w=BENCH_W, ft_value=FT_VALUE,
           ft_scale=_UNSET, hit=HIT, week1_moves=None, max_moves_week=MAX_MOVES_WEEK, banned=(), locked=(),
           time_limit=40, eo=None, lam=0.0, eo_weeks=2, freeze_after=None, haul_w=0.0, hit_margin=0.0, nail_w=0.0,
-          floor=None, max_hits=None, wc_week=None, wc_bench_w=WC_BENCH_W, bookings=(), opposing_fixtures=None, opposing_penalty=0):
+          floor=None, max_hits=None, wc_week=None, wc_bench_w=WC_BENCH_W, bookings=(), opposing_fixtures=None,
+          opposing_penalty=0, scenarios=None):
     """players: {id: {pos, team, price(£m), xp:{gw: float}, ok:bool}}; squad: list of ids;
     sell: {id: selling price £m}; bank £m; ft0: free transfers for the first gameweek.
 
@@ -114,7 +151,12 @@ def solve(players, squad, sell, bank, ft0, gws, *, decay=DECAY, bench_w=BENCH_W,
 
     wc_week / wc_bench_w (FL-253): when solving a Wildcard pinned to week index wc_week (0-based into gws),
     apply wc_bench_w (default WC_BENCH_W = 1.0) to bench xP on week wc_week + 1 while keeping bench_w on all
-    other weeks. Applied only to Wildcard squad selection; non-Wildcard plans pass wc_week=None."""
+    other weeks. Applied only to Wildcard squad selection; non-Wildcard plans pass wc_week=None.
+
+    scenarios (FL-217, adapted from open-fpl-solver, Apache 2.0): optional list of weighted fixture scenarios
+    [{name, prob, xp: {pid: {gw: float}}, p10?: {pid: {gw: float}}}]. Squad, transfers, budget and hits are
+    shared across scenarios while each scenario picks its own starting XI and captain; objective and VALUE
+    are probability-weighted across scenarios. When None, runs the standard single-scenario solve unchanged."""
     gws = list(gws)
     W = range(len(gws))
     if (isinstance(wc_bench_w, bool) or not isinstance(wc_bench_w, (int, float))
@@ -122,6 +164,8 @@ def solve(players, squad, sell, bank, ft0, gws, *, decay=DECAY, bench_w=BENCH_W,
         raise ValueError(f"wc_bench_w must be a finite number in [0, 1], got {wc_bench_w!r}")
     if wc_week is not None and (isinstance(wc_week, bool) or not isinstance(wc_week, int) or not 0 <= wc_week < len(gws)):
         raise ValueError(f"wc_week must be None or an int index in 0..{len(gws) - 1}, got {wc_week!r}")
+    sc_list = _validate_solver_scenarios(scenarios) if scenarios is not None else None
+
     # candidate pool: current squad + best options per position by projected points
     pool = set(squad) | {i for i in locked if i in players}  # a lock outside the shortlist must still be honoured
     seen = set()
@@ -137,24 +181,45 @@ def solve(players, squad, sell, bank, ft0, gws, *, decay=DECAY, bench_w=BENCH_W,
             pool.add(pid)
     for pos, n in POOL.items():
         c = [i for i, p in players.items() if p["pos"] == pos and p["ok"] and i not in banned]
-        c.sort(key=lambda i: -sum(players[i]["xp"].get(g, 0) for g in gws))
+        if sc_list is not None:
+            c.sort(key=lambda i: -sum(sc["prob"] * sum(sc["xp"].get(i, {}).get(g, 0.0) for g in gws) for sc in sc_list))
+        else:
+            c.sort(key=lambda i: -sum(players[i]["xp"].get(g, 0) for g in gws))
         pool.update(c[:n])
     pool = sorted(pool)
     init = {i: int(i in squad) for i in pool}
     buy = {i: players[i]["price"] for i in pool}
     sp = {i: (sell[i] if i in sell else players[i]["price"]) for i in pool}
-    xp = {(i, w): players[i]["xp"].get(gws[w], 0.0) for i in pool for w in W}
 
     extra = club_over(squad, players)      # FL-074: clubs you already hold more than 3 from
     m = pulp.LpProblem("fpl", pulp.LpMaximize)
     B = pulp.LpBinary
     sq = pulp.LpVariable.dicts("sq", (pool, W), cat=B)
-    xi = pulp.LpVariable.dicts("xi", (pool, W), cat=B)
-    cp = pulp.LpVariable.dicts("cp", (pool, W), cat=B)
     tin = pulp.LpVariable.dicts("tin", (pool, W), cat=B)
     tout = pulp.LpVariable.dicts("tout", (pool, W), cat=B)
     ft = pulp.LpVariable.dicts("ft", range(len(gws) + 1), lowBound=0, upBound=5, cat="Integer")
     hits = pulp.LpVariable.dicts("hits", W, lowBound=0, cat="Integer")
+
+    if sc_list is None:
+        S = (0,)
+        probs = (1.0,)
+        xp_s = [{(i, w): players[i]["xp"].get(gws[w], 0.0) for i in pool for w in W}]
+        p10_s = [{(i, w): players[i].get("p10", {}).get(gws[w], 0.0) for i in pool for w in W}]
+        xi_s = [pulp.LpVariable.dicts("xi", (pool, W), cat=B)]
+        cp_s = [pulp.LpVariable.dicts("cp", (pool, W), cat=B)]
+    else:
+        S = range(len(sc_list))
+        probs = tuple(sc["prob"] for sc in sc_list)
+        xp_s = [{(i, w): sc["xp"].get(i, {}).get(gws[w], 0.0) for i in pool for w in W} for sc in sc_list]
+        p10_s = [
+            {(i, w): (sc["p10"].get(i, {}).get(gws[w], 0.0) if sc["p10"] is not None
+                      else players[i].get("p10", {}).get(gws[w], 0.0))
+             for i in pool for w in W}
+            for sc in sc_list
+        ]
+        xi_s = [pulp.LpVariable.dicts(f"xi_s{s}", (pool, W), cat=B) for s in S]
+        cp_s = [pulp.LpVariable.dicts(f"cp_s{s}", (pool, W), cat=B) for s in S]
+
     for move in bookings:
         w = gws.index(move["gw"])
         m += tout[move["out"]][w] == 1
@@ -168,8 +233,9 @@ def solve(players, squad, sell, bank, ft0, gws, *, decay=DECAY, bench_w=BENCH_W,
             m += sq[i][w] == prev + tin[i][w] - tout[i][w]
             m += tout[i][w] <= prev
             m += tin[i][w] + tout[i][w] <= 1
-            m += xi[i][w] <= sq[i][w]
-            m += cp[i][w] <= xi[i][w]
+            for s in S:
+                m += xi_s[s][i][w] <= sq[i][w]
+                m += cp_s[s][i][w] <= xi_s[s][i][w]
             if i in banned:
                 m += sq[i][w] == 0
             if i in locked:
@@ -179,10 +245,12 @@ def solve(players, squad, sell, bank, ft0, gws, *, decay=DECAY, bench_w=BENCH_W,
         for pos, n in SHAPE.items():
             ids = [i for i in pool if players[i]["pos"] == pos]
             m += pulp.lpSum(sq[i][w] for i in ids) == n
-            m += pulp.lpSum(xi[i][w] for i in ids) >= XI_MIN[pos]
-            m += pulp.lpSum(xi[i][w] for i in ids) <= XI_MAX[pos]
-        m += pulp.lpSum(xi[i][w] for i in pool) == 11
-        m += pulp.lpSum(cp[i][w] for i in pool) == 1
+            for s in S:
+                m += pulp.lpSum(xi_s[s][i][w] for i in ids) >= XI_MIN[pos]
+                m += pulp.lpSum(xi_s[s][i][w] for i in ids) <= XI_MAX[pos]
+        for s in S:
+            m += pulp.lpSum(xi_s[s][i][w] for i in pool) == 11
+            m += pulp.lpSum(cp_s[s][i][w] for i in pool) == 1
         n_w = pulp.lpSum(tin[i][w] for i in pool)
         if extra:   # moved_w is 1 in any week with a transfer; then every club must be back to CLUB_MAX
             moved_w = pulp.LpVariable(f"moved_{w}", cat=B)
@@ -217,29 +285,36 @@ def solve(players, squad, sell, bank, ft0, gws, *, decay=DECAY, bench_w=BENCH_W,
     for w in W:
         d = decay ** w
         bw = wc_bench_w if (wc_week is not None and w == wc_week + 1) else bench_w
-        obj.append(d * pulp.lpSum(xp[i, w] * (xi[i][w] + cp[i][w] + bw * (sq[i][w] - xi[i][w])) for i in pool))
-        if opposing_penalty:
-            # Replay only. One cost per starting attacker/defender pairing in each known fixture.
-            for match, (home, away) in enumerate(opposing_fixtures[gws[w]]):
-                for attack, defence in ((home, away), (away, home)):
-                    defenders = [i for i in pool if players[i]["team"] == defence and players[i]["pos"] in ("GKP", "DEF")]
-                    if not defenders:
-                        continue
-                    count = pulp.lpSum(xi[i][w] for i in defenders)
-                    upper = min(len(defenders), 6)  # XI has at most five DEF and one GKP
-                    for i in pool:
-                        if players[i]["team"] == attack and players[i]["pos"] in ("MID", "FWD"):
-                            pairs = pulp.LpVariable(f"opp_{w}_{match}_{i}", lowBound=0)
-                            m += pairs >= count - upper * (1 - xi[i][w])
-                            obj.append(-d * opposing_penalty * pairs)
-        if haul_w:
-            obj.append(d * haul_w * pulp.lpSum(players[i].get("p10", {}).get(gws[w], 0.0) * (xi[i][w] + cp[i][w]) for i in pool))
-        if nail_w:
-            obj.append(-d * nail_w * pulp.lpSum((1 - min(100, players[i].get("nailed", 100)) / 100) * xp[i, w] * xi[i][w] for i in pool))
-        if eo is not None and lam and w < eo_weeks:  # ownership data goes stale after a week or two
-            obj.append(-lam * d * pulp.lpSum(
-                variance(players[i]["pos"], xp[i, w]) * (xi[i][w] * _k(1 - 2 * eo.get(i, 0.0), lam) + cp[i][w] * _k(3 - 2 * eo.get(i, 0.0), lam))
-                for i in pool if xp[i, w] > 0))
+        for s in S:
+            ps = probs[s]
+            xps = xp_s[s]
+            xis = xi_s[s]
+            cps = cp_s[s]
+            obj.append(ps * d * pulp.lpSum(xps[i, w] * (xis[i][w] + cps[i][w] + bw * (sq[i][w] - xis[i][w])) for i in pool))
+            if opposing_penalty:
+                # Replay only. One cost per starting attacker/defender pairing in each known fixture.
+                for match, (home, away) in enumerate(opposing_fixtures[gws[w]]):
+                    for attack, defence in ((home, away), (away, home)):
+                        defenders = [i for i in pool if players[i]["team"] == defence and players[i]["pos"] in ("GKP", "DEF")]
+                        if not defenders:
+                            continue
+                        count = pulp.lpSum(xis[i][w] for i in defenders)
+                        upper = min(len(defenders), 6)  # XI has at most five DEF and one GKP
+                        for i in pool:
+                            if players[i]["team"] == attack and players[i]["pos"] in ("MID", "FWD"):
+                                tag = f"opp_{w}_{match}_{i}" if sc_list is None else f"opp_s{s}_{w}_{match}_{i}"
+                                pairs = pulp.LpVariable(tag, lowBound=0)
+                                m += pairs >= count - upper * (1 - xis[i][w])
+                                obj.append(-ps * d * opposing_penalty * pairs)
+            if haul_w:
+                p10s = p10_s[s]
+                obj.append(ps * d * haul_w * pulp.lpSum(p10s[i, w] * (xis[i][w] + cps[i][w]) for i in pool))
+            if nail_w:
+                obj.append(-ps * d * nail_w * pulp.lpSum((1 - min(100, players[i].get("nailed", 100)) / 100) * xps[i, w] * xis[i][w] for i in pool))
+            if eo is not None and lam and w < eo_weeks:  # ownership data goes stale after a week or two
+                obj.append(-ps * lam * d * pulp.lpSum(
+                    variance(players[i]["pos"], xps[i, w]) * (xis[i][w] * _k(1 - 2 * eo.get(i, 0.0), lam) + cps[i][w] * _k(3 - 2 * eo.get(i, 0.0), lam))
+                    for i in pool if xps[i, w] > 0))
         obj.append(-d * (hit + hit_margin) * hits[w])
     if ft_scale is _UNSET:
         ft_scale = None if ft_value == 0 else FT_SCALE
@@ -253,8 +328,8 @@ def solve(players, squad, sell, bank, ft0, gws, *, decay=DECAY, bench_w=BENCH_W,
     obj.append(ft_term)
     m += pulp.lpSum(obj)
     # VALUE: plain projected points over the plan (XI + captain, no decay), minus 4 per hit, plus banked-FT value
-    # (ft_value * ft_left, or ft_scale sum when set). The same measure as vs_roll in build.py, so budgets read as points.
-    value = (pulp.lpSum(xp[i, w] * (xi[i][w] + cp[i][w]) for i in pool for w in W)
+    # (ft_value * ft_left, or ft_scale sum when set). Probability-weighted across scenarios when scenarios is set.
+    value = (pulp.lpSum(probs[s] * xp_s[s][i, w] * (xi_s[s][i][w] + cp_s[s][i][w]) for s in S for i in pool for w in W)
              - hit * pulp.lpSum(hits[w] for w in W) + ft_term)
     if floor is not None:
         m += value >= floor
@@ -275,31 +350,53 @@ def solve(players, squad, sell, bank, ft0, gws, *, decay=DECAY, bench_w=BENCH_W,
         return None
     v = lambda x: round(x.value() or 0)
 
+    primary_s = max(S, key=lambda s: probs[s]) if sc_list is not None else 0
     weeks = []
+    sc_weeks = {s: [] for s in S}
     for w in W:
         ins = [i for i in pool if v(tin[i][w])]
         outs = [i for i in pool if v(tout[i][w])]
-        lineup = [i for i in pool if v(xi[i][w])]
-        cap = next((i for i in pool if v(cp[i][w])), None)
-        if cap is None:
-            print("optimise.solve: no usable plan (no captain in the solution)")
-            LAST_FAIL[0] = "solver returned a plan with no captain"
-            return None
         sqd = [i for i in pool if v(sq[i][w])]
-        # With full bench weight the objective scores all 15. Break the XI tie
-        # within the selected squad, keeping the captain and any strategy preferences.
-        if (wc_week is not None and w == wc_week + 1 and wc_bench_w == 1 and len(lineup) == 11 and cap in lineup
-                and not (haul_w or nail_w or opposing_penalty or (eo and lam and w < eo_weeks))):
-            lineup = best_xi(sorted(sqd), lambda i: math.inf if i == cap else xp[i, w],
-                             {i: players[i]["pos"] for i in sqd})
-        bench = sorted([i for i in sqd if i not in lineup], key=lambda i: (players[i]["pos"] != "GKP", -xp[i, w]))
-        vice = (sorted([i for i in lineup if i != cap], key=lambda i: -xp[i, w]) or [cap])[0]
-        pts = sum(xp[i, w] for i in lineup) + xp[cap, w]
-        weeks.append({
-            "gw": gws[w], "in": ins, "out": outs, "xi": lineup, "bench": bench, "captain": cap, "vice": vice,
-            "ft": v(ft[w]), "hits": v(hits[w]), "bank": round(bk[w].value() or 0, 1), "xp": round(pts, 2),
-        })
-    problem = _check(weeks, players, squad, sp, buy, bank, init, locked, banned)
+        per_sc = []
+        for s in S:
+            lineup = [i for i in pool if v(xi_s[s][i][w])]
+            cap = next((i for i in pool if v(cp_s[s][i][w])), None)
+            if cap is None:
+                print("optimise.solve: no usable plan (no captain in the solution)")
+                LAST_FAIL[0] = "solver returned a plan with no captain"
+                return None
+            # With full bench weight the objective scores all 15. Break the XI tie
+            # within the selected squad, keeping the captain and any strategy preferences.
+            if (wc_week is not None and w == wc_week + 1 and wc_bench_w == 1 and len(lineup) == 11 and cap in lineup
+                    and not (haul_w or nail_w or opposing_penalty or (eo and lam and w < eo_weeks))):
+                lineup = best_xi(sorted(sqd), lambda i, _x=xp_s[s]: math.inf if i == cap else _x[i, w],
+                                 {i: players[i]["pos"] for i in sqd})
+            bench = sorted([i for i in sqd if i not in lineup], key=lambda i, _x=xp_s[s]: (players[i]["pos"] != "GKP", -_x[i, w]))
+            vice = (sorted([i for i in lineup if i != cap], key=lambda i, _x=xp_s[s]: -_x[i, w]) or [cap])[0]
+            pts = sum(xp_s[s][i, w] for i in lineup) + xp_s[s][cap, w]
+            entry = {"xi": lineup, "bench": bench, "captain": cap, "vice": vice, "xp": round(pts, 2)}
+            if sc_list is not None:
+                entry["name"] = sc_list[s]["name"]
+                entry["prob"] = sc_list[s]["prob"]
+            per_sc.append(entry)
+            sc_weeks[s].append({
+                "gw": gws[w], "in": ins, "out": outs, "xi": lineup, "bench": bench, "captain": cap, "vice": vice,
+                "ft": v(ft[w]), "hits": v(hits[w]), "bank": round(bk[w].value() or 0, 1), "xp": round(pts, 2),
+            })
+        p_ent = per_sc[primary_s]
+        exp_pts = sum(probs[s] * (sum(xp_s[s][i, w] for i in per_sc[s]["xi"]) + xp_s[s][per_sc[s]["captain"], w]) for s in S)
+        wk = {
+            "gw": gws[w], "in": ins, "out": outs, "xi": p_ent["xi"], "bench": p_ent["bench"],
+            "captain": p_ent["captain"], "vice": p_ent["vice"],
+            "ft": v(ft[w]), "hits": v(hits[w]), "bank": round(bk[w].value() or 0, 1), "xp": round(exp_pts, 2),
+        }
+        if sc_list is not None:
+            wk["scenarios"] = per_sc
+        weeks.append(wk)
+    for s in S:
+        problem = _check(sc_weeks[s], players, squad, sp, buy, bank, init, locked, banned)
+        if problem:
+            break
     for move in bookings:
         week = weeks[gws.index(move["gw"])]
         if move["out"] not in week["out"] or move["in"] not in week["in"]:
@@ -311,10 +408,23 @@ def solve(players, squad, sell, bank, ft0, gws, *, decay=DECAY, bench_w=BENCH_W,
     optimal = m.sol_status == pulp.LpSolutionOptimal
     if not optimal:
         print("optimise.solve: time limit reached, using the best plan found so far")
-    total = sum(wk["xp"] for wk in weeks) - hit * sum(wk["hits"] for wk in weeks)
+    total_hits = sum(wk["hits"] for wk in weeks)
+    total = sum(wk["xp"] for wk in weeks) - hit * total_hits
     ft_left = v(ft[len(gws)])
-    return {"weeks": weeks, "xp_total": round(total, 2), "objective": round(pulp.value(m.objective), 2),
-            "ft_left": ft_left, "value": round(total + ft_bonus(ft_left, ft_value, ft_scale), 2), "optimal": optimal}
+    ft_b_val = ft_bonus(ft_left, ft_value, ft_scale)
+    res = {"weeks": weeks, "xp_total": round(total, 2), "objective": round(pulp.value(m.objective), 2),
+           "ft_left": ft_left, "value": round(total + ft_b_val, 2), "optimal": optimal}
+    if sc_list is not None:
+        res["scenarios"] = [
+            {
+                "name": sc_list[s]["name"],
+                "prob": sc_list[s]["prob"],
+                "xp_total": round(sum(wk["xp"] for wk in sc_weeks[s]) - hit * total_hits, 2),
+                "value": round(sum(wk["xp"] for wk in sc_weeks[s]) - hit * total_hits + ft_b_val, 2),
+            }
+            for s in S
+        ]
+    return res
 
 
 # ---------------------------------------------------------------- strategies

@@ -52,10 +52,39 @@
       at[+g] = c; } });
     return at;
   }
+  function validateScenarios(scenarios) {
+    if (!Array.isArray(scenarios) || !scenarios.length) throw new Error("scenarios must be a non-empty array");
+    const seen = new Set();
+    let total = 0;
+    const out = scenarios.map((sc, idx) => {
+      if (!sc || typeof sc !== "object") throw new Error(`scenario[${idx}] must be an object`);
+      const name = sc.name;
+      if (typeof name !== "string" || !name.trim()) throw new Error(`scenario[${idx}] must have a non-empty name`);
+      if (seen.has(name)) throw new Error(`duplicate scenario name: ${name}`);
+      seen.add(name);
+      const p = sc.prob;
+      if (typeof p !== "number" || !Number.isFinite(p) || !(p > 0 && p <= 1)) {
+        throw new Error(`scenario ${name} prob must be a finite number in (0, 1], got ${p}`);
+      }
+      total += p;
+      const xp = sc.xp && typeof sc.xp === "object" ? sc.xp : null;
+      if (!xp) throw new Error(`scenario ${name} must provide an xp object`);
+      const p10 = sc.p10 && typeof sc.p10 === "object" ? sc.p10 : null;
+      return { name, prob: p, xp, p10 };
+    });
+    if (Math.abs(total - 1) > 1e-6) throw new Error(`scenario probabilities must sum to 1.0 (got ${total.toFixed(6)})`);
+    return out;
+  }
+
   function buildLP(inp) {
     const missing = NEEDED.filter(k => inp[k] == null);
     if (missing.length) throw new Error(`planner settings missing from this data update (${missing.join(", ")}); try again after the next refresh`);
+    const scList = inp.scenarios != null ? validateScenarios(inp.scenarios) : null;
+    const S = scList ? scList.map((_, s) => s) : [0];
+    const probs = scList ? scList.map(sc => sc.prob) : [1];
     const P = inp.players, gws = inp.gws, W = gws.map((_, w) => w), POOL = inp.pool;
+    const xpOf = (s, i, g) => (scList ? (scList[s].xp[i]?.[g] || 0) : (P[i].xp[g] || 0));
+    const p10Of = (s, i, g) => (scList && scList[s].p10 ? (scList[s].p10[i]?.[g] || 0) : ((P[i].p10 && P[i].p10[g]) || 0));
     const decay = inp.decay, benchW = inp.benchW, ftValue = inp.ftValue, hit = inp.hit;
     const locked = new Set(inp.locked || []), banned = new Set(inp.banned || []);
     const pool = new Set(inp.squad);
@@ -64,7 +93,8 @@
     Object.values(inp.captains || {}).forEach(i => P[i] && pool.add(i));
     for (const pos in POOL) {
       const c = Object.keys(P).map(Number).filter(i => P[i].pos === pos && P[i].ok && !banned.has(i));
-      c.sort((a, b) => gws.reduce((s, g) => s + (P[b].xp[g] || 0), 0) - gws.reduce((s, g) => s + (P[a].xp[g] || 0), 0));
+      const score = i => S.reduce((acc, s) => acc + probs[s] * gws.reduce((sum, g) => sum + xpOf(s, i, g), 0), 0);
+      c.sort((a, b) => score(b) - score(a));
       c.slice(0, POOL[pos]).forEach(i => pool.add(i));
     }
     const bookings = inp.bookings || [];
@@ -92,7 +122,9 @@
     const obj = [], cons = [], bin = [], gen = [];
     let k = 0;
     const con = (lhs, op, rhs) => cons.push(` c${k++}:${lhs} ${op} ${n(rhs)}`);
-    const sq = (i, w) => `s_${i}_${w}`, xi = (i, w) => `x_${i}_${w}`, cp = (i, w) => `c_${i}_${w}`;
+    const sq = (i, w) => `s_${i}_${w}`;
+    const xi = (s, i, w) => (scList ? `x_s${s}_${i}_${w}` : `x_${i}_${w}`);
+    const cp = (s, i, w) => (scList ? `c_s${s}_${i}_${w}` : `c_${i}_${w}`);
     const ti = (i, w) => `i_${i}_${w}`, to = (i, w) => `o_${i}_${w}`;
     for (const move of bookings) {
       const w = gws.indexOf(move.gw);
@@ -121,7 +153,8 @@
       const fh = chip === "freehit", own = fh ? fz : sq;   // the squad the XI is picked from this week
       const bw = (wcWeek >= 0 && w === wcWeek + 1) ? wcBenchW : benchW;
       for (const i of ids) {
-        [sq(i, w), xi(i, w), cp(i, w), ti(i, w), to(i, w)].forEach(v => bin.push(v));
+        [sq(i, w), ti(i, w), to(i, w)].forEach(v => bin.push(v));
+        for (const s of S) bin.push(xi(s, i, w), cp(s, i, w));
         if (fh) { bin.push(fz(i, w)); if (banned.has(i) || !P[i].ok) con(` ${fz(i, w)}`, "=", 0); }
         const prev = w === 0 ? null : sq(i, w - 1), init = inSquad.has(i) ? 1 : 0;
         // squad flow
@@ -129,41 +162,54 @@
         else con(` ${sq(i, w)} - ${ti(i, w)} + ${to(i, w)}`, "=", init);
         if (prev) con(` ${to(i, w)} - ${prev}`, "<=", 0); else con(` ${to(i, w)}`, "<=", init);
         con(` ${ti(i, w)} + ${to(i, w)}`, "<=", 1);
-        con(` ${xi(i, w)} - ${own(i, w)}`, "<=", 0);
-        con(` ${cp(i, w)} - ${xi(i, w)}`, "<=", 0);
+        for (const s of S) {
+          con(` ${xi(s, i, w)} - ${own(i, w)}`, "<=", 0);
+          con(` ${cp(s, i, w)} - ${xi(s, i, w)}`, "<=", 0);
+        }
         if (banned.has(i)) con(` ${sq(i, w)}`, "=", 0);
         if (locked.has(i)) con(` ${sq(i, w)}`, "=", 1);
         if (!P[i].ok) con(` ${ti(i, w)}`, "=", 0);
-        const x = P[i].xp[g] || 0;
-        // bench boost: every squad player scores, so the whole squad counts in full and the XI adds nothing more;
-        // triple captain: the armband counts twice on top of the XI, not once
-        let cx = chip === "bboost" ? 0 : d * (x - bw * x), cc = d * x * (chip === "3xc" ? 2 : 1), cs = d * (chip === "bboost" ? 1 : bw) * x;
-        if (inp.eo && inp.lam && w < eoW && x > 0) {
-          const v = variance(inp, P[i].pos, x), e = inp.eo[i] || 0;
-          const kx = 1 - 2 * e, kc = 3 - 2 * e;
-          // chase (lam < 0) only rewards differentials, never dropping what the field owns
-          cx -= inp.lam * d * v * (inp.lam < 0 ? Math.max(0, kx) : kx);
-          cc -= inp.lam * d * v * (inp.lam < 0 ? Math.max(0, kc) : kc);
+        let csTotal = 0;
+        for (const s of S) {
+          const ps = probs[s], x = xpOf(s, i, g);
+          // bench boost: every squad player scores, so the whole squad counts in full and the XI adds nothing more;
+          // triple captain: the armband counts twice on top of the XI, not once
+          let cx = chip === "bboost" ? 0 : ps * d * (x - bw * x);
+          let cc = ps * d * x * (chip === "3xc" ? 2 : 1);
+          csTotal += ps * d * (chip === "bboost" ? 1 : bw) * x;
+          if (inp.eo && inp.lam && w < eoW && x > 0) {
+            const v = variance(inp, P[i].pos, x), e = inp.eo[i] || 0;
+            const kx = 1 - 2 * e, kc = 3 - 2 * e;
+            // chase (lam < 0) only rewards differentials, never dropping what the field owns
+            cx -= ps * inp.lam * d * v * (inp.lam < 0 ? Math.max(0, kx) : kx);
+            cc -= ps * inp.lam * d * v * (inp.lam < 0 ? Math.max(0, kc) : kc);
+          }
+          // strategy extras (see optimise.py): Chase rewards the chance of 10+ points, double for the captain;
+          // Play safe marks down starters who may not play
+          if (inp.haulW) { const h = p10Of(s, i, g); cx += ps * d * inp.haulW * h; cc += ps * d * inp.haulW * h; }
+          if (inp.nailW) cx -= ps * d * inp.nailW * (1 - Math.min(100, P[i].nailed ?? 100) / 100) * x;
+          if (cx) obj.push(term(cx, xi(s, i, w)));
+          if (cc) obj.push(term(cc, cp(s, i, w)));
         }
-        // strategy extras (see optimise.py): Chase rewards the chance of 10+ points, double for the captain;
-        // Play safe marks down starters who may not play
-        if (inp.haulW) { const h = (P[i].p10 && P[i].p10[g]) || 0; cx += d * inp.haulW * h; cc += d * inp.haulW * h; }
-        if (inp.nailW) cx -= d * inp.nailW * (1 - Math.min(100, P[i].nailed ?? 100) / 100) * x;
-        if (cx) obj.push(term(cx, xi(i, w)));
-        if (cc) obj.push(term(cc, cp(i, w)));
-        if (cs) obj.push(term(cs, own(i, w)));
+        if (csTotal) obj.push(term(csTotal, own(i, w)));
       }
       for (const pos in SHAPE) {
         const ps = ids.filter(i => P[i].pos === pos);
         con(ps.map(i => ` + ${sq(i, w)}`).join(""), "=", SHAPE[pos]);
         if (fh) con(ps.map(i => ` + ${fz(i, w)}`).join(""), "=", SHAPE[pos]);
-        con(ps.map(i => ` + ${xi(i, w)}`).join(""), ">=", XI_MIN[pos]);
-        con(ps.map(i => ` + ${xi(i, w)}`).join(""), "<=", XI_MAX[pos]);
+        for (const s of S) {
+          con(ps.map(i => ` + ${xi(s, i, w)}`).join(""), ">=", XI_MIN[pos]);
+          con(ps.map(i => ` + ${xi(s, i, w)}`).join(""), "<=", XI_MAX[pos]);
+        }
       }
-      con(ids.map(i => ` + ${xi(i, w)}`).join(""), "=", 11);
-      con(ids.map(i => ` + ${cp(i, w)}`).join(""), "=", 1);
+      for (const s of S) {
+        con(ids.map(i => ` + ${xi(s, i, w)}`).join(""), "=", 11);
+        con(ids.map(i => ` + ${cp(s, i, w)}`).join(""), "=", 1);
+      }
       const cap = inp.captains && inp.captains[g];
-      if (cap && ids.includes(cap)) con(` ${cp(cap, w)}`, "=", 1);
+      if (cap && ids.includes(cap)) {
+        for (const s of S) con(` ${cp(s, cap, w)}`, "=", 1);
+      }
       // club limit (FL-074, as optimise.py): 3 from a club, but a squad already holding more from one club (a real
       // move between Premier League clubs) may keep them in a gameweek with no transfers; any gameweek with a
       // transfer (m_w = 1) must end with at most 3 from every club
@@ -222,8 +268,21 @@
     }
     if (inp.floor != null) {
       let val = "";
-      W.forEach(w => { const g = gws[w], c = chipAt[g], own = c === "freehit" ? fz : sq; ids.forEach(i => { const x = P[i].xp[g] || 0;
-        if (x) val += (c === "bboost" ? term(x, own(i, w)) : term(x, xi(i, w))) + term(x * (c === "3xc" ? 2 : 1), cp(i, w)); }); val += term(-hit, `h_${w}`); });
+      W.forEach(w => {
+        const g = gws[w], c = chipAt[g], own = c === "freehit" ? fz : sq;
+        ids.forEach(i => {
+          let bbCoeff = 0;
+          for (const s of S) {
+            const px = probs[s] * xpOf(s, i, g);
+            if (!px) continue;
+            if (c === "bboost") bbCoeff += px;
+            else val += term(px, xi(s, i, w));
+            val += term(px * (c === "3xc" ? 2 : 1), cp(s, i, w));
+          }
+          if (bbCoeff) val += term(bbCoeff, own(i, w));
+        });
+        val += term(-hit, `h_${w}`);
+      });
       if (ftScale) ftScale.forEach((w, i) => { val += term(w, `ftb_${i}`); });
       else val += term(ftValue, `f_${gws.length}`);
       con(val, ">=", inp.floor);
@@ -239,9 +298,9 @@
 
   // All 15 score equally in the squad-selection objective after a Wildcard.
   // Keep the chosen captain, fill formation minimums, then take the strongest remaining starters.
-  function strongestXI(inp, squad, captain, gw) {
+  function strongestXI(inp, squad, captain, gw, xpFn) {
     const pos = i => inp.players[i].pos;
-    const xp = i => inp.players[i].xp[gw] || 0;
+    const xp = xpFn || (i => inp.players[i].xp[gw] || 0);
     const ranked = squad.slice().sort((a, b) => Number(b === captain) - Number(a === captain) || xp(b) - xp(a) || a - b);
     const xi = Object.keys(XI_MIN).flatMap(p => ranked.filter(i => pos(i) === p).slice(0, XI_MIN[p]));
     for (const i of ranked) {
@@ -252,8 +311,14 @@
   }
 
   function readSolution(inp, ids, sol, chipAt = chipWeeks(inp)) {
+    const scList = inp.scenarios != null ? validateScenarios(inp.scenarios) : null;
+    const S = scList ? scList.map((_, s) => s) : [0];
+    const probs = scList ? scList.map(sc => sc.prob) : [1];
+    const primaryS = scList ? S.reduce((best, s) => (probs[s] > probs[best] ? s : best), 0) : 0;
+    const xpOf = (s, i, g) => (scList ? (scList[s].xp[i]?.[g] || 0) : (inp.players[i]?.xp[g] || 0));
     const v = name => Math.round((sol.Columns[name] && sol.Columns[name].Primal) || 0);
     const moves = [], weeks = [];
+    const scPts = S.map(() => 0);
     inp.gws.forEach((g, w) => {
       const ins = ids.filter(i => v(`i_${i}_${w}`)), outs = ids.filter(i => v(`o_${i}_${w}`));
       const booked = (inp.bookings || []).filter(m => m.gw === g);
@@ -267,22 +332,39 @@
         if (o != null) { used.add(o); moves.push({ gw: g, out: o, in: i }); }
       });
       const chip = chipAt[g] || null, squad = ids.filter(i => v(`${chip === "freehit" ? "z" : "s"}_${i}_${w}`));
-      const captain = ids.find(i => v(`c_${i}_${w}`));
       const postWildcard = w > 0 && chipAt[inp.gws[w - 1]] === "wildcard";
       const strategyXI = inp.haulW || inp.nailW || (inp.eo && inp.lam && w < inp.eoWeeks);
-      let xi = ids.filter(i => v(`x_${i}_${w}`));
-      if (postWildcard && (inp.wcBenchW ?? inp.benchW) === 1 && !strategyXI && xi.length === 11 && xi.includes(captain)) {
-        xi = strongestXI(inp, squad, captain, g);
-      }
-      weeks.push({ gw: g, xi, captain, hits: v(`h_${w}`), ft: v(`f_${w}`), chip, squad });
+      const hits = v(`h_${w}`);
+      const perSc = S.map(s => {
+        const capName = scList ? `c_s${s}_` : "c_";
+        const xiName = scList ? `x_s${s}_` : "x_";
+        const captain = ids.find(i => v(`${capName}${i}_${w}`));
+        let xi = ids.filter(i => v(`${xiName}${i}_${w}`));
+        if (postWildcard && (inp.wcBenchW ?? inp.benchW) === 1 && !strategyXI && xi.length === 11 && xi.includes(captain)) {
+          xi = strongestXI(inp, squad, captain, g, i => xpOf(s, i, g));
+        }
+        const ptsW = (chip === "bboost" ? squad : xi).reduce((b, i) => b + xpOf(s, i, g), 0)
+          + xpOf(s, captain, g) * (chip === "3xc" ? 2 : 1);
+        scPts[s] += ptsW - inp.hit * hits;
+        return { xi, captain, xp: Math.round(ptsW * 100) / 100 };
+      });
+      const wk = { gw: g, xi: perSc[primaryS].xi, captain: perSc[primaryS].captain, hits, ft: v(`f_${w}`), chip, squad };
+      if (scList) wk.scenarios = perSc.map((e, s) => ({ name: scList[s].name, prob: scList[s].prob, ...e }));
+      weeks.push(wk);
     });
     const ftEnd = v(`f_${inp.gws.length}`), ftValue = inp.ftValue;
     const ftScale = Array.isArray(inp.ftScale) && inp.ftScale.length === 4 ? inp.ftScale : null;
     const ftBonus = ftScale ? ftScale.slice(0, Math.max(0, ftEnd - 1)).reduce((a, b) => a + b, 0) : ftValue * ftEnd;
-    const x = (i, g) => inp.players[i]?.xp[g] || 0;
-    const pts = weeks.reduce((a, w) => a + (w.chip === "bboost" ? w.squad : w.xi).reduce((b, i) => b + x(i, w.gw), 0)
-      + x(w.captain, w.gw) * (w.chip === "3xc" ? 2 : 1) - inp.hit * w.hits, 0);
-    return { moves, weeks, objective: sol.ObjectiveValue, ftLeft: ftEnd, value: pts + ftBonus };
+    const pts = S.reduce((acc, s) => acc + probs[s] * scPts[s], 0);
+    const out = { moves, weeks, objective: sol.ObjectiveValue, ftLeft: ftEnd, value: pts + ftBonus };
+    if (scList) {
+      out.scenarios = scList.map((sc, s) => ({
+        name: sc.name, prob: sc.prob,
+        xp_total: Math.round(scPts[s] * 100) / 100,
+        value: Math.round((scPts[s] + ftBonus) * 100) / 100,
+      }));
+    }
+    return out;
   }
 
   // HiGHS (wasm) sometimes aborts or runs off its memory on a real input; the module can't be trusted after that,
