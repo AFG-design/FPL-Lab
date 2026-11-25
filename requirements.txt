@@ -1,3 +1,4 @@
 pulp==2.9.0
+highspy==1.15.1  # same engine version as site/vendor/highs.wasm
 numpy>=1.26
 xgboost-cpu==3.4.1
