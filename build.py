@@ -23,6 +23,7 @@ import league_sim
 import decision_journal
 import deadline_snapshot
 import setpiece_log
+import scenarios as sc_mod
 
 # main() sets both from the command line (python3 build.py [TEAM_ID] [OUT_PATH]); importing build.py runs nothing.
 TEAM_ID = int(os.environ.get("FPL_TEAM_ID", 8122679))
@@ -521,15 +522,35 @@ def build_player_stats():
 
 def make_plans():
     """Optimiser plans for each strategy, the recommended plan, and the lineup for the current squad."""
-    global d, g, i, k, lineup, mult, n, opt_players, p, pl, plan_notes, plans, r, recommended, rk, sell, v, w0, wk
+    global d, g, i, k, lineup, mult, n, opt_players, p, pl, plan_notes, plans, r, recommended, rk, scenarios_out, sell, v, w0, wk
     # ---------------------------------------------------------------- optimiser plans
-    plans, plan_notes = {}, []
+    plans, plan_notes, scenarios_out = {}, [], []
     sell = {i: selling_price(i) / 10 for i in squad_ids}
     if squad_ids and proj_gws:
         opt_players = {i: {"pos": p["pos"], "team": p["team"], "price": p["price"], "xp": p["xp"], "ok": p["ok"],
                            "p10": {int(g): d[0] for g, d in (p.get("dist") or {}).items()}, "nailed": p.get("nailed", 100)}
                        for i, p in players.items()}
         gws = proj_gws[:PLAN_GWS]
+        # FL-217: optional weighted fixture scenarios (scenarios.json). Absent or empty list -> single-scenario unchanged.
+        # Invalid JSON, probabilities not summing to 1.0, or finished fixtures fail loudly (no silent defaults).
+        solver_scenarios = None
+        sc_path = os.path.join(HERE, "scenarios.json")
+        if os.path.exists(sc_path):
+            sc_raw = json.load(open(sc_path))
+            sc_specs = sc_raw.get("scenarios", []) if isinstance(sc_raw, dict) else sc_raw
+            if sc_specs:
+                solver_scenarios = sc_mod.project_scenarios(ctx, next_gw, len(gws), sc_specs, params={"sim": 0})
+                scenarios_out = [
+                    {
+                        "name": spec["name"],
+                        "prob": float(spec["prob"]),
+                        "moves": list(spec.get("moves", ())),
+                        "xp": {str(pid): {str(gw): round(val, 2) for gw, val in sc_p["xp"].get(pid, {}).items() if gw in gws}
+                               for pid in opt_players},
+                    }
+                    for spec, sc_p in zip(sc_specs, solver_scenarios)
+                ]
+                print(f"plans: planning across {len(solver_scenarios)} fixture scenarios from scenarios.json")
         options = [("best", None), ("roll", 0), ("one", 1), ("two", 2)]
         if ft >= 3:
             options.append(("three", 3))
@@ -544,7 +565,7 @@ def make_plans():
         # strategies: Balanced, then Play safe and Chase rank held to points budgets against it (optimise.strategy_plans).
         # Without field ownership only Balanced is built; the note goes to the Health page via plan_notes.
         plans, plan_notes = optimise.strategy_plans(opt_players, squad_ids, sell, bank, min(ft, 5), gws, options,
-                                                    eo=eo_field or None)
+                                                    eo=eo_field or None, scenarios=solver_scenarios)
         for n in plan_notes:
             print("plans:", n)
         if optimise.SKIPPED:   # FL-118: runs that would only have repeated a plan already found
@@ -1970,6 +1991,7 @@ def assemble_output():
                    "buy": purchase_price(p["element"]) / 10, "sell": selling_price(p["element"]) / 10}
                   for p in (own_picks["picks"] if own_picks else [])],
         "lineup": lineup, "plans": plans, "plan_notes": plan_notes, "recommended": recommended,
+        **({"scenarios": scenarios_out} if scenarios_out else {}),
         "plan_rules": {"ft_value": optimise.FT_VALUE, "safe_budget": optimise.SAFE_BUDGET, "chase_budget": optimise.CHASE_BUDGET, "min_profit": optimise.MIN_PROFIT, "hit_gain": optimise.HIT_GAIN, "max_hits": optimise.MAX_HITS,
                        "recommend_margin": optimise.RECOMMEND_MARGIN,
                        "tie": optimise.TIE, "strategy": optimise.STRATEGY,

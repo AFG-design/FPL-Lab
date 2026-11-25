@@ -763,6 +763,41 @@ def check_club_limit(D, errors, warnings):
                     break
 
 
+def check_scenarios(D, errors):
+    """FL-217: when weighted fixture scenarios are shipped in data.json, verify probabilities sum to 1.0
+    and every plan carries matching per-scenario totals."""
+    sc_list = D.get("scenarios")
+    if sc_list is None:
+        return
+    if not isinstance(sc_list, list):
+        errors.append(f"scenarios must be a list, got {type(sc_list).__name__}")
+        return
+    if not sc_list:
+        return
+    sc_names = []
+    sc_prob = 0.0
+    for idx, sc in enumerate(sc_list):
+        if not isinstance(sc, dict) or not isinstance(sc.get("name"), str) or not sc["name"].strip():
+            errors.append(f"scenarios[{idx}] missing valid name")
+            continue
+        if sc["name"] in sc_names:
+            errors.append(f"scenarios has duplicate name {sc['name']!r}")
+        sc_names.append(sc["name"])
+        p_ = sc.get("prob")
+        if isinstance(p_, bool) or not isinstance(p_, (int, float)) or is_bad(p_) or not (0 < p_ <= 1):
+            errors.append(f"scenarios[{idx}] ({sc['name']}) invalid prob {p_!r}")
+        else:
+            sc_prob += float(p_)
+    if sc_names and abs(sc_prob - 1.0) > 1e-6:
+        errors.append(f"scenarios probabilities sum to {sc_prob:.6f}, expected 1.0")
+    for k, pl in (D.get("plans") or {}).items():
+        pl_sc = pl.get("scenarios")
+        if not isinstance(pl_sc, list) or [s.get("name") for s in pl_sc] != sc_names:
+            errors.append(f"Plan {k}: scenarios summary missing or does not match data.json scenarios")
+        elif any(is_bad(s.get("xp_total")) or is_bad(s.get("value")) for s in pl_sc):
+            errors.append(f"Plan {k}: non-finite xp_total or value in scenarios summary")
+
+
 def main(path):
     with open(path) as f:
         D = json.load(f)
@@ -1240,6 +1275,7 @@ def main(path):
                 errors.append(f"Plan {k} GW{wk.get('gw')}: {len(wk.get('in', []))} in vs {len(wk.get('out', []))} out")
     check_recommended(D, errors, warnings)
     check_club_limit(D, errors, warnings)
+    check_scenarios(D, errors)
     # strategy budgets (optimise.strategy_plans): Play safe never below Balanced, Chase rank at most chase_budget below,
     # and no plan with transfers short of the profit rule. A breach means the solver ignored its floor: stop the publish.
     rules = D.get("plan_rules") or {}

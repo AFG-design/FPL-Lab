@@ -304,6 +304,14 @@ function plannerEditor() {
       <div class="pe-k pe-gain"><dt>vs no transfers · ${PG.length} GWs</dt><dd class="${cls(delta)}" title="${GAIN_NOTE()}">${sgn(delta)}</dd><dd class="pe-s">${f1(sum.tot)} pts vs ${f1(sum.baseTot)} · banked FTs counted</dd></div>
     </dl>
     ${planSettings(sp, g)}
+    ${Array.isArray(D.scenarios) && D.scenarios.length ? (() => {
+      const plSc = D.plans?.[SB.from]?.scenarios;
+      const bits = D.scenarios.map((sc, idx) => {
+        const ps = plSc?.[idx];
+        return `<b>${esc(sc.name)}</b> (${Math.round(sc.prob * 100)}%${ps ? ` · ${f1(ps.xp_total)} pts` : ""})`;
+      }).join(" · ");
+      return `<p class="note" style="margin:6px 0 0">Fixture scenarios: ${bits}. Transfers hold across scenarios; each scenario picks its own XI and captain.</p>`;
+    })() : ""}
   </div>
   ${problems.length ? `<p class="verdict" style="border-color:var(--bad)">${problems.map(w => `GW${w.gw}: ${w.bank < 0 ? `over budget by ${money(-w.bank)}` : ""}${w.bank < 0 && w.over.length ? "; " : ""}${w.over.length ? `more than 3 players from ${w.over.join(", ")}` : ""}`).join(". ")}. Adjust the plan before you make it on the FPL site.</p>` : ""}
   <div class="grid2 lu-cols">
@@ -524,7 +532,8 @@ async function optimiseMoves(mode, { ov = {}, rules = SB.rules, poolExtra = [], 
   if (mode !== "balanced" && !eoFrac) throw new Error(`${MODES[mode]} needs the field-ownership data, which isn't in this build`);
   const common = { players, squad: D.squad.map(s => s.id), sell: Object.fromEntries(D.squad.map(s => [s.id, s.sell])), bank: D.manager.bank,
     ft0: Math.min(5, D.manager.free_transfers), gws: PG, locked: rules.locked, banned: rules.banned, captains,
-    maxHits: 0, poolExtra, ...settings, chips, week1Moves, bookings: rules.bookings || [] };
+    maxHits: 0, poolExtra, ...settings, chips, week1Moves, bookings: rules.bookings || [],
+    ...(Array.isArray(D.scenarios) && D.scenarios.length ? { scenarios: D.scenarios } : {}) };
   // FL-005: keeping the squad still plays a pinned Bench Boost or Triple Captain (not transfers); a Wildcard or Free
   // Hit needs moves, so the no-transfers yardstick goes without them, as baseScore does
   const holdChips = Object.fromEntries(Object.entries(chips).filter(([k]) => k === "bboost" || k === "3xc"));

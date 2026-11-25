@@ -159,6 +159,49 @@ print(json.dumps(dict(players=players, squad=squad, booking=booking, value=plans
   assert.ok(Math.abs(r.value - py.value) < 0.01);
 });
 
+test("FL-217: server and browser solvers match on weighted fixture scenarios", async () => {
+  const py = JSON.parse(execFileSync("python3", ["-c", `
+import json, optimise
+pos = ["GKP"]*2 + ["DEF"]*5 + ["MID"]*5 + ["FWD"]*3 + ["MID", "MID"]
+players = {i: dict(pos=p, team=i, price=5.0, xp={33: 4.0, 34: 4.0}, ok=True)
+           for i, p in enumerate(pos, 1)}
+squad = list(range(1, 16))
+xp_a = {i: {33: 4.0, 34: 4.0} for i in players}
+xp_b = {i: {33: 4.0, 34: 4.0} for i in players}
+# Scenario A (60%): pid 16 doubles in GW33 (12.0) and blanks GW34 (0.0); pid 8 plays GW33 (10.0) & blanks GW34
+xp_a[16] = {33: 12.0, 34: 0.0}
+xp_a[8] = {33: 10.0, 34: 0.0}
+# Scenario B (40%): pid 16 & pid 8 play normally (5.0 each); pid 9 stars in GW33 (11.0)
+xp_b[16] = {33: 5.0, 34: 5.0}
+xp_b[8] = {33: 5.0, 34: 5.0}
+xp_b[9] = {33: 11.0, 34: 5.0}
+sc = [{"name": "Move", "prob": 0.6, "xp": xp_a}, {"name": "Stay", "prob": 0.4, "xp": xp_b}]
+r = optimise.solve(players, squad, {}, 1.0, 1, [33, 34], max_hits=0, scenarios=sc)
+print(json.dumps({
+    "players": players, "squad": squad, "scenarios": sc,
+    "value": r["value"], "sc_values": [s["value"] for s in r["scenarios"]],
+    "w0_caps": [s["captain"] for s in r["weeks"][0]["scenarios"]],
+}))
+`], { encoding: "utf8" }));
+  const players = Object.fromEntries(Object.entries(py.players).map(([k, v]) => [+k, v]));
+  const scenarios = py.scenarios.map(s => ({
+    name: s.name, prob: s.prob,
+    xp: Object.fromEntries(Object.entries(s.xp).map(([k, v]) => [+k, v])),
+  }));
+  const r = await solver.solve(highs, {
+    ...solver.settingsFrom(RULES),
+    players, squad: py.squad, sell: {}, bank: 1.0, ft0: 1, gws: [33, 34], maxHits: 0, scenarios,
+  });
+  assert.ok(Math.abs(r.value - py.value) < 0.05, `browser ${r.value} v server ${py.value}`);
+  assert.equal(r.scenarios.length, 2);
+  assert.deepEqual(r.weeks[0].scenarios.map(s => s.captain), py.w0_caps);
+  assert.throws(() => solver.buildLP({
+    ...solver.settingsFrom(RULES),
+    players, squad: py.squad, sell: {}, bank: 1.0, ft0: 1, gws: [33, 34], maxHits: 0,
+    scenarios: [{ name: "Bad", prob: 0.6, xp: scenarios[0].xp }],
+  }), /sum to 1\.0/);
+});
+
 for (const [chip, arg] of [["bboost", "bb_week=1"], ["3xc", "tc_week=2"]]) {
   test(`chip-aware parity (${chip}): server and browser reach the same plan value`, async () => {
     const py = JSON.parse(execFileSync("python3", ["-c", `
