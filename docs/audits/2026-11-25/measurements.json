@@ -1,0 +1,5183 @@
+{
+ "views": [
+  "week",
+  "afg",
+  "planner",
+  "rivals",
+  "deadlines",
+  "review",
+  "fixtures",
+  "team",
+  "players",
+  "stats",
+  "xptable",
+  "chips",
+  "model",
+  "health",
+  "vsmodel",
+  "school",
+  "quiz"
+ ],
+ "measure": {
+  "week-390-dark": {
+   "contentTop": 156,
+   "h1": [
+    "1 move planned. Calvert-Lewin captain."
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "1 move planned. Calvert-Lewin captain.",
+    "y": 285,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 1,
+     "eg": [
+      "GW12 team \u00b7 1 move plan"
+     ]
+    },
+    "H3 Inter 17px 600 none": {
+     "n": 4,
+     "eg": [
+      "GW12 decisions",
+      "Needs attention",
+      "Quick research"
+     ]
+    },
+    "H3 Inter 15.5px 600 none": {
+     "n": 1,
+     "eg": [
+      "Squad rating"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.hp-gws",
+     "sw": 464,
+     "cw": 358,
+     "cue": false
+    }
+   ],
+   "truncated": [
+    "span.muted.dcc-fx \"COV (H)\"",
+    "span.muted.dcc-fx \"COV (H)\""
+   ],
+   "clipped": [
+    "section.hero.compact 428>358",
+    "span.sr 33>1",
+    "span.sr 19>1",
+    "span.sr 33>1",
+    "span.sr 19>1"
+   ],
+   "yellow": {
+    "em": {
+     "props": [
+      "color"
+     ],
+     "eg": "2d 1h left"
+    },
+    "span.cap": {
+     "props": [
+      "color"
+     ],
+     "eg": "Calvert-Lewin"
+    },
+    "span.lu-role": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": "C"
+    },
+    "span.lu-mult": {
+     "props": [
+      "color"
+     ],
+     "eg": "\u00d72"
+    },
+    "span.badge.inline": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": "C"
+    },
+    "i": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": ""
+    }
+   },
+   "coinFlip": 2,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 4735,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "afg-390-dark": {
+   "contentTop": 156,
+   "h1": [
+    "AFG suggestion \u00b7 GW12"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "AFG suggestion \u00b7 GW12",
+    "y": 160,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 2,
+     "eg": [
+      "Fan factors \u00b7 GW12",
+      "Scoreboard: AFG v the mo"
+     ]
+    },
+    "H3 Inter 17px 600 none": {
+     "n": 3,
+     "eg": [
+      "Captain Barely leans",
+      "Lineup Differs",
+      "Punts Big lean"
+     ]
+    },
+    "H3 Inter 15.5px 600 none": {
+     "n": 5,
+     "eg": [
+      "Your squad, AFG view",
+      "Fan factors pushing up",
+      "Fan factors pulling down"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.tablebox",
+     "sw": 702,
+     "cw": 318,
+     "cue": false
+    }
+   ],
+   "truncated": [
+    "span.afg-sub \"Brighton v Newcastle, last 5: \"",
+    "span.afg-sub \"Arsenal v Man City, last 5: D \"",
+    "span.afg-sub \"v Fulham: 7 games, 1 goal, 0 a\"",
+    "span.afg-sub \"Spurs v Sunderland, last 2: D \"",
+    "span.afg-sub \"v Liverpool: 5 games, 1 goal, \"",
+    "span.afg-sub \"v Newcastle: 14 games, 1 goal,\"",
+    "span.afg-sub \"Sunderland v Spurs, last 2: D \"",
+    "span.afg-sub \"v Bournemouth: 7 games, 0 goal\"",
+    "span.afg-sub \"Fulham v Bournemouth, last 5: \"",
+    "span.afg-sub \"Fulham v Bournemouth, last 5: \""
+   ],
+   "clipped": [],
+   "yellow": {},
+   "coinFlip": 2,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 5716,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "planner-390-dark": {
+   "contentTop": 156,
+   "h1": [
+    "Planner"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Planner",
+    "y": 160,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H3 Inter 15.5px 600 none": {
+     "n": 2,
+     "eg": [
+      "What each strategy would",
+      "Flagged in your squad"
+     ]
+    },
+    "H3 Inter 17px 600 none": {
+     "n": 1,
+     "eg": [
+      "GW12 team \u00b7 as it is"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.pvcards.more-r",
+     "sw": 770,
+     "cw": 358,
+     "cue": true
+    }
+   ],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "span.lu-role": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": "C"
+    },
+    "span.lu-mult": {
+     "props": [
+      "color"
+     ],
+     "eg": "\u00d72"
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 2409,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "rivals-390-dark": {
+   "contentTop": 156,
+   "h1": [
+    "Rivals"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Rivals",
+    "y": 160,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H3 Barlow Condensed 30px 700 none": {
+     "n": 1,
+     "eg": [
+      "You lead by 12 points"
+     ]
+    },
+    "H3 Barlow Condensed 22px 700 none": {
+     "n": 4,
+     "eg": [
+      "You vs Ryan",
+      "Season standings",
+      "Title odds"
+     ]
+    }
+   },
+   "scrollers": [],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "td.n": {
+     "props": [
+      "boxShadow"
+     ],
+     "eg": "1\u2013"
+    },
+    "td.rv-mgr": {
+     "props": [
+      "boxShadow"
+     ],
+     "eg": "Ade Fan YouBACK2BACK \u00b7 7"
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 4466,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "deadlines-390-dark": {
+   "contentTop": 156,
+   "h1": [
+    "Deadlines"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Deadlines",
+    "y": 160,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H3 Inter 15.5px 600 none": {
+     "n": 2,
+     "eg": [
+      "Coming up",
+      "This week"
+     ]
+    }
+   },
+   "scrollers": [],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "b#dlCount": {
+     "props": [
+      "color"
+     ],
+     "eg": "2d 1h"
+    },
+    "span": {
+     "props": [
+      "color"
+     ],
+     "eg": "GW12 deadline \u00b7 2d 1h le"
+    },
+    "b": {
+     "props": [
+      "color"
+     ],
+     "eg": "GW12 deadline"
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 2133,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "review-390-dark": {
+   "contentTop": 156,
+   "h1": [
+    "Review"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Review",
+    "y": 160,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 1,
+     "eg": [
+      "GW11 review"
+     ]
+    },
+    "H3 Inter 15.5px 600 none": {
+     "n": 9,
+     "eg": [
+      "Season so far",
+      "Your team by gameweek",
+      "Decision score"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.seg",
+     "sw": 467,
+     "cw": 318,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 507,
+     "cw": 318,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 1163,
+     "cw": 318,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 729,
+     "cw": 318,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 330,
+     "cw": 318,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 328,
+     "cw": 318,
+     "cue": false
+    }
+   ],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "span.badge": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": "C"
+    },
+    "i": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": ""
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 5687,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "fixtures-390-dark": {
+   "contentTop": 156,
+   "h1": [
+    "Fixtures"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Fixtures",
+    "y": 160,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 2,
+     "eg": [
+      "Fixture ticker",
+      "Fixture swings"
+     ]
+    },
+    "H3 Inter 15.5px 600 none": {
+     "n": 2,
+     "eg": [
+      "Turning easy",
+      "Turning hard"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.tablebox.tick",
+     "sw": 619,
+     "cw": 318,
+     "cue": false
+    }
+   ],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "td.pname.sticky-col": {
+     "props": [
+      "boxShadow"
+     ],
+     "eg": "AVLAston VillaAVL Own"
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 4067,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "team-390-dark": {
+   "contentTop": 156,
+   "h1": [
+    "Team"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Team",
+    "y": 160,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 1,
+     "eg": [
+      "Arsenal"
+     ]
+    },
+    "H3 Inter 15.5px 600 none": {
+     "n": 5,
+     "eg": [
+      "Formations & minute shar",
+      "Next 6 fixtures",
+      "Recent results & xG tren"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.tablebox",
+     "sw": 421,
+     "cw": 318,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 562,
+     "cw": 318,
+     "cue": false
+    }
+   ],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "button.tm-slot.rotated": {
+     "props": [
+      "borderLeftColor",
+      "boxShadow"
+     ],
+     "eg": "DM +4\n        Bruno G.\n "
+    },
+    "td": {
+     "props": [
+      "boxShadow"
+     ],
+     "eg": "Konsa Yours"
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 3934,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "players-390-dark": {
+   "contentTop": 156,
+   "h1": [
+    "Players"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Players",
+    "y": 220,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 1,
+     "eg": [
+      "All players"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.tablebox",
+     "sw": 973,
+     "cw": 326,
+     "cue": false
+    }
+   ],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "td.sticky-col": {
+     "props": [
+      "boxShadow"
+     ],
+     "eg": "Haaland YoursPensTough r"
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 9181,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "stats-390-dark": {
+   "contentTop": 156,
+   "h1": [
+    "Stats"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Stats",
+    "y": 220,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H3 Inter 15.5px 600 none": {
+     "n": 4,
+     "eg": [
+      "Form by underlying numbe",
+      "Player charts",
+      "Running hot"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.seg.ptabs",
+     "sw": 432,
+     "cw": 356,
+     "cue": true
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 724,
+     "cw": 318,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 325,
+     "cw": 318,
+     "cue": false
+    }
+   ],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "td": {
+     "props": [
+      "boxShadow"
+     ],
+     "eg": "Tavernier Yours BOU MID"
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 2684,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "xptable-390-dark": {
+   "contentTop": 156,
+   "h1": [
+    "Expected points"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Expected points",
+    "y": 220,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 1,
+     "eg": [
+      "xP by gameweek"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.tablebox",
+     "sw": 512,
+     "cw": 326,
+     "cue": false
+    }
+   ],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "td.sticky-col": {
+     "props": [
+      "boxShadow"
+     ],
+     "eg": "Haaland\n          \u2606\n    "
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 20294,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "chips-390-dark": {
+   "contentTop": 156,
+   "h1": [
+    "Chips"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Chips",
+    "y": 160,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 2,
+     "eg": [
+      "Chip planner",
+      "Compare two Bench Boost "
+     ]
+    },
+    "H3 Inter 17px 600 none": {
+     "n": 8,
+     "eg": [
+      "Wildcard",
+      "Free Hit",
+      "Bench Boost"
+     ]
+    },
+    "H3 Inter 15.5px 600 none": {
+     "n": 5,
+     "eg": [
+      "GW12",
+      "GW13",
+      "Use now or wait? (projec"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.tablebox",
+     "sw": 340,
+     "cw": 318,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 324,
+     "cw": 318,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 354,
+     "cw": 318,
+     "cue": false
+    }
+   ],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {},
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 4008,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "model-390-dark": {
+   "contentTop": 156,
+   "h1": [
+    "Model"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Model",
+    "y": 220,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 7,
+     "eg": [
+      "Head to head: FPL Lab v ",
+      "Track record",
+      "Biggest misses"
+     ]
+    },
+    "H3 Inter 15.5px 600 none": {
+     "n": 8,
+     "eg": [
+      "Week by week",
+      "Typical miss by outcome,",
+      "Model changes behind eac"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.tablebox",
+     "sw": 522,
+     "cw": 318,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 346,
+     "cw": 318,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 656,
+     "cw": 318,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 375,
+     "cw": 318,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 420,
+     "cw": 318,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 699,
+     "cw": 318,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 378,
+     "cw": 318,
+     "cue": false
+    }
+   ],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {},
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 10963,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "health-390-dark": {
+   "contentTop": 156,
+   "h1": [
+    "Data health"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Data health",
+    "y": 220,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H3 Inter 15.5px 600 none": {
+     "n": 5,
+     "eg": [
+      "Sources",
+      "Data checks",
+      "Recent refresh runs"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.tablebox",
+     "sw": 708,
+     "cw": 318,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 523,
+     "cw": 318,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 452,
+     "cw": 318,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 485,
+     "cw": 318,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 516,
+     "cw": 318,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 488,
+     "cw": 318,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 466,
+     "cw": 318,
+     "cue": false
+    }
+   ],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {},
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 4075,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "vsmodel-390-dark": {
+   "contentTop": 156,
+   "h1": [
+    "You vs the model"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "You vs the model",
+    "y": 160,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H3 Inter 15.5px 600 none": {
+     "n": 6,
+     "eg": [
+      "Streak Wildcards",
+      "Milestones",
+      "Your team"
+     ]
+    },
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 2,
+     "eg": [
+      "Gameweek comparison",
+      "GW11: you v the model"
+     ]
+    }
+   },
+   "scrollers": [],
+   "truncated": [],
+   "clipped": [
+    "caption.sr 99>1"
+   ],
+   "yellow": {
+    "span.lu-role": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": "C"
+    },
+    "span.lu-mult": {
+     "props": [
+      "color"
+     ],
+     "eg": "C \u00d72"
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 4742,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "school-390-dark": {
+   "contentTop": 156,
+   "h1": [
+    "FPL School"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "FPL School",
+    "y": 160,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 1,
+     "eg": [
+      "Review a team"
+     ]
+    },
+    "H3 Inter 15.5px 600 none": {
+     "n": 2,
+     "eg": [
+      "Example report",
+      "One move"
+     ]
+    }
+   },
+   "scrollers": [],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {},
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 890,
+   "sideways": false,
+   "blankBelowContent": 84
+  },
+  "quiz-390-dark": {
+   "contentTop": 156,
+   "h1": [
+    "Football Quiz"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Football Quiz",
+    "y": 160,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 1,
+     "eg": [
+      "Top 5 players with the m"
+     ]
+    }
+   },
+   "scrollers": [],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {},
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 1669,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "players-sheet-390-dark": {
+   "contentTop": 156,
+   "h1": [
+    "Players"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Players",
+    "y": 220,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 1,
+     "eg": [
+      "All players"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.tablebox",
+     "sw": 973,
+     "cw": 326,
+     "cue": false
+    }
+   ],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "td.sticky-col": {
+     "props": [
+      "boxShadow"
+     ],
+     "eg": "Haaland YoursPensTough r"
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 9181,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "search-390-dark": {
+   "contentTop": 156,
+   "h1": [
+    "1 move planned. Calvert-Lewin captain."
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "1 move planned. Calvert-Lewin captain.",
+    "y": 285,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 1,
+     "eg": [
+      "GW12 team \u00b7 1 move plan"
+     ]
+    },
+    "H3 Inter 17px 600 none": {
+     "n": 4,
+     "eg": [
+      "GW12 decisions",
+      "Needs attention",
+      "Quick research"
+     ]
+    },
+    "H3 Inter 15.5px 600 none": {
+     "n": 1,
+     "eg": [
+      "Squad rating"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.hp-gws",
+     "sw": 464,
+     "cw": 358,
+     "cue": false
+    }
+   ],
+   "truncated": [
+    "span.muted.dcc-fx \"COV (H)\"",
+    "span.muted.dcc-fx \"COV (H)\""
+   ],
+   "clipped": [
+    "section.hero.compact 428>358",
+    "span.sr 33>1",
+    "span.sr 19>1",
+    "span.sr 33>1",
+    "span.sr 19>1"
+   ],
+   "yellow": {
+    "em": {
+     "props": [
+      "color"
+     ],
+     "eg": "2d 1h left"
+    },
+    "span.cap": {
+     "props": [
+      "color"
+     ],
+     "eg": "Calvert-Lewin"
+    },
+    "span.lu-role": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": "C"
+    },
+    "span.lu-mult": {
+     "props": [
+      "color"
+     ],
+     "eg": "\u00d72"
+    },
+    "span.badge.inline": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": "C"
+    },
+    "i": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": ""
+    }
+   },
+   "coinFlip": 2,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 4735,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "planner-suggest-390-dark": {
+   "contentTop": 156,
+   "h1": [
+    "Planner"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Planner",
+    "y": 160,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H3 Inter 15.5px 600 none": {
+     "n": 1,
+     "eg": [
+      "Moves \u00b7 GW12"
+     ]
+    },
+    "H3 Inter 17px 600 none": {
+     "n": 1,
+     "eg": [
+      "Resulting team \u00b7 GW12"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.tablebox",
+     "sw": 587,
+     "cw": 318,
+     "cue": false
+    }
+   ],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "span.lu-role": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": "C"
+    },
+    "span.lu-mult": {
+     "props": [
+      "color"
+     ],
+     "eg": "\u00d72"
+    }
+   },
+   "coinFlip": 1,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 3249,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "planner-paths-390-dark": {
+   "contentTop": 156,
+   "h1": [
+    "Planner"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Planner",
+    "y": 160,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 1,
+     "eg": [
+      "Transfer paths"
+     ]
+    },
+    "H3 Inter 15.5px 600 none": {
+     "n": 1,
+     "eg": [
+      "Side by side \u00b7 5 GWs"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.tablebox.tpbox",
+     "sw": 758,
+     "cw": 330,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 616,
+     "cw": 83,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox.pvcmpbox",
+     "sw": 743,
+     "cw": 318,
+     "cue": false
+    }
+   ],
+   "truncated": [],
+   "clipped": [
+    "caption.sr 557>1",
+    "span.sr 36>1"
+   ],
+   "yellow": {},
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 1649,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "planner-edit-390-dark": {
+   "contentTop": 156,
+   "h1": [
+    "Planner"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Planner",
+    "y": 160,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H3 Inter 17px 600 none": {
+     "n": 1,
+     "eg": [
+      "GW12 team \u00b7 1 move plan"
+     ]
+    },
+    "H3 Inter 15.5px 600 none": {
+     "n": 3,
+     "eg": [
+      "Transfer suggestions \u00b7 G",
+      "Pairs that fund an upgra",
+      "Your moves"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.tablebox",
+     "sw": 462,
+     "cw": 326,
+     "cue": false
+    }
+   ],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "span.lu-role": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": "C"
+    },
+    "span.lu-mult": {
+     "props": [
+      "color"
+     ],
+     "eg": "\u00d72"
+    }
+   },
+   "coinFlip": 1,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 3563,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "players-filters-390-dark": {
+   "contentTop": 156,
+   "h1": [
+    "Players"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Players",
+    "y": 220,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 1,
+     "eg": [
+      "All players"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.tablebox",
+     "sw": 973,
+     "cw": 326,
+     "cue": false
+    }
+   ],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "button.btn.pl-fbtn": {
+     "props": [
+      "outlineColor"
+     ],
+     "eg": "Filters"
+    },
+    "td.sticky-col": {
+     "props": [
+      "boxShadow"
+     ],
+     "eg": "Haaland YoursPensTough r"
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 9499,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "rivals-field-390-dark": {
+   "contentTop": 156,
+   "h1": [
+    "Rivals"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Rivals",
+    "y": 160,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H3 Barlow Condensed 22px 700 none": {
+     "n": 2,
+     "eg": [
+      "Where you gain and lose",
+      "Top 10k v everyone"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.tablebox",
+     "sw": 346,
+     "cw": 318,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 362,
+     "cw": 318,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 325,
+     "cw": 318,
+     "cue": false
+    }
+   ],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "button#rvtab-field": {
+     "props": [
+      "outlineColor"
+     ],
+     "eg": "The field"
+    },
+    "td": {
+     "props": [
+      "boxShadow"
+     ],
+     "eg": "Haaland MCI"
+    },
+    "div.fill": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": ""
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 1633,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "week-1440-dark": {
+   "contentTop": 143,
+   "h1": [
+    "1 move planned. Calvert-Lewin captain."
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "1 move planned. Calvert-Lewin captain.",
+    "y": 251,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 1,
+     "eg": [
+      "GW12 team \u00b7 1 move plan"
+     ]
+    },
+    "H3 Inter 17px 600 none": {
+     "n": 4,
+     "eg": [
+      "GW12 decisions",
+      "Needs attention",
+      "Quick research"
+     ]
+    },
+    "H3 Inter 15.5px 600 none": {
+     "n": 1,
+     "eg": [
+      "Squad rating"
+     ]
+    }
+   },
+   "scrollers": [],
+   "truncated": [
+    "span.muted.dcc-fx \"COV (H)\"",
+    "span.muted.dcc-fx \"COV (H)\""
+   ],
+   "clipped": [
+    "section.hero.compact 1182>1112",
+    "span.sr 33>1",
+    "span.sr 19>1",
+    "span.sr 33>1",
+    "span.sr 19>1"
+   ],
+   "yellow": {
+    "em": {
+     "props": [
+      "color"
+     ],
+     "eg": "2d 1h left"
+    },
+    "span.cap": {
+     "props": [
+      "color"
+     ],
+     "eg": "Calvert-Lewin"
+    },
+    "span.lu-role": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": "C"
+    },
+    "span.lu-mult": {
+     "props": [
+      "color"
+     ],
+     "eg": "\u00d72"
+    },
+    "span.badge.inline": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": "C"
+    },
+    "i": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": ""
+    }
+   },
+   "coinFlip": 2,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 2306,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "afg-1440-dark": {
+   "contentTop": 143,
+   "h1": [
+    "AFG suggestion \u00b7 GW12"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "AFG suggestion \u00b7 GW12",
+    "y": 147,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 2,
+     "eg": [
+      "Fan factors \u00b7 GW12",
+      "Scoreboard: AFG v the mo"
+     ]
+    },
+    "H3 Inter 17px 600 none": {
+     "n": 3,
+     "eg": [
+      "Captain Barely leans",
+      "Lineup Differs",
+      "Punts Big lean"
+     ]
+    },
+    "H3 Inter 15.5px 600 none": {
+     "n": 5,
+     "eg": [
+      "Your squad, AFG view",
+      "Fan factors pushing up",
+      "Fan factors pulling down"
+     ]
+    }
+   },
+   "scrollers": [],
+   "truncated": [
+    "span.afg-sub \"Brighton v Newcastle, last 5: \"",
+    "span.afg-sub \"Arsenal v Man City, last 5: D \"",
+    "span.afg-sub \"v Fulham: 7 games, 1 goal, 0 a\"",
+    "span.afg-sub \"Fulham v Bournemouth, last 5: \"",
+    "span.afg-sub \"Fulham v Bournemouth, last 5: \"",
+    "span.afg-sub \"Fulham v Bournemouth, last 5: \""
+   ],
+   "clipped": [],
+   "yellow": {},
+   "coinFlip": 2,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 3034,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "planner-1440-dark": {
+   "contentTop": 143,
+   "h1": [
+    "Planner"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Planner",
+    "y": 147,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H3 Inter 15.5px 600 none": {
+     "n": 2,
+     "eg": [
+      "What each strategy would",
+      "Flagged in your squad"
+     ]
+    },
+    "H3 Inter 17px 600 none": {
+     "n": 1,
+     "eg": [
+      "GW12 team \u00b7 as it is"
+     ]
+    }
+   },
+   "scrollers": [],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "span.lu-role": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": "C"
+    },
+    "span.lu-mult": {
+     "props": [
+      "color"
+     ],
+     "eg": "\u00d72"
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 1875,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "rivals-1440-dark": {
+   "contentTop": 143,
+   "h1": [
+    "Rivals"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Rivals",
+    "y": 147,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H3 Barlow Condensed 52px 700 none": {
+     "n": 1,
+     "eg": [
+      "You lead by 12 points"
+     ]
+    },
+    "H3 Barlow Condensed 22px 700 none": {
+     "n": 4,
+     "eg": [
+      "You vs Ryan",
+      "Season standings",
+      "Title odds"
+     ]
+    }
+   },
+   "scrollers": [],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "td.n": {
+     "props": [
+      "boxShadow"
+     ],
+     "eg": "1\u2013"
+    },
+    "td.rv-mgr": {
+     "props": [
+      "boxShadow"
+     ],
+     "eg": "Ade Fan YouBACK2BACK \u00b7 7"
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 2972,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "deadlines-1440-dark": {
+   "contentTop": 143,
+   "h1": [
+    "Deadlines"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Deadlines",
+    "y": 147,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H3 Inter 15.5px 600 none": {
+     "n": 2,
+     "eg": [
+      "Coming up",
+      "This week"
+     ]
+    }
+   },
+   "scrollers": [],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "b#dlCount": {
+     "props": [
+      "color"
+     ],
+     "eg": "2d 1h"
+    },
+    "span": {
+     "props": [
+      "color"
+     ],
+     "eg": "GW12 deadline \u00b7 2d 1h le"
+    },
+    "b": {
+     "props": [
+      "color"
+     ],
+     "eg": "GW12 deadline"
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 1159,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "review-1440-dark": {
+   "contentTop": 143,
+   "h1": [
+    "Review"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Review",
+    "y": 147,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 1,
+     "eg": [
+      "GW11 review"
+     ]
+    },
+    "H3 Inter 15.5px 600 none": {
+     "n": 9,
+     "eg": [
+      "Season so far",
+      "Your team by gameweek",
+      "Decision score"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.tablebox",
+     "sw": 1144,
+     "cw": 1072,
+     "cue": false
+    }
+   ],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "span.badge": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": "C"
+    },
+    "i": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": ""
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 3735,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "fixtures-1440-dark": {
+   "contentTop": 143,
+   "h1": [
+    "Fixtures"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Fixtures",
+    "y": 147,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 2,
+     "eg": [
+      "Fixture ticker",
+      "Fixture swings"
+     ]
+    },
+    "H3 Inter 15.5px 600 none": {
+     "n": 2,
+     "eg": [
+      "Turning easy",
+      "Turning hard"
+     ]
+    }
+   },
+   "scrollers": [],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "td.pname.sticky-col": {
+     "props": [
+      "boxShadow"
+     ],
+     "eg": "AVLAston VillaAVL Own"
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 2147,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "team-1440-dark": {
+   "contentTop": 143,
+   "h1": [
+    "Team"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Team",
+    "y": 147,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 1,
+     "eg": [
+      "Arsenal"
+     ]
+    },
+    "H3 Inter 15.5px 600 none": {
+     "n": 5,
+     "eg": [
+      "Formations & minute shar",
+      "Next 6 fixtures",
+      "Recent results & xG tren"
+     ]
+    }
+   },
+   "scrollers": [],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "button.tm-slot.rotated": {
+     "props": [
+      "borderLeftColor",
+      "boxShadow"
+     ],
+     "eg": "DM +4\n        Bruno G.\n "
+    },
+    "td": {
+     "props": [
+      "boxShadow"
+     ],
+     "eg": "Konsa Yours"
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 2661,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "players-1440-dark": {
+   "contentTop": 143,
+   "h1": [
+    "Players"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Players",
+    "y": 197,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 1,
+     "eg": [
+      "All players"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.tablebox",
+     "sw": 1092,
+     "cw": 1072,
+     "cue": false
+    }
+   ],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "td.sticky-col": {
+     "props": [
+      "boxShadow"
+     ],
+     "eg": "Haaland YoursPensTough r"
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 1328,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "stats-1440-dark": {
+   "contentTop": 143,
+   "h1": [
+    "Stats"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Stats",
+    "y": 197,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H3 Inter 15.5px 600 none": {
+     "n": 4,
+     "eg": [
+      "Form by underlying numbe",
+      "Player charts",
+      "Running hot"
+     ]
+    }
+   },
+   "scrollers": [],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "td": {
+     "props": [
+      "boxShadow"
+     ],
+     "eg": "Tavernier Yours BOU MID"
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 1876,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "xptable-1440-dark": {
+   "contentTop": 143,
+   "h1": [
+    "Expected points"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Expected points",
+    "y": 197,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 1,
+     "eg": [
+      "xP by gameweek"
+     ]
+    }
+   },
+   "scrollers": [],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "td.sticky-col": {
+     "props": [
+      "boxShadow"
+     ],
+     "eg": "Haaland\n          \u2606\n    "
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 1313,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "chips-1440-dark": {
+   "contentTop": 143,
+   "h1": [
+    "Chips"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Chips",
+    "y": 147,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 2,
+     "eg": [
+      "Chip planner",
+      "Compare two Bench Boost "
+     ]
+    },
+    "H3 Inter 17px 600 none": {
+     "n": 8,
+     "eg": [
+      "Wildcard",
+      "Free Hit",
+      "Bench Boost"
+     ]
+    },
+    "H3 Inter 15.5px 600 none": {
+     "n": 5,
+     "eg": [
+      "GW12",
+      "GW13",
+      "Use now or wait? (projec"
+     ]
+    }
+   },
+   "scrollers": [],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {},
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 2419,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "model-1440-dark": {
+   "contentTop": 143,
+   "h1": [
+    "Model"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Model",
+    "y": 197,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 7,
+     "eg": [
+      "Head to head: FPL Lab v ",
+      "Track record",
+      "Biggest misses"
+     ]
+    },
+    "H3 Inter 15.5px 600 none": {
+     "n": 8,
+     "eg": [
+      "Week by week",
+      "Typical miss by outcome,",
+      "Model changes behind eac"
+     ]
+    }
+   },
+   "scrollers": [],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {},
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 6981,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "health-1440-dark": {
+   "contentTop": 143,
+   "h1": [
+    "Data health"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Data health",
+    "y": 197,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H3 Inter 15.5px 600 none": {
+     "n": 5,
+     "eg": [
+      "Sources",
+      "Data checks",
+      "Recent refresh runs"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.tablebox",
+     "sw": 452,
+     "cw": 415,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 485,
+     "cw": 415,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 516,
+     "cw": 415,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 488,
+     "cw": 415,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 466,
+     "cw": 415,
+     "cue": false
+    }
+   ],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {},
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 2397,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "vsmodel-1440-dark": {
+   "contentTop": 143,
+   "h1": [
+    "You vs the model"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "You vs the model",
+    "y": 147,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H3 Inter 15.5px 600 none": {
+     "n": 6,
+     "eg": [
+      "Streak Wildcards",
+      "Milestones",
+      "Your team"
+     ]
+    },
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 2,
+     "eg": [
+      "Gameweek comparison",
+      "GW11: you v the model"
+     ]
+    }
+   },
+   "scrollers": [],
+   "truncated": [],
+   "clipped": [
+    "caption.sr 99>1"
+   ],
+   "yellow": {
+    "span.lu-role": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": "C"
+    },
+    "span.lu-mult": {
+     "props": [
+      "color"
+     ],
+     "eg": "C \u00d72"
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 2846,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "school-1440-dark": {
+   "contentTop": 143,
+   "h1": [
+    "FPL School"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "FPL School",
+    "y": 147,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 1,
+     "eg": [
+      "Review a team"
+     ]
+    },
+    "H3 Inter 15.5px 600 none": {
+     "n": 2,
+     "eg": [
+      "Example report",
+      "One move"
+     ]
+    }
+   },
+   "scrollers": [],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {},
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 900,
+   "sideways": false,
+   "blankBelowContent": 296
+  },
+  "quiz-1440-dark": {
+   "contentTop": 143,
+   "h1": [
+    "Football Quiz"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Football Quiz",
+    "y": 147,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 1,
+     "eg": [
+      "Top 5 players with the m"
+     ]
+    }
+   },
+   "scrollers": [],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {},
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 1120,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "players-sheet-1440-dark": {
+   "contentTop": 143,
+   "h1": [
+    "Players"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Players",
+    "y": 197,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 1,
+     "eg": [
+      "All players"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.tablebox",
+     "sw": 1092,
+     "cw": 1072,
+     "cue": false
+    }
+   ],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "td.sticky-col": {
+     "props": [
+      "boxShadow"
+     ],
+     "eg": "Haaland YoursPensTough r"
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 1328,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "search-1440-dark": {
+   "contentTop": 143,
+   "h1": [
+    "1 move planned. Calvert-Lewin captain."
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "1 move planned. Calvert-Lewin captain.",
+    "y": 251,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 1,
+     "eg": [
+      "GW12 team \u00b7 1 move plan"
+     ]
+    },
+    "H3 Inter 17px 600 none": {
+     "n": 4,
+     "eg": [
+      "GW12 decisions",
+      "Needs attention",
+      "Quick research"
+     ]
+    },
+    "H3 Inter 15.5px 600 none": {
+     "n": 1,
+     "eg": [
+      "Squad rating"
+     ]
+    }
+   },
+   "scrollers": [],
+   "truncated": [
+    "span.muted.dcc-fx \"COV (H)\"",
+    "span.muted.dcc-fx \"COV (H)\""
+   ],
+   "clipped": [
+    "section.hero.compact 1182>1112",
+    "span.sr 33>1",
+    "span.sr 19>1",
+    "span.sr 33>1",
+    "span.sr 19>1"
+   ],
+   "yellow": {
+    "em": {
+     "props": [
+      "color"
+     ],
+     "eg": "2d 1h left"
+    },
+    "span.cap": {
+     "props": [
+      "color"
+     ],
+     "eg": "Calvert-Lewin"
+    },
+    "span.lu-role": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": "C"
+    },
+    "span.lu-mult": {
+     "props": [
+      "color"
+     ],
+     "eg": "\u00d72"
+    },
+    "span.badge.inline": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": "C"
+    },
+    "i": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": ""
+    }
+   },
+   "coinFlip": 2,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 2306,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "planner-suggest-1440-dark": {
+   "contentTop": 143,
+   "h1": [
+    "Planner"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Planner",
+    "y": 147,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H3 Inter 15.5px 600 none": {
+     "n": 1,
+     "eg": [
+      "Moves \u00b7 GW12"
+     ]
+    },
+    "H3 Inter 17px 600 none": {
+     "n": 1,
+     "eg": [
+      "Resulting team \u00b7 GW12"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.seg",
+     "sw": 359,
+     "cw": 343,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 587,
+     "cw": 343,
+     "cue": false
+    }
+   ],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "span.lu-role": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": "C"
+    },
+    "span.lu-mult": {
+     "props": [
+      "color"
+     ],
+     "eg": "\u00d72"
+    }
+   },
+   "coinFlip": 1,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 1843,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "planner-paths-1440-dark": {
+   "contentTop": 143,
+   "h1": [
+    "Planner"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Planner",
+    "y": 147,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 1,
+     "eg": [
+      "Transfer paths"
+     ]
+    },
+    "H3 Inter 15.5px 600 none": {
+     "n": 1,
+     "eg": [
+      "Side by side \u00b7 5 GWs"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.tablebox",
+     "sw": 616,
+     "cw": 83,
+     "cue": false
+    }
+   ],
+   "truncated": [],
+   "clipped": [
+    "caption.sr 557>1",
+    "span.sr 36>1"
+   ],
+   "yellow": {},
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 1040,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "planner-edit-1440-dark": {
+   "contentTop": 143,
+   "h1": [
+    "Planner"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Planner",
+    "y": 147,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H3 Inter 17px 600 none": {
+     "n": 1,
+     "eg": [
+      "GW12 team \u00b7 1 move plan"
+     ]
+    },
+    "H3 Inter 15.5px 600 none": {
+     "n": 3,
+     "eg": [
+      "Transfer suggestions \u00b7 G",
+      "Pairs that fund an upgra",
+      "Your moves"
+     ]
+    }
+   },
+   "scrollers": [],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "span.lu-role": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": "C"
+    },
+    "span.lu-mult": {
+     "props": [
+      "color"
+     ],
+     "eg": "\u00d72"
+    }
+   },
+   "coinFlip": 1,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 1889,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "players-filters-1440-dark": {
+   "contentTop": 143,
+   "h1": [
+    "Players"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Players",
+    "y": 197,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 1,
+     "eg": [
+      "All players"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.tablebox",
+     "sw": 1092,
+     "cw": 1072,
+     "cue": false
+    }
+   ],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "button.btn.pl-fbtn": {
+     "props": [
+      "outlineColor"
+     ],
+     "eg": "Filters"
+    },
+    "td.sticky-col": {
+     "props": [
+      "boxShadow"
+     ],
+     "eg": "Haaland YoursPensTough r"
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 1481,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "rivals-field-1440-dark": {
+   "contentTop": 143,
+   "h1": [
+    "Rivals"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Rivals",
+    "y": 147,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H3 Barlow Condensed 22px 700 none": {
+     "n": 2,
+     "eg": [
+      "Where you gain and lose",
+      "Top 10k v everyone"
+     ]
+    }
+   },
+   "scrollers": [],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "button#rvtab-field": {
+     "props": [
+      "outlineColor"
+     ],
+     "eg": "The field"
+    },
+    "td": {
+     "props": [
+      "boxShadow"
+     ],
+     "eg": "Haaland MCI"
+    },
+    "div.fill": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": ""
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 1193,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "week-390-light": {
+   "contentTop": 156,
+   "h1": [
+    "1 move planned. Calvert-Lewin captain."
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "1 move planned. Calvert-Lewin captain.",
+    "y": 285,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 1,
+     "eg": [
+      "GW12 team \u00b7 1 move plan"
+     ]
+    },
+    "H3 Inter 17px 600 none": {
+     "n": 4,
+     "eg": [
+      "GW12 decisions",
+      "Needs attention",
+      "Quick research"
+     ]
+    },
+    "H3 Inter 15.5px 600 none": {
+     "n": 1,
+     "eg": [
+      "Squad rating"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.hp-gws",
+     "sw": 464,
+     "cw": 358,
+     "cue": false
+    }
+   ],
+   "truncated": [
+    "span.muted.dcc-fx \"COV (H)\"",
+    "span.muted.dcc-fx \"COV (H)\""
+   ],
+   "clipped": [
+    "section.hero.compact 428>358",
+    "span.sr 33>1",
+    "span.sr 19>1",
+    "span.sr 33>1",
+    "span.sr 19>1"
+   ],
+   "yellow": {
+    "em": {
+     "props": [
+      "color"
+     ],
+     "eg": "2d 1h left"
+    },
+    "span.cap": {
+     "props": [
+      "color"
+     ],
+     "eg": "Calvert-Lewin"
+    },
+    "span.lu-role": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": "C"
+    },
+    "span.lu-mult": {
+     "props": [
+      "color"
+     ],
+     "eg": "\u00d72"
+    },
+    "span.badge.inline": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": "C"
+    },
+    "i": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": ""
+    }
+   },
+   "coinFlip": 2,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 4735,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "afg-390-light": {
+   "contentTop": 156,
+   "h1": [
+    "AFG suggestion \u00b7 GW12"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "AFG suggestion \u00b7 GW12",
+    "y": 160,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 2,
+     "eg": [
+      "Fan factors \u00b7 GW12",
+      "Scoreboard: AFG v the mo"
+     ]
+    },
+    "H3 Inter 17px 600 none": {
+     "n": 3,
+     "eg": [
+      "Captain Barely leans",
+      "Lineup Differs",
+      "Punts Big lean"
+     ]
+    },
+    "H3 Inter 15.5px 600 none": {
+     "n": 5,
+     "eg": [
+      "Your squad, AFG view",
+      "Fan factors pushing up",
+      "Fan factors pulling down"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.tablebox",
+     "sw": 702,
+     "cw": 318,
+     "cue": false
+    }
+   ],
+   "truncated": [
+    "span.afg-sub \"Brighton v Newcastle, last 5: \"",
+    "span.afg-sub \"Arsenal v Man City, last 5: D \"",
+    "span.afg-sub \"v Fulham: 7 games, 1 goal, 0 a\"",
+    "span.afg-sub \"Spurs v Sunderland, last 2: D \"",
+    "span.afg-sub \"v Liverpool: 5 games, 1 goal, \"",
+    "span.afg-sub \"v Newcastle: 14 games, 1 goal,\"",
+    "span.afg-sub \"Sunderland v Spurs, last 2: D \"",
+    "span.afg-sub \"v Bournemouth: 7 games, 0 goal\"",
+    "span.afg-sub \"Fulham v Bournemouth, last 5: \"",
+    "span.afg-sub \"Fulham v Bournemouth, last 5: \""
+   ],
+   "clipped": [],
+   "yellow": {},
+   "coinFlip": 2,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 5716,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "planner-390-light": {
+   "contentTop": 156,
+   "h1": [
+    "Planner"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Planner",
+    "y": 160,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H3 Inter 15.5px 600 none": {
+     "n": 2,
+     "eg": [
+      "What each strategy would",
+      "Flagged in your squad"
+     ]
+    },
+    "H3 Inter 17px 600 none": {
+     "n": 1,
+     "eg": [
+      "GW12 team \u00b7 as it is"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.pvcards.more-r",
+     "sw": 770,
+     "cw": 358,
+     "cue": true
+    }
+   ],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "span.lu-role": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": "C"
+    },
+    "span.lu-mult": {
+     "props": [
+      "color"
+     ],
+     "eg": "\u00d72"
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 2409,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "rivals-390-light": {
+   "contentTop": 156,
+   "h1": [
+    "Rivals"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Rivals",
+    "y": 160,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H3 Barlow Condensed 30px 700 none": {
+     "n": 1,
+     "eg": [
+      "You lead by 12 points"
+     ]
+    },
+    "H3 Barlow Condensed 22px 700 none": {
+     "n": 4,
+     "eg": [
+      "You vs Ryan",
+      "Season standings",
+      "Title odds"
+     ]
+    }
+   },
+   "scrollers": [],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "td.n": {
+     "props": [
+      "boxShadow"
+     ],
+     "eg": "1\u2013"
+    },
+    "td.rv-mgr": {
+     "props": [
+      "boxShadow"
+     ],
+     "eg": "Ade Fan YouBACK2BACK \u00b7 7"
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 4466,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "deadlines-390-light": {
+   "contentTop": 156,
+   "h1": [
+    "Deadlines"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Deadlines",
+    "y": 160,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H3 Inter 15.5px 600 none": {
+     "n": 2,
+     "eg": [
+      "Coming up",
+      "This week"
+     ]
+    }
+   },
+   "scrollers": [],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "b#dlCount": {
+     "props": [
+      "color"
+     ],
+     "eg": "2d 1h"
+    },
+    "span": {
+     "props": [
+      "color"
+     ],
+     "eg": "GW12 deadline \u00b7 2d 1h le"
+    },
+    "b": {
+     "props": [
+      "color"
+     ],
+     "eg": "GW12 deadline"
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 2133,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "review-390-light": {
+   "contentTop": 156,
+   "h1": [
+    "Review"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Review",
+    "y": 160,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 1,
+     "eg": [
+      "GW11 review"
+     ]
+    },
+    "H3 Inter 15.5px 600 none": {
+     "n": 9,
+     "eg": [
+      "Season so far",
+      "Your team by gameweek",
+      "Decision score"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.seg",
+     "sw": 467,
+     "cw": 318,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 507,
+     "cw": 318,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 1163,
+     "cw": 318,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 729,
+     "cw": 318,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 330,
+     "cw": 318,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 328,
+     "cw": 318,
+     "cue": false
+    }
+   ],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "span.badge": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": "C"
+    },
+    "i": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": ""
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 5687,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "fixtures-390-light": {
+   "contentTop": 156,
+   "h1": [
+    "Fixtures"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Fixtures",
+    "y": 160,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 2,
+     "eg": [
+      "Fixture ticker",
+      "Fixture swings"
+     ]
+    },
+    "H3 Inter 15.5px 600 none": {
+     "n": 2,
+     "eg": [
+      "Turning easy",
+      "Turning hard"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.tablebox.tick",
+     "sw": 619,
+     "cw": 318,
+     "cue": false
+    }
+   ],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "td.pname.sticky-col": {
+     "props": [
+      "boxShadow"
+     ],
+     "eg": "AVLAston VillaAVL Own"
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 4067,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "team-390-light": {
+   "contentTop": 156,
+   "h1": [
+    "Team"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Team",
+    "y": 160,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 1,
+     "eg": [
+      "Arsenal"
+     ]
+    },
+    "H3 Inter 15.5px 600 none": {
+     "n": 5,
+     "eg": [
+      "Formations & minute shar",
+      "Next 6 fixtures",
+      "Recent results & xG tren"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.tablebox",
+     "sw": 421,
+     "cw": 318,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 562,
+     "cw": 318,
+     "cue": false
+    }
+   ],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "button.tm-slot.rotated": {
+     "props": [
+      "borderLeftColor",
+      "boxShadow"
+     ],
+     "eg": "DM +4\n        Bruno G.\n "
+    },
+    "td": {
+     "props": [
+      "boxShadow"
+     ],
+     "eg": "Konsa Yours"
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 3934,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "players-390-light": {
+   "contentTop": 156,
+   "h1": [
+    "Players"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Players",
+    "y": 220,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 1,
+     "eg": [
+      "All players"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.tablebox",
+     "sw": 973,
+     "cw": 326,
+     "cue": false
+    }
+   ],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "td.sticky-col": {
+     "props": [
+      "boxShadow"
+     ],
+     "eg": "Haaland YoursPensTough r"
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 9181,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "stats-390-light": {
+   "contentTop": 156,
+   "h1": [
+    "Stats"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Stats",
+    "y": 220,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H3 Inter 15.5px 600 none": {
+     "n": 4,
+     "eg": [
+      "Form by underlying numbe",
+      "Player charts",
+      "Running hot"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.seg.ptabs",
+     "sw": 432,
+     "cw": 356,
+     "cue": true
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 724,
+     "cw": 318,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 325,
+     "cw": 318,
+     "cue": false
+    }
+   ],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "td": {
+     "props": [
+      "boxShadow"
+     ],
+     "eg": "Tavernier Yours BOU MID"
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 2684,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "xptable-390-light": {
+   "contentTop": 156,
+   "h1": [
+    "Expected points"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Expected points",
+    "y": 220,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 1,
+     "eg": [
+      "xP by gameweek"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.tablebox",
+     "sw": 512,
+     "cw": 326,
+     "cue": false
+    }
+   ],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "td.sticky-col": {
+     "props": [
+      "boxShadow"
+     ],
+     "eg": "Haaland\n          \u2606\n    "
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 20294,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "chips-390-light": {
+   "contentTop": 156,
+   "h1": [
+    "Chips"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Chips",
+    "y": 160,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 2,
+     "eg": [
+      "Chip planner",
+      "Compare two Bench Boost "
+     ]
+    },
+    "H3 Inter 17px 600 none": {
+     "n": 8,
+     "eg": [
+      "Wildcard",
+      "Free Hit",
+      "Bench Boost"
+     ]
+    },
+    "H3 Inter 15.5px 600 none": {
+     "n": 5,
+     "eg": [
+      "GW12",
+      "GW13",
+      "Use now or wait? (projec"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.tablebox",
+     "sw": 340,
+     "cw": 318,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 324,
+     "cw": 318,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 354,
+     "cw": 318,
+     "cue": false
+    }
+   ],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {},
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 4008,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "model-390-light": {
+   "contentTop": 156,
+   "h1": [
+    "Model"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Model",
+    "y": 220,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 7,
+     "eg": [
+      "Head to head: FPL Lab v ",
+      "Track record",
+      "Biggest misses"
+     ]
+    },
+    "H3 Inter 15.5px 600 none": {
+     "n": 8,
+     "eg": [
+      "Week by week",
+      "Typical miss by outcome,",
+      "Model changes behind eac"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.tablebox",
+     "sw": 522,
+     "cw": 318,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 346,
+     "cw": 318,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 656,
+     "cw": 318,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 375,
+     "cw": 318,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 420,
+     "cw": 318,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 699,
+     "cw": 318,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 378,
+     "cw": 318,
+     "cue": false
+    }
+   ],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {},
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 10963,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "health-390-light": {
+   "contentTop": 156,
+   "h1": [
+    "Data health"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Data health",
+    "y": 220,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H3 Inter 15.5px 600 none": {
+     "n": 5,
+     "eg": [
+      "Sources",
+      "Data checks",
+      "Recent refresh runs"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.tablebox",
+     "sw": 708,
+     "cw": 318,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 523,
+     "cw": 318,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 452,
+     "cw": 318,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 485,
+     "cw": 318,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 516,
+     "cw": 318,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 488,
+     "cw": 318,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 466,
+     "cw": 318,
+     "cue": false
+    }
+   ],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {},
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 4075,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "vsmodel-390-light": {
+   "contentTop": 156,
+   "h1": [
+    "You vs the model"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "You vs the model",
+    "y": 160,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H3 Inter 15.5px 600 none": {
+     "n": 6,
+     "eg": [
+      "Streak Wildcards",
+      "Milestones",
+      "Your team"
+     ]
+    },
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 2,
+     "eg": [
+      "Gameweek comparison",
+      "GW11: you v the model"
+     ]
+    }
+   },
+   "scrollers": [],
+   "truncated": [],
+   "clipped": [
+    "caption.sr 99>1"
+   ],
+   "yellow": {
+    "span.lu-role": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": "C"
+    },
+    "span.lu-mult": {
+     "props": [
+      "color"
+     ],
+     "eg": "C \u00d72"
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 4742,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "school-390-light": {
+   "contentTop": 156,
+   "h1": [
+    "FPL School"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "FPL School",
+    "y": 160,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 1,
+     "eg": [
+      "Review a team"
+     ]
+    },
+    "H3 Inter 15.5px 600 none": {
+     "n": 2,
+     "eg": [
+      "Example report",
+      "One move"
+     ]
+    }
+   },
+   "scrollers": [],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {},
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 890,
+   "sideways": false,
+   "blankBelowContent": 84
+  },
+  "quiz-390-light": {
+   "contentTop": 156,
+   "h1": [
+    "Football Quiz"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Football Quiz",
+    "y": 160,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 1,
+     "eg": [
+      "Top 5 players with the m"
+     ]
+    }
+   },
+   "scrollers": [],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {},
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 1669,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "week-1280-light": {
+   "contentTop": 143,
+   "h1": [
+    "1 move planned. Calvert-Lewin captain."
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "1 move planned. Calvert-Lewin captain.",
+    "y": 251,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 1,
+     "eg": [
+      "GW12 team \u00b7 1 move plan"
+     ]
+    },
+    "H3 Inter 17px 600 none": {
+     "n": 4,
+     "eg": [
+      "GW12 decisions",
+      "Needs attention",
+      "Quick research"
+     ]
+    },
+    "H3 Inter 15.5px 600 none": {
+     "n": 1,
+     "eg": [
+      "Squad rating"
+     ]
+    }
+   },
+   "scrollers": [],
+   "truncated": [
+    "span.muted.dcc-fx \"COV (H)\"",
+    "span.muted.dcc-fx \"COV (H)\"",
+    "small \"Every player by GW\"",
+    "small \"Next 5 gameweeks\""
+   ],
+   "clipped": [
+    "section.hero.compact 1054>984",
+    "span.sr 33>1",
+    "span.sr 19>1",
+    "span.sr 33>1",
+    "span.sr 19>1"
+   ],
+   "yellow": {
+    "em": {
+     "props": [
+      "color"
+     ],
+     "eg": "2d 1h left"
+    },
+    "span.cap": {
+     "props": [
+      "color"
+     ],
+     "eg": "Calvert-Lewin"
+    },
+    "span.lu-role": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": "C"
+    },
+    "span.lu-mult": {
+     "props": [
+      "color"
+     ],
+     "eg": "\u00d72"
+    },
+    "span.badge.inline": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": "C"
+    },
+    "i": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": ""
+    }
+   },
+   "coinFlip": 2,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 2386,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "afg-1280-light": {
+   "contentTop": 143,
+   "h1": [
+    "AFG suggestion \u00b7 GW12"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "AFG suggestion \u00b7 GW12",
+    "y": 147,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 2,
+     "eg": [
+      "Fan factors \u00b7 GW12",
+      "Scoreboard: AFG v the mo"
+     ]
+    },
+    "H3 Inter 17px 600 none": {
+     "n": 3,
+     "eg": [
+      "Captain Barely leans",
+      "Lineup Differs",
+      "Punts Big lean"
+     ]
+    },
+    "H3 Inter 15.5px 600 none": {
+     "n": 5,
+     "eg": [
+      "Your squad, AFG view",
+      "Fan factors pushing up",
+      "Fan factors pulling down"
+     ]
+    }
+   },
+   "scrollers": [],
+   "truncated": [
+    "span.afg-sub \"Brighton v Newcastle, last 5: \"",
+    "span.afg-sub \"Arsenal v Man City, last 5: D \"",
+    "span.afg-sub \"v Fulham: 7 games, 1 goal, 0 a\"",
+    "span.afg-sub \"v Bournemouth: 7 games, 0 goal\"",
+    "span.afg-sub \"Fulham v Bournemouth, last 5: \"",
+    "span.afg-sub \"Fulham v Bournemouth, last 5: \"",
+    "span.afg-sub \"Fulham v Bournemouth, last 5: \""
+   ],
+   "clipped": [],
+   "yellow": {},
+   "coinFlip": 2,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 3034,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "planner-1280-light": {
+   "contentTop": 143,
+   "h1": [
+    "Planner"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Planner",
+    "y": 147,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H3 Inter 15.5px 600 none": {
+     "n": 2,
+     "eg": [
+      "What each strategy would",
+      "Flagged in your squad"
+     ]
+    },
+    "H3 Inter 17px 600 none": {
+     "n": 1,
+     "eg": [
+      "GW12 team \u00b7 as it is"
+     ]
+    }
+   },
+   "scrollers": [],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "span.lu-role": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": "C"
+    },
+    "span.lu-mult": {
+     "props": [
+      "color"
+     ],
+     "eg": "\u00d72"
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 1916,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "rivals-1280-light": {
+   "contentTop": 143,
+   "h1": [
+    "Rivals"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Rivals",
+    "y": 147,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H3 Barlow Condensed 52px 700 none": {
+     "n": 1,
+     "eg": [
+      "You lead by 12 points"
+     ]
+    },
+    "H3 Barlow Condensed 22px 700 none": {
+     "n": 4,
+     "eg": [
+      "You vs Ryan",
+      "Season standings",
+      "Title odds"
+     ]
+    }
+   },
+   "scrollers": [],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "td.n": {
+     "props": [
+      "boxShadow"
+     ],
+     "eg": "1\u2013"
+    },
+    "td.rv-mgr": {
+     "props": [
+      "boxShadow"
+     ],
+     "eg": "Ade Fan YouBACK2BACK \u00b7 7"
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 3050,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "deadlines-1280-light": {
+   "contentTop": 143,
+   "h1": [
+    "Deadlines"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Deadlines",
+    "y": 147,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H3 Inter 15.5px 600 none": {
+     "n": 2,
+     "eg": [
+      "Coming up",
+      "This week"
+     ]
+    }
+   },
+   "scrollers": [],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "b#dlCount": {
+     "props": [
+      "color"
+     ],
+     "eg": "2d 1h"
+    },
+    "span": {
+     "props": [
+      "color"
+     ],
+     "eg": "GW12 deadline \u00b7 2d 1h le"
+    },
+    "b": {
+     "props": [
+      "color"
+     ],
+     "eg": "GW12 deadline"
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 1159,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "review-1280-light": {
+   "contentTop": 143,
+   "h1": [
+    "Review"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Review",
+    "y": 147,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 1,
+     "eg": [
+      "GW11 review"
+     ]
+    },
+    "H3 Inter 15.5px 600 none": {
+     "n": 9,
+     "eg": [
+      "Season so far",
+      "Your team by gameweek",
+      "Decision score"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.tablebox",
+     "sw": 1144,
+     "cw": 944,
+     "cue": false
+    }
+   ],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "span.badge": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": "C"
+    },
+    "i": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": ""
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 3772,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "fixtures-1280-light": {
+   "contentTop": 143,
+   "h1": [
+    "Fixtures"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Fixtures",
+    "y": 147,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 2,
+     "eg": [
+      "Fixture ticker",
+      "Fixture swings"
+     ]
+    },
+    "H3 Inter 15.5px 600 none": {
+     "n": 2,
+     "eg": [
+      "Turning easy",
+      "Turning hard"
+     ]
+    }
+   },
+   "scrollers": [],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "td.pname.sticky-col": {
+     "props": [
+      "boxShadow"
+     ],
+     "eg": "AVLAston VillaAVL Own"
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 2147,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "team-1280-light": {
+   "contentTop": 143,
+   "h1": [
+    "Team"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Team",
+    "y": 147,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 1,
+     "eg": [
+      "Arsenal"
+     ]
+    },
+    "H3 Inter 15.5px 600 none": {
+     "n": 5,
+     "eg": [
+      "Formations & minute shar",
+      "Next 6 fixtures",
+      "Recent results & xG tren"
+     ]
+    }
+   },
+   "scrollers": [],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "button.tm-slot.rotated": {
+     "props": [
+      "borderLeftColor",
+      "boxShadow"
+     ],
+     "eg": "DM +4\n        Bruno G.\n "
+    },
+    "td": {
+     "props": [
+      "boxShadow"
+     ],
+     "eg": "Konsa Yours"
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 2605,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "players-1280-light": {
+   "contentTop": 143,
+   "h1": [
+    "Players"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Players",
+    "y": 197,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 1,
+     "eg": [
+      "All players"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.tablebox",
+     "sw": 1092,
+     "cw": 944,
+     "cue": false
+    }
+   ],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "td.sticky-col": {
+     "props": [
+      "boxShadow"
+     ],
+     "eg": "Haaland YoursPensTough r"
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 1253,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "stats-1280-light": {
+   "contentTop": 143,
+   "h1": [
+    "Stats"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Stats",
+    "y": 197,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H3 Inter 15.5px 600 none": {
+     "n": 4,
+     "eg": [
+      "Form by underlying numbe",
+      "Player charts",
+      "Running hot"
+     ]
+    }
+   },
+   "scrollers": [],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "td": {
+     "props": [
+      "boxShadow"
+     ],
+     "eg": "Tavernier Yours BOU MID"
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 1801,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "xptable-1280-light": {
+   "contentTop": 143,
+   "h1": [
+    "Expected points"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Expected points",
+    "y": 197,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 1,
+     "eg": [
+      "xP by gameweek"
+     ]
+    }
+   },
+   "scrollers": [],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "td.sticky-col": {
+     "props": [
+      "boxShadow"
+     ],
+     "eg": "Haaland\n          \u2606\n    "
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 1238,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "chips-1280-light": {
+   "contentTop": 143,
+   "h1": [
+    "Chips"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Chips",
+    "y": 147,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 2,
+     "eg": [
+      "Chip planner",
+      "Compare two Bench Boost "
+     ]
+    },
+    "H3 Inter 17px 600 none": {
+     "n": 8,
+     "eg": [
+      "Wildcard",
+      "Free Hit",
+      "Bench Boost"
+     ]
+    },
+    "H3 Inter 15.5px 600 none": {
+     "n": 5,
+     "eg": [
+      "GW12",
+      "GW13",
+      "Use now or wait? (projec"
+     ]
+    }
+   },
+   "scrollers": [],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {},
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 2419,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "model-1280-light": {
+   "contentTop": 143,
+   "h1": [
+    "Model"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Model",
+    "y": 197,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 7,
+     "eg": [
+      "Head to head: FPL Lab v ",
+      "Track record",
+      "Biggest misses"
+     ]
+    },
+    "H3 Inter 15.5px 600 none": {
+     "n": 8,
+     "eg": [
+      "Week by week",
+      "Typical miss by outcome,",
+      "Model changes behind eac"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.tablebox",
+     "sw": 522,
+     "cw": 461,
+     "cue": false
+    }
+   ],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {},
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 7122,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "health-1280-light": {
+   "contentTop": 143,
+   "h1": [
+    "Data health"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Data health",
+    "y": 197,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H3 Inter 15.5px 600 none": {
+     "n": 5,
+     "eg": [
+      "Sources",
+      "Data checks",
+      "Recent refresh runs"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.tablebox",
+     "sw": 452,
+     "cw": 362,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 485,
+     "cw": 362,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 516,
+     "cw": 362,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 488,
+     "cw": 362,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 466,
+     "cw": 362,
+     "cue": false
+    }
+   ],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {},
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 2436,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "vsmodel-1280-light": {
+   "contentTop": 143,
+   "h1": [
+    "You vs the model"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "You vs the model",
+    "y": 147,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H3 Inter 15.5px 600 none": {
+     "n": 6,
+     "eg": [
+      "Streak Wildcards",
+      "Milestones",
+      "Your team"
+     ]
+    },
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 2,
+     "eg": [
+      "Gameweek comparison",
+      "GW11: you v the model"
+     ]
+    }
+   },
+   "scrollers": [],
+   "truncated": [],
+   "clipped": [
+    "caption.sr 99>1"
+   ],
+   "yellow": {
+    "span.lu-role": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": "C"
+    },
+    "span.lu-mult": {
+     "props": [
+      "color"
+     ],
+     "eg": "C \u00d72"
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 2917,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "school-1280-light": {
+   "contentTop": 143,
+   "h1": [
+    "FPL School"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "FPL School",
+    "y": 147,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 1,
+     "eg": [
+      "Review a team"
+     ]
+    },
+    "H3 Inter 15.5px 600 none": {
+     "n": 2,
+     "eg": [
+      "Example report",
+      "One move"
+     ]
+    }
+   },
+   "scrollers": [],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {},
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 800,
+   "sideways": false,
+   "blankBelowContent": 196
+  },
+  "quiz-1280-light": {
+   "contentTop": 143,
+   "h1": [
+    "Football Quiz"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Football Quiz",
+    "y": 147,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 1,
+     "eg": [
+      "Top 5 players with the m"
+     ]
+    }
+   },
+   "scrollers": [],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {},
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 1120,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "players-sheet-1280-light": {
+   "contentTop": 143,
+   "h1": [
+    "Players"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Players",
+    "y": 197,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 1,
+     "eg": [
+      "All players"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.tablebox",
+     "sw": 1092,
+     "cw": 944,
+     "cue": false
+    }
+   ],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "td.sticky-col": {
+     "props": [
+      "boxShadow"
+     ],
+     "eg": "Haaland YoursPensTough r"
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 1253,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "search-1280-light": {
+   "contentTop": 143,
+   "h1": [
+    "1 move planned. Calvert-Lewin captain."
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "1 move planned. Calvert-Lewin captain.",
+    "y": 251,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 1,
+     "eg": [
+      "GW12 team \u00b7 1 move plan"
+     ]
+    },
+    "H3 Inter 17px 600 none": {
+     "n": 4,
+     "eg": [
+      "GW12 decisions",
+      "Needs attention",
+      "Quick research"
+     ]
+    },
+    "H3 Inter 15.5px 600 none": {
+     "n": 1,
+     "eg": [
+      "Squad rating"
+     ]
+    }
+   },
+   "scrollers": [],
+   "truncated": [
+    "span.muted.dcc-fx \"COV (H)\"",
+    "span.muted.dcc-fx \"COV (H)\"",
+    "small \"Every player by GW\"",
+    "small \"Next 5 gameweeks\""
+   ],
+   "clipped": [
+    "section.hero.compact 1054>984",
+    "span.sr 33>1",
+    "span.sr 19>1",
+    "span.sr 33>1",
+    "span.sr 19>1"
+   ],
+   "yellow": {
+    "em": {
+     "props": [
+      "color"
+     ],
+     "eg": "2d 1h left"
+    },
+    "span.cap": {
+     "props": [
+      "color"
+     ],
+     "eg": "Calvert-Lewin"
+    },
+    "span.lu-role": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": "C"
+    },
+    "span.lu-mult": {
+     "props": [
+      "color"
+     ],
+     "eg": "\u00d72"
+    },
+    "span.badge.inline": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": "C"
+    },
+    "i": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": ""
+    }
+   },
+   "coinFlip": 2,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 2386,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "planner-suggest-1280-light": {
+   "contentTop": 143,
+   "h1": [
+    "Planner"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Planner",
+    "y": 147,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H3 Inter 15.5px 600 none": {
+     "n": 1,
+     "eg": [
+      "Moves \u00b7 GW12"
+     ]
+    },
+    "H3 Inter 17px 600 none": {
+     "n": 1,
+     "eg": [
+      "Resulting team \u00b7 GW12"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.seg",
+     "sw": 359,
+     "cw": 298,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox",
+     "sw": 587,
+     "cw": 298,
+     "cue": false
+    }
+   ],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "span.lu-role": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": "C"
+    },
+    "span.lu-mult": {
+     "props": [
+      "color"
+     ],
+     "eg": "\u00d72"
+    }
+   },
+   "coinFlip": 1,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 1884,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "planner-paths-1280-light": {
+   "contentTop": 143,
+   "h1": [
+    "Planner"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Planner",
+    "y": 147,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 1,
+     "eg": [
+      "Transfer paths"
+     ]
+    },
+    "H3 Inter 15.5px 600 none": {
+     "n": 1,
+     "eg": [
+      "Side by side \u00b7 5 GWs"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.tablebox",
+     "sw": 616,
+     "cw": 83,
+     "cue": false
+    },
+    {
+     "el": "div.tablebox.pvcmpbox",
+     "sw": 1000,
+     "cw": 944,
+     "cue": false
+    }
+   ],
+   "truncated": [],
+   "clipped": [
+    "caption.sr 557>1",
+    "span.sr 36>1"
+   ],
+   "yellow": {},
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 1060,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "planner-edit-1280-light": {
+   "contentTop": 143,
+   "h1": [
+    "Planner"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Planner",
+    "y": 147,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H3 Inter 17px 600 none": {
+     "n": 1,
+     "eg": [
+      "GW12 team \u00b7 1 move plan"
+     ]
+    },
+    "H3 Inter 15.5px 600 none": {
+     "n": 3,
+     "eg": [
+      "Transfer suggestions \u00b7 G",
+      "Pairs that fund an upgra",
+      "Your moves"
+     ]
+    }
+   },
+   "scrollers": [],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "span.lu-role": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": "C"
+    },
+    "span.lu-mult": {
+     "props": [
+      "color"
+     ],
+     "eg": "\u00d72"
+    }
+   },
+   "coinFlip": 1,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 1910,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "players-filters-1280-light": {
+   "contentTop": 143,
+   "h1": [
+    "Players"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Players",
+    "y": 197,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H2 Barlow Condensed 22px 700 uppercase": {
+     "n": 1,
+     "eg": [
+      "All players"
+     ]
+    }
+   },
+   "scrollers": [
+    {
+     "el": "div.tablebox",
+     "sw": 1092,
+     "cw": 944,
+     "cue": false
+    }
+   ],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "button.btn.pl-fbtn": {
+     "props": [
+      "outlineColor"
+     ],
+     "eg": "Filters"
+    },
+    "td.sticky-col": {
+     "props": [
+      "boxShadow"
+     ],
+     "eg": "Haaland YoursPensTough r"
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 1406,
+   "sideways": false,
+   "blankBelowContent": 0
+  },
+  "rivals-field-1280-light": {
+   "contentTop": 143,
+   "h1": [
+    "Rivals"
+   ],
+   "firstHeading": {
+    "tag": "H1",
+    "cls": "h1",
+    "text": "Rivals",
+    "y": 147,
+    "insideCard": false
+   },
+   "headingStyles": {
+    "H3 Barlow Condensed 22px 700 none": {
+     "n": 2,
+     "eg": [
+      "Where you gain and lose",
+      "Top 10k v everyone"
+     ]
+    }
+   },
+   "scrollers": [],
+   "truncated": [],
+   "clipped": [],
+   "yellow": {
+    "button#rvtab-field": {
+     "props": [
+      "outlineColor"
+     ],
+     "eg": "The field"
+    },
+    "td": {
+     "props": [
+      "boxShadow"
+     ],
+     "eg": "Haaland MCI"
+    },
+    "div.fill": {
+     "props": [
+      "backgroundColor"
+     ],
+     "eg": ""
+    }
+   },
+   "coinFlip": 0,
+   "brokenImgs": [],
+   "errorCards": [],
+   "pageHeight": 1193,
+   "sideways": false,
+   "blankBelowContent": 0
+  }
+ },
+ "errors": {
+  "rivals-390-dark": [
+   "fitCharts is not defined"
+  ],
+  "deadlines-390-dark": [
+   "console: Failed to load resource: the server responded with a status of 403 (rate limit exceeded)"
+  ],
+  "stats-390-dark": [
+   "fitCharts is not defined"
+  ],
+  "chips-390-dark": [
+   "fitCharts is not defined"
+  ],
+  "model-390-dark": [
+   "fitCharts is not defined"
+  ],
+  "search-390-dark": [
+   "fitCharts is not defined",
+   "console: Failed to load resource: the server responded with a status of 403 (rate limit exceeded)"
+  ],
+  "planner-edit-390-dark": [
+   "fitCharts is not defined",
+   "console: Failed to load resource: the server responded with a status of 403 (rate limit exceeded)"
+  ],
+  "players-filters-390-dark": [
+   "fitCharts is not defined"
+  ],
+  "rivals-field-390-dark": [
+   "console: Failed to load resource: the server responded with a status of 403 (rate limit exceeded)"
+  ],
+  "afg-1440-dark": [
+   "console: Failed to load resource: the server responded with a status of 403 (rate limit exceeded)"
+  ],
+  "rivals-1440-dark": [
+   "console: Failed to load resource: the server responded with a status of 403 (rate limit exceeded)"
+  ],
+  "deadlines-1440-dark": [
+   "console: Failed to load resource: the server responded with a status of 403 (rate limit exceeded)"
+  ],
+  "fixtures-1440-dark": [
+   "console: Failed to load resource: the server responded with a status of 403 (rate limit exceeded)"
+  ],
+  "team-1440-dark": [
+   "console: Failed to load resource: the server responded with a status of 403 (rate limit exceeded)"
+  ],
+  "players-1440-dark": [
+   "console: Failed to load resource: the server responded with a status of 403 (rate limit exceeded)"
+  ],
+  "school-1440-dark": [
+   "console: Failed to load resource: the server responded with a status of 403 (rate limit exceeded)"
+  ],
+  "planner-suggest-1440-dark": [
+   "console: Failed to load resource: the server responded with a status of 403 (rate limit exceeded)"
+  ],
+  "planner-paths-1440-dark": [
+   "console: Failed to load resource: the server responded with a status of 403 (rate limit exceeded)"
+  ],
+  "week-390-light": [
+   "fitCharts is not defined"
+  ],
+  "afg-390-light": [
+   "fitCharts is not defined"
+  ],
+  "rivals-390-light": [
+   "fitCharts is not defined"
+  ],
+  "fixtures-390-light": [
+   "fitCharts is not defined"
+  ],
+  "players-390-light": [
+   "fitCharts is not defined"
+  ],
+  "stats-390-light": [
+   "fitCharts is not defined"
+  ],
+  "chips-390-light": [
+   "fitCharts is not defined"
+  ],
+  "model-390-light": [
+   "fitCharts is not defined"
+  ],
+  "school-390-light": [
+   "fitCharts is not defined"
+  ],
+  "planner-1280-light": [
+   "console: Failed to load resource: the server responded with a status of 403 (rate limit exceeded)"
+  ],
+  "stats-1280-light": [
+   "console: Failed to load resource: the server responded with a status of 403 (rate limit exceeded)"
+  ],
+  "xptable-1280-light": [
+   "console: Failed to load resource: the server responded with a status of 403 (rate limit exceeded)"
+  ],
+  "chips-1280-light": [
+   "console: Failed to load resource: the server responded with a status of 403 (rate limit exceeded)"
+  ],
+  "model-1280-light": [
+   "console: Failed to load resource: the server responded with a status of 403 (rate limit exceeded)"
+  ],
+  "health-1280-light": [
+   "console: Failed to load resource: the server responded with a status of 403 (rate limit exceeded)"
+  ],
+  "quiz-1280-light": [
+   "console: Failed to load resource: the server responded with a status of 403 (rate limit exceeded)"
+  ],
+  "players-sheet-1280-light": [
+   "console: Failed to load resource: the server responded with a status of 403 (rate limit exceeded)"
+  ],
+  "planner-suggest-1280-light": [
+   "console: Failed to load resource: the server responded with a status of 403 (rate limit exceeded)"
+  ],
+  "planner-edit-1280-light": [
+   "console: Failed to load resource: the server responded with a status of 403 (rate limit exceeded)"
+  ],
+  "players-filters-1280-light": [
+   "console: Failed to load resource: the server responded with a status of 403 (rate limit exceeded)"
+  ],
+  "rivals-field-1280-light": [
+   "console: Failed to load resource: the server responded with a status of 403 (rate limit exceeded)"
+  ]
+ }
+}
