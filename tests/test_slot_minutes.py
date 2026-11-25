@@ -73,18 +73,21 @@ class TestSlotMinutes(unittest.TestCase):
         self.assertEqual(fm["name"], "4-3-3")
         self.assertEqual(fm["share_pct"], 100.0)
 
-        by_label = {s["label"]: s for s in fm["slots"]}
-        # Paired CBs stay separate: RCB stopped at 60' on red card, LCB played full 90'
-        self.assertEqual(by_label["RCB"]["total_mins"], 60)
-        self.assertEqual(by_label["RCB"]["players"][0]["id"], 103)
-        self.assertEqual(by_label["RCB"]["players"][0]["share_pct"], 100.0)
+        by_grid = {s["grid"]: s for s in fm["slots"]}
+        # Paired CBs stay separate by grid slot while sharing the clean "CB" label
+        self.assertEqual(by_grid["2:2"]["label"], "CB")
+        self.assertEqual(by_grid["2:2"]["total_mins"], 60)
+        self.assertEqual(by_grid["2:2"]["players"][0]["id"], 103)
+        self.assertEqual(by_grid["2:2"]["players"][0]["share_pct"], 100.0)
 
-        self.assertEqual(by_label["LCB"]["total_mins"], 90)
-        self.assertEqual(by_label["LCB"]["players"][0]["id"], 104)
-        self.assertEqual(by_label["LCB"]["players"][0]["share_pct"], 100.0)
+        self.assertEqual(by_grid["2:4"]["label"], "CB")
+        self.assertEqual(by_grid["2:4"]["total_mins"], 90)
+        self.assertEqual(by_grid["2:4"]["players"][0]["id"], 104)
+        self.assertEqual(by_grid["2:4"]["players"][0]["share_pct"], 100.0)
 
         # Like-for-like LB sub splits 70' / 20'
-        lb = by_label["LB"]
+        lb = by_grid["2:5"]
+        self.assertEqual(lb["label"], "LB")
         self.assertEqual(lb["total_mins"], 90)
         self.assertEqual([(p["id"], p["mins"], p["share_pct"]) for p in lb["players"]], [
             (105, 70, 77.8),
@@ -92,7 +95,8 @@ class TestSlotMinutes(unittest.TestCase):
         ])
 
         # RB stopped at 80' because replacement was a forward (tactical sub)
-        rb = by_label["RB"]
+        rb = by_grid["2:1"]
+        self.assertEqual(rb["label"], "RB")
         self.assertEqual(rb["total_mins"], 80)
         self.assertEqual(len(rb["players"]), 1)
         self.assertEqual(rb["players"][0]["id"], 102)
