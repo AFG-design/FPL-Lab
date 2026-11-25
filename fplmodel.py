@@ -52,7 +52,8 @@ DEFAULTS = {
                            # (the old behaviour). Any other value raises. Other p_at_least callers stay Poisson.
                            # 10: Adopt as Marginal (20 Nov 2026, model log; targeted change, DC part); re-check at season
                            # end against {"dc_r": null}, revert if the DC part gain has gone.
-    "bonus_scale": 0.8,
+    "bonus_scale": 0.95,   # Adopt as Marginal (24 Nov 2026, targeted: Bonus part); pooled Bonus sq. err -0.00081 better,
+                           # Top-30 Bonus r/p 1.36 -> 1.14. Re-check at season end against {"bonus_scale": 0.8}.
     "def_bonus_mult": 1.0, # FL-160: bonus multiplier for DEF and GKP only (1.0 = current behaviour; MID/FWD unchanged).
                            # Must be a finite number > 0 (not bool); any other value raises (no silent default).
     "assist_mult": 1.2,    # FPL awards more assists than xA (rebounds, won pens, deflections). FL-114 (13 Nov): 1.0

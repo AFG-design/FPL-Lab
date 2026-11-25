@@ -49,15 +49,30 @@ Re-run each with `bench.py` at the stated time, candidate = the old value agains
   Start chance Brier `−0.00056 [−0.00112, −0.00002]` better, 60+ Brier `−0.00054 [−0.00104, −0.00005]` better, Bonus
   sq. error `−0.00022 [−0.00040, −0.00003]` better (all 8 parts improved), pooled 5-GW picks `+0.089 [−0.049, +0.221]`.
   Revert if the Start/60+ Brier gains have gone.
-- **cal_slope 0.90 / cal_int 0.18 + rescaled planner (`FT_SCALE`, `MIN_PROFIT`, `HIT_GAIN`)** (proposed 24 Nov 2026,
+- **cal_slope 0.90 / cal_int 0.18 + rescaled planner (`FT_SCALE`, `MIN_PROFIT`, `HIT_GAIN`)** (adopted 24 Nov 2026,
   entry below). Re-check at season end with `strategy_replay.py` against `{"cal_slope": 0.86, "cal_int": 0.33}` +
   old `FT_SCALE=(2.0, 1.6, 1.3, 1.1), MIN_PROFIT=1.0, HIT_GAIN=2.0`. Adopted at `+118 pts` across 2 seasons × 2
   strategies (4/4 cells positive), 1-GW corr CI better in both `2025/26` (`+0.00048`) and `2024/25` (`+0.00084`),
   `2026/27` MAE `−0.0122` (8/8 GWs, 0 segments tripped). Revert if the replay/correlation gain has gone.
+- **bonus_scale 0.95** (proposed 24 Nov 2026, entry below). Re-check at season end. Old value to test against:
+  `{"bonus_scale": 0.8}`. Targeted change (Bonus part): pooled `2025/26 + 2024/25` Bonus sq. error
+  `−0.00081 [−0.00125, −0.00037]` better, pooled 5-GW picks `+0.006 [−0.060, +0.074] ~0`, Top-30 Bonus r/p
+  `1.36 → 1.14`, 0 segments tripped. Revert if the Bonus part gain has gone.
 
 What has been tested on the projection model, with results, so ideas aren't re-tried blindly.
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
+
+## 24 Nov 2026 — Bonus calibration (`bonus_scale = 0.95`, branch `feat/bonus-scale-095`)
+
+- **Why:** Across all 3 seasons (`n = 28,900`), `bonus_scale = 0.8` systematically under-predicted Bonus by 14%–21% overall (`r/p` `1.21` in `2024/25`, `1.18` in `2025/26`, `1.14` in `2026/27`) and by 31%–36% on Top-30 players (`1.35`, `1.31`, `1.36`).
+- **Change:** `DEFAULTS["bonus_scale"] = 0.95` in `fplmodel.py` (was `0.8`). All 7 other scoring parts are untouched.
+- **3 pre-registered variants tested on `bench.py` (`0.90`, `0.95`, `1.00` vs `0.80`; paired bootstrap 95% CIs):**
+  - **`bonus_scale = 0.90`:** Pooled Bonus sq. error `−0.00081 [−0.00111, −0.00052]` better, pooled 5-GW picks `+0.006 [−0.049, +0.063] ~0`.
+  - **`bonus_scale = 0.95` (adopted):** Pooled Bonus sq. error **`−0.00081 [−0.00125, −0.00037]` better** (`2024/25` `−0.00150 [−0.00219, −0.00081]`), pooled 5-GW picks **`+0.006 [−0.060, +0.074] ~0`** (`2024/25` `+0.06`, 1-GW corr `+0.00066 [+0.00030, +0.00103]` better), all 7 other parts `+0.00000`.
+  - **`bonus_scale = 1.00`:** Pooled Bonus sq. error `−0.00055 [−0.00114, +0.00005] ~0` (overshot), pooled 5-GW picks `−0.025 ~0`.
+- **`backtest.py --compare` (`2026/27` GW3–10, `--status-log`):** **0 segments tripped.** Headline `corr +0.0002`, `bias −0.049 → −0.025`; `xP >= 3.5` `ΔMAE −0.044, Δcorr +0.014`; `xP >= 5.0` `ΔMAE −0.076, Δcorr +0.010, Δbias +0.156`; Top-30 Bonus r/p `1.36 → 1.14` (MSE `−0.009`), FWD Bonus r/p `1.33 → 1.12` (MSE `−0.013`).
+- **Decision table row:** Row 3 (*Targeted change — Bonus part: pooled 5-GW picks CI includes zero [`+0.006`], targeted Bonus sq. error CI wholly better [`−0.00081`], no other part worse, 0 segments tripped → Adopt as Marginal; re-check at season end against `{"bonus_scale": 0.8}`*).
 
 ## 24 Nov 2026 — Halfway calibration (`cal_slope = 0.90, cal_int = 0.18`) + rescaled planner thresholds (branch `feat/cal-slope-090-planner-rescale`)
 
