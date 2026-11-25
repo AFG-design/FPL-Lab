@@ -45,3 +45,18 @@ python3 prototypes/ui-redesign-2/measure.py [COPY_OF_SITE_WITH_DATA]
 - Shirts are replaced by club crests (shirts load from FPL's servers). White crests need a backing tile in light mode.
 - Rivals' pin toggle is shown only in A. Buttons such as Compare with model, Refresh and Add filter are visual only.
 - Headless Chromium only; not checked on a real phone, in Safari or with a screen reader.
+
+## Outcome (kept as a record)
+
+Retired on 25 Nov 2026 without a build of its own. Between 18 and 25 Nov the audit-2 fixes landed on `main` through
+other PRs, covering everything A proposed and, in places, going further: a 98px phone header (FL-207, A had 113px), one
+heading scale and one `<h1>` per view (FL-189), Health Status beside Source (FL-179), full-width Model charts (FL-182),
+the light-mode owned marker (FL-181), 24px checkboxes (FL-197), renamed keyframes (FL-180), 2×2 Planner tabs and a
+strategy scroll cue (FL-186, FL-208), short club names in sticky columns (FL-193), single Rivals pin toggles (FL-185),
+one Watchlist (FL-187) and an FPL School example report (FL-194).
+
+Of the pieces proposed from B and C, two already existed before the proposal and it wrongly listed them as new: the
+Players side panel at wide widths, and the Model calibration numbers (as a table). The captain what-if overlaps the
+existing "Compare my captain" dialog, and the xP waterfall would only restyle a list that works. None were built.
+The one bug found while capturing (the phone player sheet 32px narrow and pinned left; "Man City , Forward") was fixed
+in the same PR that added this folder. The `current--*` screenshots show the site as it was on 18 Nov, not today.
