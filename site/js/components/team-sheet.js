@@ -48,6 +48,8 @@ function openTeam(tid) {
 document.addEventListener("click", e => {
   const ot = e.target.closest("[data-open-team-tab]");
   if (ot) { e.preventDefault(); $("#dlg")?.close(); teamSelectClub(+ot.dataset.openTeamTab); setView("team"); return; }
+  const ag = e.target.closest("[data-arch-go]");
+  if (ag) { e.preventDefault(); $("#dlg")?.close(); Object.assign(S, PV_DEFAULT, { arch: ag.dataset.archGo, filtOpen: false }); setView("players"); return; }
   const tb = e.target.closest("[data-team]");
   if (tb) { e.preventDefault(); openTeam(+tb.dataset.team); return; }
   const pb = e.target.closest("#dlg [data-p]");

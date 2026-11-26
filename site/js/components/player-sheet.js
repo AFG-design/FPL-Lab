@@ -104,7 +104,7 @@ function openPlayer(id) {
     <div class="phead">
       <img class="photo" src="${photoURL(p)}" alt="" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=PHOTO_BASE+'/placeholder.png'}else this.remove()">
       <div class="ph-main">
-        <p class="ph-club"><span><button data-team="${p.team}" class="linkish">${esc(T[p.team].name)}</button>, ${POS[p.pos] || p.pos}</span>${MINE.has(id) ? ' <span class="tag">In your squad</span>' : ""}</p>
+        <p class="ph-club"><span><button data-open-team-tab="${p.team}" class="linkish" title="Open ${esc(T[p.team].name)} on the Team tab">${esc(T[p.team].name)}</button>, ${POS[p.pos] || p.pos}</span>${MINE.has(id) ? ' <span class="tag">In your squad</span>' : ""}</p>
         <h2 id="dlgTitle">${esc(p.full)}</h2>
         <div class="ph-pills">${nailedPill(p)}<span class="note">${term("nailed", "nailed on")}</span>${pills}</div>
       </div>
