@@ -34,6 +34,7 @@ function bind() {
   on("[data-fx]", b => { S.fxMode = b.dataset.fx; store.set("fpl.fxMode", S.fxMode); render(); });
   on("[data-fxn]", b => { S.fxN = b.dataset.fxn === "all" ? "all" : +b.dataset.fxn; render(); });
   on("[data-fxsort]", b => { S.fxSort = b.dataset.fxsort; render(); });
+  on("[data-fxmine]", () => { S.fxMine = !S.fxMine; render(); $("[data-fxmine]")?.focus({ preventScroll: true }); });
   on("[data-club]", b => { teamSelectClub(+b.dataset.club); render(); });
   on("[data-club-sel]", b => { teamSelectClub(+b.value); render(); $("#clubSelect")?.focus(); }, "onchange");
   on("[data-tform]", b => { S.teamForm = b.dataset.tform; S.teamSlot = null; render(); });
@@ -189,7 +190,7 @@ function bind() {
   on("[data-fpos]", b => { S.pos = b.dataset.fpos; render(); });
   on("[data-ftoggle]", b => { const k = b.dataset.ftoggle; S[k] = !S[k]; render(); $(`[data-ftoggle="${k}"]`)?.focus({ preventScroll: true }); });
   [["#fteam", "team"], ["#fmin", "minp"], ["#fmax", "maxp"], ["#fform", "minform"], ["#fown", "own"], ["#fnail", "minnail"], ["#fxmin", "minxmin"], ["#ffx", "fxtop"], ["#farch", "arch"]].forEach(([id, k]) => { const el = $(id); if (el) el.onchange = () => { S[k] = el.value; render(); }; });
-  on("[data-fclear]", () => { Object.assign(S, { pos: "ALL", team: "ALL", minp: "", maxp: "", minform: "", own: "any", minnail: "", minxmin: "", fxtop: "", arch: "", rshift: false, sedge: false, q: "" }); render(); });
+  on("[data-fclear]", () => { Object.assign(S, { pos: "ALL", team: "ALL", minp: "", maxp: "", minform: "", own: "any", minnail: "", minxmin: "", fxtop: "", arch: "", mineOnly: false, rshift: false, sedge: false, q: "" }); render(); });
   // FL-156: presets ask first (what they set and clear), then fill in the filter bar
   on("[data-preset]", b => { S.presetAsk = S.presetAsk === b.dataset.preset ? null : b.dataset.preset; render(); $("[data-preset-apply]")?.focus(); });
   const pss = $("#presetSel"); if (pss) pss.onchange = () => { S.presetAsk = pss.value || null; render(); $("[data-preset-apply]")?.focus(); };

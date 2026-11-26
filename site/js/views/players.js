@@ -18,7 +18,7 @@ const colsOn = () => { const v = store.get("fpl.cols"); return Array.isArray(v) 
    is kept, as the price menus already add a value set from elsewhere; a view saved before periods existed keeps the
    current period. "Default" is every filter cleared, the default columns and xP sorted high to low; it leaves the
    forecast period as it is (a preference of its own). */
-const PV_DEFAULT = { q: "", pos: "ALL", team: "ALL", minp: "", maxp: "", minform: "", own: "any", minnail: "", minxmin: "", fxtop: "", arch: "", rshift: false, sedge: false, sort: "xp5", dir: -1 };
+const PV_DEFAULT = { q: "", pos: "ALL", team: "ALL", minp: "", maxp: "", minform: "", own: "any", minnail: "", minxmin: "", fxtop: "", arch: "", mineOnly: false, rshift: false, sedge: false, sort: "xp5", dir: -1 };
 const PV_KEYS = Object.keys(PV_DEFAULT);
 const PV_NAME_MAX = 40;
 function pvList() {
@@ -126,7 +126,7 @@ function filterTxt(k, v) {
   if (v == null || v === "" || v === false || v === "ALL" || v === "any") return null;
   const lab = { team: () => T[v]?.name, minp: () => `from £${(+v).toFixed(1)}m`, maxp: () => `up to £${(+v).toFixed(1)}m`, minform: () => `form ${v}+`,
     own: () => ({ diff: "under 5% owned", mid: "5% to 20% owned", template: "20%+ owned" })[v], minnail: () => `Nailed ${v}+`, minxmin: () => `xMins ${v}+`,
-    fxtop: () => `fixtures: top ${v} clubs (${fcLabel()})`, arch: () => `Archetype: ${archLabel(v)}`, rshift: () => "Role shift", sedge: () => "Style edge",
+    fxtop: () => `fixtures: top ${v} clubs (${fcLabel()})`, arch: () => `Archetype: ${archLabel(v)}`, mineOnly: () => "My squad & watchlist", rshift: () => "Role shift", sedge: () => "Style edge",
     sort: () => `sorted by ${colLabel(v, COLS.find(c => c[0] === v)?.[1] || v)}` };
   return lab[k] ? lab[k]() : String(v);
 }
@@ -236,6 +236,7 @@ function vPlayers() {
   if (S.minnail) rows = rows.filter(p => (p.nailed ?? 0) >= +S.minnail);
   if (S.minxmin) rows = rows.filter(p => (p.xmin ?? 0) >= +S.minxmin);
   if (S.fxtop) { const r = fixtureRanks(); rows = rows.filter(p => (r[fxKind(p)][p.team] ?? 99) <= +S.fxtop); }
+  if (S.mineOnly) rows = rows.filter(p => MINE.has(p.id) || (typeof isStarred === "function" && isStarred(p.id)));
   const tactNotes = [];
   if (S.rshift) {
     if (typeof ROLE_SHIFTS === "undefined" || !ROLE_SHIFTS.done) {
@@ -291,7 +292,7 @@ function vPlayers() {
   // a limit set elsewhere (the homepage's Budget options) is added to the list so the menu shows it
   const prices = [...new Set([4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8, 9, 10, 12, 15, ...[S.minp, S.maxp].filter(Boolean).map(Number)])].sort((a, b) => a - b);
   const priceSel = (id, cur, any, op) => `<select id="${id}" aria-label="${any}"><option value="">${any}</option>${prices.map(x => `<option ${+cur === x ? "selected" : ""} value="${x}">${op} £${x.toFixed(1)}m</option>`).join("")}</select>`;
-  const active = [S.pos !== "ALL", S.team !== "ALL", S.minp, S.maxp, S.minform, S.own && S.own !== "any", S.minnail, S.minxmin, S.fxtop, S.arch, S.rshift, S.sedge, S.q].filter(Boolean).length;
+  const active = [S.pos !== "ALL", S.team !== "ALL", S.minp, S.maxp, S.minform, S.own && S.own !== "any", S.minnail, S.minxmin, S.fxtop, S.arch, S.mineOnly, S.rshift, S.sedge, S.q].filter(Boolean).length;
   // The Filters panel holds the presets and every filter but search, period and position. It's kept in memory and
   // closed on each visit; it stays open while a preset is waiting to be applied. When it's closed, each filter still on
   // shows as a chip that removes it, so a filter is never on without being seen (the count is on the button as well).
@@ -313,6 +314,7 @@ function vPlayers() {
       <input type="search" id="q" placeholder="Search players" value="${esc(S.q)}" aria-label="Search players">
       <div class="seg" role="group" aria-label="Forecast period">${fcButtons()}</div>
       <div class="seg" role="group" aria-label="Position">${["ALL", "GKP", "DEF", "MID", "FWD"].map(x => `<button data-fpos="${x}" aria-pressed="${S.pos === x}">${x === "ALL" ? "All" : x}</button>`).join("")}</div>
+      <button class="btn pl-tact" type="button" data-ftoggle="mineOnly" aria-pressed="${!!S.mineOnly}" title="Show only players in your squad or watchlist">My squad &amp; watchlist</button>
       <button class="btn pl-tact" type="button" data-ftoggle="rshift" aria-pressed="${!!S.rshift}" title="Players with a recent tactical role shift over their last 3 qualifying matches">Role shift</button>
       <button class="btn pl-tact" type="button" data-ftoggle="sedge" aria-pressed="${!!S.sedge}" title="Players whose GW${D.meta.next_gw} opponent ranks top-5 leaky in a chance type they lean on">Style edge</button>
       <button class="btn pl-fbtn" type="button" data-filters="1" aria-expanded="${fOpen}" aria-controls="plFilters">${icon("filter")}Filters${nPanel ? ` (${nPanel})` : ""}</button>

@@ -50,9 +50,12 @@ function vFixtures() {
   const n = S.fxN === "all" ? allGws.length : Math.min(S.fxN || 6, allGws.length), gws = allGws.slice(0, n);
   const anyEst = gws.some(g => !GWS.includes(g));
   const myTeams = new Set(D.squad.map(s => P[s.id]?.team));
+  const watchTeams = new Set(Object.keys(typeof STARS !== "undefined" ? STARS.ids || {} : {}).map(id => P[+id]?.team).filter(Boolean));
+  const trackedTeams = new Set([...myTeams, ...watchTeams]);
   const sortBy = ["avg", "total", "team"].includes(S.fxSort) ? S.fxSort : "avg";
   const lead = fxLead(gws.length, fxPhone());   // fixture columns shown before Avg and Matches (FL-122)
-  const rows = Object.values(T).map(t => {
+  const teamsList = S.fxMine ? Object.values(T).filter(t => trackedTeams.has(t.id)) : Object.values(T);
+  const rows = teamsList.map(t => {
     let sum = 0, cnt = 0, nMatch = 0;
     const cellList = gws.map(g => {
       const fx = fxCells(t, g);
@@ -96,7 +99,8 @@ function vFixtures() {
   <div class="panel fixtures"><div class="bar"><h2>Fixture ticker</h2>
     <div class="fx-controls">
       <div class="seg" role="group" aria-label="Colour by">${[["fdr", "Difficulty"], ["overall", "Win chance"], ["att", "Attack"], ["def", "Clean sheet"]].map(([k, l]) => `<button data-fx="${k}" aria-pressed="${mode === k}">${l}</button>`).join("")}</div>
-      <div class="seg" role="group" aria-label="Gameweeks">${lengths.map(([k, l]) => `<button data-fxn="${k}" aria-pressed="${(S.fxN === "all" ? "all" : n) === k}">${l}</button>`).join("")}</div></div></div>
+      <div class="seg" role="group" aria-label="Gameweeks">${lengths.map(([k, l]) => `<button data-fxn="${k}" aria-pressed="${(S.fxN === "all" ? "all" : n) === k}">${l}</button>`).join("")}</div>
+      <button class="btn pl-tact" type="button" data-fxmine="1" aria-pressed="${!!S.fxMine}" title="Show only clubs with a player in your squad or watchlist">My squad &amp; watchlist</button></div></div>
     <div class="fx-help"><p class="note">${help}${mode === "fdr" ? "" : " Colours use the same green-to-red scale; tap a fixture for win, draw and loss chances."}${mode === "fdr" ? "" : " Capitals = home."} Yellow edge = a team you own players from. Sort by Avg, the window's total (a double counts twice, a blank adds nothing) or team.${anyEst && mode !== "fdr" ? ` Faded cells past GW${GWS[GWS.length - 1]} are estimates from the team ratings: the model's own fixture projections stop there.` : ""}</p>${mode === "fdr" ? fdrKey() : ""}</div>
     <div class="tablebox tick"><table><thead><tr>${sortTh("team", "Team", "sticky-col")}${gws.slice(0, lead).map(g => `<th>GW${g}</th>`).join("")}${mode === "fdr" ? "" : `<th class="n">${term("strength", strengthHead + " %")}</th>`}${sortTh("avg", mode === "fdr" ? "Avg FDR" : "Avg")}${sortTh("total", totHead)}${gws.slice(lead).map(g => `<th>GW${g}</th>`).join("")}</tr></thead><tbody>${rows.map(r => r.html).join("")}</tbody></table></div></div>${swingsPanel()}`;
 }

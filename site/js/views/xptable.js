@@ -9,7 +9,7 @@
      existing snapshot (xp_cur_absent) was projected 0 (the snapshot keeps only players above 0): 0.0, saying so. */
 S.xsort = store.get("fpl.xsort") || "sum";
 S.xdir = store.get("fpl.xdir") === 1 ? 1 : -1;
-S.xquick = ["all", "mine", "star"].includes(store.get("fpl.xquick")) ? store.get("fpl.xquick") : "all";
+S.xquick = ["all", "mine", "star", "mine_star"].includes(store.get("fpl.xquick")) ? store.get("fpl.xquick") : "all";
 const xLiveShown = () => { const v = store.get("fpl.xlive"); return v == null ? !matchMedia("(max-width: 560px)").matches : !!v; };
 
 const xLiveGW = () => {
@@ -36,6 +36,7 @@ function vXpTable() {
   if (S.q) { const q = S.q.toLowerCase(); rows = rows.filter(p => (p.name + " " + p.full).toLowerCase().includes(q)); }
   if (S.xquick === "mine") rows = rows.filter(p => MINE.has(p.id));
   if (S.xquick === "star") rows = rows.filter(p => isStarred(p.id));
+  if (S.xquick === "mine_star") rows = rows.filter(p => MINE.has(p.id) || isStarred(p.id));
 
   const tot = new Map(rows.map(p => [p.id, xTotals(p, hz)]));
   const key = p => {
@@ -104,7 +105,7 @@ function vXpTable() {
     <div class="filters">
       <input type="search" id="q" placeholder="Search players" value="${esc(S.q)}" aria-label="Search players">
       <div class="seg" role="group" aria-label="Position">${["ALL", "GKP", "DEF", "MID", "FWD"].map(x => `<button data-fpos="${x}" aria-pressed="${S.pos === x}">${x === "ALL" ? "All" : x}</button>`).join("")}</div>
-      <div class="seg" role="group" aria-label="Show">${[["all", "All"], ["mine", "My squad"], ["star", "Starred"]].map(([k, l]) => `<button data-xquick="${k}" aria-pressed="${S.xquick === k}">${l}</button>`).join("")}</div>
+      <div class="seg" role="group" aria-label="Show">${[["all", "All"], ["mine", "My squad"], ["star", "Starred"], ["mine_star", "Squad + watchlist"]].map(([k, l]) => `<button data-xquick="${k}" aria-pressed="${S.xquick === k}">${l}</button>`).join("")}</div>
     </div>
     <div class="filters">
       <select id="fteam" aria-label="Team"><option value="ALL">All teams</option>${teamOpts}</select>

@@ -186,3 +186,16 @@ test('Unavailable archetype data shows explicit note instead of silently returni
   assert.match(html, /Archetype data didn't load — filter ignored\./);
 });
 
+test('My squad & watchlist toggle filters Players to squad + starred players only', () => {
+  const { ctx } = makeCtx({ state: { mineOnly: true } });
+  ctx.MINE.add(1);
+  ctx.isStarred = id => id === 3;
+  const html = ctx.vPlayers();
+  assert.match(html, />2 players</);
+  assert.match(html, />Neto</);
+  assert.match(html, />Gusto</);
+  assert.doesNotMatch(html, />Saka</);
+  assert.match(html, /data-ftoggle="mineOnly" aria-pressed="true"/);
+});
+
+
