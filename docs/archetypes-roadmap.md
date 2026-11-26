@@ -51,7 +51,21 @@ Unlike coarse team-level shot-channel matchups (which did not improve `xP` in th
 
 ---
 
-## 4. Modelling Guardrails Before Any `xP` Adoption
+## 4. Team Tactical Archetypes (`FL-273` free + `FL-272` paid upgrades)
+
+### Free-Data Layer (`FL-273`, live on Team tab via `styles.py`)
+Every club with `>= 3` matches of ESPN stats receives an honest 2-part tactical identity with exact proof text:
+- **In possession:** *Possession Control*, *Direct & Long-Ball*, *Wide & Crossing-Heavy*, *Counter-Attacking*, or *Balanced* (from possession %, pass accuracy, long balls/100, crosses/100).
+- **Out of possession:** *High-Press*, *Low-Block*, *Aggressive & Physical*, or *Mid-Block* (from opp. passes per defensive action, clearances/blocks/fouls per match, opp. offsides/game, opp. pass accuracy).
+
+### Paid-Data Upgrades (`FL-272`, future)
+When `(x, y)` event/sequence data is adopted, expand team classification to unlock:
+- **In possession:** **Bait-and-Break (Artificial Transition)** (def.-third passes under pressure + direct-speed spikes), **Field Tilt %**, **Passes per Sequence**, and true **Direct Speed (m/s)**.
+- **Out of possession:** **Mid-Block Pressing Traps** (mid-third touchline action spikes), **true Defensive Line Height (metres)**, **attacking-40% PPDA**, and **1v1 duel / dribbled-past rates**.
+
+---
+
+## 5. Modelling Guardrails Before Any `xP` Adoption
 
 Per `CLAUDE.md`, no counter-archetype modifier may enter `xP` without passing out-of-sample testing in `replay.py` / `backtest.py`:
 1. **Expected-opponent weighting:** Weight each flank/zone clash by opposing starters' projected minute share from `slot_minutes` (never assume 100% lineup certainty before deadline).
