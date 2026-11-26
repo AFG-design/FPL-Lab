@@ -78,3 +78,84 @@ function squadRatingPanel() {
     ${r.links.length ? `<span class="lbl">Weakest links</span><ul class="rate-links">${r.links.map(l => `<li><span class="rl-move"><button data-p="${l.out}" class="pname linkish">${n(l.out)}</button> <span class="muted">→</span> <button data-p="${l.in}" class="linkish">${n(l.in)}</button> <span class="muted">${money(P[l.in].price)}</span></span><span class="rl-gain up">+${f1(l.gain)}<small> over ${r.gws.length} GWs</small></span><button class="btn sm" data-rateplan="${l.out}:${l.in}">Add to plan</button></li>`).join("")}</ul>` : ""}
     <p class="note">50 = the average top-10k team (from their last published teams), 100 = the best 15 you could buy for the same money and hold for these weeks, 0 = 30% fewer projected points than the top-10k average. Best XI and captain each week. "With ${esc(r.plan.name)}" scores the squad after its moves the same way, minus 4 a hit.${r.tmpl != null ? ` Your XI's average top-10k ownership is ${r.tmpl.toFixed(0)}%${r.tmpl > 55 ? ": quite template" : r.tmpl < 30 ? ": lots of differentials" : ""}.` : ""}</p></div>`;
 }
+
+// FL-275: Squad Rotation & Bench-Cover Check ("Hidden traps") using ESPN slot_minutes, nailed scores, and next-5 GW FDR.
+function playerSlotShare(p) {
+  const sl = T[p?.team]?.slots;
+  const W = sl?.last5?.formations?.length ? sl.last5 : sl?.formations?.length ? sl : null;
+  if (!W || !W.total_mins) return null;
+  let mins = 0;
+  W.formations.forEach(f => (f.slots || []).forEach(s => (s.players || []).forEach(pl => {
+    if (pl.id === p.id) mins += pl.mins || 0;
+  })));
+  return { pct: Math.round(100 * mins / W.total_mins), matches: W.matches || 0, isL5: W === sl.last5 };
+}
+
+function squadTrapsData(me, w0) {
+  if (!me || !w0 || !PG?.length) return null;
+  const traps = [];
+  const rotRisks = [];
+  (me.xi || []).forEach(id => {
+    const p = P[id];
+    if (!p || p.status !== "a") return;
+    const sh = playerSlotShare(p);
+    if (sh && sh.matches >= 3 && sh.pct < 70) {
+      rotRisks.push({ id, name: p.name, detail: `${sh.pct}% of ${T[p.team]?.short || "club"}'s mins (${sh.isL5 ? `last ${sh.matches}` : `${sh.matches} games`})` });
+    } else if (!sh && (p.nailed ?? 100) < 70) {
+      rotRisks.push({ id, name: p.name, detail: `Nailed ${p.nailed ?? 0} (no ESPN slot minutes)` });
+    }
+  });
+  if (rotRisks.length) {
+    traps.push({
+      tone: rotRisks.length >= 2 ? "bad" : "warn",
+      title: `${rotRisks.length} starter${rotRisks.length === 1 ? "" : "s"} with rotation risk`,
+      body: rotRisks.map(r => `<button data-p="${r.id}" class="linkish pname">${esc(r.name)}</button> <span class="muted">(${esc(r.detail)})</span>`).join(" · "),
+    });
+  }
+
+  const benchOut = (me.bench || []).map(id => P[id]).filter(p => p && p.pos !== "GKP");
+  const nailedBench = benchOut.filter(p => p.status === "a" && (p.nailed ?? 0) >= 70);
+  if (benchOut.length && nailedBench.length <= 1) {
+    traps.push({
+      tone: nailedBench.length === 0 ? "bad" : "warn",
+      title: `Thin bench cover: ${nailedBench.length} of ${benchOut.length} outfield subs nailed`,
+      body: benchOut.map(p => `<button data-p="${p.id}" class="linkish pname">${esc(p.name)}</button> <span class="muted">(Nailed ${p.nailed ?? 0}${p.status !== "a" ? ", flagged" : ""})</span>`).join(" · "),
+    });
+  }
+
+  const defs = (w0.sq || []).map(id => P[id]).filter(p => p && p.pos === "DEF");
+  if (defs.length >= 3) {
+    const gws = PG.slice(0, 5);
+    let worst = null;
+    gws.forEach(gw => {
+      const tough = defs.filter(p => {
+        const fx = fxFor(p.team, gw);
+        return !fx.length || fx.every(f => (f.d ?? 3) >= 4);
+      });
+      if (tough.length >= 3 && (!worst || tough.length > worst.tough.length)) {
+        worst = { gw, tough };
+      }
+    });
+    if (worst) {
+      traps.push({
+        tone: worst.tough.length >= 4 ? "bad" : "warn",
+        title: `GW${worst.gw} defender fixture clash: ${worst.tough.length} of ${defs.length} in tough/blank games`,
+        body: worst.tough.map(p => `<button data-p="${p.id}" class="linkish pname">${esc(p.name)}</button> <span class="muted">(${esc(fxText(p, worst.gw))})</span>`).join(" · "),
+      });
+    }
+  }
+  return { traps, gws: PG.slice(0, 5) };
+}
+
+function squadTrapsPanel(me, w0) {
+  const res = squadTrapsData(me, w0);
+  if (!res) return "";
+  const { traps, gws } = res;
+  const badge = traps.length ? `<span class="pill warn">${traps.length} to check</span>` : `<span class="pill good">Clear</span>`;
+  const body = traps.length
+    ? `<ul class="alerts side-alerts">${traps.map(t => `<li class="${t.tone}"><span><b>${t.title}:</b> ${t.body}</span></li>`).join("")}</ul>`
+    : `<p class="muted side-empty">No hidden traps: every starter has strong recent minutes, your bench has 2+ nailed outfielders, and no week in GW${gws[0]}–${gws[gws.length - 1]} puts 3+ defenders in tough fixtures.</p>`;
+  return `<section class="panel" aria-label="Squad rotation and bench check"><div class="bar"><h3>Rotation &amp; bench check</h3>${badge}</div>${body}
+    <p class="note" style="margin-top:8px">Checks starting-XI minute share (&lt;70% over last 5 ESPN games, or Nailed &lt;70), outfield bench cover (Nailed 70+), and GW${gws[0]}–${gws[gws.length - 1]} defender fixture clashes (FDR 4–5 or blank).</p></section>`;
+}
+
