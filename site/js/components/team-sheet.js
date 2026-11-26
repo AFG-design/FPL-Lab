@@ -53,5 +53,7 @@ document.addEventListener("click", e => {
   const tb = e.target.closest("[data-team]");
   if (tb) { e.preventDefault(); openTeam(+tb.dataset.team); return; }
   const pb = e.target.closest("#dlg [data-p]");
-  if (pb) { e.preventDefault(); openPlayer(+pb.dataset.p); }
+  if (pb) { e.preventDefault(); openPlayer(+pb.dataset.p); return; }
+  const tr = e.target.closest("#dlg [data-try]");
+  if (tr) { e.preventDefault(); openTry(+tr.dataset.try); }
 });
