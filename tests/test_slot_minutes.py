@@ -303,5 +303,49 @@ class TestWindows(unittest.TestCase):
         self.assertTrue(any("last5 has 6 matches" in e for e in run(bad)))
 
 
+class TestTeamStats(unittest.TestCase):
+    """T-06b: ESPN team match stats from the summary boxscore, and the per-club team_stats.json."""
+
+    SUMMARY = {"boxscore": {"teams": [
+        {"team": {"id": "359"}, "statistics": [{"name": "possessionPct", "displayValue": "61.5"},
+                                               {"name": "totalPasses", "displayValue": "1,012"},
+                                               {"name": "passPct", "displayValue": "88%"},
+                                               {"name": "label", "displayValue": "n/a"}]},
+        {"team": {"id": "357"}, "statistics": [{"name": "possessionPct", "displayValue": "38.5"},
+                                               {"name": "totalPasses", "displayValue": "402"}]}]}}
+
+    def test_boxscore_parsing_skips_non_numbers(self):
+        st = slot_minutes.team_stats(self.SUMMARY)
+        self.assertEqual(st["359"], {"possessionPct": 61.5, "totalPasses": 1012.0, "passPct": 88.0})
+        self.assertEqual(slot_minutes.team_stats({}), {})
+
+    def test_extract_attaches_stats_and_none_when_missing(self):
+        summ = {"rosters": [{"team": {"id": "359", "displayName": "Arsenal"}, "homeAway": "home", "formation": "4-3-3", "roster": []},
+                            {"team": {"id": "357", "displayName": "Leeds"}, "homeAway": "away", "formation": "4-4-2", "roster": []}],
+                **self.SUMMARY}
+        rec = slot_minutes.extract_espn_match("1", summ)
+        self.assertEqual([r["stats"]["possessionPct"] for r in rec["rosters"]], [61.5, 38.5])
+        summ.pop("boxscore")
+        rec = slot_minutes.extract_espn_match("1", summ)
+        self.assertEqual([r["stats"] for r in rec["rosters"]], [None, None])   # missing: None, never zeros
+
+    def test_team_stats_file_counts_pending_and_missing(self):
+        teams, _ = _sample_fpl()
+        m1 = _xi("a", "2026-09-01T14:00Z", BASE, opp="Leeds")
+        m1["rosters"][0].update(stats={"possessionPct": 60.0, "totalPasses": 500.0}, home_away="home")
+        m1["rosters"][1]["stats"] = None                                        # ESPN gave Leeds' side nothing
+        m2 = _xi("b", "2026-09-08T14:00Z", BASE, opp="Leeds")
+        m2["rosters"][0]["stats"] = {"possessionPct": 50.0}
+        m3 = _xi("c", "2026-09-15T14:00Z", BASE, opp="Leeds")                  # cached before stats: pending
+        dates, _ = slot_minutes.date_matches([m1, m2, m3], teams, [])
+        out, st = slot_minutes.build_team_stats([m1, m2, m3], teams, dates)
+        self.assertEqual(st, {"stats_pending": 3, "no_team_stats": 1})   # m2 Leeds + both m3 sides
+        ars = out["1"]
+        self.assertEqual([x["match_id"] for x in ars["matches"]], ["a", "b"])
+        self.assertEqual((ars["matches"][0]["opp"], ars["matches"][0]["home"]), (2, True))
+        self.assertEqual(ars["season"], {"possessionPct": 55.0})               # mean only of stats in every match
+        self.assertNotIn("2", out)
+
+
 if __name__ == "__main__":
     unittest.main()

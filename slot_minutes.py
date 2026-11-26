@@ -26,6 +26,11 @@ Missing / late / ambiguous data:
     Team tab says so) instead of a Last 5 built from the wrong matches.
   - ESPN unreachable: the summary is still rebuilt from the cached matches (same data, current code) and the
     error is kept in meta.error.
+  - Team match stats (Tactical Engine T-06b, slot_minutes/team_stats.json: possession, passes, crosses, long balls,
+    tackles... as ESPN's boxscore names them): taken from the same summary request as the lineups. Matches cached
+    before stats were kept are re-fetched STATS_REFETCH_PER_RUN per run. A summary with no boxscore stores
+    stats = None for that side (counted in meta.no_team_stats, never zeros); a match still waiting for its re-fetch
+    is left out of team_stats.json and counted in meta.stats_pending.
 
 Usage: python3 slot_minutes.py [SEASON_START_YEAR]
 """
@@ -280,6 +285,9 @@ def extract_espn_match(event_id, summary):
             "participants": parts,
         })
 
+    stats = team_stats(summary)
+    for r in rosters_out:
+        r["stats"] = stats.get(r["team_id"])
     comp = ((summary.get("header") or {}).get("competitions") or [{}])[0]
     return {
         "id": str(event_id),
@@ -287,6 +295,63 @@ def extract_espn_match(event_id, summary):
         "rosters": rosters_out,
         "events": events_out,
     }
+
+
+STATS_REFETCH_PER_RUN = 20
+
+
+def stat_value(v):
+    """ESPN boxscore displayValue -> float ("55.2", "12", "45%" -> 55.2, 12.0, 45.0); None when not a number."""
+    try:
+        return float(str(v).strip().rstrip("%").replace(",", ""))
+    except (TypeError, ValueError):
+        return None
+
+
+def team_stats(summary):
+    """{ESPN team id: {stat name: number}} from a match summary's boxscore; a team with no boxscore is absent."""
+    out = {}
+    for bt in (summary.get("boxscore") or {}).get("teams") or []:
+        tid = str((bt.get("team") or {}).get("id") or "")
+        vals = {x["name"]: stat_value(x.get("displayValue")) for x in bt.get("statistics") or [] if x.get("name")}
+        vals = {k: v for k, v in vals.items() if v is not None}
+        if tid and vals:
+            out[tid] = vals
+    return out
+
+
+def build_team_stats(matches, fpl_teams, dates):
+    """Per FPL club: each match's ESPN team stats with date, gameweek, opponent and home/away, plus the season mean of
+    every stat the club has in all its matches with stats. Pure. Returns (teams, stats)."""
+    name_to_id = {team_key(t["name"]): int(t["id"]) for t in fpl_teams}
+    name_to_id.update({norm(t["short_name"]): int(t["id"]) for t in fpl_teams if t.get("short_name")})
+    per = defaultdict(list)
+    pending = missing = 0
+    for m in matches:
+        ros = m.get("rosters") or []
+        if len(ros) != 2:
+            continue
+        ids = [name_to_id.get(team_key(r.get("team_name") or "")) for r in ros]
+        if None in ids:
+            continue
+        for i, r in enumerate(ros):
+            if "stats" not in r:
+                pending += 1
+                continue
+            if r["stats"] is None:
+                missing += 1
+                continue
+            d = dates.get(m["id"]) or {}
+            per[ids[i]].append({"match_id": m["id"], "date": (d.get("date") or "")[:10] or None, "gw": d.get("gw"),
+                                "opp": ids[1 - i], "home": r.get("home_away") == "home" if r.get("home_away") else None,
+                                "stats": r["stats"]})
+    teams = {}
+    for tid, rows in sorted(per.items()):
+        rows.sort(key=lambda x: (x["date"] or "", x["match_id"]))
+        common = set.intersection(*(set(x["stats"]) for x in rows))
+        teams[str(tid)] = {"matches": rows,
+                           "season": {k: round(sum(x["stats"][k] for x in rows) / len(rows), 2) for k in sorted(common)}}
+    return teams, {"stats_pending": pending, "no_team_stats": missing}
 
 
 def kickoff_key(s):
@@ -849,6 +914,20 @@ def main():
             if all_done and ymd < today_ymd:
                 checked_dates.add(ymd)
 
+        # T-06b: matches cached before team stats were kept get their summary again, a few per run
+        restat = 0
+        for eid, rec in list(cached.items()):
+            if restat >= STATS_REFETCH_PER_RUN:
+                break
+            if all("stats" in r for r in rec.get("rosters") or []):
+                continue
+            st = team_stats(get_json(f"{ESPN_BASE}/summary?event={eid}"))
+            for r in rec.get("rosters") or []:
+                r["stats"] = st.get(str(r.get("team_id") or ""))
+            restat += 1
+            time.sleep(0.08)
+        dated += restat
+
         if fetched or dated or len(checked_dates) > 0:
             save_json(MATCHES_PATH, {
                 "season": season,
@@ -877,6 +956,11 @@ def main():
         fpl_fixtures = []
 
     teams_out, stats = build_summary(list(cached.values()), boot.get("teams") or [], boot.get("elements") or [], fpl_fixtures)
+    dates, _ = date_matches(list(cached.values()), boot.get("teams") or [], fpl_fixtures)
+    ts_teams, ts_stats = build_team_stats(list(cached.values()), boot.get("teams") or [], dates)
+    save_json(os.path.join(OUTDIR, "team_stats.json"), {
+        "meta": {"built": now_iso, "source": "ESPN", "season": season, "teams": len(ts_teams), **ts_stats},
+        "teams": ts_teams})
     meta = {
         "built": now_iso,
         "source": "ESPN",
@@ -886,6 +970,8 @@ def main():
         "teams": stats["teams"],
         "unmatched_players": stats["unmatched_players"],
         "undated_matches": stats["undated_matches"],
+        "stats_pending": ts_stats["stats_pending"],
+        "no_team_stats": ts_stats["no_team_stats"],
         "dated_from_fpl": stats["dated_from_fpl"],
         "last_n": LAST_N,
         "utility_rule": {"min_pct": UTILITY_MIN_PCT, "min_mins": UTILITY_MIN_MINS},
