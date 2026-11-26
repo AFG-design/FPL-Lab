@@ -4,10 +4,10 @@
 // Wording follows the data exactly: "weak" = the opponent ranks in the top 5 for xG conceded in that channel (most),
 // "strong" = bottom 5 (fewest); a player "leans on" a channel when styles.py tagged it (>= 25% of his non-penalty xG
 // and >= 1.25x his position's average). Missing file, missing player or low sample: said in words, never blank.
-const STYLES = { data: null, loading: null };
+const STYLES = { data: null, loading: null, done: false };
 function loadStyles() {
-  if (STYLES.data) return Promise.resolve(STYLES.data);
-  if (!STYLES.loading) STYLES.loading = fetch("styles.json?t=" + encodeURIComponent(D.meta.built)).then(r => r.ok ? r.json() : null).then(j => (STYLES.data = j)).catch(() => null);
+  if (STYLES.done) return Promise.resolve(STYLES.data);
+  if (!STYLES.loading) STYLES.loading = fetch("styles.json?t=" + encodeURIComponent(D.meta.built)).then(r => r.ok ? r.json() : null).then(j => { STYLES.done = true; return (STYLES.data = j); }).catch(() => { STYLES.done = true; return null; });
   return STYLES.loading;
 }
 
@@ -149,10 +149,10 @@ async function fillTeamStyles() {
 /* ---------- Role-Shift Detector (Tactical Engine Rank 4, Stage 2; Beta, information only) ---------- */
 // Reads site/role-shifts.json (role_shifts.py) on demand. Badges and breakdowns test the exact
 // `eligible && alert` flag from the data (minimum 3-match rolling sample enforced in role_shifts.py).
-const ROLE_SHIFTS = { data: null, loading: null };
+const ROLE_SHIFTS = { data: null, loading: null, done: false };
 function loadRoleShifts() {
-  if (ROLE_SHIFTS.data) return Promise.resolve(ROLE_SHIFTS.data);
-  if (!ROLE_SHIFTS.loading) ROLE_SHIFTS.loading = fetch("role-shifts.json?t=" + encodeURIComponent(D.meta.built)).then(r => r.ok ? r.json() : null).then(j => (ROLE_SHIFTS.data = j)).catch(() => null);
+  if (ROLE_SHIFTS.done) return Promise.resolve(ROLE_SHIFTS.data);
+  if (!ROLE_SHIFTS.loading) ROLE_SHIFTS.loading = fetch("role-shifts.json?t=" + encodeURIComponent(D.meta.built)).then(r => r.ok ? r.json() : null).then(j => { ROLE_SHIFTS.done = true; return (ROLE_SHIFTS.data = j); }).catch(() => { ROLE_SHIFTS.done = true; return null; });
   return ROLE_SHIFTS.loading;
 }
 

@@ -18,7 +18,7 @@ const colsOn = () => { const v = store.get("fpl.cols"); return Array.isArray(v) 
    is kept, as the price menus already add a value set from elsewhere; a view saved before periods existed keeps the
    current period. "Default" is every filter cleared, the default columns and xP sorted high to low; it leaves the
    forecast period as it is (a preference of its own). */
-const PV_DEFAULT = { q: "", pos: "ALL", team: "ALL", minp: "", maxp: "", minform: "", own: "any", minnail: "", minxmin: "", fxtop: "", sort: "xp5", dir: -1 };
+const PV_DEFAULT = { q: "", pos: "ALL", team: "ALL", minp: "", maxp: "", minform: "", own: "any", minnail: "", minxmin: "", fxtop: "", rshift: false, sedge: false, sort: "xp5", dir: -1 };
 const PV_KEYS = Object.keys(PV_DEFAULT);
 const PV_NAME_MAX = 40;
 function pvList() {
@@ -121,10 +121,11 @@ function presetDiff(key) {
   return Object.entries(set).filter(([k, v]) => String(S[k] ?? "") !== String(v) && !(k === "dir")).map(([k, v]) => ({ k, from: filterTxt(k, S[k]), to: filterTxt(k, v) }));
 }
 function filterTxt(k, v) {
-  if (v == null || v === "" || v === "ALL" || v === "any") return null;
+  if (v == null || v === "" || v === false || v === "ALL" || v === "any") return null;
   const lab = { team: () => T[v]?.name, minp: () => `from £${(+v).toFixed(1)}m`, maxp: () => `up to £${(+v).toFixed(1)}m`, minform: () => `form ${v}+`,
     own: () => ({ diff: "under 5% owned", mid: "5% to 20% owned", template: "20%+ owned" })[v], minnail: () => `Nailed ${v}+`, minxmin: () => `xMins ${v}+`,
-    fxtop: () => `fixtures: top ${v} clubs (${fcLabel()})`, sort: () => `sorted by ${colLabel(v, COLS.find(c => c[0] === v)?.[1] || v)}` };
+    fxtop: () => `fixtures: top ${v} clubs (${fcLabel()})`, rshift: () => "Role shift", sedge: () => "Style edge",
+    sort: () => `sorted by ${colLabel(v, COLS.find(c => c[0] === v)?.[1] || v)}` };
   return lab[k] ? lab[k]() : String(v);
 }
 function presetAsk() {
@@ -210,6 +211,15 @@ function priceCell(p) {
   const w = Math.min(100, Math.abs(v)) * 0.5;
   return `<span class="minibar ${v < 0 ? "neg" : ""}" style="width:${w}px" title="${v.toFixed(0)}% towards a ${v < 0 ? "fall" : "rise"}"></span> <span class="mono">${v.toFixed(0)}%</span>`;
 }
+function hasRoleShift(pid) {
+  const rp = typeof ROLE_SHIFTS !== "undefined" ? ROLE_SHIFTS.data?.players?.[pid] : null;
+  return !!(rp && rp.eligible && rp.alert);
+}
+function hasStyleEdge(pid) {
+  const gw = D.meta.next_gw;
+  const rows = (typeof STYLES !== "undefined" ? STYLES.data?.fixtures?.[pid] || [] : []).filter(r => r.gw === gw);
+  return rows.some(r => (r.facts || []).some(f => f.dir === "weak"));
+}
 function vPlayers() {
   const t10 = p => D.crowd?.top10k.own[p.id] || 0;
   let rows = D.players.slice();
@@ -224,6 +234,27 @@ function vPlayers() {
   if (S.minnail) rows = rows.filter(p => (p.nailed ?? 0) >= +S.minnail);
   if (S.minxmin) rows = rows.filter(p => (p.xmin ?? 0) >= +S.minxmin);
   if (S.fxtop) { const r = fixtureRanks(); rows = rows.filter(p => (r[fxKind(p)][p.team] ?? 99) <= +S.fxtop); }
+  const tactNotes = [];
+  if (S.rshift) {
+    if (typeof ROLE_SHIFTS === "undefined" || !ROLE_SHIFTS.done) {
+      if (typeof loadRoleShifts === "function") loadRoleShifts().then(() => { if (S.view === "players" && S.rshift) render(); });
+      tactNotes.push("Loading role-shift data…");
+    } else if (!ROLE_SHIFTS.data) {
+      tactNotes.push("Role-shift data didn't load — filter ignored.");
+    } else {
+      rows = rows.filter(p => hasRoleShift(p.id));
+    }
+  }
+  if (S.sedge) {
+    if (typeof STYLES === "undefined" || !STYLES.done) {
+      if (typeof loadStyles === "function") loadStyles().then(() => { if (S.view === "players" && S.sedge) render(); });
+      tactNotes.push("Loading style match-up data…");
+    } else if (!STYLES.data) {
+      tactNotes.push("Style match-up data didn't load — filter ignored.");
+    } else {
+      rows = rows.filter(p => hasStyleEdge(p.id));
+    }
+  }
   if (S.q) { const q = S.q.toLowerCase(); rows = rows.filter(p => (p.name + " " + p.full).toLowerCase().includes(q)); }
   const val = p => S.sort === "t10k" ? t10(p) : S.sort === "val" ? fcTot(p).sum / p.price : S.sort === "xp5" ? fcTot(p).sum : S.sort === "team" ? T[p.team].short
     : S.sort === "pc" ? (p.price_proj?.[0] ?? 0) : ["name", "pos"].includes(S.sort) ? p[S.sort] : +p[S.sort] || 0;
@@ -253,7 +284,7 @@ function vPlayers() {
   // a limit set elsewhere (the homepage's Budget options) is added to the list so the menu shows it
   const prices = [...new Set([4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8, 9, 10, 12, 15, ...[S.minp, S.maxp].filter(Boolean).map(Number)])].sort((a, b) => a - b);
   const priceSel = (id, cur, any, op) => `<select id="${id}" aria-label="${any}"><option value="">${any}</option>${prices.map(x => `<option ${+cur === x ? "selected" : ""} value="${x}">${op} £${x.toFixed(1)}m</option>`).join("")}</select>`;
-  const active = [S.pos !== "ALL", S.team !== "ALL", S.minp, S.maxp, S.minform, S.own && S.own !== "any", S.minnail, S.minxmin, S.fxtop, S.q].filter(Boolean).length;
+  const active = [S.pos !== "ALL", S.team !== "ALL", S.minp, S.maxp, S.minform, S.own && S.own !== "any", S.minnail, S.minxmin, S.fxtop, S.rshift, S.sedge, S.q].filter(Boolean).length;
   // The Filters panel holds the presets and every filter but search, period and position. It's kept in memory and
   // closed on each visit; it stays open while a preset is waiting to be applied. When it's closed, each filter still on
   // shows as a chip that removes it, so a filter is never on without being seen (the count is on the button as well).
@@ -265,7 +296,7 @@ function vPlayers() {
   const side = S.side && sideWide();
   const body = shown.map(p => `<tr class="${[MINE.has(p.id) ? "mine" : "", side && S.side === p.id ? "sel" : ""].join(" ").trim()}">
       <td class="sticky-col"><span class="pcell"><label class="cmp-hit"><input type="checkbox" data-cmp="${p.id}" ${S.cmp.includes(p.id) ? "checked" : ""} aria-label="Compare ${esc(p.name)}"></label>
-        <button data-pside="${p.id}" ${S.side === p.id && side ? 'aria-expanded="true" ' : ""}class="pname linkish">${esc(p.name)}</button>${squadBadge(p.id)}${p.status !== "a" ? `<span class="pill ${p.status === "d" ? "warn" : "bad"}" title="${esc(p.news)}">${fplChance(p.chance)}</span>` : ""}${playerTags(p, 2)}${p.pos !== "GKP" ? `<span data-rs-pid="${p.id}"></span>` : ""}</span></td>
+        <button data-pside="${p.id}" ${S.side === p.id && side ? 'aria-expanded="true" ' : ""}class="pname linkish">${esc(p.name)}</button>${squadBadge(p.id)}${p.status !== "a" ? `<span class="pill ${p.status === "d" ? "warn" : "bad"}" title="${esc(p.news)}">${fplChance(p.chance)}</span>` : ""}${playerTags(p, 2)}${p.pos !== "GKP" ? `<span data-rs-pid="${p.id}"></span>` : ""}${S.sedge && p.pos !== "GKP" && D.meta.next_gw ? `<span data-sty-pid="${p.id}" data-sty-gw="${D.meta.next_gw}"></span>` : ""}</span></td>
       ${cols.map(([k, , n]) => `<td class="${n ? "n" : ""}">${cell[k](p)}</td>`).join("")}</tr>`).join("");
   const headBar = `<header class="page-title"><h1>Players</h1><p>Filter, sort and compare every player across projections, minutes, underlying numbers and price changes.</p></header>`;
   const main = `<div class="panel explorer${S.pdens === "comfy" ? " dens-comfy" : ""}">
@@ -275,11 +306,14 @@ function vPlayers() {
       <input type="search" id="q" placeholder="Search players" value="${esc(S.q)}" aria-label="Search players">
       <div class="seg" role="group" aria-label="Forecast period">${fcButtons()}</div>
       <div class="seg" role="group" aria-label="Position">${["ALL", "GKP", "DEF", "MID", "FWD"].map(x => `<button data-fpos="${x}" aria-pressed="${S.pos === x}">${x === "ALL" ? "All" : x}</button>`).join("")}</div>
+      <button class="btn pl-tact" type="button" data-ftoggle="rshift" aria-pressed="${!!S.rshift}" title="Players with a recent tactical role shift over their last 3 qualifying matches">Role shift</button>
+      <button class="btn pl-tact" type="button" data-ftoggle="sedge" aria-pressed="${!!S.sedge}" title="Players whose GW${D.meta.next_gw} opponent ranks top-5 leaky in a chance type they lean on">Style edge</button>
       <button class="btn pl-fbtn" type="button" data-filters="1" aria-expanded="${fOpen}" aria-controls="plFilters">${icon("filter")}Filters${nPanel ? ` (${nPanel})` : ""}</button>
       <details class="colpick"><summary>Columns</summary><div class="colpick-body" role="group" aria-label="Columns to show">
         ${colPickRows(on)}
         <button class="btn ghost sm" data-colreset="1">Reset columns</button></div></details>
     </div>
+    ${tactNotes.length ? `<p class="note" role="status">${tactNotes.join(" ")}</p>` : ""}
     ${active ? `<div class="pl-chips" role="group" aria-label="Filters on">${fOpen ? "" : chips.map(([k, t]) => `<button type="button" class="pl-chip" data-fdrop="${k}" aria-label="Remove filter: ${esc(t)}">${esc(t)}<span aria-hidden="true">×</span></button>`).join("")}<button class="btn ghost sm" data-fclear="1">Clear filters (${active})</button></div>` : ""}
     <div class="pl-fpanel" id="plFilters"${fOpen ? "" : " hidden"}>
       <div class="filters presets" role="group" aria-label="Quick presets"><span class="pv-lbl">Presets</span>${Object.entries(PRESETS).map(([k, p]) => `<button class="btn preset-btn" type="button" data-preset="${k}" aria-pressed="${S.presetAsk === k}">${p.name}</button>`).join("")}
