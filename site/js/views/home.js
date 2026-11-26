@@ -223,7 +223,7 @@ function vNext() {
     `<span class="muted">Squad &amp; watchlist</span>`);
 
   return `${hero}<div class="home-main">${left}<div class="home-side">${board}<div class="home-side2">${na}${radar}${qr}${wl}</div></div></div>${prevGwStrip()}
-    ${squadRatingPanel()}`;
+    ${squadTrapsPanel(me, w0)}${squadRatingPanel()}`;
 }
 // The pitch's plan-week preview: which plan and which of its gameweeks the pitch shows. In memory only, so every visit
 // (and every reload) opens on your own plan's next-deadline team; nothing here changes your plan or the Planner's state.
