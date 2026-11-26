@@ -238,8 +238,50 @@ async function fillRoleShiftPills(root = document) {
   });
 }
 
+// FL-274: populate Home Deadline Radar with Role shifts & next-GW Style edges for the user's squad + watchlist
+async function fillDeadlineRadar() {
+  const el = document.getElementById("homeRadarTact"); if (!el) return;
+  const gw = +el.dataset.gw;
+  const sq = (el.dataset.sq || "").split(",").filter(Boolean).map(Number);
+  const wl = (el.dataset.wl || "").split(",").filter(Boolean).map(Number);
+  const sqSet = new Set(sq);
+  const tracked = [...sq, ...wl].filter(id => P[id]);
+  const [rs, st] = await Promise.all([loadRoleShifts(), loadStyles()]);
+  if (!document.getElementById("homeRadarTact") || +el.dataset.gw !== gw) return;
+  const notes = [];
+  if (!rs) notes.push("Role-shift data didn't load.");
+  if (!st) notes.push("Style match-up data didn't load.");
+  const items = [];
+  if (rs) {
+    tracked.forEach(id => {
+      const rp = rs.players?.[id];
+      if (rp && rp.eligible && rp.alert) {
+        items.push(`<li><button class="linkish pname" data-p="${id}">${esc(P[id].name)}</button> <span class="muted">${sqSet.has(id) ? "Squad" : "Watchlist"}</span> ${roleShiftPill(rp.alert)}</li>`);
+      }
+    });
+  }
+  if (st && gw) {
+    const nT = styTeamCount(st);
+    tracked.forEach(id => {
+      const rows = (st.fixtures?.[id] || []).filter(r => r.gw === gw);
+      const hit = rows.find(r => (r.facts || []).some(f => f.dir === "weak"));
+      if (hit) {
+        const weak = hit.facts.filter(f => f.dir === "weak");
+        items.push(`<li><button class="linkish pname" data-p="${id}">${esc(P[id].name)}</button> <span class="muted">${sqSet.has(id) ? "Squad" : "Watchlist"}</span> ${styPill(weak, T[hit.opp]?.short || "?", nT, P[id]?.pos || "")}</li>`);
+      }
+    });
+  }
+  const hasPrice = el.dataset.hasPrice === "1";
+  const listHtml = items.length ? `<ul class="side-list" style="margin-top:${hasPrice ? "6px" : "0"}">${items.slice(0, 6).join("")}</ul>` : "";
+  const noteHtml = notes.length ? `<p class="note" style="margin:6px 0 0">${notes.join(" ")}</p>` : "";
+  const emptyHtml = !hasPrice && !items.length && !notes.length
+    ? `<p class="muted side-empty">All quiet: no price moves close tonight, no role shifts, and no standout GW${gw} style edges across your squad &amp; watchlist.</p>` : "";
+  el.innerHTML = `${listHtml}${emptyHtml}${noteHtml}`;
+}
+
 function fillStyles() {
   if (document.getElementById("tmStyles")) fillTeamStyles();
+  if (document.getElementById("homeRadarTact")) fillDeadlineRadar();
   const app = document.getElementById("app") || document;
   fillStylePills(app);
   fillRoleShiftPills(app);
