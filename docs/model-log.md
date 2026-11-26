@@ -2418,3 +2418,21 @@ The matched GW1–38 replay used the same starting squad, seed 0, no chips and t
 The pre-recorded adoption rule required fewer opposing pairs and fewer poor weeks in both seasons, at least as many real points in each, and zero hits and violations. The penalty failed that rule. Retain ordinary Play safe. These are two single-seed trajectories. CBC reported time-limited feasible solutions on five solves in 2024/25 and three in 2025/26, so the score differences are illustrative rather than precise estimates of the penalty’s cost.
 
 Reproduce with `python3 strategy_replay.py 2024-25 2025-26 --from 1 --to 38 --modes safe,safe_opposing --json pairs.json`.
+
+## 26 Nov 2026 — FL-276: `p_start` returner ramp & ESPN slot-share blend (do not adopt)
+
+Tested two hypotheses on top of `xmins v2` (adopted 24 Nov 2026, which already includes `team_pos_mins_share_5`, `team_pos_start_share_5`, `team_pos_starters_3`, `gap_prev_gw`, and streak features):
+
+1. **Returners after 0-minute absence (`prev1 == 0` with `>= 3` starts in prior 8 GWs) and overall `p_start` calibration** (causal GW4–38, no flags):
+   - **2024/25:** `high_conf (>=0.85)` pred `0.914` vs actual `0.916` (n=3,716); `returner_after_0min` pred `0.258` vs actual `0.287` (`diff -0.029`, n=1,566).
+   - **2025/26:** `high_conf (>=0.85)` pred `0.916` vs actual `0.917` (n=3,876); `returner_after_0min` pred `0.251` vs actual `0.243` (`diff +0.007`, n=1,635).
+   - `xmins v2` already eliminated the pre-v2 over-confidence on certain starters (now within 0.1–0.2% in both seasons), and returner bias flips sign across seasons.
+2. **Causal ESPN last-5 slot-minute share blend into `p_start`** (`2026/27` GW4–11, `n = 3,014` with `p_start >= 0.05`, using only ESPN matches with date `< GW first kickoff` and live `status.json`):
+   - `xmins v2` baseline Brier: **0.13124**
+   - Blend `w = 0.05`: `0.13152` (`+0.00028` worse)
+   - Blend `w = 0.10`: `0.13194` (`+0.00070` worse)
+   - Blend `w = 0.15`: `0.13250` (`+0.00126` worse)
+   - Blend `w = 0.25`: `0.13403` (`+0.00279` worse)
+
+**Decision: Do not adopt.** `xmins v2` is already well-calibrated across all `p_start` bands, and blending raw ESPN last-5 minute share degrades start-chance Brier at every weight tested. Retain current `xmins v2` unchanged; keep ESPN slot minutes as a display/scouting signal (Team tab & Rotation check).
+
