@@ -37,7 +37,8 @@ function bind() {
   on("[data-club]", b => { teamSelectClub(+b.dataset.club); render(); });
   on("[data-club-sel]", b => { teamSelectClub(+b.value); render(); $("#clubSelect")?.focus(); }, "onchange");
   on("[data-tform]", b => { S.teamForm = b.dataset.tform; S.teamSlot = null; render(); });
-  on("[data-tslot]", b => { S.teamSlot = b.dataset.tslot; render(); $(`[data-tslot="${CSS.escape(S.teamSlot)}"]`)?.focus({ preventScroll: true }); });
+  on("[data-twin]", b => { S.teamWin = b.dataset.twin === "season" ? "season" : "last5"; store.set("fpl.teamWin", S.teamWin); render(); $(`[data-twin="${S.teamWin}"]`)?.focus({ preventScroll: true }); });
+  on("[data-tslot]", b => { S.teamSlot = b.dataset.tslot; S.teamRole = null; render(); $(`[data-tslot="${CSS.escape(S.teamSlot)}"]`)?.focus({ preventScroll: true }); });
   on("[data-field]", b => { S.field = b.dataset.field; render(); });
   on("[data-mode]", b => {
     const mode = b.dataset.mode, k = SB.source.startsWith("plan:") && recommendedPlan(mode);

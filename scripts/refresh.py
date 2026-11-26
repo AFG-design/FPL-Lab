@@ -47,7 +47,7 @@ def changed(base, tip, *filters):
 
 
 def existing_data():
-    """DATA paths that exist on disk: optional collectors (e.g. slot_minutes before API_FOOTBALL_KEY is set)
+    """DATA paths that exist on disk: optional collectors (e.g. slot_minutes before its first run)
     may not have created their directory yet, and git add / git archive fail on missing pathspecs."""
     return [p for p in DATA if Path(p).exists()]
 

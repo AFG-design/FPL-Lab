@@ -414,7 +414,8 @@ def build_player_stats():
     except (OSError, ValueError):
         US = {"meta": {}, "players": {}}
 
-    # Slot minutes (API-Football v3, slot_minutes.py): optional. Missing file -> None ("Not collected");
+    # Slot minutes (ESPN's free API, slot_minutes.py): optional; each club carries Season plus last5 (None when a
+    # match can't be dated, with last5_missing). Missing file -> None ("Not collected");
     # unreadable file -> ok=False so Data health and validate.py warn instead of silently hiding it.
     global SM, SM_OK
     SM, SM_OK = None, None
@@ -1730,10 +1731,13 @@ def build_afg_suggestion():
     keep |= {
         p_["id"]
         for t_ in team_out.values()
-        for fm in (t_.get("slots") or {}).get("formations") or []
+        for win in [t_.get("slots") or {}, (t_.get("slots") or {}).get("last5") or {}]
+        for fm in win.get("formations") or []
         for p_ in [pl for sl in fm.get("slots") or [] for pl in sl.get("players") or []] + (fm.get("tactical_subs") or [])
         if p_.get("id") is not None
     }
+    keep |= {u["id"] for t_ in team_out.values() for win in [t_.get("slots") or {}, (t_.get("slots") or {}).get("last5") or {}]
+             for u in win.get("utility") or [] if u.get("id") is not None}
     keep = {i for i in keep if i in players}
     for i in set().union(*[set(w["in"]) | set(w["xi"]) | set(w["bench"]) for pl in plans.values() for w in pl["weeks"]]) if plans else set():
         keep.add(i)

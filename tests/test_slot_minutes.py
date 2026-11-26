@@ -106,7 +106,9 @@ class TestSlotMinutes(unittest.TestCase):
 
     def test_validate_slot_minutes_passes_and_fails(self):
         teams, players = _sample_fpl()
-        out, _ = slot_minutes.build_slot_minutes([_sample_espn_match()], teams, players)
+        # build_summary adds the Last 5 window validate now expects (a summary without it gets a warning)
+        m = dict(_sample_espn_match(), date="2026-08-16T14:00Z")
+        out, _ = slot_minutes.build_summary([m], teams, players, [])
         good_data = {
             "players": [{"id": p["id"]} for p in players],
             "teams": {"1": {"slots": out["1"]}, "2": {"slots": None}},
@@ -154,6 +156,151 @@ class TestSlotMinutes(unittest.TestCase):
         errors, warnings = [], []
         validate.check_slot_minutes(bad_pct, errors, warnings)
         self.assertTrue(any("share_pct sum" in e for e in errors))
+
+
+def _xi(mid, date, lineup, formation="4-3-3", events=None, team="Arsenal", opp=None):
+    """A compact ESPN record. lineup: [(espn id, name, ESPN pos)]; opp adds a bare opponent roster."""
+    ros = [{"team_id": "359", "team_name": team, "formation": formation,
+            "starters": [{"id": i, "name": n, "pos": pos} for i, n, pos in lineup], "subs": []}]
+    if opp:
+        ros.append({"team_id": "357", "team_name": opp, "formation": formation,
+                    "starters": [{"id": "900", "name": "Nobody Known", "pos": "G"}], "subs": []})
+    rec = {"id": mid, "rosters": ros, "events": events or []}
+    if date:
+        rec["date"] = date
+    return rec
+
+
+BASE = [("1", "David Raya", "G"), ("3", "William Saliba", "CD-R"), ("4", "Gabriel Magalhaes", "CD-L"),
+        ("5", "Riccardo Calafiori", "LB"), ("7", "Declan Rice", "CM")]
+
+
+def _all_slots(window):
+    return [sl for fm in window["formations"] for sl in fm["slots"]]
+
+
+class TestWindows(unittest.TestCase):
+    def test_last5_takes_each_clubs_latest_matches_and_shares_sum(self):
+        teams, players = _sample_fpl()
+        # 7 Arsenal games given out of date order: White at RB in the first 5 by date, Lewis-Skelly in the last 2
+        dates = ["2026-09-20", "2026-08-16", "2026-10-04", "2026-08-23", "2026-10-25", "2026-10-18", "2026-08-30"]
+        ms = []
+        for k, d in enumerate(dates):
+            rb = ("2", "Ben White", "RB") if d < "2026-10-05" else ("6", "Myles Lewis-Skelly", "RB")
+            ms.append(_xi(f"a{k}", d + "T14:00Z", BASE + [rb]))
+        # Leeds blanked twice (postponed): only 3 games, so its "last 5" is all 3
+        ms += [_xi(f"l{k}", f"2026-09-0{k + 1}T15:00Z", [("50", "Lucas Perri", "G")], team="Leeds") for k in range(3)]
+        out, stats = slot_minutes.build_summary(ms, teams, players, [])
+        self.assertEqual(stats["undated_matches"], 0)
+        ars = out["1"]
+        self.assertEqual(ars["matches"], 7)
+        l5 = ars["last5"]
+        self.assertEqual(l5["matches"], 5)
+        self.assertEqual((l5["from"], l5["to"]), ("2026-08-30", "2026-10-25"))
+        self.assertIsNone(l5["gw_from"])          # no FPL fixtures given -> no gameweek labels, dates still shown
+        rb_season = next(s for s in _all_slots(ars) if s["label"] == "RB")
+        rb_l5 = next(s for s in _all_slots(l5) if s["label"] == "RB")
+        self.assertEqual([(p["id"], p["mins"]) for p in rb_season["players"]], [(102, 450), (106, 180)])
+        self.assertEqual([(p["id"], p["mins"]) for p in rb_l5["players"]], [(102, 270), (106, 180)])
+        self.assertEqual(out["2"]["last5"]["matches"], 3)
+        for win in (ars, l5, out["2"], out["2"]["last5"]):
+            for sl in _all_slots(win):
+                self.assertAlmostEqual(sum(p["share_pct"] for p in sl["players"]), 100.0, delta=0.2)
+                self.assertEqual(sum(p["mins"] for p in sl["players"]), sl["total_mins"])
+        errors, warnings = [], []
+        validate.check_slot_minutes({"players": [{"id": p["id"]} for p in players],
+                                     "teams": {k: {"slots": v} for k, v in out.items()},
+                                     "sources": {"slot_minutes": {"ok": True, "last_n": 5}}}, errors, warnings)
+        self.assertEqual((errors, warnings), ([], []))
+
+    def test_undated_match_blocks_last5_but_counts_for_season(self):
+        teams, players = _sample_fpl()
+        ms = [_xi(f"a{k}", f"2026-09-{10 + k}T14:00Z", BASE) for k in range(5)] + [_xi("x", None, BASE)]
+        out, stats = slot_minutes.build_summary(ms, teams, players, [])
+        self.assertEqual(stats["undated_matches"], 1)
+        self.assertEqual(out["1"]["matches"], 6)
+        self.assertIsNone(out["1"]["last5"])
+        self.assertEqual(out["1"]["last5_missing"], 1)
+        errors, warnings = [], []
+        validate.check_slot_minutes({"players": [{"id": p["id"]} for p in players],
+                                     "teams": {"1": {"short": "ARS", "slots": out["1"]}},
+                                     "sources": {"slot_minutes": {"ok": True, "undated_matches": 1}}}, errors, warnings)
+        self.assertEqual(errors, [])
+        self.assertEqual(len(warnings), 2)        # the undated count and "no Last 5 window for ARS"
+
+    def test_fpl_fixture_dates_an_undated_match_only_when_unambiguous(self):
+        teams, _ = _sample_fpl()
+        one = [{"team_h": 1, "team_a": 2, "event": 3, "finished": True, "kickoff_time": "2026-08-30T15:00:00Z"}]
+        two = one + [{"team_h": 2, "team_a": 1, "event": 20, "finished": True, "kickoff_time": "2027-01-04T20:00:00Z"}]
+        m = _xi("x", None, BASE, opp="Leeds")
+        dated, st = slot_minutes.date_matches([m], teams, one)
+        self.assertEqual(dated["x"], {"date": "2026-08-30T15:00", "gw": 3, "src": "fpl"})
+        self.assertEqual(st["dated_from_fpl"], 1)
+        dated, st = slot_minutes.date_matches([m], teams, two)    # met twice, home/away unknown -> ambiguous
+        self.assertEqual((dated, st["undated_matches"]), ({}, 1))
+        m["rosters"][0]["home_away"] = "away"                    # known: Arsenal away -> the GW20 fixture
+        dated, _ = slot_minutes.date_matches([m], teams, two)
+        self.assertEqual(dated["x"]["gw"], 20)
+        # ESPN's own date wins, FPL only adds the gameweek
+        m2 = _xi("y", "2026-08-30T15:00Z", BASE, opp="Leeds")
+        dated, _ = slot_minutes.date_matches([m2], teams, two)
+        self.assertEqual(dated["y"], {"date": "2026-08-30T15:00", "gw": 3, "src": "espn"})
+
+    def test_starts_and_minutes_per_start(self):
+        teams, players = _sample_fpl()
+        out, _ = slot_minutes.build_slot_minutes([_sample_espn_match()], teams, players)
+        by_id = {p["id"]: p for sl in _all_slots(out["1"]) for p in sl["players"]}
+        self.assertEqual((by_id[105]["starts"], by_id[105]["start_mins"]), (1, 70))   # subbed off at 70'
+        self.assertEqual((by_id[106]["starts"], by_id[106]["start_mins"]), (0, 0))    # came on: share, no start
+        self.assertEqual((by_id[103]["starts"], by_id[103]["start_mins"]), (1, 60))   # red card at 60'
+
+    def test_utility_needs_15pct_and_90_mins_in_a_second_broad_role(self):
+        teams, players = _sample_fpl()
+        ms = []
+        for k in range(5):
+            # White: RB x3 then right CB x2 -> utility RB 60% / CB 40%
+            white = ("2", "Ben White", "RB" if k < 3 else "CD-R")
+            other = ("3", "William Saliba", "CD-R" if k < 3 else "RB")
+            # Rice swaps DM sides every game: same broad role (CM), never a utility player
+            rice = ("7", "Declan Rice", "DM-L" if k % 2 else "DM-R")
+            ms.append(_xi(f"a{k}", f"2026-09-{10 + k}T14:00Z", [BASE[0], BASE[2], BASE[3], white, other, rice]))
+        out, _ = slot_minutes.build_summary(ms, teams, players, [])
+        util = {u["id"]: u for u in out["1"]["utility"]}
+        self.assertEqual([(x["role"], x["pct"]) for x in util[102]["split"]], [("RB", 60.0), ("CB", 40.0)])
+        self.assertNotIn(107, util)
+        self.assertEqual(out["1"]["last5"]["utility"], out["1"]["utility"])
+        # A single 20' spell in another role (< 90') is not enough
+        cameo = _xi("c", "2026-09-20T14:00Z", [BASE[0], ("2", "Ben White", "RB"), ("3", "William Saliba", "CD-R")],
+                    events=[{"type": "subst", "team_id": "359", "min": 70, "extra": 0,
+                             "participants": [{"id": "9", "name": "Bukayo Saka"}, {"id": "3", "name": "William Saliba"}]}])
+        solo, _ = slot_minutes.build_slot_minutes([cameo] + [_xi(f"r{k}", None, [("2", "Ben White", "RB")]) for k in range(3)],
+                                                  teams, players)
+        self.assertEqual(solo["1"]["utility"], [])
+
+    def test_validate_rejects_bad_starts_utility_and_window(self):
+        teams, players = _sample_fpl()
+        ms = [_xi(f"a{k}", f"2026-09-{10 + k}T14:00Z", BASE + [("2", "Ben White", "RB")]) for k in range(6)]
+        out, _ = slot_minutes.build_summary(ms, teams, players, [])
+        pl = [{"id": p["id"]} for p in players]
+
+        def run(sl):
+            errors, warnings = [], []
+            validate.check_slot_minutes({"players": pl, "teams": {"1": {"slots": sl}},
+                                         "sources": {"slot_minutes": {"ok": True, "last_n": 5}}}, errors, warnings)
+            return errors
+
+        self.assertEqual(run(out["1"]), [])
+        import copy
+        bad = copy.deepcopy(out["1"])
+        bad["formations"][0]["slots"][0]["players"][0]["start_mins"] = 9999
+        self.assertTrue(any("impossible" in e for e in run(bad)))
+        bad = copy.deepcopy(out["1"])
+        bad["utility"] = [{"id": 102, "name": "White", "mins": 100, "split": [{"role": "RB", "mins": 100, "pct": 100.0}]}]
+        self.assertTrue(any("utility" in e for e in run(bad)))
+        bad = copy.deepcopy(out["1"])
+        bad["last5"] = copy.deepcopy(out["1"])          # season (6 matches) passed off as the last 5
+        bad["last5"].update({"from": "2026-09-10", "to": "2026-09-15"})
+        self.assertTrue(any("last5 has 6 matches" in e for e in run(bad)))
 
 
 if __name__ == "__main__":
