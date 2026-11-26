@@ -232,3 +232,37 @@ print(json.dumps({"players": {str(k): v for k, v in players.items()}, "squad": s
   });
 }
 
+test("backup-GK bench weight parity: server and browser skip backup-GK upgrade and reject bad gkBenchW", async () => {
+  const py = JSON.parse(execFileSync("python3", ["-c", `
+import json, optimise
+gws = [11, 12, 13, 14]
+players = {
+    1: {"pos": "GKP", "team": 1, "price": 5.0, "xp": {g: 4.5 for g in gws}, "ok": True},
+    2: {"pos": "GKP", "team": 2, "price": 4.0, "xp": {g: 0.0 for g in gws}, "ok": True},
+    16: {"pos": "GKP", "team": 16, "price": 4.0, "xp": {g: 4.0 for g in gws}, "ok": True},
+}
+for i in range(3, 8): players[i] = {"pos": "DEF", "team": i, "price": 5.0, "xp": {g: 4.0 for g in gws}, "ok": True}
+for i in range(8, 13): players[i] = {"pos": "MID", "team": i, "price": 6.5, "xp": {g: 5.0 for g in gws}, "ok": True}
+for i in range(13, 16): players[i] = {"pos": "FWD", "team": i, "price": 7.0, "xp": {g: 5.5 for g in gws}, "ok": True}
+squad = list(range(1, 16))
+r = optimise.solve(players, squad, {}, 0.0, 1, gws, max_hits=0)
+print(json.dumps({"players": {str(k): v for k, v in players.items()}, "squad": squad, "gws": gws, "value": r["value"],
+                  "moves": sum(len(w["in"]) for w in r["weeks"])}))
+`], { encoding: "utf8", cwd: new URL("../..", import.meta.url).pathname }));
+  const players = Object.fromEntries(Object.entries(py.players).map(([k, v]) => [+k, v]));
+  const settings = solver.settingsFrom(RULES);
+  assert.equal(settings.gkBenchW, RULES.gk_bench_w);
+  const r = await solver.solve(highs, { ...settings, players, squad: py.squad, sell: {}, bank: 0.0, ft0: 1, gws: py.gws, maxHits: 0 });
+  assert.equal(py.moves, 0);
+  assert.equal(r.moves.length, 0);
+  assert.ok(Math.abs(r.value - py.value) < 0.01);
+  // Older/cached data.json without gkBenchW falls back cleanly to benchW (and buys backup GK 16)
+  const { gkBenchW: _, ...cached } = settings;
+  const rCached = await solver.solve(highs, { ...cached, players, squad: py.squad, sell: {}, bank: 0.0, ft0: 1, gws: py.gws, maxHits: 0 });
+  assert.ok(rCached.moves.some(m => m.in === 16));
+  // Invalid gkBenchW throws loudly
+  assert.throws(() => solver.buildLP({ ...settings, gkBenchW: 1.5, players, squad: py.squad, bank: 0.0, ft0: 1, gws: py.gws }), /gkBenchW/);
+  assert.throws(() => solver.buildLP({ ...settings, gkBenchW: -0.1, players, squad: py.squad, bank: 0.0, ft0: 1, gws: py.gws }), /gkBenchW/);
+});
+
+

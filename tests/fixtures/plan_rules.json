@@ -31,6 +31,7 @@
   },
   "decay": 0.9,
   "bench_w": 0.1,
+  "gk_bench_w": 0.02,
   "wc_bench_w": 1.0,
   "hit": 4,
   "max_moves_week": 4,
