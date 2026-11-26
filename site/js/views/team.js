@@ -151,7 +151,7 @@ function slotMinutesHTML(t) {
   </div>`;
 
   const drillHTML = selSlot ? `<div class="tm-drill">
-    <div class="bar"><h4>${esc(selSlot.label)} slot</h4><span class="muted" style="font-size:var(--fs-xs)">${selSlot.total_mins}' in ${esc(activeForm.name)}${selSlot.total_mins < SLOT_SMALL ? ` · <span class="pill warn">Small sample</span>` : ""}</span></div>
+    <div class="bar"><h4>${esc(selSlot.label)} slot</h4><span class="muted" style="font-size:var(--fs-xs)">${selSlot.total_mins}' in ${esc(activeForm.name)}${selSlot.total_mins < SLOT_SMALL ? ` · <span class="pill warn tm-bflag">Small sample</span>` : ""}</span></div>
     <ol class="tm-bars" aria-label="${esc(selSlot.label)} minute share breakdown">${selSlot.players.map(pl => {
       const known = pl.id && P[pl.id];
       const nameEl = known
@@ -162,7 +162,7 @@ function slotMinutesHTML(t) {
       const avg = slotAvg(pl);
       const u = known && util.get(pl.id);
       return `<li class="${pl.id && MINE.has(pl.id) ? "mine" : ""}">
-        <div class="tm-bhead"><span>${nameEl}${fl ? ` <span class="pill ${fl.cls}" title="${esc(fl.news)}">${esc(fl.word)}</span>` : ""}</span><span class="tm-bval"><b>${pl.share_pct.toFixed(1)}%</b> <span class="muted">${pl.mins}'</span></span></div>
+        <div class="tm-bhead"><span>${nameEl}${fl ? ` <span class="pill ${fl.cls} tm-bflag" title="${esc(fl.news)}">${esc(fl.word)}</span>` : ""}</span><span class="tm-bval"><b>${pl.share_pct.toFixed(1)}%</b> <span class="muted">${pl.mins}'</span></span></div>
         <div class="tm-btrack"><span class="tm-bfill ${tier.cls}" style="width:${Math.min(100, pl.share_pct)}%"></span></div>
         <div class="tm-bsub">${pl.starts ? `${pl.starts} start${pl.starts === 1 ? "" : "s"} here · avg ${avg}' per start` : "No starts here (minutes off the bench)"}${u ? ` · Utility: ${esc(utilText(u))}` : ""}</div>
         ${fl ? `<div class="tm-bsub tm-bnews">${esc(fl.news)}</div>` : ""}
