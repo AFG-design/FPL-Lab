@@ -116,8 +116,13 @@ def element(i, team, first, second):
             "known_name": "", "minutes": 900}
 
 
+SHOT_IDS = iter(range(1, 10**6))
+
+
 def shot(pid, name, xg, assister, side):
-    return {"player_id": str(pid), "player": name, "X": "0.9", "Y": "0.5", "xG": str(xg), "result": "SavedShot",
+    # id, minute and lastAction: Understat always sends them, and cache v3 refuses a match whose rows lack them
+    return {"id": str(next(SHOT_IDS)), "minute": "30", "lastAction": "Pass", "player_id": str(pid), "player": name,
+            "X": "0.9", "Y": "0.5", "xG": str(xg), "result": "SavedShot",
             "situation": "OpenPlay", "player_assisted": assister, "shotType": "RightFoot"}
 
 
@@ -149,7 +154,10 @@ class MainWritesCreated(unittest.TestCase):
         with patch.object(understat, "fpl", lambda path: boot if "bootstrap" in path else fixtures), \
                 patch.object(understat, "fetch", fetch), patch.object(understat, "OUTDIR", os.path.join(tmp.name, "understat")), \
                 patch.object(understat, "HERE", tmp.name), patch.object(understat, "SEASON", "2026"), \
-                patch.object(understat.time, "sleep", lambda s: None), contextlib.redirect_stdout(out):
+                patch.object(understat.time, "sleep", lambda s: None), contextlib.redirect_stdout(out), \
+                patch.object(understat, "UNMAPPED_MAX_PCT", 100.0):
+            # these fixtures have 2-3 Understat players, so one unmatched Smith is 33%: the 5% mapping gate (tested in
+            # test_understat_pipeline.py) is lifted here, where only the chances-created tallies are under test
             understat.main()
         with open(os.path.join(tmp.name, "understat", "fpl_players.json")) as f:
             return json.load(f), out.getvalue()

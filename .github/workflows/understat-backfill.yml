@@ -1,0 +1,80 @@
+name: Backfill Understat
+
+# Manual only (Tactical Engine T-07). Fetches a past season's Understat shots (with minute and lastAction) into
+# understat/shots_<season>.json and its PPDA/OPPDA into understat/ppda.json. The current season is kept by the hourly
+# Refresh (understat.py with no arguments), never here.
+#   - Resumable: matches already in the file are skipped, and at most `max` are fetched per run (~0.6 s apart).
+#   - Every save passes understat.py's gate (row schema, no null required fields, no match dropped or losing shots),
+#     and validate.check_understat_files runs again before the commit: a broken file is never committed.
+#   - Progress that passed the gate is committed even when some matches failed; the job then fails (red) so the
+#     failure is seen, and a re-run picks up the rest.
+
+on:
+  workflow_dispatch:
+    inputs:
+      season:
+        description: "Past season start year (e.g. 2025 for 2025/26)"
+        required: true
+        default: "2025"
+      max:
+        description: "Most matches to fetch this run"
+        required: false
+        default: "400"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: understat-backfill
+  cancel-in-progress: false
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Backfill the season
+        id: bf
+        env:
+          SEASON: ${{ github.event.inputs.season }}
+          MAX: ${{ github.event.inputs.max }}
+        run: python3 understat.py --backfill "$SEASON" --max "$MAX" || echo "failed=1" >> "$GITHUB_OUTPUT"
+      - name: Check the Understat files
+        run: |
+          python3 - <<'EOF'
+          import sys, validate
+          errors, warnings = [], []
+          validate.check_understat_files(errors, warnings)
+          for w in warnings:
+              print("warning:", w)
+          for e in errors:
+              print("error:", e)
+          sys.exit(1 if errors else 0)
+          EOF
+      - name: Commit if changed
+        env:
+          SEASON: ${{ github.event.inputs.season }}
+        run: |
+          git config user.name "fpl-lab-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add understat/
+          git diff --cached --quiet || git commit -m "Backfill Understat $SEASON"
+          python3 scripts/push_data.py
+      - name: Fail if the backfill had errors
+        if: steps.bf.outputs.failed == '1'
+        run: |
+          echo "::error::understat.py --backfill reported errors (see the first step); saved progress was committed, re-run to continue"
+          exit 1
+      - name: Keep generated data if publishing fails
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: failed-understat-backfill-${{ github.run_attempt }}
+          path: understat/

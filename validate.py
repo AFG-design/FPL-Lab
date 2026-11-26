@@ -61,7 +61,7 @@ Warnings (printed, and saved in data.json "health" for the Health page; never fa
     0-1 / xMin outside 0-180 / bad xP (an error instead once xmins_sell is on)
 """
 import datetime as dt
-import json, math, os, sys
+import json, math, os, re, sys
 from collections import Counter
 from odds_players import snapshots
 
@@ -405,8 +405,8 @@ US_STALE_H = 36
 def check_understat(meta, warnings):
     """Warn when the Understat file (shots, big chances, shot maps, set-piece xG on Stats) is missing or behind.
 
-    understat.py exits cleanly and keeps the previous file when Understat can't be reached, so the only sign is an
-    old "built" stamp. Behind = fewer matches than have finished AND the last successful update over 36 hours ago;
+    understat.py keeps the previous file when Understat can't be reached (and exits 1, with meta.error, which
+    check_understat_files shows), so the data itself only carries an old "built" stamp. Behind = fewer matches than have finished AND the last successful update over 36 hours ago;
     a few hours behind on a matchday is normal and stays quiet. A warning only: the model doesn't use this data
     (sp_match is off), so stale shots must not stop the publish.
     Missing / late / ambiguous: data from an older build.py (no finished_fixtures key) is not checked; no Understat
@@ -431,6 +431,58 @@ def check_understat(meta, warnings):
         when = f"last updated {age / 24:.0f} days ago" if age is not None else "last update time unknown"
         warnings.append(f"Understat is behind: {n} of {fin} finished matches, {when} ({us.get('built')}). "
                         f"Stats shots, set-piece threat and shot maps are missing the recent games")
+
+
+def check_understat_files(errors, warnings, base=None):
+    """Tactical Engine T-05 files under understat/ (not in data.json; feeds for Rank #3/#4).
+
+    Errors (stop the publish): a shot cache (shots.json, shots_<YEAR>.json) that breaks the row schema or has a
+    required field null (understat.row_problems / cache_problems: the same gate understat.py applies before writing);
+    a ppda.json season without team rows, or with a ratio that isn't sum-of-passes over sum-of-actions; an
+    id_map.json mapping more than understat.UNMAPPED_MAX_PCT of active players to nothing, or one FPL id to two
+    Understat players. understat.py refuses to write any of these, so an error here means the gate was bypassed.
+    Warnings (Data health): the last run's meta.error (Understat down, a match skipped), and matches still waiting
+    for their v3 re-fetch. Missing files are fine (not collected yet / backfill not run)."""
+    import understat as us_mod
+    base = base or os.path.join(HERE, "understat")
+    if not os.path.isdir(base):
+        return
+    for name in sorted(os.listdir(base)):
+        if not re.fullmatch(r"shots(_\d{4})?\.json", name):
+            continue
+        c = load(os.path.join(base, name))
+        if not isinstance(c, dict) or not isinstance(c.get("matches"), dict):
+            errors.append(f"understat/{name}: not a shot cache")
+            continue
+        for e in us_mod.cache_problems(c):
+            errors.append(f"understat/{name}: {e}")
+    pp = load(os.path.join(base, "ppda.json"))
+    for season, sd in ((pp or {}).get("seasons") or {}).items():
+        teams = sd.get("teams") or {}
+        if not teams:
+            errors.append(f"understat/ppda.json {season}: no teams")
+        for title, t in teams.items():
+            ms = t.get("matches") or []
+            pa, da = sum(m.get("passes_allowed") or 0 for m in ms), sum(m.get("def_actions") or 0 for m in ms)
+            want = round(pa / da, 2) if da else None
+            if t.get("games") != len(ms) or (t.get("season") or {}).get("ppda") != want:
+                errors.append(f"understat/ppda.json {season} {title}: games or season PPDA don't match its matches")
+            if any(m.get("ppda") is not None and not (0 < m["ppda"] < 200) for m in ms):
+                errors.append(f"understat/ppda.json {season} {title}: PPDA out of range")
+    idm = load(os.path.join(base, "id_map.json"))
+    if idm:
+        pct = (idm.get("meta") or {}).get("unmapped_pct")
+        if not isinstance(pct, (int, float)) or pct > us_mod.UNMAPPED_MAX_PCT:
+            errors.append(f"understat/id_map.json: {pct}% of active Understat players unmapped (limit {us_mod.UNMAPPED_MAX_PCT}%)")
+        fids = [v.get("fpl_id") for v in (idm.get("map") or {}).values()]
+        if len(fids) != len(set(fids)):
+            errors.append("understat/id_map.json: an FPL id is mapped from two Understat players")
+    meta = (load(os.path.join(base, "fpl_players.json")) or {}).get("meta") or {}
+    if meta.get("error"):
+        warnings.append(f"Understat collector: {meta['error'].get('message')} ({meta['error'].get('at')})")
+    if meta.get("needs_refetch"):
+        warnings.append(f"Understat: {meta['needs_refetch']} cached matches still lack minute/lastAction (re-fetched "
+                        f"{us_mod.REFETCH_PER_RUN} per run)")
 
 
 KP_NO_CC_MAX = 10
@@ -1112,6 +1164,7 @@ def main(path):
     check_created((load(os.path.join(HERE, "understat", "fpl_players.json")) or {}).get("meta") or {}, warnings)
 
     check_understat(D["meta"], warnings)
+    check_understat_files(errors, warnings)
     # decision journal (D5a): every move is accounted for once, every player mentioned has a row, and the model's plan is
     # the same one the You vs the model target used for that week
     jr = D.get("journal")
