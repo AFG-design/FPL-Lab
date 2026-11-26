@@ -245,6 +245,174 @@ def apply_dynamic_archetypes(players, priors, elements, role_shifts_doc, weight=
     return blended
 
 
+# Player archetypes (FL-271; display & scouting only, never alters xP or the planner).
+# Derived strictly from free sources already collected (ESPN slot, Understat shots/creation/build-up,
+# FPL defensive contributions & saves). Guardrail: >= 270 mins (3 full games); no forced labels.
+ARCH_MIN_MINS = 270
+ARCHETYPE_CATALOG = [
+    {"id": "shot_stopper", "label": "Shot-Stopper", "group": "GK"},
+    {"id": "low_vol_gk", "label": "Clean-Sheet Keeper", "group": "GK"},
+    {"id": "set_piece_cb", "label": "Set-Piece / Aerial CB", "group": "CB"},
+    {"id": "defcon_cb", "label": "Defcon Magnet CB", "group": "CB"},
+    {"id": "ball_playing_cb", "label": "Ball-Playing CB", "group": "CB"},
+    {"id": "attacking_wb", "label": "Attacking Wing-Back", "group": "FB"},
+    {"id": "playmaking_fb", "label": "Playmaking Full-Back", "group": "FB"},
+    {"id": "defcon_fb", "label": "Defensive / Defcon FB", "group": "FB"},
+    {"id": "destroyer_dm", "label": "Destroyer / Defcon Anchor", "group": "DM/CM"},
+    {"id": "deep_playmaker", "label": "Deep-Lying Playmaker", "group": "DM/CM"},
+    {"id": "box_to_box", "label": "Box-to-Box #8", "group": "DM/CM"},
+    {"id": "creator_10", "label": "Creator / #10", "group": "AM/W"},
+    {"id": "shadow_striker", "label": "Shadow Striker", "group": "AM/W"},
+    {"id": "inside_forward", "label": "Inside Forward", "group": "AM/W"},
+    {"id": "long_range", "label": "Long-Range Shooter", "group": "AM/W"},
+    {"id": "target_man", "label": "Target / Aerial Forward", "group": "ST"},
+    {"id": "false_9", "label": "Link-Up / False 9", "group": "ST"},
+    {"id": "poacher", "label": "Poacher / Box Finisher", "group": "ST"},
+]
+_ARCH_BY_ID = {a["id"]: a for a in ARCHETYPE_CATALOG}
+_SLOT_TO_GROUP = {
+    "GK": "GK",
+    "CB": "CB", "LCB": "CB", "RCB": "CB",
+    "LB": "FB", "RB": "FB", "LWB": "FB", "RWB": "FB",
+    "DM": "DM/CM", "CDM": "DM/CM", "CM": "DM/CM", "LCM": "DM/CM", "RCM": "DM/CM",
+    "AM": "AM/W", "CAM": "AM/W", "LW": "AM/W", "RW": "AM/W", "LM": "AM/W", "RM": "AM/W",
+    "ST": "ST", "CF": "ST", "FW": "ST",
+}
+
+
+def _pitch_group(pos, slot, xa90, xgchain90):
+    if slot and slot in _SLOT_TO_GROUP:
+        return _SLOT_TO_GROUP[slot]
+    if pos == "GKP":
+        return "GK"
+    if pos == "FWD":
+        return "ST"
+    if pos == "DEF":
+        return "FB" if (xa90 >= 0.12 or xgchain90 >= 0.30) else "CB"
+    return "AM/W"
+
+
+def classify_archetypes(elements, us_players, shot_profiles, role_shifts_doc=None):
+    """Rule-based player archetypes backed strictly by collected free metrics.
+    Returns {fpl_id: {"eligible": bool, "group": str, "slot": str|None, "mins": int,
+                      "id": str|None, "label": str|None, "proof": str|None}}."""
+    rs_players = (role_shifts_doc or {}).get("players") or {}
+    out = {}
+    for e in elements:
+        fid = e["id"]
+        pos = POS.get(e.get("element_type"), "")
+        mins = int(e.get("minutes") or 0)
+        rs = rs_players.get(str(fid)) or {}
+        slot = (rs.get("slot") or {}).get("season_slot")
+        us = (us_players or {}).get(str(fid)) or {}
+        sp = (shot_profiles or {}).get(fid) or {}
+        us_mins = float(us.get("mins") or 0)
+        p90_fpl = (90.0 / mins) if mins > 0 else 0.0
+        p90_us = (90.0 / us_mins) if us_mins >= 90 else p90_fpl
+
+        xa90 = float(e.get("expected_assists") or 0) * p90_fpl
+        xgchain90 = float(us.get("xgchain") or 0) * p90_us
+        grp = _pitch_group(pos, slot, xa90, xgchain90)
+
+        if mins < ARCH_MIN_MINS:
+            out[fid] = {
+                "eligible": False, "group": grp, "slot": slot, "mins": mins,
+                "id": None, "label": None, "proof": f"Under {ARCH_MIN_MINS} minutes played ({mins}').",
+            }
+            continue
+
+        dc90 = float(e.get("defensive_contribution") or 0) * p90_fpl
+        saves90 = float(e.get("saves") or 0) * p90_fpl
+        xgc = float(e.get("expected_goals_conceded") or 0)
+        gc = float(e.get("goals_conceded") or 0)
+        xgc90 = xgc * p90_fpl
+        g_prev = xgc - gc
+
+        npxg = float(us.get("npxg") or e.get("expected_goals") or 0)
+        npxg90 = npxg * p90_us
+        kp90 = float(us.get("kp") or 0) * p90_us
+        sib = float(us.get("sib") or 0)
+        sib90 = sib * p90_us
+        shots = float(us.get("shots") or sp.get("shots") or 0)
+        sib_ratio = (sib / shots) if shots > 0 else 0.0
+        buildup90 = float(us.get("xgbuildup") or 0) * p90_us
+        head90 = float(us.get("head_xg") or 0) * p90_us
+        sp_xg90 = float(us.get("sp_xg") or 0) * p90_us
+        share = sp.get("share") or {}
+        head_sh = float(share.get("header") or 0)
+        sp_sh = float(share.get("set_piece") or 0)
+        out_sh = float(share.get("outside_box") or 0)
+
+        aid, proof = None, None
+        if grp == "GK":
+            if saves90 >= 3.0 or g_prev >= 2.0:
+                aid = "shot_stopper"
+                proof = f"{saves90:.1f} saves/90, {g_prev:+.1f} goals prevented (xGC − GC)"
+            elif saves90 < 2.5 and xgc90 <= 1.15:
+                aid = "low_vol_gk"
+                proof = f"{xgc90:.2f} xG conceded/90, {saves90:.1f} saves/90"
+        elif grp == "CB":
+            if (head90 + sp_xg90) >= 0.12 or ((head_sh + sp_sh) >= 0.60 and shots >= 4):
+                aid = "set_piece_cb"
+                proof = f"{head90 + sp_xg90:.2f} headed + set-piece xG/90"
+            elif dc90 >= 9.0:
+                aid = "defcon_cb"
+                proof = f"{dc90:.1f} defensive contributions/90"
+            elif buildup90 >= 0.28:
+                aid = "ball_playing_cb"
+                proof = f"{buildup90:.2f} xGBuildup/90"
+        elif grp == "FB":
+            if (xa90 >= 0.14 or npxg90 >= 0.08) and xgchain90 >= 0.30:
+                aid = "attacking_wb"
+                proof = f"{xa90:.2f} xA/90, {xgchain90:.2f} xGChain/90"
+            elif kp90 >= 1.1 or xa90 >= 0.14:
+                aid = "playmaking_fb"
+                proof = f"{kp90:.1f} key passes/90, {xa90:.2f} xA/90"
+            elif dc90 >= 8.5 and xa90 < 0.10:
+                aid = "defcon_fb"
+                proof = f"{dc90:.1f} defensive contributions/90, {xa90:.2f} xA/90"
+        elif grp == "DM/CM":
+            if dc90 >= 10.0:
+                aid = "destroyer_dm"
+                proof = f"{dc90:.1f} defensive contributions/90"
+            elif buildup90 >= 0.30 or kp90 >= 1.1:
+                aid = "deep_playmaker"
+                proof = f"{buildup90:.2f} xGBuildup/90, {kp90:.1f} key passes/90"
+            elif dc90 >= 7.0 and (npxg90 >= 0.12 or xgchain90 >= 0.35):
+                aid = "box_to_box"
+                proof = f"{dc90:.1f} defensive contributions/90, {xgchain90:.2f} xGChain/90"
+        elif grp == "AM/W":
+            if slot in ("AM", "CAM", "CM") and npxg90 >= 0.28 and sib90 >= 1.3:
+                aid = "shadow_striker"
+                proof = f"{npxg90:.2f} npxG/90, {sib90:.1f} shots in box/90 from {slot}"
+            elif xa90 >= 0.22 or (kp90 >= 1.8 and xa90 >= npxg90 * 0.75):
+                aid = "creator_10"
+                proof = f"{xa90:.2f} xA/90, {kp90:.1f} key passes/90"
+            elif npxg90 >= 0.28 and sib90 >= 1.2:
+                aid = "inside_forward"
+                proof = f"{npxg90:.2f} npxG/90, {sib90:.1f} shots in box/90"
+            elif out_sh >= 0.30 and shots >= 8:
+                aid = "long_range"
+                proof = f"{int(round(out_sh * 100))}% of his xG from outside the box"
+        elif grp == "ST":
+            if head_sh >= 0.28 and shots >= 8:
+                aid = "target_man"
+                proof = f"{head90:.2f} headed xG/90 ({int(round(head_sh * 100))}% of his xG)"
+            elif xa90 >= 0.18 or (kp90 >= 1.3 and buildup90 >= 0.22):
+                aid = "false_9"
+                proof = f"{xa90:.2f} xA/90, {kp90:.1f} key passes/90, {buildup90:.2f} xGBuildup/90"
+            elif npxg90 >= 0.35 and sib_ratio >= 0.75:
+                aid = "poacher"
+                proof = f"{npxg90:.2f} npxG/90, {int(round(sib_ratio * 100))}% of shots in the box"
+
+        out[fid] = {
+            "eligible": True, "group": grp, "slot": slot, "mins": mins,
+            "id": aid, "label": _ARCH_BY_ID[aid]["label"] if aid else None,
+            "proof": proof,
+        }
+    return out
+
+
 def build_styles(shots_cache, us_players, team_stats_doc, ppda_doc, boot, fixtures, gws,
                  keep=None, built=None, role_shifts_doc=None, dynamic_blend=None):
     """The styles.json document. us_players: understat/fpl_players.json "players" ({fpl_id: {"us_id"...}}).
@@ -259,9 +427,11 @@ def build_styles(shots_cache, us_players, team_stats_doc, ppda_doc, boot, fixtur
     season = (shots_cache or {}).get("season")
     style = team_style(team_stats_doc, ppda_doc, season)
     mu = matchups(players, priors, leaks, elements, fixtures, set(gws))
+    archs = classify_archetypes(elements, us_players, players, role_shifts_doc)
     if keep is not None:
         players = {k: v for k, v in players.items() if k in keep}
         mu = {k: v for k, v in mu.items() if k in keep}
+        archs = {k: v for k, v in archs.items() if k in keep}
     dates = [m["date"] for m in (shots_cache or {}).get("matches", {}).values() if m.get("date")]
     notes = []
     if not shots_cache:
@@ -274,11 +444,14 @@ def build_styles(shots_cache, us_players, team_stats_doc, ppda_doc, boot, fixtur
                  "espn_pending": ((team_stats_doc or {}).get("meta") or {}).get("stats_pending"),
                  "gws": sorted(gws), "channels": list(CHANNELS),
                  "dynamic_archetype_blend": use_dyn, "dynamic_blended_players": dyn_n,
+                 "arch_min_mins": ARCH_MIN_MINS,
                  "rules": {"k_xg": K_XG, "k_games": K_GAMES, "low_xg": LOW_XG, "low_shots": LOW_SHOTS,
                            "lean_share": LEAN_SHARE, "lean_ratio": LEAN_RATIO, "edge_ranks": EDGE_RANKS,
-                           "espn_min_matches": ESPN_MIN_MATCHES},
+                           "espn_min_matches": ESPN_MIN_MATCHES, "arch_min_mins": ARCH_MIN_MINS},
                  "shadow": True, "notes": notes},
         "priors": priors,
+        "archetype_catalog": ARCHETYPE_CATALOG,
+        "archetypes": {str(k): v for k, v in sorted(archs.items())},
         "players": {str(k): v for k, v in sorted(players.items())},
         "teams": {str(t): {"leak": leaks.get(t), "style": style.get(str(t))} for t in sorted(code_to_tid.values())},
         "fixtures": {str(k): v for k, v in sorted(mu.items())},
