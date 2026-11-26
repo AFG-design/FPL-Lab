@@ -15,6 +15,7 @@
     const s = { pool: rules.pool, decay: rules.decay, benchW: rules.bench_w, hit: rules.hit, maxMovesWeek: rules.max_moves_week,
       eoWeeks: rules.eo_weeks, ftValue: rules.ft_value, variance: rules.variance, varianceOther: rules.variance_other };
     if (rules.ft_scale != null) s.ftScale = rules.ft_scale;
+    if (rules.gk_bench_w != null) s.gkBenchW = rules.gk_bench_w;
     if (rules.wc_bench_w != null) s.wcBenchW = rules.wc_bench_w;
     return NEEDED.every(k => s[k] != null) ? s : null;
   }
@@ -144,6 +145,15 @@
       }
       wcBenchW = inp.wcBenchW;
     }
+    // Backup GK bench weight (same rule as optimise.solve gk_bench_w): older/cached data.json without
+    // plan_rules.gk_bench_w falls back cleanly to that build's own benchW, while invalid values throw loudly.
+    let gkBenchW = benchW;
+    if (inp.gkBenchW != null) {
+      if (typeof inp.gkBenchW !== "number" || !Number.isFinite(inp.gkBenchW) || inp.gkBenchW < 0 || inp.gkBenchW > 1) {
+        throw new Error(`gkBenchW must be a finite number in [0, 1], got ${inp.gkBenchW}`);
+      }
+      gkBenchW = inp.gkBenchW;
+    }
     const fz = (i, w) => `z_${i}_${w}`;   // Free Hit squad (only in a Free Hit week)
     // the squad's value at the start of week w as a linear expression (bank + value of the squad held after week w-1)
     const val = i => (inSquad.has(i) ? sp(i) : P[i].price);
@@ -151,7 +161,9 @@
     for (const w of W) {
       const g = gws[w], d = Math.pow(decay, w), chip = chipAt[g];
       const fh = chip === "freehit", own = fh ? fz : sq;   // the squad the XI is picked from this week
-      const bw = (wcWeek >= 0 && w === wcWeek + 1) ? wcBenchW : benchW;
+      const isWcNext = wcWeek >= 0 && w === wcWeek + 1;
+      const bw = isWcNext ? wcBenchW : benchW;
+      const gkBw = isWcNext ? bw : gkBenchW;
       for (const i of ids) {
         [sq(i, w), ti(i, w), to(i, w)].forEach(v => bin.push(v));
         for (const s of S) bin.push(xi(s, i, w), cp(s, i, w));
@@ -169,14 +181,15 @@
         if (banned.has(i)) con(` ${sq(i, w)}`, "=", 0);
         if (locked.has(i)) con(` ${sq(i, w)}`, "=", 1);
         if (!P[i].ok) con(` ${ti(i, w)}`, "=", 0);
+        const bwI = P[i].pos === "GKP" ? gkBw : bw;
         let csTotal = 0;
         for (const s of S) {
           const ps = probs[s], x = xpOf(s, i, g);
           // bench boost: every squad player scores, so the whole squad counts in full and the XI adds nothing more;
           // triple captain: the armband counts twice on top of the XI, not once
-          let cx = chip === "bboost" ? 0 : ps * d * (x - bw * x);
+          let cx = chip === "bboost" ? 0 : ps * d * (x - bwI * x);
           let cc = ps * d * x * (chip === "3xc" ? 2 : 1);
-          csTotal += ps * d * (chip === "bboost" ? 1 : bw) * x;
+          csTotal += ps * d * (chip === "bboost" ? 1 : bwI) * x;
           if (inp.eo && inp.lam && w < eoW && x > 0) {
             const v = variance(inp, P[i].pos, x), e = inp.eo[i] || 0;
             const kx = 1 - 2 * e, kc = 3 - 2 * e;

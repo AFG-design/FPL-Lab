@@ -63,6 +63,13 @@ What has been tested on the projection model, with results, so ideas aren't re-t
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
 
+## 26 Nov 2026 — Backup-GK bench weight `GK_BENCH_W = 0.02` (branch `feat/gk-bench-weight`)
+
+- **Why:** Flat `BENCH_W = 0.1` treated the backup goalkeeper identically to outfield subs, causing the 5-GW planner to spend free transfers upgrading a £4.0m backup GK (e.g. `Dubravka → Tzolakis` on the live GW12 squad) even though starting GKs play ~98% of matches.
+- **Tested on 2-season causal `strategy_replay.py` (`2024-25` & `2025-26`, GW5–25, `sim=150`, Balanced + Chase, `chips=none`, 0 hits):**
+  - *Rejected alternative (1st-sub binary `b1`: `0.21` 1st outfield sub / `0.03` rest, adapted from `open-fpl-solver`):* **0/4 cells positive (`−93 pts` total:** `2024/25` Bal `−9`, Chase `−69`; `2025/26` Bal `−4`, Chase `−11`) — adding `b1` binary variables slowed HiGHS ~3.4× and caused 3× more timeouts.
+  - **Adopted (`GK_BENCH_W = 0.02` for backup GKs on normal weeks, `BENCH_W = 0.1` for outfield subs, full weight preserved on Bench Boost and `wc_week + 1`; zero extra solver variables):** **`+50 pts` net across 4 cells** (`2025/26` Bal **`+43`**, Chase **`+45`**; `2024/25` Bal `−13`, Chase `−25`), 0 hits, zero slowdown. Shipped in `plan_rules.gk_bench_w` with full Python/JS parity.
+
 ## 25 Nov 2026 — Multi-season finishing skill `goals / xG` (Do not adopt)
 
 - **Why:** Single-season finishing skill (`fin_k25`) previously leaned positive (`+0.054 [-0.007, +0.122]` pooled 5-GW picks) but suffered from small-sample noise. Tested a multi-season causal finishing multiplier using prior 2 seasons' `goals_scored` and `expected_goals` from `archive/<season>/players_raw.csv` (weighted `0.5×` two seasons ago + `1.0×` last season + `1.0×` current season `g < as_of`): `fin_mult = clip((prior_g + cur_g + K) / (prior_xg + cur_xg + K), 0.80, 1.25)`.

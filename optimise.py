@@ -43,7 +43,11 @@ def _k(k, lam):
 VARIANCE = {"GKP": (2.8, 0.0), "DEF": (3.3, 0.0), "MID": (1.9, 0.23), "FWD": (3.8, 0.0)}
 VARIANCE_OTHER = (3.0, 0.0)   # a position not listed (none in FPL today)
 DECAY = 0.9            # weight of each later gameweek in the objective (plan week w counts DECAY ** w)
-BENCH_W = 0.1          # weight of bench players' xP (they still count for something: auto-subs)
+BENCH_W = 0.1          # weight of outfield bench players' xP (they still count for something: auto-subs)
+GK_BENCH_W = 0.02      # weight of the backup goalkeeper's xP on normal weeks (starting GKs play ~98% of matches;
+                       # flat 0.10 made the solver spend FTs upgrading a £4.0m backup GK). 2-season causal replay
+                       # (2024/25 + 2025/26, GW5-25, Bal+Chase): +50 pts net (+43/+45 in 25/26, -13/-25 in 24/25),
+                       # 0 hits, 0 extra solver variables. Bench Boost and wc_week+1 still use full bench weight.
 WC_BENCH_W = 1.0       # FL-253: bench weight on the week after a Wildcard (w == wc_week + 1) during Wildcard
                        # squad selection, so Wildcards build a playing bench instead of £4.0m fodder.
                        # 30-cell causal replay (2024/25 + 2025/26, 5 seeds x 3 strategies): +34.2 [+11.5, +55.9]
@@ -127,7 +131,7 @@ def _validate_solver_scenarios(scenarios):
     return out
 
 
-def solve(players, squad, sell, bank, ft0, gws, *, decay=DECAY, bench_w=BENCH_W, ft_value=FT_VALUE,
+def solve(players, squad, sell, bank, ft0, gws, *, decay=DECAY, bench_w=BENCH_W, gk_bench_w=GK_BENCH_W, ft_value=FT_VALUE,
           ft_scale=_UNSET, hit=HIT, week1_moves=None, max_moves_week=MAX_MOVES_WEEK, banned=(), locked=(),
           time_limit=40, eo=None, lam=0.0, eo_weeks=2, freeze_after=None, haul_w=0.0, hit_margin=0.0, nail_w=0.0,
           floor=None, max_hits=None, wc_week=None, wc_bench_w=WC_BENCH_W, bb_week=None, tc_week=None,
@@ -153,6 +157,9 @@ def solve(players, squad, sell, bank, ft0, gws, *, decay=DECAY, bench_w=BENCH_W,
     apply wc_bench_w (default WC_BENCH_W = 1.0) to bench xP on week wc_week + 1 while keeping bench_w on all
     other weeks. Applied only to Wildcard squad selection; non-Wildcard plans pass wc_week=None.
 
+    gk_bench_w: bench weight for the backup goalkeeper on normal weeks (default GK_BENCH_W = 0.02); must be a
+    finite number in [0, 1] (not bool), else ValueError. Bench Boost and wc_week + 1 override it with full weight.
+
     bb_week / tc_week: 0-based week index into gws for a planned Bench Boost (all 15 players score in full on
     w == bb_week, matching site/plan-solver.js) or Triple Captain (captain scores 3x instead of 2x on w == tc_week).
     Missing / invalid: non-int, bool, out-of-range, or two chips on the same week raise ValueError (no silent fallback).
@@ -163,9 +170,10 @@ def solve(players, squad, sell, bank, ft0, gws, *, decay=DECAY, bench_w=BENCH_W,
     are probability-weighted across scenarios. When None, runs the standard single-scenario solve unchanged."""
     gws = list(gws)
     W = range(len(gws))
-    if (isinstance(wc_bench_w, bool) or not isinstance(wc_bench_w, (int, float))
-            or not math.isfinite(wc_bench_w) or not 0 <= wc_bench_w <= 1):
-        raise ValueError(f"wc_bench_w must be a finite number in [0, 1], got {wc_bench_w!r}")
+    for wname, wval in (("wc_bench_w", wc_bench_w), ("gk_bench_w", gk_bench_w)):
+        if (isinstance(wval, bool) or not isinstance(wval, (int, float))
+                or not math.isfinite(wval) or not 0 <= wval <= 1):
+            raise ValueError(f"{wname} must be a finite number in [0, 1], got {wval!r}")
     for cname, cw in (("wc_week", wc_week), ("bb_week", bb_week), ("tc_week", tc_week)):
         if cw is not None and (isinstance(cw, bool) or not isinstance(cw, int) or not 0 <= cw < len(gws)):
             raise ValueError(f"{cname} must be None or an int index in 0..{len(gws) - 1}, got {cw!r}")
@@ -293,14 +301,18 @@ def solve(players, squad, sell, bank, ft0, gws, *, decay=DECAY, bench_w=BENCH_W,
         d = decay ** w
         is_bb = bb_week is not None and w == bb_week
         is_tc = tc_week is not None and w == tc_week
-        bw = 1.0 if is_bb else (wc_bench_w if (wc_week is not None and w == wc_week + 1) else bench_w)
+        is_wc_next = wc_week is not None and w == wc_week + 1
+        bw = 1.0 if is_bb else (wc_bench_w if is_wc_next else bench_w)
+        gk_bw = bw if (is_bb or is_wc_next) else gk_bench_w
         cap_mult = 2 if is_tc else 1
         for s in S:
             ps = probs[s]
             xps = xp_s[s]
             xis = xi_s[s]
             cps = cp_s[s]
-            obj.append(ps * d * pulp.lpSum(xps[i, w] * (xis[i][w] + cap_mult * cps[i][w] + bw * (sq[i][w] - xis[i][w])) for i in pool))
+            obj.append(ps * d * pulp.lpSum(
+                xps[i, w] * (xis[i][w] + cap_mult * cps[i][w] + (gk_bw if players[i]["pos"] == "GKP" else bw) * (sq[i][w] - xis[i][w]))
+                for i in pool))
             if opposing_penalty:
                 # Replay only. One cost per starting attacker/defender pairing in each known fixture.
                 for match, (home, away) in enumerate(opposing_fixtures[gws[w]]):
@@ -522,7 +534,7 @@ def planner_settings(n_gws):
     objective's decay and bench weight, hits, the weekly move cap, how many weeks the ownership term covers and the
     variance formula. The Safe and Chase weights (STRATEGY) and the budgets are shipped beside these in plan_rules.
     n_gws: the plan's length, for eo_weeks when EO_WEEKS is None (the whole plan)."""
-    out = {"pool": dict(POOL), "decay": DECAY, "bench_w": BENCH_W, "wc_bench_w": WC_BENCH_W,
+    out = {"pool": dict(POOL), "decay": DECAY, "bench_w": BENCH_W, "gk_bench_w": GK_BENCH_W, "wc_bench_w": WC_BENCH_W,
            "hit": HIT, "max_moves_week": MAX_MOVES_WEEK,
            "eo_weeks": EO_WEEKS or n_gws,
            "variance": {k: list(v) for k, v in VARIANCE.items()}, "variance_other": list(VARIANCE_OTHER)}
