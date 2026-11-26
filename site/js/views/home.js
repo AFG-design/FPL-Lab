@@ -208,7 +208,21 @@ function vNext() {
     att.length > 3 ? `<button class="btn sm" data-showall="1" aria-expanded="false">Show all ${att.length}</button>` : "",
     att.length ? `<span class="pill warn">${att.length} to check</span>` : `<span class="pill good">Clear</span>`);
 
-  return `${hero}<div class="home-main">${left}<div class="home-side">${board}<div class="home-side2">${na}${qr}${wl}</div></div></div>${prevGwStrip()}
+  // FL-274: Deadline Radar — price moves close tonight (immediate) + async Role shifts & GW Style edges for squad + watchlist
+  const sqSet = new Set(w0.sq);
+  const watchOnly = stars.filter(i => !sqSet.has(i));
+  const tracked = [...w0.sq, ...watchOnly];
+  const priceMoves = tracked.map(i => P[i]).filter(p => p && p.price_proj?.[0] != null && Math.abs(p.price_proj[0]) >= 85)
+    .sort((a, b) => Math.abs(b.price_proj[0]) - Math.abs(a.price_proj[0]));
+  const priceHtml = priceMoves.length ? `<ul class="side-list">${priceMoves.slice(0, 4).map(p => {
+    const v = p.price_proj[0], up = v > 0;
+    return `<li><button class="linkish pname" data-p="${p.id}">${esc(p.name)}</button> <span class="muted">${sqSet.has(p.id) ? "Squad" : "Watchlist"}</span> · <span class="${up ? "up" : "down"}">${up ? "▲" : "▼"} ${Math.abs(v).toFixed(0)}%</span> towards a ${up ? "rise" : "drop"}</li>`;
+  }).join("")}</ul>` : "";
+  const radar = sidePanel("Deadline radar", `${priceHtml}<div id="homeRadarTact" data-gw="${g}" data-sq="${w0.sq.join(",")}" data-wl="${watchOnly.join(",")}" data-has-price="${priceMoves.length ? 1 : 0}"><p class="note" style="margin:4px 0 0">Checking role shifts and GW${g} style edges…</p></div>`,
+    `<button class="btn sm" data-v-go="players">Open Players →</button>`,
+    `<span class="muted">Squad &amp; watchlist</span>`);
+
+  return `${hero}<div class="home-main">${left}<div class="home-side">${board}<div class="home-side2">${na}${radar}${qr}${wl}</div></div></div>${prevGwStrip()}
     ${squadRatingPanel()}`;
 }
 // The pitch's plan-week preview: which plan and which of its gameweeks the pitch shows. In memory only, so every visit
