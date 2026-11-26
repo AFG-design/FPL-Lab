@@ -159,6 +159,58 @@ class TestRoleShifts(unittest.TestCase):
         self.assertTrue(any("fpl eligible with 2 matches" in e for e in errors))
         self.assertTrue(any("99999 is not in data.json" in e for e in errors))
 
+        # Alert on an ineligible player must fail loudly
+        bad_al = {
+            "meta": {"guardrails": {"min_matches": 3, "min_recent_mins": 180, "min_recent_shots": 4}},
+            "players": {
+                "10": {"pos": "MID", "eligible": False, "alert": {"dir": "up", "label": "Attacking shift", "reasons": [{"kind": "slot", "text": "x"}]}},
+            },
+        }
+        errors, warnings = [], []
+        validate.check_role_shifts(bad_al, D, errors, warnings)
+        self.assertTrue(any("has alert while ineligible" in e for e in errors))
+
+    def test_alert_classification_and_gated_dynamic_archetype_refresh(self):
+        import styles
+        boot = _boot()
+        # 6 ESPN matches (CM -> AM) + 6 Understat matches (outside box -> central box)
+        espn_matches = {}
+        us_matches = {}
+        for i in range(1, 7):
+            espn_matches[str(i)] = {
+                "id": str(i), "date": f"2026-09-0{i}T15:00Z",
+                "rosters": [{"team_id": "359", "team_name": "Arsenal", "formation": "4-2-3-1" if i >= 4 else "4-3-3",
+                             "starters": [{"id": "501", "name": "Martin Odegaard", "pos": "AM" if i >= 4 else "CM"}], "subs": []}],
+                "events": [],
+            }
+            x = 0.92 if i >= 4 else 0.76
+            xg = 0.25 if i >= 4 else 0.04
+            us_matches[str(i)] = {
+                "date": f"2026-09-0{i}", "h": "ARS", "a": "LEE",
+                "shots": [
+                    [9001, "Martin Odegaard", x, 0.50, xg, "SavedShot", "OpenPlay", None, "h", "LeftFoot"],
+                    [9001, "Martin Odegaard", x, 0.49, xg, "MissedShots", "OpenPlay", None, "h", "LeftFoot"],
+                ],
+            }
+        us_players = {"10": {"us_id": 9001}}
+        rs_doc = role_shifts.build_role_shifts({}, {"matches": espn_matches}, {"matches": us_matches}, us_players, boot)
+        p10 = rs_doc["players"]["10"]
+        self.assertIsNotNone(p10["alert"])
+        self.assertEqual(p10["alert"]["dir"], "up")
+        self.assertTrue(any(r["kind"] == "slot" for r in p10["alert"]["reasons"]))
+        self.assertTrue(any(r["kind"] == "shots" for r in p10["alert"]["reasons"]))
+
+        # Dynamic archetype refresh is OFF by default in styles.py
+        self.assertFalse(styles.DYNAMIC_ARCHETYPE_BLEND)
+        static_doc = styles.build_styles({"matches": us_matches}, us_players, None, None, boot, [], [7], role_shifts_doc=rs_doc)
+        dyn_doc = styles.build_styles({"matches": us_matches}, us_players, None, None, boot, [], [7], role_shifts_doc=rs_doc, dynamic_blend=True)
+        self.assertFalse(static_doc["meta"]["dynamic_archetype_blend"])
+        self.assertEqual(static_doc["meta"]["dynamic_blended_players"], 0)
+        self.assertTrue(dyn_doc["meta"]["dynamic_archetype_blend"])
+        self.assertEqual(dyn_doc["meta"]["dynamic_blended_players"], 1)
+        # Dynamic blend shifts Odegaard's box_central share upward compared to static season share
+        self.assertGreater(dyn_doc["players"]["10"]["share"]["box_central"], static_doc["players"]["10"]["share"]["box_central"])
+
 
 if __name__ == "__main__":
     unittest.main()

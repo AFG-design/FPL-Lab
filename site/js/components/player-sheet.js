@@ -122,6 +122,7 @@ function openPlayer(id) {
     ${whyXP(p, g)}
     <section class="ph-sec"><h3>Upcoming fixtures</h3>${upcomingFixtures(p, id)}
       <p class="note">The chip shows FPL's fixture difficulty, 1 easiest to 5 hardest. The number on the right is projected points.</p></section>
+    ${p.pos !== "GKP" ? `<section class="ph-sec" id="roleshiftcard" data-pid="${id}"></section>` : ""}
     ${p.pos !== "GKP" ? `<section class="ph-sec" id="stylecard" data-pid="${id}"><h3>Style match-ups <span class="pill mut">Beta</span></h3><p class="note">Loading…</p></section>` : ""}
     ${newsTimeline(p)}
     <section class="ph-sec"><h3>Points this season</h3>${pointsHistory(p)}
@@ -152,7 +153,7 @@ function openPlayer(id) {
   $("#dlgX").onclick = () => dlg.close();
   const rx = $("#dlgExtraRetry");
   if (rx) rx.onclick = () => { EXTRA.failed = null; rx.textContent = "Loading…"; rx.disabled = true; withExtra(() => openPlayer(id)); };
-  if (p.pos !== "GKP") { fillShotMap(id); fillStyleCard(id); fillStylePills($("#dlgBody")); }
+  if (p.pos !== "GKP") { fillShotMap(id); fillRoleShiftCard(id); fillStyleCard(id); fillStylePills($("#dlgBody")); }
   $("#dlgCmp").onclick = () => { if (!S.cmp.includes(id)) { if (S.cmp.length >= 4) S.cmp.shift(); S.cmp.push(id); } $("#dlg").close(); setView("players"); setTimeout(() => $("#cmpPanel")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60); };
   $("#dlgStar").onclick = () => { toggleStar(id); const b = $("#dlgStar"), on = isStarred(id); b.classList.toggle("primary", on); b.setAttribute("aria-pressed", on); b.textContent = on ? "★ On your watchlist" : "☆ Add to watchlist"; render(); };
   $("#dlgLock").onclick = () => { SB.rules.locked = SB.rules.locked.includes(id) ? SB.rules.locked.filter(x => x !== id) : [...SB.rules.locked, id]; SB.rules.banned = SB.rules.banned.filter(x => x !== id); saveSandbox(); dlg.close(); render(); };

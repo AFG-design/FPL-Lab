@@ -563,6 +563,12 @@ def check_role_shifts(doc, D, errors, warnings):
                     v = m.get(fld)
                     if v is not None and not math.isfinite(v):
                         errors.append(f"role-shifts.json player {pid_s} shots.{k}.{fld} not finite")
+        al = p.get("alert")
+        if al is not None:
+            if not p.get("eligible"):
+                errors.append(f"role-shifts.json player {pid_s} has alert while ineligible")
+            if al.get("dir") not in ("up", "down", "side") or not al.get("reasons"):
+                errors.append(f"role-shifts.json player {pid_s} has malformed alert: {al!r}")
 
 
 KP_NO_CC_MAX = 10
