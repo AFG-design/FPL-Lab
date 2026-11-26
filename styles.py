@@ -169,6 +169,8 @@ def team_style(team_stats_doc, ppda_doc=None, season=None):
         actions = sum((x["stats"].get("totalTackles") or 0) + (x["stats"].get("interceptions") or 0)
                       + (x["stats"].get("foulsCommitted") or 0) for x, _ in press_rows)
         opp_passes = sum(o.get("totalPasses") or 0 for _, o in press_rows)
+        opp_acc = sum(o.get("accuratePasses") or 0 for _, o in press_rows)
+        opp_offs = sum(o.get("offsides") or 0 for _, o in press_rows)
         out[t] = {"matches": len(ms), "low_sample": len(ms) < ESPN_MIN_MATCHES,
                   "possession": round(tot("possessionPct") / len(ms), 1),
                   "pass_pct": round(100 * tot("accuratePasses") / passes, 1) if passes else None,
@@ -176,7 +178,70 @@ def team_style(team_stats_doc, ppda_doc=None, season=None):
                   "cross_per100": round(100 * tot("totalCrosses") / passes, 2) if passes else None,
                   "press": round(opp_passes / actions, 2) if actions else None,
                   "press_matches": len(press_rows),
+                  "fouls_pm": round(tot("foulsCommitted") / len(ms), 1),
+                  "clear_pm": round(tot("totalClearance") / len(ms), 1),
+                  "blocks_pm": round(tot("blockedShots") / len(ms), 1),
+                  "opp_offsides_pm": round(opp_offs / len(press_rows), 1) if press_rows else None,
+                  "opp_pass_pct": round(100 * opp_acc / opp_passes, 1) if opp_passes else None,
                   "ppda_understat": us_ppda.get(t)}
+    return out
+
+
+def classify_team_archetypes(style):
+    """Per-club in-possession (attack) and out-of-possession (defence) archetypes from free ESPN match stats.
+    Guardrail: requires >= ESPN_MIN_MATCHES matches; never fakes labels for low-sample clubs."""
+    out = {}
+    for tid, s in (style or {}).items():
+        if not s or s.get("low_sample"):
+            m = s.get("matches", 0) if s else 0
+            out[tid] = {"eligible": False, "matches": m, "attack": None, "defence": None}
+            continue
+        poss = float(s.get("possession") or 0)
+        pp = float(s.get("pass_pct") or 0)
+        lng = float(s.get("long_per100") or 0)
+        crs = float(s.get("cross_per100") or 0)
+        prs = s.get("press")
+        fls = float(s.get("fouls_pm") or 0)
+        clr = float(s.get("clear_pm") or 0)
+        blk = float(s.get("blocks_pm") or 0)
+        ooff = s.get("opp_offsides_pm")
+        opp_p = s.get("opp_pass_pct")
+
+        # In-possession archetype
+        if poss >= 55.0 and pp >= 85.0 and lng <= 11.5:
+            att = {"id": "possession_control", "label": "Possession Control",
+                   "proof": f"{poss:.1f}% possession, {pp:.1f}% pass accuracy, {lng:.1f} long balls/100"}
+        elif lng >= 14.5 and poss < 48.0:
+            att = {"id": "direct_long_ball", "label": "Direct & Long-Ball",
+                   "proof": f"{lng:.1f} long balls/100 passes, {poss:.1f}% possession"}
+        elif crs >= 4.5:
+            att = {"id": "wide_crossing", "label": "Wide & Crossing-Heavy",
+                   "proof": f"{crs:.2f} crosses/100 passes, {poss:.1f}% possession"}
+        elif poss < 48.5:
+            att = {"id": "counter_attacking", "label": "Counter-Attacking",
+                   "proof": f"{poss:.1f}% possession, {lng:.1f} long balls/100, {crs:.2f} crosses/100"}
+        else:
+            att = {"id": "balanced_att", "label": "Balanced",
+                   "proof": f"{poss:.1f}% possession, {pp:.1f}% pass accuracy"}
+
+        # Out-of-possession archetype
+        if prs is not None and (prs <= 11.0 or (prs <= 11.5 and opp_p is not None and opp_p <= 80.5)):
+            off_txt = f", {ooff:.1f} opp. offsides/game" if ooff is not None else ""
+            dfn = {"id": "high_press", "label": "High-Press",
+                   "proof": f"{prs:.2f} opp. passes per def. action{off_txt}"}
+        elif prs is not None and prs >= 13.5 and clr >= 25.0:
+            dfn = {"id": "low_block", "label": "Low-Block",
+                   "proof": f"{prs:.2f} opp. passes per def. action, {clr:.1f} clearances + {blk:.1f} blocks/game"}
+        elif fls >= 13.0:
+            opp_txt = f", {opp_p:.1f}% opp. pass accuracy" if opp_p is not None else ""
+            dfn = {"id": "aggressive_physical", "label": "Aggressive & Physical",
+                   "proof": f"{fls:.1f} fouls/game{opp_txt}"}
+        else:
+            prs_txt = f"{prs:.2f} opp. passes per def. action, " if prs is not None else ""
+            dfn = {"id": "mid_block", "label": "Mid-Block",
+                   "proof": f"{prs_txt}{clr:.1f} clearances/game, {fls:.1f} fouls/game"}
+
+        out[tid] = {"eligible": True, "matches": s.get("matches", 0), "attack": att, "defence": dfn}
     return out
 
 
@@ -426,6 +491,7 @@ def build_styles(shots_cache, us_players, team_stats_doc, ppda_doc, boot, fixtur
     leaks = team_leaks(shots_cache, code_to_tid)
     season = (shots_cache or {}).get("season")
     style = team_style(team_stats_doc, ppda_doc, season)
+    team_archs = classify_team_archetypes(style)
     mu = matchups(players, priors, leaks, elements, fixtures, set(gws))
     archs = classify_archetypes(elements, us_players, players, role_shifts_doc)
     if keep is not None:
@@ -453,6 +519,6 @@ def build_styles(shots_cache, us_players, team_stats_doc, ppda_doc, boot, fixtur
         "archetype_catalog": ARCHETYPE_CATALOG,
         "archetypes": {str(k): v for k, v in sorted(archs.items())},
         "players": {str(k): v for k, v in sorted(players.items())},
-        "teams": {str(t): {"leak": leaks.get(t), "style": style.get(str(t))} for t in sorted(code_to_tid.values())},
+        "teams": {str(t): {"leak": leaks.get(t), "style": style.get(str(t)), "archetype": team_archs.get(str(t))} for t in sorted(code_to_tid.values())},
         "fixtures": {str(k): v for k, v in sorted(mu.items())},
     }
