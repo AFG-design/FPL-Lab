@@ -1518,6 +1518,7 @@ h4.rv-h { font-size: 20px; }
 .sty-pill { border: 1px solid var(--line-strong); color: var(--fg); margin-left: 4px; }
 .sty-pill.sty-weak { border-color: var(--accent); }
 .sty-pill.rs-side { border-color: var(--info); }
+.arch-link { cursor: pointer; background: var(--accent-soft); color: var(--accent-text); font: inherit; font-weight: 650; margin-left: 0; }
 .pl-tact[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); }
 .sty-bars { margin-top: 8px; }
 .sty-track { position: relative; overflow: visible; }

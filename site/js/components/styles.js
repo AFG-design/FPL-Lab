@@ -70,7 +70,7 @@ function archBlock(d, pid) {
   if (!a.id) {
     return `<p class="note" style="margin:0 0 8px"><b>Archetype (${esc(a.slot || a.group)}):</b> balanced profile — no single standout specialist trait.</p>`;
   }
-  return `<p style="margin:0 0 8px"><span class="pill sty-pill sty-weak">${esc(a.label)}</span> <span class="note">${esc(a.slot || a.group)} · ${esc(a.proof)}</span></p>`;
+  return `<p style="margin:0 0 8px"><button type="button" class="pill sty-pill sty-weak arch-link" data-arch-go="${esc(a.id)}" title="Show all ${esc(a.label)} players on Players">${esc(a.label)}</button> <span class="note">${esc(a.slot || a.group)} · ${esc(a.proof)}</span></p>`;
 }
 
 // player sheet: archetype badge, how he gets his chances, then the style facts for each upcoming fixture
