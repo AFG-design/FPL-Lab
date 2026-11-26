@@ -528,6 +528,43 @@ def check_styles(doc, D, errors, warnings):
                         f"(20 matches per refresh)")
 
 
+def check_role_shifts(doc, D, errors, warnings):
+    """Role-shift detector (site/role-shifts.json, role_shifts.py; shadow only, nothing in xP reads it).
+    Missing file is a warning; unknown players, non-finite shift values, or a player marked eligible with
+    fewer than the hard 3-match minimum sample are hard errors."""
+    if not doc:
+        warnings.append("site/role-shifts.json missing: role-shift metrics not built (see build warnings)")
+        return
+    pids = {p["id"] for p in (D.get("players") or [])}
+    guard = (doc.get("meta") or {}).get("guardrails") or {}
+    min_m = int(guard.get("min_matches") or 3)
+    for pid_s, p in (doc.get("players") or {}).items():
+        if int(pid_s) not in pids:
+            errors.append(f"role-shifts.json player {pid_s} is not in data.json")
+            continue
+        fp = p.get("fpl")
+        if fp:
+            if fp.get("eligible") and (fp.get("matches", 0) < min_m or fp.get("w3_mins", 0) < int(guard.get("min_recent_mins") or 180)):
+                errors.append(f"role-shifts.json player {pid_s} fpl eligible with {fp.get('matches')} matches / {fp.get('w3_mins')} mins")
+            for k, m in (fp.get("metrics") or {}).items():
+                for fld in ("baseline", "raw_season", "w3", "d3", "z3", "w5", "d5", "z5"):
+                    v = m.get(fld)
+                    if v is not None and not math.isfinite(v):
+                        errors.append(f"role-shifts.json player {pid_s} fpl.{k}.{fld} not finite")
+        sl = p.get("slot")
+        if sl and sl.get("eligible") and sl.get("starts", 0) < min_m:
+            errors.append(f"role-shifts.json player {pid_s} slot eligible with {sl.get('starts')} starts")
+        sh = p.get("shots")
+        if sh:
+            if sh.get("eligible") and (sh.get("matches", 0) < min_m or sh.get("w3_shots", 0) < int(guard.get("min_recent_shots") or 4)):
+                errors.append(f"role-shifts.json player {pid_s} shots eligible with {sh.get('matches')} matches / {sh.get('w3_shots')} shots")
+            for k, m in (sh.get("metrics") or {}).items():
+                for fld in ("baseline", "raw_season", "w3", "d3", "z3", "w5", "d5", "z5"):
+                    v = m.get(fld)
+                    if v is not None and not math.isfinite(v):
+                        errors.append(f"role-shifts.json player {pid_s} shots.{k}.{fld} not finite")
+
+
 KP_NO_CC_MAX = 10
 
 
@@ -1209,6 +1246,7 @@ def main(path):
     check_understat(D["meta"], warnings)
     check_understat_files(errors, warnings)
     check_styles(load(os.path.join(os.path.dirname(os.path.abspath(path)), "styles.json")), D, errors, warnings)
+    check_role_shifts(load(os.path.join(os.path.dirname(os.path.abspath(path)), "role-shifts.json")), D, errors, warnings)
     # decision journal (D5a): every move is accounted for once, every player mentioned has a row, and the model's plan is
     # the same one the You vs the model target used for that week
     jr = D.get("journal")

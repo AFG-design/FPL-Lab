@@ -2086,6 +2086,33 @@ def write_styles():
             os.unlink(path)
 
 
+def write_role_shifts():
+    """Role-shift detector (Tactical Engine Rank 4 Stage 1 / T-11, shadow only): site/role-shifts.json,
+    loaded on demand. Nothing in xP or the planner reads it. Missing inputs omit that section and add
+    a meta note; any other failure records a build warning and removes any stale file."""
+    import role_shifts
+    path = os.path.join(os.path.dirname(os.path.abspath(OUT)), "role-shifts.json")
+
+    def opt(*parts):
+        try:
+            with open(os.path.join(HERE, *parts)) as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            return None
+    try:
+        doc = role_shifts.build_role_shifts(
+            pstats, opt("slot_minutes", "matches.json"), opt("understat", "shots.json"),
+            US.get("players"), boot, keep=keep, built=out["meta"]["built"],
+        )
+        with open(path, "w") as f:
+            json.dump(doc, f, separators=(",", ":"))
+    except Exception as ex_:   # noqa: BLE001  a shadow feature must never stop the build
+        record_build_warning("Role shifts", ex_)
+        print("role shifts skipped:", ex_)
+        if os.path.exists(path):
+            os.unlink(path)
+
+
 def build_this_week():
     """This week: deadline, price updates, kick-offs, Europe."""
     global c, d, e, f, t, v
@@ -2266,7 +2293,7 @@ STEPS = (fetch_fpl, load_sources, prepare_context, project_players, read_squad, 
          build_chip_ledger, score_decisions, define_log_helpers, track_template, build_season_ledger,
          score_you_vs_model, build_decision_journal, track_set_pieces, build_team_trends, build_afg_suggestion,
          log_news_history, keep_returners, track_prices, rate_squad, fetch_watch_teams, assemble_output,
-         fetch_badges, write_shot_maps, write_styles, build_this_week, read_source_stamps, build_model_track, build_fpl_school,
+         fetch_badges, write_shot_maps, write_styles, write_role_shifts, build_this_week, read_source_stamps, build_model_track, build_fpl_school,
          build_source_health, publish_league_awards, write_output)
 
 

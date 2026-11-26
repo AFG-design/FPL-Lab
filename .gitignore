@@ -5,6 +5,7 @@ node_modules/
 /archive/
 site/shots.json
 site/styles.json
+site/role-shifts.json
 site/data-extra.json
 layout-shots/
 site/awards.json
