@@ -1665,6 +1665,23 @@ def build_team_trends():
                          # gameweek yet (postponed, gg None) isn't listed; FPL's difficulty is None if missing.
                          "far": sorted([gg, opp, home, f["team_h_difficulty"] if home else f["team_a_difficulty"]]
                                        for (gg, opp, home, f) in ctx["team_fix"][tid] if next_gw and gg and gg >= next_gw)}
+    if SM and isinstance(SM.get("teams"), dict):
+        _sm_mpath = os.path.join(HERE, "slot_minutes", "matches.json")
+        if os.path.exists(_sm_mpath):
+            try:
+                import slot_minutes
+                with open(_sm_mpath) as _fh:
+                    _sm_raw = json.load(_fh)
+                _sm_matches = list((_sm_raw.get("matches") or {}).values()) if isinstance(_sm_raw, dict) else []
+                if _sm_matches:
+                    _sm_with_rec = slot_minutes.attach_formation_records(
+                        SM["teams"], _sm_matches, list(teams.values()), fixtures,
+                        {tid_: team_out[tid_]["trend"] for tid_ in team_out},
+                    )
+                    for tid_ in team_out:
+                        team_out[tid_]["slots"] = _sm_with_rec.get(str(tid_))
+            except (OSError, ValueError) as ex:
+                record_build_warning("Formation records", ex)
 
 
 def build_afg_suggestion():

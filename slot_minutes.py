@@ -849,6 +849,141 @@ def build_summary(matches, fpl_teams, fpl_players, fpl_fixtures):
     return season, stats
 
 
+def formation_records(matches, fpl_teams, fpl_fixtures, team_trends, window=None, dates=None):
+    """W-D-L, goals, clean sheets and xG for/against per starting formation (FL-268).
+
+    Pure function. Joins ESPN match starting formations to FPL team_trends rows via date_matches()
+    and (gw, opp, home). Matches that cannot be uniquely placed onto a finished FPL fixture in
+    team_trends are skipped rather than guessed. Returns {str(fpl_tid): {formation: rec_dict}}."""
+    if not matches or not team_trends:
+        return {}
+    if dates is None:
+        dates, _ = date_matches(matches, fpl_teams, fpl_fixtures)
+    name_to_id = {}
+    for t in fpl_teams:
+        tid = int(t["id"])
+        name_to_id[team_key(t["name"])] = tid
+        if t.get("short_name"):
+            name_to_id[norm(t["short_name"])] = tid
+
+    # Index team_trends by (tid, gw, opp) -> list of trend rows (at most 2 in a season, 1 per home/away)
+    trend_idx = defaultdict(list)
+    for tid, rows in team_trends.items():
+        for row in rows or []:
+            trend_idx[(int(tid), row.get("gw"), row.get("opp"))].append(row)
+
+    acc = defaultdict(lambda: defaultdict(lambda: {
+        "n": 0, "w": 0, "d": 0, "l": 0, "gf": 0, "ga": 0, "cs": 0, "xgf": 0.0, "xga": 0.0,
+    }))
+
+    for m in matches:
+        mid = m.get("id")
+        dinfo = dates.get(mid)
+        gw = dinfo.get("gw") if dinfo else None
+        if gw is None:
+            continue
+        ros = m.get("rosters") or []
+        if len(ros) != 2:
+            continue
+        ids = [name_to_id.get(team_key(r.get("team_name") or "")) for r in ros]
+        if None in ids:
+            continue
+        # Infer home team id if either roster carries home_away
+        home_tid = None
+        for i, r in zip(ids, ros):
+            if r.get("home_away") == "home":
+                home_tid = i
+        if home_tid is None:
+            for (i, j, r) in ((ids[0], ids[1], ros[0]), (ids[1], ids[0], ros[1])):
+                if r.get("home_away") == "away":
+                    home_tid = j
+
+        for idx_r, r in enumerate(ros):
+            tid = ids[idx_r]
+            opp = ids[1 - idx_r]
+            formation = (r.get("formation") or "").strip()
+            if not formation or not (r.get("starters") or []):
+                continue
+            if window is not None and mid not in (window.get(tid) or ()):
+                continue
+            cands = trend_idx.get((tid, gw, opp), [])
+            if home_tid is not None:
+                is_home = (tid == home_tid)
+                cands = [row for row in cands if bool(row.get("home")) == is_home]
+            if len(cands) != 1:
+                continue
+            row = cands[0]
+            gf, ga = int(row["gf"]), int(row["ga"])
+            rec = acc[tid][formation]
+            rec["n"] += 1
+            if gf > ga:
+                rec["w"] += 1
+            elif gf < ga:
+                rec["l"] += 1
+            else:
+                rec["d"] += 1
+            rec["gf"] += gf
+            rec["ga"] += ga
+            if ga == 0:
+                rec["cs"] += 1
+            rec["xgf"] += float(row.get("xgf") or 0.0)
+            rec["xga"] += float(row.get("xga") or 0.0)
+
+    out = {}
+    for tid, forms in acc.items():
+        out[str(tid)] = {
+            fname: {
+                "n": r["n"], "w": r["w"], "d": r["d"], "l": r["l"],
+                "gf": r["gf"], "ga": r["ga"], "cs": r["cs"],
+                "xgf": round(r["xgf"], 2), "xga": round(r["xga"], 2),
+            }
+            for fname, r in forms.items() if r["n"] > 0
+        }
+    return out
+
+
+def attach_formation_records(teams_summary, matches, fpl_teams, fpl_fixtures, team_trends):
+    """Return a copy of teams_summary with per-formation W-D-L/goals/CS/xG ('rec') attached to Season and Last 5."""
+    if not teams_summary or not matches or not team_trends:
+        return teams_summary
+    dates, _ = date_matches(matches, fpl_teams, fpl_fixtures)
+    windows = last_n_windows(matches, fpl_teams, dates)
+    season_rec = formation_records(matches, fpl_teams, fpl_fixtures, team_trends, window=None, dates=dates)
+    recent_rec = formation_records(
+        matches, fpl_teams, fpl_fixtures, team_trends,
+        window={k: v for k, v in windows.items() if v is not None},
+        dates=dates,
+    )
+
+    def _with_rec(win_dict, rec_map):
+        if not isinstance(win_dict, dict):
+            return win_dict
+        forms = win_dict.get("formations")
+        if not isinstance(forms, list):
+            return win_dict
+        new_forms = []
+        for fm in forms:
+            fm2 = dict(fm)
+            r = (rec_map or {}).get(fm.get("name"))
+            if r:
+                fm2["rec"] = r
+            new_forms.append(fm2)
+        out_w = dict(win_dict)
+        out_w["formations"] = new_forms
+        return out_w
+
+    out = {}
+    for tid, tslots in teams_summary.items():
+        if not isinstance(tslots, dict):
+            out[tid] = tslots
+            continue
+        t2 = _with_rec(tslots, season_rec.get(tid))
+        if isinstance(t2.get("last5"), dict):
+            t2["last5"] = _with_rec(t2["last5"], recent_rec.get(tid))
+        out[tid] = t2
+    return out
+
+
 def main():
     boot = fpl_bootstrap()
     if len(sys.argv) > 1:

@@ -1491,6 +1491,9 @@ h4.rv-h { font-size: 20px; }
 .tm-utility { margin-top: var(--gap); padding: 14px; border-radius: var(--r); border: 1px solid var(--line); background: var(--raised); }
 .tm-utility h4 { margin: 0 0 8px; font-size: var(--fs-md); }
 .tm-usplit { text-align: right; font-size: var(--fs-xs); font-weight: 600; }
+.tm-frec { margin-top: var(--gap); padding-top: 12px; border-top: 1px solid var(--line); }
+.tm-frec h4 { margin: 0 0 8px; font-size: var(--fs-md); }
+.tm-frec tr.tm-frec-on td { background: var(--accent-soft); }
 .tm-dot { display: inline-block; width: 8px; height: 8px; border-radius: 999px; margin-right: 4px; vertical-align: middle; }
 .tm-dot.nailed { background: var(--good); }
 .tm-dot.regular { background: var(--warn); }

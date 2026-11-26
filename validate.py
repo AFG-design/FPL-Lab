@@ -802,6 +802,18 @@ def _check_slot_window(where, sl, pids, errors):
         for ts in fm.get("tactical_subs") or []:
             if ts.get("id") is not None and ts["id"] not in pids:
                 errors.append(f"{where}[{fname}].tactical_subs unknown player id {ts['id']}")
+        rec = fm.get("rec")
+        if rec is not None:
+            rn = rec.get("n") if isinstance(rec, dict) else None
+            rw, rd, rl = (rec.get(k) for k in ("w", "d", "l")) if isinstance(rec, dict) else (None, None, None)
+            rgf, rga, rcs = (rec.get(k) for k in ("gf", "ga", "cs")) if isinstance(rec, dict) else (None, None, None)
+            rxgf, rxga = (rec.get("xgf"), rec.get("xga")) if isinstance(rec, dict) else (None, None)
+            if (not isinstance(rec, dict)
+                    or not all(isinstance(v, int) and not isinstance(v, bool) and v >= 0 for v in (rn, rw, rd, rl, rgf, rga, rcs))
+                    or rn <= 0 or rn > (fm.get("matches") or 0) or (rw + rd + rl) != rn or rcs > rn
+                    or not isinstance(rxgf, (int, float)) or isinstance(rxgf, bool) or rxgf < 0
+                    or not isinstance(rxga, (int, float)) or isinstance(rxga, bool) or rxga < 0):
+                errors.append(f"{where}[{fname}].rec invalid formation record: {rec}")
     for u in sl.get("utility") or []:
         sp = u.get("split") or []
         if len(sp) < 2 or abs(sum(x.get("mins", 0) for x in sp) - u.get("mins", -1)) > 1 \
