@@ -92,7 +92,7 @@ def refresh(build_data):
             if carry:
                 git("restore", "--source", candidate, "--worktree", "--", *sorted(carry))
         # Generated site payloads are ignored by Git. A fresh build must recreate them.
-        for filename in ("data.json", "data-extra.json", "shots.json"):
+        for filename in ("data.json", "data-extra.json", "shots.json", "styles.json"):
             Path("site", filename).unlink(missing_ok=True)
 
 

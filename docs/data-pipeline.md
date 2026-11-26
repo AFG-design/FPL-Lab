@@ -57,3 +57,21 @@ python3 understat.py                    # incremental (what Refresh runs)
 python3 understat.py --backfill 2025    # past season, resumable; --max N limits matches per run
 python3 -m pytest tests/test_understat_pipeline.py tests/test_slot_minutes.py
 ```
+
+## Style profiles (Item 3 Stage 1, shadow only)
+
+`styles.py`, run by `build.py` (`write_styles`), writes `site/styles.json`, loaded on demand. Nothing in xP or the
+planner reads it: a read-only probe of style match-ups (model-log, 20 Nov 2026) found no gain in projected points, so
+this is information shown as facts side by side, not a verdict.
+
+- **Players:** share of non-penalty xG by channel (`box_central`, `box_wide`, `outside_box`, `header`, `set_piece`),
+  shrunk toward his FPL position's league-wide shares with 1.0 xG of prior. `low_sample` under 1.0 npxG or 8 shots
+  (no match-ups listed). `tags`: channels he leans on (share ≥ 25% and ≥ 1.25× his position's).
+- **Teams:** `leak` (xG conceded per match by channel, shrunk with 5 matches of league mean, z and rank, 1 = concedes
+  most) from Understat; `style` (possession, pass accuracy, long balls and crosses per 100 passes, pressing = opponent
+  passes ÷ our tackles + interceptions + fouls, whole pitch) from ESPN, plus Understat PPDA when collected.
+- **Fixtures:** each upcoming fixture (next 5 GWs) for players with enough data: `fit` (Σ share × opponent z; for
+  sorting only) and `facts`: channels he leans on where the opponent ranks top 5 (`weak`) or bottom 5 (`strong`).
+- **Freshness:** `meta.shots_to` (Understat stopped on 1 Nov 2026) and `meta.espn_pending`; validate.py warns on both.
+- **Not yet:** chance creation style (assists are named, not id'd, in Understat rows) and through-ball/cross-fed
+  shots wait for `lastAction` (cache v3, once Understat is back).

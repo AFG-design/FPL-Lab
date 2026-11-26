@@ -2060,6 +2060,32 @@ def write_shot_maps():
         print("shot maps skipped:", ex)
 
 
+def write_styles():
+    """Style profiles (Tactical Engine Item 3 Stage 1, shadow only): site/styles.json, loaded on demand. Nothing in
+    xP or the planner reads it. Missing inputs give empty sections plus a note in its meta (styles.py); any other
+    failure is a build warning (Data health) and the file is not written, so the site never shows a stale one as new."""
+    import styles
+    path = os.path.join(os.path.dirname(os.path.abspath(OUT)), "styles.json")
+
+    def opt(*parts):
+        try:
+            with open(os.path.join(HERE, *parts)) as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            return None
+    try:
+        gws = list(range(next_gw, min(next_gw + 5, 39))) if next_gw else []
+        doc = styles.build_styles(opt("understat", "shots.json"), US.get("players"), opt("slot_minutes", "team_stats.json"),
+                                  opt("understat", "ppda.json"), boot, fixtures, gws, keep=keep, built=out["meta"]["built"])
+        with open(path, "w") as f:
+            json.dump(doc, f, separators=(",", ":"))
+    except Exception as ex_:   # noqa: BLE001  a shadow feature must never stop the build
+        record_build_warning("Style profiles", ex_)
+        print("style profiles skipped:", ex_)
+        if os.path.exists(path):
+            os.unlink(path)
+
+
 def build_this_week():
     """This week: deadline, price updates, kick-offs, Europe."""
     global c, d, e, f, t, v
@@ -2240,7 +2266,7 @@ STEPS = (fetch_fpl, load_sources, prepare_context, project_players, read_squad, 
          build_chip_ledger, score_decisions, define_log_helpers, track_template, build_season_ledger,
          score_you_vs_model, build_decision_journal, track_set_pieces, build_team_trends, build_afg_suggestion,
          log_news_history, keep_returners, track_prices, rate_squad, fetch_watch_teams, assemble_output,
-         fetch_badges, write_shot_maps, build_this_week, read_source_stamps, build_model_track, build_fpl_school,
+         fetch_badges, write_shot_maps, write_styles, build_this_week, read_source_stamps, build_model_track, build_fpl_school,
          build_source_health, publish_league_awards, write_output)
 
 
