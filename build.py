@@ -2060,6 +2060,33 @@ def write_shot_maps():
         print("shot maps skipped:", ex)
 
 
+def write_role_shifts():
+    """Role-shift detector (Tactical Engine Rank 4 Stage 1 / T-11, shadow only): site/role-shifts.json,
+    loaded on demand. Nothing in xP or the planner reads it. Missing inputs omit that section and add
+    a meta note; any other failure records a build warning and removes any stale file."""
+    import role_shifts
+    path = os.path.join(os.path.dirname(os.path.abspath(OUT)), "role-shifts.json")
+
+    def opt(*parts):
+        try:
+            with open(os.path.join(HERE, *parts)) as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            return None
+    try:
+        doc = role_shifts.build_role_shifts(
+            pstats, opt("slot_minutes", "matches.json"), opt("understat", "shots.json"),
+            US.get("players"), boot, keep=keep, built=out["meta"]["built"],
+        )
+        with open(path, "w") as f:
+            json.dump(doc, f, separators=(",", ":"))
+    except Exception as ex_:   # noqa: BLE001  a shadow feature must never stop the build
+        record_build_warning("Role shifts", ex_)
+        print("role shifts skipped:", ex_)
+        if os.path.exists(path):
+            os.unlink(path)
+
+
 def write_styles():
     """Style profiles (Tactical Engine Item 3 Stage 1, shadow only): site/styles.json, loaded on demand. Nothing in
     xP or the planner reads it. Missing inputs give empty sections plus a note in its meta (styles.py); any other
@@ -2091,33 +2118,6 @@ def write_styles():
     except Exception as ex_:   # noqa: BLE001  a shadow feature must never stop the build
         record_build_warning("Style profiles", ex_)
         print("style profiles skipped:", ex_)
-        if os.path.exists(path):
-            os.unlink(path)
-
-
-def write_role_shifts():
-    """Role-shift detector (Tactical Engine Rank 4 Stage 1 / T-11, shadow only): site/role-shifts.json,
-    loaded on demand. Nothing in xP or the planner reads it. Missing inputs omit that section and add
-    a meta note; any other failure records a build warning and removes any stale file."""
-    import role_shifts
-    path = os.path.join(os.path.dirname(os.path.abspath(OUT)), "role-shifts.json")
-
-    def opt(*parts):
-        try:
-            with open(os.path.join(HERE, *parts)) as f:
-                return json.load(f)
-        except (OSError, ValueError):
-            return None
-    try:
-        doc = role_shifts.build_role_shifts(
-            pstats, opt("slot_minutes", "matches.json"), opt("understat", "shots.json"),
-            US.get("players"), boot, keep=keep, built=out["meta"]["built"],
-        )
-        with open(path, "w") as f:
-            json.dump(doc, f, separators=(",", ":"))
-    except Exception as ex_:   # noqa: BLE001  a shadow feature must never stop the build
-        record_build_warning("Role shifts", ex_)
-        print("role shifts skipped:", ex_)
         if os.path.exists(path):
             os.unlink(path)
 
