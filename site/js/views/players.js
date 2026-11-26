@@ -18,7 +18,7 @@ const colsOn = () => { const v = store.get("fpl.cols"); return Array.isArray(v) 
    is kept, as the price menus already add a value set from elsewhere; a view saved before periods existed keeps the
    current period. "Default" is every filter cleared, the default columns and xP sorted high to low; it leaves the
    forecast period as it is (a preference of its own). */
-const PV_DEFAULT = { q: "", pos: "ALL", team: "ALL", minp: "", maxp: "", minform: "", own: "any", minnail: "", minxmin: "", fxtop: "", rshift: false, sedge: false, sort: "xp5", dir: -1 };
+const PV_DEFAULT = { q: "", pos: "ALL", team: "ALL", minp: "", maxp: "", minform: "", own: "any", minnail: "", minxmin: "", fxtop: "", arch: "", rshift: false, sedge: false, sort: "xp5", dir: -1 };
 const PV_KEYS = Object.keys(PV_DEFAULT);
 const PV_NAME_MAX = 40;
 function pvList() {
@@ -101,8 +101,10 @@ const PRESETS = {
   lowown: { name: "Low-owned options", set: () => ({ own: "diff", minxmin: "60", sort: "xp5", dir: -1 }) },
   fixtures: { name: "Strong fixtures", set: () => ({ fxtop: "6", minnail: "60", sort: "xp5", dir: -1 }) },
 };
-const PRESET_CLEARS = ["team", "minp", "maxp", "minform", "own", "minnail", "minxmin", "fxtop"];
+const PRESET_CLEARS = ["team", "minp", "maxp", "minform", "own", "minnail", "minxmin", "fxtop", "arch"];
 const PANEL_KEYS = PRESET_CLEARS;   // the filters inside the Filters panel: the same set a preset clears
+function archCatalog() { return (typeof STYLES !== "undefined" && STYLES.data?.archetype_catalog) || (typeof ARCH_CATALOG !== "undefined" ? ARCH_CATALOG : []); }
+function archLabel(id) { return archCatalog().find(a => a.id === id)?.label || id; }
 // each club's rank (1 = easiest) for attack and for defence over the forecast period
 function fixtureRanks() {
   const gws = fcGws(), att = {}, def = {};
@@ -124,7 +126,7 @@ function filterTxt(k, v) {
   if (v == null || v === "" || v === false || v === "ALL" || v === "any") return null;
   const lab = { team: () => T[v]?.name, minp: () => `from £${(+v).toFixed(1)}m`, maxp: () => `up to £${(+v).toFixed(1)}m`, minform: () => `form ${v}+`,
     own: () => ({ diff: "under 5% owned", mid: "5% to 20% owned", template: "20%+ owned" })[v], minnail: () => `Nailed ${v}+`, minxmin: () => `xMins ${v}+`,
-    fxtop: () => `fixtures: top ${v} clubs (${fcLabel()})`, rshift: () => "Role shift", sedge: () => "Style edge",
+    fxtop: () => `fixtures: top ${v} clubs (${fcLabel()})`, arch: () => `Archetype: ${archLabel(v)}`, rshift: () => "Role shift", sedge: () => "Style edge",
     sort: () => `sorted by ${colLabel(v, COLS.find(c => c[0] === v)?.[1] || v)}` };
   return lab[k] ? lab[k]() : String(v);
 }
@@ -245,14 +247,17 @@ function vPlayers() {
       rows = rows.filter(p => hasRoleShift(p.id));
     }
   }
-  if (S.sedge) {
+  if (S.sedge || S.arch) {
     if (typeof STYLES === "undefined" || !STYLES.done) {
-      if (typeof loadStyles === "function") loadStyles().then(() => { if (S.view === "players" && S.sedge) render(); });
-      tactNotes.push("Loading style match-up data…");
+      if (typeof loadStyles === "function") loadStyles().then(() => { if (S.view === "players" && (S.sedge || S.arch)) render(); });
+      if (S.sedge) tactNotes.push("Loading style match-up data…");
+      if (S.arch) tactNotes.push("Loading archetype data…");
     } else if (!STYLES.data) {
-      tactNotes.push("Style match-up data didn't load — filter ignored.");
+      if (S.sedge) tactNotes.push("Style match-up data didn't load — filter ignored.");
+      if (S.arch) tactNotes.push("Archetype data didn't load — filter ignored.");
     } else {
-      rows = rows.filter(p => hasStyleEdge(p.id));
+      if (S.sedge) rows = rows.filter(p => hasStyleEdge(p.id));
+      if (S.arch) rows = rows.filter(p => STYLES.data.archetypes?.[p.id]?.id === S.arch);
     }
   }
   if (S.q) { const q = S.q.toLowerCase(); rows = rows.filter(p => (p.name + " " + p.full).toLowerCase().includes(q)); }
@@ -281,10 +286,12 @@ function vPlayers() {
     xp5: p => xpRun(p), val: p => (fcTot(p).sum / p.price).toFixed(2), pc: p => priceCell(p),
   };
   const teamOpts = Object.values(T).sort((a, b) => a.name.localeCompare(b.name)).map(t => `<option value="${t.id}" ${String(S.team) === String(t.id) ? "selected" : ""}>${t.name}</option>`).join("");
+  const archGroups = [...new Set(archCatalog().map(a => a.group))];
+  const archOpts = archGroups.map(g => `<optgroup label="${esc(g)}">${archCatalog().filter(a => a.group === g).map(a => `<option value="${esc(a.id)}" ${S.arch === a.id ? "selected" : ""}>${esc(a.label)}</option>`).join("")}</optgroup>`).join("");
   // a limit set elsewhere (the homepage's Budget options) is added to the list so the menu shows it
   const prices = [...new Set([4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8, 9, 10, 12, 15, ...[S.minp, S.maxp].filter(Boolean).map(Number)])].sort((a, b) => a - b);
   const priceSel = (id, cur, any, op) => `<select id="${id}" aria-label="${any}"><option value="">${any}</option>${prices.map(x => `<option ${+cur === x ? "selected" : ""} value="${x}">${op} £${x.toFixed(1)}m</option>`).join("")}</select>`;
-  const active = [S.pos !== "ALL", S.team !== "ALL", S.minp, S.maxp, S.minform, S.own && S.own !== "any", S.minnail, S.minxmin, S.fxtop, S.rshift, S.sedge, S.q].filter(Boolean).length;
+  const active = [S.pos !== "ALL", S.team !== "ALL", S.minp, S.maxp, S.minform, S.own && S.own !== "any", S.minnail, S.minxmin, S.fxtop, S.arch, S.rshift, S.sedge, S.q].filter(Boolean).length;
   // The Filters panel holds the presets and every filter but search, period and position. It's kept in memory and
   // closed on each visit; it stays open while a preset is waiting to be applied. When it's closed, each filter still on
   // shows as a chip that removes it, so a filter is never on without being seen (the count is on the button as well).
@@ -327,6 +334,7 @@ function vPlayers() {
         <select id="fnail" aria-label="Minimum Nailed"><option value="">Any Nailed</option>${[60, 70, 80, 90].map(x => `<option ${+S.minnail === x ? "selected" : ""} value="${x}">Nailed ${x}+</option>`).join("")}</select>
         <select id="fxmin" aria-label="Minimum expected minutes"><option value="">Any xMins</option>${[45, 60, 70, 80].map(x => `<option ${+S.minxmin === x ? "selected" : ""} value="${x}">xMins ${x}+</option>`).join("")}</select>
         <select id="ffx" aria-label="Fixtures over the forecast period"><option value="">Any fixtures</option>${[4, 6, 8, 10].map(x => `<option ${+S.fxtop === x ? "selected" : ""} value="${x}">Fixtures: top ${x} clubs</option>`).join("")}</select>
+        <select id="farch" aria-label="Archetype"><option value="">Any archetype</option>${archOpts}</select>
         <button class="btn sm" type="button" data-filters="1" aria-controls="plFilters">Done</button>
       </div>
     </div>

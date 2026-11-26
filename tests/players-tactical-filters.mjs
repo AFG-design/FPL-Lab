@@ -152,3 +152,37 @@ test('Unloaded tactical data triggers fetch and displays loading status', () => 
   assert.equal(getCounts().rsLoads, 1);
   assert.equal(getCounts().styLoads, 1);
 });
+
+test('Archetype filter matches exact archetype id and renders removable chip', () => {
+  const styles = {
+    done: true,
+    data: {
+      archetype_catalog: [
+        { id: 'inside_forward', label: 'Inside Forward', group: 'AM/W' },
+        { id: 'shot_stopper', label: 'Shot-Stopper', group: 'GK' },
+      ],
+      archetypes: {
+        1: { eligible: true, id: 'inside_forward', label: 'Inside Forward', group: 'AM/W', proof: '0.45 npxG/90' },
+        2: { eligible: true, id: 'creator_10', label: 'Creator / #10', group: 'AM/W', proof: '0.35 xA/90' },
+        4: { eligible: true, id: 'shot_stopper', label: 'Shot-Stopper', group: 'GK', proof: '3.4 saves/90' },
+      },
+    },
+  };
+  const { ctx } = makeCtx({ styles, state: { arch: 'inside_forward' } });
+  const html = ctx.vPlayers();
+  assert.match(html, />1 player</);
+  assert.match(html, />Neto</);
+  assert.doesNotMatch(html, />Saka</);
+  assert.match(html, /Archetype: Inside Forward/);
+});
+
+test('Unavailable archetype data shows explicit note instead of silently returning 0 rows', () => {
+  const { ctx } = makeCtx({
+    styles: { done: true, data: null },
+    state: { arch: 'inside_forward' },
+  });
+  const html = ctx.vPlayers();
+  assert.match(html, />4 players</);
+  assert.match(html, /Archetype data didn't load — filter ignored\./);
+});
+

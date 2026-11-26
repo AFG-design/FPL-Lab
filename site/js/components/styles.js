@@ -40,16 +40,52 @@ function styPill(facts, oppName, nTeams, pos) {
 
 function styTeamCount(d) { return Object.values(d?.teams || {}).filter(t => t.leak).length || 20; }
 
-// player sheet: how he gets his chances, then the style facts for each upcoming fixture
+const ARCH_CATALOG = [
+  { id: "shot_stopper", label: "Shot-Stopper", group: "GK" },
+  { id: "low_vol_gk", label: "Clean-Sheet Keeper", group: "GK" },
+  { id: "set_piece_cb", label: "Set-Piece / Aerial CB", group: "CB" },
+  { id: "defcon_cb", label: "Defcon Magnet CB", group: "CB" },
+  { id: "ball_playing_cb", label: "Ball-Playing CB", group: "CB" },
+  { id: "attacking_wb", label: "Attacking Wing-Back", group: "FB" },
+  { id: "playmaking_fb", label: "Playmaking Full-Back", group: "FB" },
+  { id: "defcon_fb", label: "Defensive / Defcon FB", group: "FB" },
+  { id: "destroyer_dm", label: "Destroyer / Defcon Anchor", group: "DM/CM" },
+  { id: "deep_playmaker", label: "Deep-Lying Playmaker", group: "DM/CM" },
+  { id: "box_to_box", label: "Box-to-Box #8", group: "DM/CM" },
+  { id: "creator_10", label: "Creator / #10", group: "AM/W" },
+  { id: "shadow_striker", label: "Shadow Striker", group: "AM/W" },
+  { id: "inside_forward", label: "Inside Forward", group: "AM/W" },
+  { id: "long_range", label: "Long-Range Shooter", group: "AM/W" },
+  { id: "target_man", label: "Target / Aerial Forward", group: "ST" },
+  { id: "false_9", label: "Link-Up / False 9", group: "ST" },
+  { id: "poacher", label: "Poacher / Box Finisher", group: "ST" },
+];
+function archBlock(d, pid) {
+  const a = d?.archetypes?.[pid];
+  if (!a) return "";
+  const minM = d?.meta?.arch_min_mins || 270;
+  if (!a.eligible) {
+    return `<p class="note" style="margin:0 0 8px"><b>Archetype:</b> below the ${minM}-minute minimum sample (${a.mins}' played).</p>`;
+  }
+  if (!a.id) {
+    return `<p class="note" style="margin:0 0 8px"><b>Archetype (${esc(a.slot || a.group)}):</b> balanced profile — no single standout specialist trait.</p>`;
+  }
+  return `<p style="margin:0 0 8px"><span class="pill sty-pill sty-weak">${esc(a.label)}</span> <span class="note">${esc(a.slot || a.group)} · ${esc(a.proof)}</span></p>`;
+}
+
+// player sheet: archetype badge, how he gets his chances, then the style facts for each upcoming fixture
 async function fillStyleCard(pid) {
   const el = document.getElementById("stylecard"); if (!el) return;
   const d = await loadStyles();
   if (!document.getElementById("stylecard") || +el.dataset.pid !== pid) return;
-  const p = P[pid], head = `<h3>Style match-ups <span class="pill mut">Beta</span></h3>`;
-  const foot = d ? `<p class="note">Shots up to ${styDate(d.meta?.shots_to)} (Understat). Information only: not used in xP or the planner. Our test found style match-ups don't improve points projections, so treat this as context, not a tip.</p>` : "";
+  const p = P[pid], isGk = p?.pos === "GKP";
+  const head = `<h3>${isGk ? "Player archetype" : "Style & archetype"} <span class="pill mut">Beta</span></h3>`;
+  const foot = d ? `<p class="note">${isGk ? "FPL season stats" : `Shots up to ${styDate(d.meta?.shots_to)} (Understat)`}. Information only: not used in xP or the planner.${isGk ? "" : " Our test found style match-ups don't improve points projections, so treat this as context, not a tip."}</p>` : "";
   if (!d) { el.innerHTML = `${head}<p class="note">Style profiles didn't load. They come from the hourly data update.</p>`; return; }
+  const arch = archBlock(d, pid);
+  if (isGk) { el.innerHTML = `${head}${arch || `<p class="note">No archetype data for ${esc(p.name)}.</p>`}${foot}`; return; }
   const sp = d.players?.[pid];
-  if (!sp) { el.innerHTML = `${head}<p class="note">No Understat shot profile for ${esc(p.name)}: no shots yet, or he isn't matched to Understat.</p>${foot}`; return; }
+  if (!sp) { el.innerHTML = `${head}${arch}<p class="note">No Understat shot profile for ${esc(p.name)}: no shots yet, or he isn't matched to Understat.</p>${foot}`; return; }
   const prior = d.priors?.[p.pos] || {};
   const bars = (d.meta?.channels || Object.keys(STY_CH)).map(c => `<li><div class="tm-bhead"><span>${esc(STY_CH[c]?.short || c)}</span><span class="tm-bval"><b>${styPct(sp.share[c])}</b> <span class="muted">${p.pos} avg ${styPct(prior[c] || 0)}</span></span></div>
       <div class="tm-btrack sty-track"><span class="tm-bfill sty-fill" style="width:${Math.min(100, sp.share[c] * 100).toFixed(0)}%"></span><i class="sty-avg" style="left:${Math.min(100, (prior[c] || 0) * 100).toFixed(0)}%" aria-hidden="true"></i></div></li>`).join("");
@@ -61,7 +97,7 @@ async function fillStyleCard(pid) {
         ? `<ul>${r.facts.map(f => `<li><span class="sty-dir ${f.dir === "weak" ? "sty-weak" : "sty-strong"}"><span aria-hidden="true">${f.dir === "weak" ? "▲" : "▼"}</span> ${f.dir === "weak" ? "Plays to a weakness" : "Into a strength"}:</span> ${styFact(f, T[r.opp]?.short || "?", nT, p.pos)}</li>`).join("")}</ul>`
         : ` <span class="muted">No standout style match-up.</span>`}</li>`).join("")}</ul>`
     : `<p class="note">No upcoming fixtures in the next five gameweeks.</p>`;
-  el.innerHTML = `${head}
+  el.innerHTML = `${head}${arch}
     <p class="note" style="margin-top:0">Where his non-penalty xG comes from: ${sp.shots} shots, ${sp.npxg.toFixed(1)} xG${sp.pens ? `, plus ${sp.pens} penalt${sp.pens === 1 ? "y" : "ies"} not counted` : ""}. The tick marks the ${p.pos} average.</p>
     <ol class="tm-bars sty-bars" aria-label="Share of his non-penalty xG by type of chance">${bars}</ol>
     <h4 class="sty-h">Next fixtures</h4>${fx}${foot}`;
