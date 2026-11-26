@@ -132,6 +132,7 @@ function render() {
   if (S.view === "week" && typeof railToNow === "function") railToNow();
   const fold = $("#app .livefold"); if (fold) fold.addEventListener("toggle", () => { if (fold.open && typeof railToNow === "function") railToNow(); });
   bind();
+  if (typeof fillStyles === "function") fillStyles();   // Beta style profiles (components/styles.js), loaded on demand
   updatePhoneTableHeaders();
   fitCharts();
 }
