@@ -262,6 +262,8 @@ function vTeam() {
 
     ${slotMinutesHTML(t)}
 
+    <div class="panel" id="tmStyles" data-tid="${tid}" style="margin-top:var(--gap)"><div class="bar"><h3>Team styles <span class="pill mut">Beta</span></h3></div><p class="note">Loading…</p></div>
+
     <div class="grid2" style="margin-top:var(--gap)">
       <div class="panel">
         <h3>Next ${fx.length} fixtures</h3>
@@ -295,7 +297,7 @@ function vTeam() {
         <table>
           <thead><tr><th>Player</th><th>Pos</th><th class="n">£m</th><th class="n">Mins</th><th class="n">Start %</th><th class="n">Nailed</th>${ngw ? `<th class="n">GW${ngw} xP</th>` : ""}${hLen ? `<th class="n">${hLen} GWs xP</th>` : ""}</tr></thead>
           <tbody>${squad.map(p => `<tr class="${MINE.has(p.id) ? "mine" : ""}">
-            <td>${nm(p)}${squadBadge(p.id)}${p.status !== "a" ? ` <span class="pill ${p.status === "d" ? "warn" : "bad"}">${fplChance(p.chance)}</span>` : ""}</td>
+            <td>${nm(p)}${squadBadge(p.id)}${p.status !== "a" ? ` <span class="pill ${p.status === "d" ? "warn" : "bad"}">${fplChance(p.chance)}</span>` : ""}${p.pos !== "GKP" && ngw ? ` <span data-sty-pid="${p.id}" data-sty-gw="${ngw}"></span>` : ""}</td>
             <td><span class="pos pos-${p.pos}">${p.pos}</span></td>
             <td class="n">${p.price.toFixed(1)}</td>
             <td class="n">${p.mins}</td>

@@ -31,7 +31,7 @@ function upcomingFixtures(p, id) {
     const fx = fxFor(p.team, g);
     return `<li><span class="un-gw">GW${g}</span>
       <span class="un-fx">${fx.length ? fx.map(x => fdrChip(x, { gw: g })).join("") : blankChip(g)}</span>
-      <span class="un-opp">${fx.map(x => `${esc(T[x.opp].name)} ${x.home ? "(H)" : "(A)"}`).join(", ") || "No fixture"}</span>
+      <span class="un-opp">${fx.map(x => `${esc(T[x.opp].name)} ${x.home ? "(H)" : "(A)"}`).join(", ") || "No fixture"}${fx.length && p.pos !== "GKP" ? ` <span data-sty-pid="${id}" data-sty-gw="${g}"></span>` : ""}</span>
       <span class="un-bar"><i style="width:${(xpg(id, g) / mx * 100).toFixed(0)}%"></i></span>
       <b>${xpCell(id, g)}</b></li>`;
   }).join("")}</ol>`;
@@ -122,6 +122,7 @@ function openPlayer(id) {
     ${whyXP(p, g)}
     <section class="ph-sec"><h3>Upcoming fixtures</h3>${upcomingFixtures(p, id)}
       <p class="note">The chip shows FPL's fixture difficulty, 1 easiest to 5 hardest. The number on the right is projected points.</p></section>
+    ${p.pos !== "GKP" ? `<section class="ph-sec" id="stylecard" data-pid="${id}"><h3>Style match-ups <span class="pill mut">Beta</span></h3><p class="note">Loading…</p></section>` : ""}
     ${newsTimeline(p)}
     <section class="ph-sec"><h3>Points this season</h3>${pointsHistory(p)}
       <p class="note">Points per gameweek. Yellow bars are 10 or more.</p></section>
@@ -151,7 +152,7 @@ function openPlayer(id) {
   $("#dlgX").onclick = () => dlg.close();
   const rx = $("#dlgExtraRetry");
   if (rx) rx.onclick = () => { EXTRA.failed = null; rx.textContent = "Loading…"; rx.disabled = true; withExtra(() => openPlayer(id)); };
-  if (p.pos !== "GKP") fillShotMap(id);
+  if (p.pos !== "GKP") { fillShotMap(id); fillStyleCard(id); fillStylePills($("#dlgBody")); }
   $("#dlgCmp").onclick = () => { if (!S.cmp.includes(id)) { if (S.cmp.length >= 4) S.cmp.shift(); S.cmp.push(id); } $("#dlg").close(); setView("players"); setTimeout(() => $("#cmpPanel")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60); };
   $("#dlgStar").onclick = () => { toggleStar(id); const b = $("#dlgStar"), on = isStarred(id); b.classList.toggle("primary", on); b.setAttribute("aria-pressed", on); b.textContent = on ? "★ On your watchlist" : "☆ Add to watchlist"; render(); };
   $("#dlgLock").onclick = () => { SB.rules.locked = SB.rules.locked.includes(id) ? SB.rules.locked.filter(x => x !== id) : [...SB.rules.locked, id]; SB.rules.banned = SB.rules.banned.filter(x => x !== id); saveSandbox(); dlg.close(); render(); };
