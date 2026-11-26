@@ -504,6 +504,93 @@ def compute_shot_shifts(shots_cache, us_players, elements):
     return out, priors_round, sds_round, {"matches": len(matches_map), "to": max(dates) if dates else None}
 
 
+# Calibrated Stage 2 (T-12) alert thresholds from causal GW4..GW11 replay (tools/calibrate_role_shifts.py):
+# Medium tier fires ~18 alerts/GW (~6.6% of eligible players) while enforcing the hard 3-match minimum.
+ALERT_THRESHOLDS = {
+    "row_delta_min": 0.75,      # ESPN pitch-depth shift (rows 1..5) alongside slot change in >=2 of last 3 starts
+    "fpl_z_min": 1.75,          # FPL Threat/90, Creativity/90, or xGI/90 z3 cutoff
+    "fpl_ratio_min": 1.35,      # Threat/90 & Creativity/90 must be >=1.35x baseline
+    "xgi_delta_min": 0.18,      # xGI/90 must rise by >=0.18 per 90
+    "shot_z_min": 1.50,         # Understat shot-distance or box-share z3 cutoff
+    "shot_dist_drop_min": 3.0,  # Avg shot distance drop >=3.0m
+    "box_share_delta_min": 0.20,
+}
+
+
+def classify_alert(p, shots_to=None):
+    """Evaluate calibrated alert rules for one player. Returns None if ineligible or no threshold crossed."""
+    if not p.get("eligible"):
+        return None
+    T = ALERT_THRESHOLDS
+    reasons = []
+    dirs = set()
+
+    sl = p.get("slot")
+    if sl and sl.get("eligible") and sl.get("slot_changed"):
+        rd = sl.get("row_d3") or 0.0
+        if abs(rd) >= T["row_delta_min"]:
+            cnt = sl.get("w3_slot_count") or 0
+            reasons.append({
+                "kind": "slot",
+                "text": f"Started at {sl['w3_slot']} in {cnt} of last 3 starts (was {sl['prior_slot']}, pitch depth {rd:+.1f} rows)",
+            })
+            dirs.add("up" if rd > 0 else "down")
+
+    fp = p.get("fpl")
+    if fp and fp.get("eligible"):
+        th = fp["metrics"]["threat90"]
+        cr = fp["metrics"]["creativity90"]
+        xg = fp["metrics"]["xgi90"]
+        if th["z3"] is not None and th["z3"] >= T["fpl_z_min"] and th["baseline"] > 0 and th["w3"] / th["baseline"] >= T["fpl_ratio_min"]:
+            mult = th["w3"] / th["baseline"]
+            reasons.append({
+                "kind": "fpl",
+                "text": f"Threat/90 up {mult:.1f}× ({th['baseline']:.1f} → {th['w3']:.1f}) over last 3 matches",
+            })
+            dirs.add("up")
+        if cr["z3"] is not None and cr["z3"] >= T["fpl_z_min"] and cr["baseline"] > 0 and cr["w3"] / cr["baseline"] >= T["fpl_ratio_min"]:
+            mult = cr["w3"] / cr["baseline"]
+            reasons.append({
+                "kind": "fpl",
+                "text": f"Creativity/90 up {mult:.1f}× ({cr['baseline']:.1f} → {cr['w3']:.1f}) over last 3 matches",
+            })
+            dirs.add("side")
+        if xg["z3"] is not None and xg["z3"] >= T["fpl_z_min"] and (xg["w3"] - xg["baseline"]) >= T["xgi_delta_min"]:
+            reasons.append({
+                "kind": "fpl",
+                "text": f"xGI/90 up from {xg['baseline']:.2f} to {xg['w3']:.2f} over last 3 matches",
+            })
+            dirs.add("up")
+
+    sh = p.get("shots")
+    if sh and sh.get("eligible"):
+        sd = sh["metrics"]["shot_dist_m"]
+        bs = sh["metrics"]["box_share"]
+        date_tag = f" (shots to {shots_to})" if shots_to else ""
+        if sd["z3"] is not None and sd["z3"] <= -T["shot_z_min"] and (sd["d3"] or 0) <= -T["shot_dist_drop_min"]:
+            reasons.append({
+                "kind": "shots",
+                "text": f"Avg shot distance dropped from {sd['baseline']:.1f}m to {sd['w3']:.1f}m over last 3 shot matches{date_tag}",
+            })
+            dirs.add("up")
+        elif bs["z3"] is not None and bs["z3"] >= T["shot_z_min"] and (bs["d3"] or 0) >= T["box_share_delta_min"]:
+            reasons.append({
+                "kind": "shots",
+                "text": f"Box-shot share up from {round(bs['baseline'] * 100)}% to {round(bs['w3'] * 100)}% over last 3 shot matches{date_tag}",
+            })
+            dirs.add("up")
+
+    if not reasons:
+        return None
+    if "up" in dirs:
+        direction, label = "up", "Attacking shift"
+    elif "down" in dirs:
+        direction, label = "down", "Deeper role"
+    else:
+        direction, label = "side", "Creative shift"
+    return {"dir": direction, "label": label, "reasons": reasons}
+
+
 def build_role_shifts(pstats, espn_matches_doc, shots_cache, us_players, boot, keep=None, built=None):
     """Build the complete site/role-shifts.json payload.
 
@@ -526,13 +613,15 @@ def build_role_shifts(pstats, espn_matches_doc, shots_cache, us_players, boot, k
         sl = slot_p.get(pid)
         sh = shot_p.get(pid)
         eligible = bool((fp and fp["eligible"]) or (sl and sl["eligible"]) or (sh and sh["eligible"]))
-        players_out[str(pid)] = {
+        entry = {
             "pos": pos_of.get(pid),
             "eligible": eligible,
             "fpl": fp,
             "slot": sl,
             "shots": sh,
         }
+        entry["alert"] = classify_alert(entry, shots_to=shot_meta["to"])
+        players_out[str(pid)] = entry
 
     notes = []
     if not slot_meta["matches"]:
@@ -552,6 +641,7 @@ def build_role_shifts(pstats, espn_matches_doc, shots_cache, us_players, boot, k
             "shots_to": shot_meta["to"],
             "players": len(players_out),
             "eligible_players": sum(1 for p in players_out.values() if p["eligible"]),
+            "alerts": sum(1 for p in players_out.values() if p.get("alert")),
             "guardrails": {
                 "min_matches": MIN_RECENT_MATCHES,
                 "min_match_mins": MIN_MATCH_MINS,
@@ -559,6 +649,7 @@ def build_role_shifts(pstats, espn_matches_doc, shots_cache, us_players, boot, k
                 "min_recent_starts": MIN_RECENT_STARTS,
                 "min_recent_shots": MIN_RECENT_SHOTS,
             },
+            "thresholds": dict(ALERT_THRESHOLDS),
             "notes": notes,
         },
         "priors": {

@@ -2075,8 +2075,17 @@ def write_styles():
             return None
     try:
         gws = list(range(next_gw, min(next_gw + 5, 39))) if next_gw else []
+        rs_doc = None
+        rs_path = os.path.join(os.path.dirname(os.path.abspath(OUT)), "role-shifts.json")
+        if os.path.exists(rs_path):
+            try:
+                with open(rs_path) as f:
+                    rs_doc = json.load(f)
+            except (OSError, ValueError):
+                rs_doc = None
         doc = styles.build_styles(opt("understat", "shots.json"), US.get("players"), opt("slot_minutes", "team_stats.json"),
-                                  opt("understat", "ppda.json"), boot, fixtures, gws, keep=keep, built=out["meta"]["built"])
+                                  opt("understat", "ppda.json"), boot, fixtures, gws, keep=keep, built=out["meta"]["built"],
+                                  role_shifts_doc=rs_doc)
         with open(path, "w") as f:
             json.dump(doc, f, separators=(",", ":"))
     except Exception as ex_:   # noqa: BLE001  a shadow feature must never stop the build
@@ -2293,7 +2302,7 @@ STEPS = (fetch_fpl, load_sources, prepare_context, project_players, read_squad, 
          build_chip_ledger, score_decisions, define_log_helpers, track_template, build_season_ledger,
          score_you_vs_model, build_decision_journal, track_set_pieces, build_team_trends, build_afg_suggestion,
          log_news_history, keep_returners, track_prices, rate_squad, fetch_watch_teams, assemble_output,
-         fetch_badges, write_shot_maps, write_styles, write_role_shifts, build_this_week, read_source_stamps, build_model_track, build_fpl_school,
+         fetch_badges, write_shot_maps, write_role_shifts, write_styles, build_this_week, read_source_stamps, build_model_track, build_fpl_school,
          build_source_health, publish_league_awards, write_output)
 
 

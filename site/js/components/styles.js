@@ -146,7 +146,61 @@ async function fillTeamStyles() {
     <p class="note" style="margin-top:10px">Information only: not used in xP or the planner.</p>`;
 }
 
+/* ---------- Role-Shift Detector (Tactical Engine Rank 4, Stage 2; Beta, information only) ---------- */
+// Reads site/role-shifts.json (role_shifts.py) on demand. Badges and breakdowns test the exact
+// `eligible && alert` flag from the data (minimum 3-match rolling sample enforced in role_shifts.py).
+const ROLE_SHIFTS = { data: null, loading: null };
+function loadRoleShifts() {
+  if (ROLE_SHIFTS.data) return Promise.resolve(ROLE_SHIFTS.data);
+  if (!ROLE_SHIFTS.loading) ROLE_SHIFTS.loading = fetch("role-shifts.json?t=" + encodeURIComponent(D.meta.built)).then(r => r.ok ? r.json() : null).then(j => (ROLE_SHIFTS.data = j)).catch(() => null);
+  return ROLE_SHIFTS.loading;
+}
+
+function roleShiftPill(al) {
+  if (!al || !al.reasons?.length) return "";
+  const arrow = al.dir === "up" ? "▲" : al.dir === "down" ? "▼" : "↔";
+  const tone = al.dir === "up" ? "sty-weak" : al.dir === "down" ? "sty-strong" : "rs-side";
+  const tip = al.reasons.map(r => r.text).join(". ");
+  return `<span class="pill sty-pill ${tone}" title="${esc(tip)}"><span aria-hidden="true">${arrow}</span> <span class="sr">Role shift (Beta): </span>${esc(al.label)}</span>`;
+}
+
+async function fillRoleShiftCard(pid) {
+  const el = document.getElementById("roleshiftcard"); if (!el) return;
+  const d = await loadRoleShifts();
+  if (!document.getElementById("roleshiftcard") || +el.dataset.pid !== pid) return;
+  const head = `<h3>Role shift <span class="pill mut">Beta</span></h3>`;
+  if (!d) { el.innerHTML = `${head}<p class="note">Role-shift data didn't load. It comes from the hourly data update.</p>`; return; }
+  const rp = d.players?.[pid];
+  const minM = d.meta?.guardrails?.min_matches || 3;
+  if (!rp || !rp.eligible) {
+    el.innerHTML = `${head}<p class="note">Below the ${minM}-match minimum rolling sample for role-shift checks.</p>`;
+    return;
+  }
+  if (!rp.alert) {
+    el.innerHTML = `${head}<p class="note">No standout tactical role shift over the last ${minM} matches.</p>`;
+    return;
+  }
+  const al = rp.alert;
+  const items = al.reasons.map(r => `<li>${esc(r.text)}</li>`).join("");
+  el.innerHTML = `<div class="bar">${head}${roleShiftPill(al)}</div>
+    <ul class="alerts" style="margin-top:6px">${items}</ul>
+    <p class="note" style="margin-top:6px">Last ${minM} qualifying matches vs season baseline (min ${minM} matches, ≥30' each). Information only: not used in xP or the planner.</p>`;
+}
+
+async function fillRoleShiftPills(root = document) {
+  const slots = [...root.querySelectorAll("[data-rs-pid]")];
+  if (!slots.length) return;
+  const d = await loadRoleShifts(); if (!d) return;
+  slots.forEach(el => {
+    if (!el.isConnected) return;
+    const rp = d.players?.[+el.dataset.rsPid];
+    el.innerHTML = rp && rp.eligible && rp.alert ? roleShiftPill(rp.alert) : "";
+  });
+}
+
 function fillStyles() {
   if (document.getElementById("tmStyles")) fillTeamStyles();
-  fillStylePills(document.getElementById("app") || document);
+  const app = document.getElementById("app") || document;
+  fillStylePills(app);
+  fillRoleShiftPills(app);
 }

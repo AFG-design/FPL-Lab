@@ -212,13 +212,49 @@ def matchups(players, priors, leaks, elements, fixtures, gws):
     return out
 
 
-def build_styles(shots_cache, us_players, team_stats_doc, ppda_doc, boot, fixtures, gws, keep=None, built=None):
+# Config gate for Rank 4 Stage 2 (T-12): when True, players with a confirmed role shift and an eligible
+# rolling shot window blend their recent 5-channel vector into their season archetype before scoring match-ups.
+# Off by default so static vs. dynamic match-up scores can be compared before enabling live.
+DYNAMIC_ARCHETYPE_BLEND = False
+DYNAMIC_RECENT_WEIGHT = 0.50
+
+
+def apply_dynamic_archetypes(players, priors, elements, role_shifts_doc, weight=DYNAMIC_RECENT_WEIGHT):
+    """Blend recent rolling shot-channel shares into season shares for confirmed role-shift players.
+    Returns count of players refreshed."""
+    if not role_shifts_doc:
+        return 0
+    pos_of = {e["id"]: POS[e["element_type"]] for e in elements}
+    rs_players = role_shifts_doc.get("players") or {}
+    blended = 0
+    for fid, p in players.items():
+        if p.get("low_sample"):
+            continue
+        rs = rs_players.get(str(fid))
+        if not rs or not rs.get("alert"):
+            continue
+        w3_sh = (rs.get("shots") or {}).get("w3_share")
+        if not w3_sh:
+            continue
+        raw = {c: (1.0 - weight) * p["share"][c] + weight * float(w3_sh.get(c, 0.0)) for c in CHANNELS}
+        tot = sum(raw.values()) or 1.0
+        p["share"] = {c: round(raw[c] / tot, 4) for c in CHANNELS}
+        p["tags"] = leans(p["share"], priors[pos_of[fid]])
+        p["dynamic_blended"] = True
+        blended += 1
+    return blended
+
+
+def build_styles(shots_cache, us_players, team_stats_doc, ppda_doc, boot, fixtures, gws,
+                 keep=None, built=None, role_shifts_doc=None, dynamic_blend=None):
     """The styles.json document. us_players: understat/fpl_players.json "players" ({fpl_id: {"us_id"...}}).
     keep: FPL ids published in data.json (others are dropped so every id resolves on the site)."""
     elements = boot["elements"]
     code_to_tid = {t["short_name"]: t["id"] for t in boot["teams"]}
     us_to_fpl = {v["us_id"]: int(k) for k, v in (us_players or {}).items()}
     players, priors = player_profiles(shots_cache, us_to_fpl, elements)
+    use_dyn = DYNAMIC_ARCHETYPE_BLEND if dynamic_blend is None else bool(dynamic_blend)
+    dyn_n = apply_dynamic_archetypes(players, priors, elements, role_shifts_doc) if use_dyn else 0
     leaks = team_leaks(shots_cache, code_to_tid)
     season = (shots_cache or {}).get("season")
     style = team_style(team_stats_doc, ppda_doc, season)
@@ -237,6 +273,7 @@ def build_styles(shots_cache, us_players, team_stats_doc, ppda_doc, boot, fixtur
                  "espn_matches": sum(s["matches"] for s in style.values()) // 2,
                  "espn_pending": ((team_stats_doc or {}).get("meta") or {}).get("stats_pending"),
                  "gws": sorted(gws), "channels": list(CHANNELS),
+                 "dynamic_archetype_blend": use_dyn, "dynamic_blended_players": dyn_n,
                  "rules": {"k_xg": K_XG, "k_games": K_GAMES, "low_xg": LOW_XG, "low_shots": LOW_SHOTS,
                            "lean_share": LEAN_SHARE, "lean_ratio": LEAN_RATIO, "edge_ranks": EDGE_RANKS,
                            "espn_min_matches": ESPN_MIN_MATCHES},
