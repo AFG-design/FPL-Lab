@@ -57,3 +57,39 @@ test('Ineligible player card states the 3-match minimum guardrail plainly', asyn
   assert.match(card.innerHTML, /Below the 3-match minimum/);
   assert.doesNotMatch(card.innerHTML, /Attacking shift/);
 });
+
+test('Cheaper similar players lists up to 3 cheaper fit players with the same archetype sorted by xp5', () => {
+  const { ctx } = makeCtx({});
+  ctx.D.players = [
+    { id: 1, name: 'Saka', team: 1, price: 10.1, status: 'a', xp5: 32.0 },
+    { id: 2, name: 'Mbeumo', team: 2, price: 7.8, status: 'a', xp5: 27.5 },
+    { id: 3, name: 'Neto', team: 3, price: 6.2, status: 'a', xp5: 24.0 },
+    { id: 4, name: 'InjuredWing', team: 2, price: 6.5, status: 'i', xp5: 28.0 },
+    { id: 5, name: 'Salah', team: 4, price: 13.0, status: 'a', xp5: 35.0 },
+    { id: 6, name: 'CreatorGuy', team: 3, price: 6.0, status: 'a', xp5: 26.0 },
+  ];
+  ctx.P = Object.fromEntries(ctx.D.players.map(p => [p.id, p]));
+  ctx.T = { 1: { short: 'ARS' }, 2: { short: 'BRE' }, 3: { short: 'CHE' }, 4: { short: 'LIV' } };
+  ctx.MINE = new Set([2]);
+  const stDoc = {
+    archetypes: {
+      1: { eligible: true, id: 'inside_forward', label: 'Inside Forward', group: 'AM/W', proof: '0.57 npxG/90' },
+      2: { eligible: true, id: 'inside_forward', label: 'Inside Forward', group: 'AM/W', proof: '0.47 npxG/90' },
+      3: { eligible: true, id: 'inside_forward', label: 'Inside Forward', group: 'AM/W', proof: '0.35 npxG/90' },
+      4: { eligible: true, id: 'inside_forward', label: 'Inside Forward', group: 'AM/W', proof: '0.40 npxG/90' },
+      5: { eligible: true, id: 'inside_forward', label: 'Inside Forward', group: 'AM/W', proof: '0.62 npxG/90' },
+      6: { eligible: true, id: 'creator_10', label: 'Creator / #10', group: 'AM/W', proof: '0.35 xA/90' },
+    },
+  };
+  const html = ctx.similarCheaper(stDoc, 1);
+  assert.match(html, /Cheaper Inside Forward options/);
+  assert.match(html, /Mbeumo/);
+  assert.match(html, /Neto/);
+  assert.ok(html.indexOf('Mbeumo') < html.indexOf('Neto'));
+  assert.match(html, /Yours/);
+  assert.match(html, /data-try="3"/);
+  assert.doesNotMatch(html, /InjuredWing/);
+  assert.doesNotMatch(html, /Salah/);
+  assert.doesNotMatch(html, /CreatorGuy/);
+});
+

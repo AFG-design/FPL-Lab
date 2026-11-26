@@ -160,7 +160,7 @@ function openPlayer(id) {
   $("#dlgLock").onclick = () => { SB.rules.locked = SB.rules.locked.includes(id) ? SB.rules.locked.filter(x => x !== id) : [...SB.rules.locked, id]; SB.rules.banned = SB.rules.banned.filter(x => x !== id); saveSandbox(); dlg.close(); render(); };
   $("#dlgBan").onclick = () => { SB.rules.banned = SB.rules.banned.includes(id) ? SB.rules.banned.filter(x => x !== id) : [...SB.rules.banned, id]; SB.rules.locked = SB.rules.locked.filter(x => x !== id); saveSandbox(); dlg.close(); render(); };
   const pr = $("[data-plan-replace]"); if (pr) pr.onclick = () => { dlg.close(); SB.sel = id; SB.gw = PG[0]; SB.q = ""; S.pview = "edit"; setView("planner"); };
-  const tb = $("#dlgBody [data-try]"); if (tb) tb.onclick = () => openTry(id);
+  // #dlg [data-try] clicks are delegated in components/team-sheet.js (covers both the main button and async cards)
 }
 
 /* ---------- Try in my plan (FL-156 idea 7) ----------

@@ -60,6 +60,17 @@ const ARCH_CATALOG = [
   { id: "false_9", label: "Link-Up / False 9", group: "ST" },
   { id: "poacher", label: "Poacher / Box Finisher", group: "ST" },
 ];
+function similarCheaper(d, pid) {
+  const p = P[pid], a = d?.archetypes?.[pid];
+  if (!p || !a || !a.eligible || !a.id || !Array.isArray(D?.players)) return "";
+  const alts = D.players
+    .filter(x => x.id !== pid && x.status === "a" && x.price < p.price && d.archetypes?.[x.id]?.id === a.id)
+    .sort((x, y) => (y.xp5 ?? 0) - (x.xp5 ?? 0))
+    .slice(0, 3);
+  if (!alts.length) return "";
+  const items = alts.map(x => `<li><button type="button" class="linkish pname" data-p="${x.id}">${esc(x.name)}</button> <span class="muted">${esc(T[x.team]?.short || "")} · £${x.price.toFixed(1)}m · ${(x.xp5 ?? 0).toFixed(1)} xP next 5</span>${typeof MINE !== "undefined" && MINE.has(x.id) ? ' <span class="tag">Yours</span>' : ` <button type="button" class="btn ghost sm" data-try="${x.id}">Try in my plan</button>`}</li>`).join("");
+  return `<div style="margin:6px 0 10px"><span class="muted" style="font-size:var(--fs-xs);font-weight:650">Cheaper ${esc(a.label)} options</span><ul class="side-list" style="margin-top:4px">${items}</ul></div>`;
+}
 function archBlock(d, pid) {
   const a = d?.archetypes?.[pid];
   if (!a) return "";
@@ -70,7 +81,7 @@ function archBlock(d, pid) {
   if (!a.id) {
     return `<p class="note" style="margin:0 0 8px"><b>Archetype (${esc(a.slot || a.group)}):</b> balanced profile — no single standout specialist trait.</p>`;
   }
-  return `<p style="margin:0 0 8px"><button type="button" class="pill sty-pill sty-weak arch-link" data-arch-go="${esc(a.id)}" title="Show all ${esc(a.label)} players on Players">${esc(a.label)}</button> <span class="note">${esc(a.slot || a.group)} · ${esc(a.proof)}</span></p>`;
+  return `<p style="margin:0 0 8px"><button type="button" class="pill sty-pill sty-weak arch-link" data-arch-go="${esc(a.id)}" title="Show all ${esc(a.label)} players on Players">${esc(a.label)}</button> <span class="note">${esc(a.slot || a.group)} · ${esc(a.proof)}</span></p>${similarCheaper(d, pid)}`;
 }
 
 // player sheet: archetype badge, how he gets his chances, then the style facts for each upcoming fixture
