@@ -485,6 +485,49 @@ def check_understat_files(errors, warnings, base=None):
                         f"{us_mod.REFETCH_PER_RUN} per run)")
 
 
+def check_styles(doc, D, errors, warnings):
+    """Style profiles (site/styles.json, styles.py; shadow only, nothing in xP reads it).
+    Errors: a player's shares not summing to 1 or missing a channel; a channel's ranks not 1..n across clubs; a
+    non-finite z or fit; a match-up for a player not in data.json or against an unknown club; a fact whose weak/strong
+    side disagrees with the rank. Warnings: the file missing (build warning says why), shots that stop more than 14
+    days before the build (Understat down: the UI shows the date), ESPN stats still pending."""
+    if doc is None:
+        warnings.append("site/styles.json missing: style profiles not built (see build warnings)")
+        return
+    chans = (doc.get("meta") or {}).get("channels") or []
+    pids = {p["id"] for p in D.get("players") or []}
+    teams = {str(t) for t in (D.get("teams") or {})}
+    for pid, p in (doc.get("players") or {}).items():
+        sh = p.get("share") or {}
+        if set(sh) != set(chans) or abs(sum(sh.values()) - 1) > 0.01:
+            errors.append(f"styles.json player {pid}: shares {sh} must cover every channel and sum to 1")
+    leaks = {t: d["leak"] for t, d in (doc.get("teams") or {}).items() if d.get("leak")}
+    for c in chans:
+        ranks = sorted(l["rank"].get(c, 0) for l in leaks.values())
+        if leaks and ranks != list(range(1, len(leaks) + 1)):
+            errors.append(f"styles.json leak ranks for {c} are not 1..{len(leaks)}")
+        if any(not math.isfinite(l["z"].get(c, float("nan"))) for l in leaks.values()):
+            errors.append(f"styles.json leak z for {c} not finite")
+    n = len(leaks)
+    for pid, rows in (doc.get("fixtures") or {}).items():
+        if int(pid) not in pids:
+            errors.append(f"styles.json match-ups for player {pid}, who is not in data.json")
+        for r in rows:
+            if str(r.get("opp")) not in teams or not math.isfinite(r.get("fit", float("nan"))):
+                errors.append(f"styles.json player {pid} GW{r.get('gw')}: unknown opponent or bad fit")
+            for f in r.get("facts") or []:
+                if f["dir"] != ("weak" if f["opp_rank"] <= 5 else "strong" if f["opp_rank"] > n - 5 else "?"):
+                    errors.append(f"styles.json player {pid} GW{r.get('gw')}: fact {f['ch']} says {f['dir']} at rank {f['opp_rank']}")
+    meta = doc.get("meta") or {}
+    built = (D.get("meta") or {}).get("built")
+    shots_to = meta.get("shots_to")
+    if shots_to and built and (dt.date.fromisoformat(built[:10]) - dt.date.fromisoformat(shots_to)).days > 14:
+        warnings.append(f"Style profiles: shot data stops {shots_to} (Understat behind); the Styles view says so")
+    if meta.get("espn_pending"):
+        warnings.append(f"Style profiles: {meta['espn_pending']} club-matches of ESPN team stats still to fetch "
+                        f"(20 matches per refresh)")
+
+
 KP_NO_CC_MAX = 10
 
 
@@ -1165,6 +1208,7 @@ def main(path):
 
     check_understat(D["meta"], warnings)
     check_understat_files(errors, warnings)
+    check_styles(load(os.path.join(os.path.dirname(os.path.abspath(path)), "styles.json")), D, errors, warnings)
     # decision journal (D5a): every move is accounted for once, every player mentioned has a row, and the model's plan is
     # the same one the You vs the model target used for that week
     jr = D.get("journal")
