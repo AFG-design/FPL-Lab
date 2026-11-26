@@ -185,6 +185,20 @@ function slotMinutesHTML(t) {
     <p class="note" style="margin:6px 0 0">A second role with at least ${Math.round(rule.min_pct)}% of his slot minutes and at least ${rule.min_mins}', across all formations. Sides of a central pair and DM/CM count as one role; tactical-sub minutes don't count.</p>
   </div>` : "";
 
+  const formRecHTML = forms.length > 1 && forms.some(f => f.rec) ? `<div class="tm-frec">
+    <h4>Results by starting formation <span class="muted" style="font-weight:500;font-size:var(--fs-xs)">${isL5 ? `last ${W.matches} matches` : "season"}</span></h4>
+    <div class="tablebox"><table>
+      <thead><tr><th>Shape</th><th class="n">P</th><th class="n">W-D-L</th><th class="n">Goals</th><th class="n">CS</th><th class="n">xG</th><th class="n">xG/g</th></tr></thead>
+      <tbody>${forms.map(f => {
+        const r = f.rec;
+        const on = f.name === activeForm.name;
+        const partial = r && r.n < f.matches ? ` <span class="muted">(${r.n}/${f.matches})</span>` : "";
+        return `<tr${on ? ' class="tm-frec-on"' : ""}><td><b>${esc(f.name)}</b>${partial}</td><td class="n">${r ? r.n : "–"}</td><td class="n">${r ? `${r.w}-${r.d}-${r.l}` : "–"}</td><td class="n">${r ? `${r.gf}–${r.ga}` : "–"}</td><td class="n">${r ? r.cs : "–"}</td><td class="n">${r ? `${r.xgf.toFixed(1)}–${r.xga.toFixed(1)}` : "–"}</td><td class="n">${r ? `${(r.xgf / r.n).toFixed(2)}–${(r.xga / r.n).toFixed(2)}` : "–"}</td></tr>`;
+      }).join("")}</tbody>
+    </table></div>
+    <p class="note" style="margin:6px 0 0">Reflects each match's starting shape only. Small samples under 5 matches are noisy.</p>
+  </div>` : "";
+
   return `<div class="panel">
     <div class="bar tm-sm-head">
       <div><h3>Formations &amp; minute share by slot</h3><p class="note" style="margin:2px 0 0">${winText} (${W.total_mins}' total) · ${esc(activeForm.name)} started ${activeForm.matches} time${activeForm.matches === 1 ? "" : "s"} (${activeForm.share_pct.toFixed(1)}%)</p></div>
@@ -196,6 +210,7 @@ function slotMinutesHTML(t) {
       <div class="tm-pitch-col">${pitchHTML}</div>
       <div>${drillHTML}${utilHTML}</div>
     </div>
+    ${formRecHTML}
     <p class="note" style="margin-top:10px">Formations reflect each match's starting XI shape (free feeds do not track mid-match switches). Red cards stop a slot's clock; out-of-position subs are tracked separately. Average minutes per start counts starts in that slot only, so an early injury or red card pulls it down.</p>
   </div>`;
 }

@@ -347,5 +347,65 @@ class TestTeamStats(unittest.TestCase):
         self.assertNotIn("2", out)
 
 
+class TestFormationRecords(unittest.TestCase):
+    def test_formation_records_season_and_last5(self):
+        teams, players = _sample_fpl()
+        # 6 matches: first 2 in 3-4-2-1 (GW1 W 2-0 CS, GW2 D 1-1), next 4 in 4-2-3-1 (GW3 L 0-1, GW4 W 3-0 CS, GW5 W 2-1, GW6 D 0-0 CS)
+        specs = [
+            ("m1", 1, "2026-08-16T14:00Z", "3-4-2-1", True,  2, 0, 1.8, 0.4),
+            ("m2", 2, "2026-08-23T14:00Z", "3-4-2-1", False, 1, 1, 1.1, 1.2),
+            ("m3", 3, "2026-08-30T14:00Z", "4-2-3-1", True,  0, 1, 0.9, 1.4),
+            ("m4", 4, "2026-09-13T14:00Z", "4-2-3-1", False, 3, 0, 2.5, 0.5),
+            ("m5", 5, "2026-09-20T14:00Z", "4-2-3-1", True,  2, 1, 1.7, 0.8),
+            ("m6", 6, "2026-09-27T14:00Z", "4-2-3-1", False, 0, 0, 0.6, 0.7),
+        ]
+        matches, fixtures, ars_trend = [], [], []
+        for mid, gw, dt_s, form, is_h, gf, ga, xgf, xga in specs:
+            m = _xi(mid, dt_s, BASE, formation=form, opp="Leeds")
+            m["rosters"][0]["home_away"] = "home" if is_h else "away"
+            m["rosters"][1]["home_away"] = "away" if is_h else "home"
+            matches.append(m)
+            fixtures.append({
+                "event": gw, "finished": True, "kickoff_time": dt_s,
+                "team_h": 1 if is_h else 2, "team_a": 2 if is_h else 1,
+                "team_h_score": gf if is_h else ga, "team_a_score": ga if is_h else gf,
+            })
+            ars_trend.append({"gw": gw, "opp": 2, "home": is_h, "gf": gf, "ga": ga, "xgf": xgf, "xga": xga})
+
+        summary, _ = slot_minutes.build_summary(matches, teams, players, fixtures)
+        enriched = slot_minutes.attach_formation_records(summary, matches, teams, fixtures, {1: ars_trend})
+
+        # Season window: 4-2-3-1 (4 games) and 3-4-2-1 (2 games)
+        by_form = {f["name"]: f["rec"] for f in enriched["1"]["formations"]}
+        self.assertEqual(by_form["3-4-2-1"], {"n": 2, "w": 1, "d": 1, "l": 0, "gf": 3, "ga": 1, "cs": 1, "xgf": 2.9, "xga": 1.6})
+        self.assertEqual(by_form["4-2-3-1"], {"n": 4, "w": 2, "d": 1, "l": 1, "gf": 5, "ga": 2, "cs": 2, "xgf": 5.7, "xga": 3.4})
+
+        # Last 5 window drops GW1 (3-4-2-1 W 2-0), leaving 3-4-2-1 with 1 draw and 4-2-3-1 with 4 games
+        l5_by_form = {f["name"]: f["rec"] for f in enriched["1"]["last5"]["formations"]}
+        self.assertEqual(l5_by_form["3-4-2-1"], {"n": 1, "w": 0, "d": 1, "l": 0, "gf": 1, "ga": 1, "cs": 0, "xgf": 1.1, "xga": 1.2})
+        self.assertEqual(l5_by_form["4-2-3-1"], by_form["4-2-3-1"])
+
+        # validate.check_slot_minutes accepts the enriched summary and catches bad rec
+        good_data = {
+            "players": [{"id": p["id"]} for p in players],
+            "teams": {"1": {"slots": enriched["1"]}},
+            "sources": {"slot_minutes": {"ok": True}},
+        }
+        errors, warnings = [], []
+        validate.check_slot_minutes(good_data, errors, warnings)
+        self.assertEqual(errors, [])
+
+        # Corrupt rec: w+d+l != n and cs > n must fail validate
+        bad_fm = dict(enriched["1"]["formations"][0])
+        bad_fm["rec"] = dict(bad_fm["rec"], w=99, cs=99)
+        bad_slots = dict(enriched["1"], formations=[bad_fm] + enriched["1"]["formations"][1:])
+        bad_errors, _ = [], []
+        validate.check_slot_minutes(
+            {"players": [{"id": p["id"]} for p in players], "teams": {"1": {"slots": bad_slots}}, "sources": {"slot_minutes": {"ok": True}}},
+            bad_errors, [],
+        )
+        self.assertTrue(any(".rec invalid formation record" in e for e in bad_errors), bad_errors)
+
+
 if __name__ == "__main__":
     unittest.main()
