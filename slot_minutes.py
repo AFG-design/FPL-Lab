@@ -19,6 +19,13 @@ Missing / late / ambiguous data:
     id=None and counted in meta.unmatched_players rather than silently dropped.
   - Missing lineup or formation on a finished match: match is skipped and counted in
     meta.skipped_matches rather than guessing a formation.
+  - Match dates (for the Last 5 window): taken from ESPN's scoreboard (kickoff date, home/away), then joined
+    to FPL's fixture list for the gameweek. A match ESPN has not dated gets FPL's kickoff only when exactly one
+    finished FPL fixture fits that pairing (date_src "fpl"); otherwise it stays undated, is counted in
+    meta.undated_matches, and every club with an undated match gets last5 = None plus last5_missing (the
+    Team tab says so) instead of a Last 5 built from the wrong matches.
+  - ESPN unreachable: the summary is still rebuilt from the cached matches (same data, current code) and the
+    error is kept in meta.error.
 
 Usage: python3 slot_minutes.py [SEASON_START_YEAR]
 """
@@ -241,6 +248,7 @@ def extract_espn_match(event_id, summary):
         rosters_out.append({
             "team_id": tid,
             "team_name": tname,
+            "home_away": r.get("homeAway") or "",
             "formation": formation,
             "starters": starters,
             "subs": subs,
@@ -272,11 +280,84 @@ def extract_espn_match(event_id, summary):
             "participants": parts,
         })
 
+    comp = ((summary.get("header") or {}).get("competitions") or [{}])[0]
     return {
         "id": str(event_id),
+        "date": comp.get("date") or "",
         "rosters": rosters_out,
         "events": events_out,
     }
+
+
+def kickoff_key(s):
+    """Normalise ESPN ("2026-08-15T11:30Z") and FPL ("2026-08-15T11:30:00Z") kickoffs to "YYYY-MM-DDTHH:MM"."""
+    s = str(s or "")
+    return s[:16] if re.match(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}", s) else ""
+
+
+def apply_scoreboard(cached, scoreboard_events):
+    """Copy kickoff date and home/away from ESPN scoreboard events onto cached match records (in place).
+    Returns how many records gained a date."""
+    added = 0
+    for ev in scoreboard_events or []:
+        rec = cached.get(str(ev.get("id") or ""))
+        if not rec:
+            continue
+        if ev.get("date") and not rec.get("date"):
+            rec["date"] = ev["date"]
+            added += 1
+        comp = (ev.get("competitions") or [{}])[0]
+        side = {str((c.get("team") or {}).get("id") or ""): c.get("homeAway") or "" for c in comp.get("competitors") or []}
+        for r in rec.get("rosters") or []:
+            if not r.get("home_away") and side.get(str(r.get("team_id") or "")):
+                r["home_away"] = side[str(r["team_id"])]
+    return added
+
+
+def date_matches(matches, fpl_teams, fpl_fixtures):
+    """Give each match a kickoff ("date", "YYYY-MM-DDTHH:MM") and FPL gameweek ("gw") for the Last 5 window.
+
+    Pure (no I/O). Returns {match_id: {"date", "gw", "src"}} for dated matches, plus stats. ESPN's own date wins;
+    FPL's fixture list supplies the gameweek, and the date only when ESPN has none and exactly one finished FPL
+    fixture fits (home/away known -> that fixture; unknown -> the pair must have met once). Ambiguous -> undated."""
+    name_to_id = {}
+    for t in fpl_teams:
+        name_to_id[team_key(t["name"])] = int(t["id"])
+        if t.get("short_name"):
+            name_to_id[norm(t["short_name"])] = int(t["id"])
+    fx_by_pair = defaultdict(list)
+    for f in fpl_fixtures or []:
+        if f.get("team_h") is None or f.get("team_a") is None:
+            continue
+        fx_by_pair[frozenset((int(f["team_h"]), int(f["team_a"])))].append(f)
+    out, from_fpl = {}, 0
+    for m in matches:
+        ros = m.get("rosters") or []
+        ids = [name_to_id.get(team_key(r.get("team_name") or "")) for r in ros]
+        espn_date = kickoff_key(m.get("date"))
+        fx = None
+        if len(ids) == 2 and None not in ids:
+            cands = fx_by_pair.get(frozenset(ids), [])
+            # the home side, from either roster's tag (one "away" tag is enough to know the other team was at home)
+            home = [i for i, r in zip(ids, ros) if r.get("home_away") == "home"] + \
+                   [j for i, j, r in ((ids[0], ids[1], ros[0]), (ids[1], ids[0], ros[1])) if r.get("home_away") == "away"]
+            if home:
+                cands = [f for f in cands if int(f["team_h"]) == home[0]]
+            if espn_date:
+                # the fixture whose kickoff is within 2 days of ESPN's (a rescheduled match keeps its FPL gameweek)
+                d0 = dt.datetime.fromisoformat(espn_date)
+                near = [f for f in cands if kickoff_key(f.get("kickoff_time"))
+                        and abs((dt.datetime.fromisoformat(kickoff_key(f["kickoff_time"])) - d0).total_seconds()) <= 2 * 86400]
+                fx = near[0] if len(near) == 1 else None
+            else:
+                done = [f for f in cands if f.get("finished") and kickoff_key(f.get("kickoff_time"))]
+                fx = done[0] if len(done) == 1 else None
+        if espn_date:
+            out[m["id"]] = {"date": espn_date, "gw": fx.get("event") if fx else None, "src": "espn"}
+        elif fx:
+            out[m["id"]] = {"date": kickoff_key(fx["kickoff_time"]), "gw": fx.get("event"), "src": "fpl"}
+            from_fpl += 1
+    return out, {"undated_matches": len(matches) - len(out), "dated_from_fpl": from_fpl}
 
 
 def match_player_id(name, squad):
@@ -317,10 +398,56 @@ def match_player_id(name, squad):
     return None
 
 
-def build_slot_minutes(matches, fpl_teams, fpl_players):
+# Utility / multi-slot callout (T-04): a player counts as multi-slot when a second role holds at least this share
+# of his slot minutes AND at least this many minutes in the window (both, so a 15' cameo is never a "utility" player).
+UTILITY_MIN_PCT = 15.0
+UTILITY_MIN_MINS = 90
+LAST_N = 5
+CENTRAL = {"CB", "DM", "CM", "AM", "ST"}
+# Utility is judged on broad roles, not exact slots: swapping sides of a central pair (CB right <-> CB left) or
+# DM <-> CM (which mostly tracks the formation ESPN reports, e.g. 4-2-3-1 pivot vs 4-3-3) is not a different job.
+# Full-back <-> wing-back and winger <-> wide midfielder on the same flank are merged for the same reason.
+UTILITY_ROLE = {"CB": "CB", "RB": "RB", "RWB": "RB", "LB": "LB", "LWB": "LB", "DM": "CM", "CM": "CM",
+                "AM": "AM", "RW": "RW", "RM": "RW", "LW": "LW", "LM": "LW", "ST": "ST"}
+
+
+def slot_role(label, col):
+    """Stable key for a slot that means the same in every formation, so the Team tab can keep the selected slot
+    when the window or formation changes: wide labels already carry their side (RB, LWB, RW); central ones take
+    it from the column (col < 3 right, 3 centre, > 3 left), e.g. CB-R, DM-L, CB."""
+    if label not in CENTRAL or col == 3:
+        return label
+    return f"{label}-{'R' if col < 3 else 'L'}"
+
+
+def last_n_windows(matches, fpl_teams, dates, n=LAST_N):
+    """Each club's last n finished matches by kickoff (its own matches, so a blank or postponed gameweek is simply
+    not counted and both games of a double count). A club with any undated match gets None: picking "the last 5"
+    from a partly dated list could silently pick the wrong games. Returns {fpl_tid: set(match ids) or None}."""
+    name_to_id = {team_key(t["name"]): int(t["id"]) for t in fpl_teams}
+    name_to_id.update({norm(t["short_name"]): int(t["id"]) for t in fpl_teams if t.get("short_name")})
+    per_club = defaultdict(list)
+    for m in matches:
+        for r in m.get("rosters") or []:
+            tid = name_to_id.get(team_key(r.get("team_name") or ""))
+            if tid is not None and r.get("formation") and r.get("starters"):
+                per_club[tid].append(m["id"])
+    out = {}
+    for tid, ids in per_club.items():
+        if any(i not in dates for i in ids):
+            out[tid] = None
+            continue
+        out[tid] = set(sorted(ids, key=lambda i: (dates[i]["date"], i))[-n:])
+    return out
+
+
+def build_slot_minutes(matches, fpl_teams, fpl_players, window=None):
     """Aggregate minute share by pitch slot for every Premier League club from compact ESPN match records.
 
     Pure function (no network or disk I/O) so it can be unit-tested directly.
+    window: optional {fpl_tid: set(match ids)}; only those matches count for that club (clubs not in it, or
+    mapped to None, are left out). Natural positions are always learnt from every match, so a sub's position
+    is judged the same way in both windows.
     Returns (teams_summary_dict, stats_dict).
     """
     team_name_to_id = {}
@@ -396,11 +523,13 @@ def build_slot_minutes(matches, fpl_teams, fpl_players):
             return fpl_group_by_id[fid]
         return fallback
 
-    # Pass 2: accumulate slot minutes, formation totals, and tactical subs per club
+    # Pass 2: accumulate slot minutes, starts, formation totals, and tactical subs per club
     club_forms = defaultdict(lambda: defaultdict(lambda: {
         "matches": 0,
         "mins": 0,
         "slots": defaultdict(Counter),
+        "starts": defaultdict(Counter),       # grid -> espn pid -> starts in that slot
+        "start_mins": defaultdict(Counter),   # grid -> espn pid -> minutes from those starts
         "slot_meta": {},
         "tactical": Counter(),
     }))
@@ -418,6 +547,8 @@ def build_slot_minutes(matches, fpl_teams, fpl_players):
             formation = (r.get("formation") or "").strip()
             starters = r.get("starters") or []
             if fpl_tid is None or not formation or not starters:
+                continue
+            if window is not None and m.get("id") not in (window.get(fpl_tid) or ()):
                 continue
 
             frec = club_forms[fpl_tid][formation]
@@ -444,12 +575,24 @@ def build_slot_minutes(matches, fpl_teams, fpl_players):
                 else:
                     used_grids[grid] = 1
                 frec["slot_meta"][grid] = (row, col, grp, lbl)
+                frec["starts"][grid][pid] += 1
                 on_pitch[pid] = {
                     "grid": grid,
                     "group": grp,
                     "on_min": 0,
                     "tactical": False,
+                    "started": True,
                 }
+
+            def credit(pid, info, played):
+                if played <= 0:
+                    return
+                if info["tactical"]:
+                    frec["tactical"][(pid, info["group"])] += played
+                else:
+                    frec["slots"][info["grid"]][pid] += played
+                if info.get("started"):
+                    frec["start_mins"][info["grid"]][pid] += played
 
             espn_tid = str(r.get("team_id") or "")
             espn_tname = team_key(r.get("team_name") or "")
@@ -471,12 +614,7 @@ def build_slot_minutes(matches, fpl_teams, fpl_players):
                     if out_id not in on_pitch:
                         continue
                     outgoing = on_pitch.pop(out_id)
-                    played = max(0, minute - outgoing["on_min"])
-                    if played > 0:
-                        if outgoing["tactical"]:
-                            frec["tactical"][(out_id, outgoing["group"])] += played
-                        else:
-                            frec["slots"][outgoing["grid"]][out_id] += played
+                    credit(out_id, outgoing, max(0, minute - outgoing["on_min"]))
                     continue
 
                 if ev.get("type") == "subst" and len(parts) >= 2:
@@ -494,12 +632,7 @@ def build_slot_minutes(matches, fpl_teams, fpl_players):
                         player_names[(fpl_tid, in_id)] = in_p["name"]
 
                     outgoing = on_pitch.pop(out_id)
-                    played = max(0, minute - outgoing["on_min"])
-                    if played > 0:
-                        if outgoing["tactical"]:
-                            frec["tactical"][(out_id, outgoing["group"])] += played
-                        else:
-                            frec["slots"][outgoing["grid"]][out_id] += played
+                    credit(out_id, outgoing, max(0, minute - outgoing["on_min"]))
 
                     in_grp = get_natural_group(fpl_tid, in_id, outgoing["group"])
                     is_tactical = bool(in_grp and outgoing["group"] and in_grp != outgoing["group"])
@@ -508,16 +641,12 @@ def build_slot_minutes(matches, fpl_teams, fpl_players):
                         "group": in_grp,
                         "on_min": minute,
                         "tactical": is_tactical or outgoing["tactical"],
+                        "started": False,
                     }
 
             # Credit remaining minutes to players still on pitch at full time
             for pid, info in on_pitch.items():
-                played = max(0, match_len - info["on_min"])
-                if played > 0:
-                    if info["tactical"]:
-                        frec["tactical"][(pid, info["group"])] += played
-                    else:
-                        frec["slots"][info["grid"]][pid] += played
+                credit(pid, info, max(0, match_len - info["on_min"]))
 
     # Pass 3: format output and match ESPN players to FPL element IDs
     teams_out = {}
@@ -528,6 +657,7 @@ def build_slot_minutes(matches, fpl_teams, fpl_players):
         if total_mins <= 0:
             continue
         forms_list = []
+        role_mins = defaultdict(Counter)   # espn pid -> broad role -> slot minutes (all formations), for T-04
         for fname, frec in sorted(forms.items(), key=lambda kv: (-kv[1]["mins"], kv[0])):
             slots_list = []
             for grid, pcounts in sorted(
@@ -538,15 +668,22 @@ def build_slot_minutes(matches, fpl_teams, fpl_players):
                 slot_total = sum(pcounts.values())
                 if slot_total <= 0:
                     continue
+                role = slot_role(lbl, col)
                 plist = []
                 for espn_pid, mins in sorted(pcounts.items(), key=lambda kv: (-kv[1], player_names.get((fpl_tid, kv[0]), ""))):
                     fid = resolve_fpl_id(fpl_tid, espn_pid)
                     disp = fpl_name_by_id.get(fid) or player_names.get((fpl_tid, espn_pid), "Unknown")
+                    if grp != "G" and lbl in UTILITY_ROLE:
+                        role_mins[espn_pid][UTILITY_ROLE[lbl]] += mins
                     plist.append({
                         "id": fid,
                         "name": disp,
                         "mins": int(mins),
                         "share_pct": round(mins / slot_total * 100.0, 1),
+                        # T-03: starts in this slot and the minutes they gave (sub appearances excluded);
+                        # avg mins per start = start_mins / starts (the site shows "–" when starts is 0)
+                        "starts": int(frec["starts"][grid].get(espn_pid, 0)),
+                        "start_mins": int(frec["start_mins"][grid].get(espn_pid, 0)),
                     })
                 slots_list.append({
                     "grid": grid,
@@ -554,6 +691,7 @@ def build_slot_minutes(matches, fpl_teams, fpl_players):
                     "col": col,
                     "pos": grp,
                     "label": lbl,
+                    "role": role,
                     "total_mins": int(slot_total),
                     "players": plist,
                 })
@@ -578,10 +716,32 @@ def build_slot_minutes(matches, fpl_teams, fpl_players):
                 "tactical_subs": tac_list,
             })
 
+        # T-04: players with meaningful minutes in 2+ roles (tactical-sub minutes are not slot minutes, so an
+        # emergency cameo out of position never counts). Split lists every role, largest first, summing to ~100%.
+        utility = []
+        for espn_pid, rm in role_mins.items():
+            tot = sum(rm.values())
+            ranked = rm.most_common()
+            if tot <= 0 or len(ranked) < 2:
+                continue
+            second = ranked[1][1]
+            if second < UTILITY_MIN_MINS or second / tot * 100.0 < UTILITY_MIN_PCT:
+                continue
+            fid = resolve_fpl_id(fpl_tid, espn_pid)
+            utility.append({
+                "id": fid,
+                "name": fpl_name_by_id.get(fid) or player_names.get((fpl_tid, espn_pid), "Unknown"),
+                "mins": int(tot),
+                "split": [{"role": k, "mins": int(v), "pct": round(v / tot * 100.0, 1)}
+                          for k, v in ranked],
+            })
+        utility.sort(key=lambda u: (-u["mins"], u["name"]))
+
         teams_out[str(fpl_tid)] = {
             "matches": int(club_matches[fpl_tid]),
             "total_mins": int(total_mins),
             "formations": forms_list,
+            "utility": utility,
         }
 
     stats = {
@@ -591,6 +751,37 @@ def build_slot_minutes(matches, fpl_teams, fpl_players):
         "unmatched_players": len(unmatched),
     }
     return teams_out, stats
+
+
+def build_summary(matches, fpl_teams, fpl_players, fpl_fixtures):
+    """Season and Last 5 windows for every club (pure; T-02). Returns (teams, stats).
+
+    teams[tid] is the season summary plus "last5": the same shape over the club's last 5 matches, with
+    "from"/"to" (kickoff "YYYY-MM-DD") and "gw_from"/"gw_to" (None when FPL's fixture list can't place a match).
+    A club with an undated match gets last5 = None and last5_missing = number of undated matches."""
+    dates, dstats = date_matches(matches, fpl_teams, fpl_fixtures)
+    windows = last_n_windows(matches, fpl_teams, dates)
+    season, stats = build_slot_minutes(matches, fpl_teams, fpl_players)
+    recent, _ = build_slot_minutes(matches, fpl_teams, fpl_players,
+                                   window={k: v for k, v in windows.items() if v is not None})
+    name_to_id = {team_key(t["name"]): int(t["id"]) for t in fpl_teams}
+    for tid, t in season.items():
+        ids = windows.get(int(tid))
+        l5 = recent.get(tid)
+        if ids is None or l5 is None:
+            club_ids = {m["id"] for m in matches for r in m.get("rosters") or []
+                        if name_to_id.get(team_key(r.get("team_name") or "")) == int(tid)}
+            t["last5"] = None
+            t["last5_missing"] = sum(1 for i in club_ids if i not in dates)
+            continue
+        ds = sorted(dates[i]["date"] for i in ids)
+        gws = [dates[i]["gw"] for i in ids]
+        l5["from"], l5["to"] = ds[0][:10], ds[-1][:10]
+        l5["gw_from"] = min(gws) if None not in gws else None
+        l5["gw_to"] = max(gws) if None not in gws else None
+        t["last5"] = l5
+    stats.update(dstats)
+    return season, stats
 
 
 def main():
@@ -624,17 +815,21 @@ def main():
         except (OSError, ValueError):
             prev_summary = {}
 
+    error = None
     try:
         sb = get_json(f"{ESPN_BASE}/scoreboard")
         cal = (sb.get("leagues") or [{}])[0].get("calendar") or []
-        # Check every season matchday up to today UTC that hasn't already been marked fully completed
+        # Check every season matchday up to today UTC that hasn't already been marked fully completed.
+        # One-off backfill: while any cached match has no kickoff date (records cached before dates were kept),
+        # re-read the scoreboard for every past matchday too (~1 request per matchday, summaries not re-fetched).
+        backfill = any(not rec.get("date") for rec in cached.values())
         dates_to_check = sorted({
             d[:10].replace("-", "")
             for d in cal
-            if d[:10].replace("-", "") <= today_ymd and d[:10].replace("-", "") not in checked_dates
+            if d[:10].replace("-", "") <= today_ymd and (backfill or d[:10].replace("-", "") not in checked_dates)
         })
 
-        fetched = 0
+        fetched = dated = 0
         for ymd in dates_to_check:
             day_sb = get_json(f"{ESPN_BASE}/scoreboard?dates={ymd}")
             evs = day_sb.get("events") or []
@@ -650,40 +845,57 @@ def main():
                     cached[eid] = extract_espn_match(eid, summ)
                     fetched += 1
                     time.sleep(0.08)
+            dated += apply_scoreboard(cached, evs)
             if all_done and ymd < today_ymd:
                 checked_dates.add(ymd)
 
-        if fetched or len(checked_dates) > 0:
+        if fetched or dated or len(checked_dates) > 0:
             save_json(MATCHES_PATH, {
                 "season": season,
                 "checked_dates": sorted(checked_dates),
                 "matches": cached,
             })
-        if fetched:
-            print(f"slot_minutes: fetched {fetched} new ESPN matches ({len(cached)} cached)")
+        if fetched or dated:
+            print(f"slot_minutes: fetched {fetched} new ESPN matches, dated {dated} ({len(cached)} cached)")
     except (OSError, urllib.error.URLError, RuntimeError, ValueError) as exc:
-        print(f"slot_minutes: fetch failed: {exc}")
-        meta = dict(prev_summary.get("meta") or {})
-        meta["error"] = {"at": now_iso, "message": str(exc)[:240]}
-        save_json(SUMMARY_PATH, {"meta": meta, "teams": prev_summary.get("teams") or {}})
-        return 1
+        # Keep going from the cache: the cached matches are still valid, so the summary is rebuilt with the
+        # current code and the failure is shown on Data health (meta.error) rather than hidden.
+        print(f"slot_minutes: fetch failed, rebuilding from {len(cached)} cached matches: {exc}")
+        error = {"at": now_iso, "message": str(exc)[:240]}
+        if not cached:
+            meta = dict(prev_summary.get("meta") or {})
+            meta["error"] = error
+            save_json(SUMMARY_PATH, {"meta": meta, "teams": prev_summary.get("teams") or {}})
+            return 1
 
-    teams_out, stats = build_slot_minutes(list(cached.values()), boot.get("teams") or [], boot.get("elements") or [])
-    summary = {
-        "meta": {
-            "built": now_iso,
-            "source": "ESPN",
-            "season": season,
-            "matches": stats["matches"],
-            "skipped_matches": stats["skipped_matches"],
-            "teams": stats["teams"],
-            "unmatched_players": stats["unmatched_players"],
-        },
-        "teams": teams_out,
+    try:
+        fpl_fixtures = get_json("https://fantasy.premierleague.com/api/fixtures/")
+    except (OSError, urllib.error.URLError, ValueError) as exc:
+        # Without FPL fixtures, ESPN-dated matches still get Last 5 (gameweek labels are None, the site shows
+        # dates); matches ESPN hasn't dated stay undated and their clubs show "Last 5 unavailable".
+        print(f"slot_minutes: FPL fixtures unavailable ({exc}); gameweek labels omitted")
+        fpl_fixtures = []
+
+    teams_out, stats = build_summary(list(cached.values()), boot.get("teams") or [], boot.get("elements") or [], fpl_fixtures)
+    meta = {
+        "built": now_iso,
+        "source": "ESPN",
+        "season": season,
+        "matches": stats["matches"],
+        "skipped_matches": stats["skipped_matches"],
+        "teams": stats["teams"],
+        "unmatched_players": stats["unmatched_players"],
+        "undated_matches": stats["undated_matches"],
+        "dated_from_fpl": stats["dated_from_fpl"],
+        "last_n": LAST_N,
+        "utility_rule": {"min_pct": UTILITY_MIN_PCT, "min_mins": UTILITY_MIN_MINS},
     }
-    save_json(SUMMARY_PATH, summary)
-    print(f"slot_minutes: wrote {stats['teams']} teams from {stats['matches']} matches ({stats['unmatched_players']} unmatched)")
-    return 0
+    if error:
+        meta["error"] = error
+    save_json(SUMMARY_PATH, {"meta": meta, "teams": teams_out})
+    print(f"slot_minutes: wrote {stats['teams']} teams from {stats['matches']} matches "
+          f"({stats['unmatched_players']} unmatched, {stats['undated_matches']} undated)")
+    return 1 if error else 0
 
 
 if __name__ == "__main__":

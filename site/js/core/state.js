@@ -1,7 +1,7 @@
 // App state, constants and small formatting helpers.
 const REPO = "AFG-design/FPL-Lab";
 const S = { view: "week", plan: null, fxMode: "att", sort: "xp5", dir: -1, pos: "ALL", team: "ALL", maxp: "", q: "", cmp: [],
-  stSort: "xgi90_4", stPos: "ATT", trendTeam: null, pitch: "plan", club: null, teamForm: null, teamSlot: null };
+  stSort: "xgi90_4", stPos: "ATT", trendTeam: null, pitch: "plan", club: null, teamForm: null, teamSlot: null, teamRole: null, teamWin: "last5" };
 let D, P, T, GWS, PG, MINE, SB;
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -22,6 +22,7 @@ S.ptab = ["suggest", "captains", "rules", "drafts"].includes(store.get("fpl.ptab
   S.pview = ["mine", "suggest", "compare", "edit"].includes(v) ? v : ["balanced", "safe", "chase"].includes(v) ? "suggest" : "mine";
   S.pstrat = ["balanced", "safe", "chase"].includes(store.get("fpl.pstrat")) ? store.get("fpl.pstrat") : ["balanced", "safe", "chase"].includes(v) ? v : "balanced"; }
 S.stab = ["form", "ga", "leaders", "shots", "sp", "defence", "bonus", "value", "prices", "teams"].includes(store.get("fpl.stab")) ? store.get("fpl.stab") : "form";
+S.teamWin = store.get("fpl.teamWin") === "season" ? "season" : "last5";
 S.fxMode = ["fdr", "overall", "att", "def"].includes(store.get("fpl.fxMode")) ? store.get("fpl.fxMode") : "fdr";
 S.horizon = [3, 5, 6].includes(store.get("fpl.horizon")) ? store.get("fpl.horizon") : 5;
 function setHorizon(h) {

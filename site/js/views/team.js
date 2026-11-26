@@ -1,7 +1,9 @@
 // Team view: club formations, minute share by pitch slot, likely XI, fixtures, form, set pieces and squad depth.
-// Slot minutes come from slot_minutes.py (API-Football v3) when collected. When unavailable (e.g. API_FOOTBALL_KEY
-// not yet set), the page says so plainly instead of faking formation shares, and shows the model's Likely XI labelled
-// as start chances rather than slot minutes.
+// Slot minutes come from slot_minutes.py (ESPN lineups) when collected. When unavailable, the page says so plainly
+// instead of faking formation shares, and shows the model's Likely XI labelled as start chances rather than slot minutes.
+// Season | Last 5 (S.teamWin, remembered as fpl.teamWin, default Last 5): Last 5 is the club's own last 5 finished
+// matches (a blank gameweek isn't counted). When a club's Last 5 couldn't be built (a match with no date, or a summary
+// from before windows existed) the toggle shows Season and says why, rather than showing season numbers as "Last 5".
 
 function teamDefaultId() {
   const saved = store.get("fpl.club");
@@ -18,6 +20,7 @@ function teamSelectClub(tid) {
   S.club = +tid;
   S.teamForm = null;
   S.teamSlot = null;
+  S.teamRole = null;
   store.set("fpl.club", S.club);
 }
 
@@ -26,6 +29,23 @@ function slotTier(pct) {
   if (pct >= 60) return { cls: "regular", word: "Regular" };
   return { cls: "rotated", word: "Rotated" };
 }
+
+// Below this many minutes a slot's split rests on one or two games (e.g. a formation used once in the last 5)
+const SLOT_SMALL = 180;
+const SLOT_DATE = iso => new Date(iso + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Europe/London" });
+
+// FPL availability for a slot player, from the same status/chance/news fields as the rest of the site. Text follows
+// FPL's status code: d = doubtful (its chance, or "Doubt" when FPL gives none), i injured, s suspended,
+// u/n unavailable. Players ESPN lists but FPL doesn't (id null) get nothing: there's no flag to show.
+function slotFlag(id) {
+  const p = id && P[id];
+  if (!p || p.status === "a") return null;
+  const word = p.status === "d" ? (p.chance != null ? `${p.chance}%` : "Doubt")
+    : p.status === "i" ? "Injured" : p.status === "s" ? "Suspended" : "Unavailable";
+  return { word, cls: p.status === "d" ? "warn" : "bad", news: p.news || "FPL flag with no news given" };
+}
+
+const slotAvg = pl => pl.starts ? Math.round(pl.start_mins / pl.starts) : null;
 
 function slotMinutesHTML(t) {
   const sl = t.slots;
@@ -52,12 +72,28 @@ function slotMinutesHTML(t) {
     </div>`;
   }
 
-  const forms = sl.formations;
+  // Window: Last 5 unless the viewer chose Season, or this club has no Last 5 (said so in the panel, not hidden)
+  const l5 = sl.last5 || null;
+  const wantL5 = S.teamWin !== "season";
+  const isL5 = wantL5 && !!l5?.formations?.length;
+  const W = isL5 ? l5 : sl;
+  const l5Why = l5 ? "" : sl.last5_missing
+    ? `Last 5 isn't available for ${esc(t.name)}: ${sl.last5_missing} of its matches ${sl.last5_missing === 1 ? "has" : "have"} no kickoff date yet, so the last 5 can't be picked safely. Showing the season.`
+    : `Last 5 hasn't been built yet (it arrives with the next data refresh). Showing the season.`;
+  const winSeg = `<div class="seg tm-win" role="group" aria-label="Minutes window">
+    <button type="button" data-twin="season" aria-pressed="${!isL5}">Season</button>
+    <button type="button" data-twin="last5" aria-pressed="${isL5}"${l5 ? "" : ` disabled title="Last 5 unavailable for this club"`}>Last ${l5?.matches || 5}</button>
+  </div>`;
+  const winText = isL5
+    ? `Last ${W.matches} match${W.matches === 1 ? "" : "es"}${W.gw_from ? `, GW${W.gw_from}${W.gw_to !== W.gw_from ? `–GW${W.gw_to}` : ""}` : ""} (${SLOT_DATE(W.from)} – ${SLOT_DATE(W.to)})`
+    : `Season: ${W.matches} finished match${W.matches === 1 ? "" : "es"}`;
+
+  const forms = W.formations;
   const activeForm = forms.find(f => f.name === S.teamForm) || forms[0];
   S.teamForm = activeForm.name;
 
   // Group slots by grid row (1 = GK at top, max row = FWD at bottom, matching PitchView).
-  // Within each row, API-Football orders columns right-to-left (1 = right flank, N = left flank),
+  // Within each row, columns run right-to-left (1 = right flank, 5 = left flank),
   // so sort col descending to display left flank on the left and right flank on the right.
   const byRow = new Map();
   activeForm.slots.forEach(s => {
@@ -68,20 +104,25 @@ function slotMinutesHTML(t) {
     .sort((a, b) => a[0] - b[0])
     .map(([, list]) => list.slice().sort((a, b) => b.col - a.col));
 
-  // Default selected slot: first contested/rotated slot (<85% primary share), or first slot
-  let selSlot = activeForm.slots.find(s => s.grid === S.teamSlot);
-  if (!selSlot) {
-    selSlot = activeForm.slots.slice().sort((a, b) => (a.players[0]?.share_pct ?? 100) - (b.players[0]?.share_pct ?? 100))[0] || activeForm.slots[0];
-    if (selSlot) S.teamSlot = selSlot.grid;
-  }
+  // Selected slot: the same role (e.g. CB-R) when the window or formation changes, else the tapped grid,
+  // else the most contested slot (lowest primary share)
+  let selSlot = (S.teamRole && activeForm.slots.find(s => s.role === S.teamRole)) || activeForm.slots.find(s => s.grid === S.teamSlot);
+  if (!selSlot) selSlot = activeForm.slots.slice().sort((a, b) => (a.players[0]?.share_pct ?? 100) - (b.players[0]?.share_pct ?? 100))[0] || activeForm.slots[0];
+  if (selSlot) { S.teamSlot = selSlot.grid; S.teamRole = selSlot.role || null; }
+
+  // T-04 utility players in this window, by FPL id (ESPN-only players have no id and no badge)
+  const util = new Map((W.utility || []).filter(u => u.id != null).map(u => [u.id, u]));
+  const utilText = u => u.split.map(x => `${x.role} ${Math.round(x.pct)}%`).join(" / ");
+  const utilBadge = id => util.has(id)
+    ? ` <span class="pill mut tm-util" title="${esc(`Played 2+ roles (${isL5 ? "last " + W.matches : "season"}): ${utilText(util.get(id))}`)}">Utility</span>` : "";
 
   const formCtrl = forms.length > 1
     ? `<div class="seg tm-forms" role="group" aria-label="Starting formations used">${forms.map(f =>
         `<button type="button" data-tform="${esc(f.name)}" aria-pressed="${f.name === activeForm.name}"><span>${esc(f.name)}</span> <small>${Math.round(f.share_pct)}%</small></button>`
       ).join("")}</div>`
-    : `<span class="pill mut tm-oneform">${esc(activeForm.name)} · ${activeForm.matches}/${sl.matches} starts</span>`;
+    : `<span class="pill mut tm-oneform">${esc(activeForm.name)} · ${activeForm.matches}/${W.matches} starts</span>`;
 
-  const pitchHTML = `<div class="tm-pitch" role="group" aria-label="${esc(t.name)} ${esc(activeForm.name)} minute share by pitch slot">
+  const pitchHTML = `<div class="tm-pitch" role="group" aria-label="${esc(t.name)} ${esc(activeForm.name)} minute share by pitch slot, ${isL5 ? `last ${W.matches} matches` : "season"}">
     ${pitchRows.map(row => `<div class="tm-prow">${row.map(slot => {
       const top = slot.players[0];
       const pct = top ? top.share_pct : 0;
@@ -89,10 +130,15 @@ function slotMinutesHTML(t) {
       const extra = slot.players.length - 1;
       const on = selSlot && selSlot.grid === slot.grid;
       const owned = top?.id && MINE.has(top.id);
-      return `<button type="button" class="tm-slot ${tier.cls}${on ? " sel" : ""}${owned ? " mine" : ""}" data-tslot="${esc(slot.grid)}" aria-pressed="${on}" aria-label="${esc(`${slot.label}: ${top?.name || "–"}, ${Math.round(pct)}% of slot minutes${extra > 0 ? `, plus ${extra} other${extra === 1 ? "" : "s"}` : ""}`)}">
+      const fl = slotFlag(top?.id);
+      const avg = top ? slotAvg(top) : null;
+      const lbl = `${slot.label}: ${top?.name || "–"}, ${Math.round(pct)}% of slot minutes${avg != null ? `, averages ${avg} minutes per start` : ", no starts in this slot"}${fl ? `, FPL flag ${fl.word}: ${fl.news}` : ""}${top?.id && util.has(top.id) ? ", plays more than one role" : ""}${extra > 0 ? `, plus ${extra} other${extra === 1 ? "" : "s"}` : ""}`;
+      return `<button type="button" class="tm-slot ${tier.cls}${on ? " sel" : ""}${owned ? " mine" : ""}" data-tslot="${esc(slot.grid)}" aria-pressed="${on}" aria-label="${esc(lbl)}">
         <span class="tm-sl-pos">${esc(slot.label)}${extra > 0 ? ` <span class="tm-sl-more">+${extra}</span>` : ""}</span>
         <span class="tm-sl-name">${esc(top?.name || "–")}</span>
+        ${fl ? `<span class="tm-sl-flag ${fl.cls}" title="${esc(fl.news)}">${esc(fl.word)}</span>` : ""}
         <span class="tm-sl-pct">${Math.round(pct)}%</span>
+        <span class="tm-sl-avg">${avg != null ? `${avg}'/start` : "no starts"}</span>
       </button>`;
     }).join("")}</div>`).join("")}
   </div>
@@ -100,19 +146,26 @@ function slotMinutesHTML(t) {
     <span><i class="tm-dot nailed"></i>85%+ nailed</span>
     <span><i class="tm-dot regular"></i>60–84% regular</span>
     <span><i class="tm-dot rotated"></i>&lt;60% rotated</span>
+    <span>% = share of slot minutes · '/start = average minutes per start</span>
     <span>Tap any slot for its full split</span>
   </div>`;
 
   const drillHTML = selSlot ? `<div class="tm-drill">
-    <div class="bar"><h4>${esc(selSlot.label)} slot</h4><span class="muted" style="font-size:var(--fs-xs)">${selSlot.total_mins}' in ${esc(activeForm.name)}</span></div>
+    <div class="bar"><h4>${esc(selSlot.label)} slot</h4><span class="muted" style="font-size:var(--fs-xs)">${selSlot.total_mins}' in ${esc(activeForm.name)}${selSlot.total_mins < SLOT_SMALL ? ` · <span class="pill warn">Small sample</span>` : ""}</span></div>
     <ol class="tm-bars" aria-label="${esc(selSlot.label)} minute share breakdown">${selSlot.players.map(pl => {
-      const nameEl = pl.id && P[pl.id]
-        ? `<button type="button" data-p="${pl.id}" class="linkish">${esc(pl.name)}</button>${squadBadge(pl.id)}`
+      const known = pl.id && P[pl.id];
+      const nameEl = known
+        ? `<button type="button" data-p="${pl.id}" class="linkish">${esc(pl.name)}</button>${squadBadge(pl.id)}${utilBadge(pl.id)}`
         : `<span>${esc(pl.name)}</span> <span class="muted" style="font-size:var(--fs-xs)">(not in FPL)</span>`;
       const tier = slotTier(pl.share_pct);
+      const fl = slotFlag(pl.id);
+      const avg = slotAvg(pl);
+      const u = known && util.get(pl.id);
       return `<li class="${pl.id && MINE.has(pl.id) ? "mine" : ""}">
-        <div class="tm-bhead"><span>${nameEl}</span><span class="tm-bval"><b>${pl.share_pct.toFixed(1)}%</b> <span class="muted">${pl.mins}'</span></span></div>
+        <div class="tm-bhead"><span>${nameEl}${fl ? ` <span class="pill ${fl.cls}" title="${esc(fl.news)}">${esc(fl.word)}</span>` : ""}</span><span class="tm-bval"><b>${pl.share_pct.toFixed(1)}%</b> <span class="muted">${pl.mins}'</span></span></div>
         <div class="tm-btrack"><span class="tm-bfill ${tier.cls}" style="width:${Math.min(100, pl.share_pct)}%"></span></div>
+        <div class="tm-bsub">${pl.starts ? `${pl.starts} start${pl.starts === 1 ? "" : "s"} here · avg ${avg}' per start` : "No starts here (minutes off the bench)"}${u ? ` · Utility: ${esc(utilText(u))}` : ""}</div>
+        ${fl ? `<div class="tm-bsub tm-bnews">${esc(fl.news)}</div>` : ""}
       </li>`;
     }).join("")}</ol>
     ${activeForm.tactical_subs?.length ? `<div class="tm-tactical">
@@ -125,16 +178,25 @@ function slotMinutesHTML(t) {
     </div>` : ""}
   </div>` : "";
 
+  const rule = smSrc?.utility_rule || { min_pct: 15, min_mins: 90 };
+  const utilHTML = util.size ? `<div class="tm-utility">
+    <h4>Utility players <span class="muted" style="font-weight:500;font-size:var(--fs-xs)">${isL5 ? `last ${W.matches} matches` : "season"}</span></h4>
+    <ul class="tm-tlist">${[...util.values()].map(u => `<li><span><button type="button" data-p="${u.id}" class="linkish">${esc(u.name)}</button>${squadBadge(u.id)}</span><span class="tm-usplit">${esc(utilText(u))} <span class="muted">of ${u.mins}'</span></span></li>`).join("")}</ul>
+    <p class="note" style="margin:6px 0 0">A second role with at least ${Math.round(rule.min_pct)}% of his slot minutes and at least ${rule.min_mins}', across all formations. Sides of a central pair and DM/CM count as one role; tactical-sub minutes don't count.</p>
+  </div>` : "";
+
   return `<div class="panel">
-    <div class="bar">
-      <div><h3>Formations &amp; minute share by slot</h3><p class="note" style="margin:2px 0 0">${sl.matches} finished match${sl.matches === 1 ? "" : "es"} (${sl.total_mins}' total) · ${esc(activeForm.name)} started ${activeForm.matches} time${activeForm.matches === 1 ? "" : "s"} (${activeForm.share_pct.toFixed(1)}%)</p></div>
-      ${formCtrl}
+    <div class="bar tm-sm-head">
+      <div><h3>Formations &amp; minute share by slot</h3><p class="note" style="margin:2px 0 0">${winText} (${W.total_mins}' total) · ${esc(activeForm.name)} started ${activeForm.matches} time${activeForm.matches === 1 ? "" : "s"} (${activeForm.share_pct.toFixed(1)}%)</p></div>
+      ${winSeg}
     </div>
+    ${wantL5 && !l5 ? `<p class="verdict" style="margin:8px 0 0">${l5Why}</p>` : ""}
+    <div class="tm-form-row">${formCtrl}</div>
     <div class="tm-slot-grid">
       <div class="tm-pitch-col">${pitchHTML}</div>
-      ${drillHTML}
+      <div>${drillHTML}${utilHTML}</div>
     </div>
-    <p class="note" style="margin-top:10px">Formations reflect each match's starting XI shape (free feeds do not track mid-match switches). Red cards stop a slot's clock; out-of-position subs are tracked separately.</p>
+    <p class="note" style="margin-top:10px">Formations reflect each match's starting XI shape (free feeds do not track mid-match switches). Red cards stop a slot's clock; out-of-position subs are tracked separately. Average minutes per start counts starts in that slot only, so an early injury or red card pulls it down.</p>
   </div>`;
 }
 

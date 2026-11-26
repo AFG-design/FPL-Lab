@@ -606,14 +606,91 @@ def check_setpieces(D, errors, warnings):
         warnings.append("Set-piece history is out of order (newest change should come first)")
 
 
+def _check_slot_window(where, sl, pids, errors):
+    """One slot-minutes window (Season or Last 5): minute sums, share percentages, starts, utility splits and FPL
+    ids. Returns False when the window is too malformed to compare further."""
+    tot = sl.get("total_mins")
+    forms = sl.get("formations")
+    if not isinstance(tot, (int, float)) or tot <= 0 or not isinstance(forms, list) or not forms:
+        errors.append(f"{where} has invalid total_mins or empty formations")
+        return False
+    form_sum = sum(f.get("mins", 0) for f in forms if isinstance(f, dict))
+    if abs(form_sum - tot) > max(1, len(forms)):
+        errors.append(f"{where} formation minutes ({form_sum}) do not match total_mins ({tot})")
+    n_matches = sl.get("matches")
+    for fm in forms:
+        fname = fm.get("name") or "?"
+        fshare = fm.get("share_pct")
+        if not isinstance(fshare, (int, float)) or not (0 <= fshare <= 100.5):
+            errors.append(f"{where}[{fname}] share_pct out of range: {fshare}")
+        for slot in fm.get("slots") or []:
+            st = slot.get("total_mins")
+            ps = slot.get("players") or []
+            at = f"{where}[{fname}][{slot.get('grid')}]"
+            if not isinstance(st, (int, float)) or st <= 0 or not ps:
+                errors.append(f"{at} has invalid total_mins or empty players")
+                continue
+            p_mins = 0
+            p_pct = 0.0
+            starts = 0
+            for pl in ps:
+                m = pl.get("mins")
+                spct = pl.get("share_pct")
+                if not isinstance(m, (int, float)) or m < 0:
+                    errors.append(f"{at} negative minutes: {m}")
+                else:
+                    p_mins += m
+                if not isinstance(spct, (int, float)) or not (0 <= spct <= 100.5):
+                    errors.append(f"{at} share_pct out of range: {spct}")
+                else:
+                    p_pct += spct
+                if pl.get("id") is not None and pl["id"] not in pids:
+                    errors.append(f"{at} unknown player id {pl['id']}")
+                # T-03 avg mins per start: starts can't exceed the formation's matches; start minutes sit within
+                # 90 per start and within the player's slot minutes (a summary built before starts existed has none)
+                if "starts" in pl:
+                    s_, sm_ = pl.get("starts"), pl.get("start_mins")
+                    if (not isinstance(s_, int) or not isinstance(sm_, int) or s_ < 0 or sm_ < 0
+                            or sm_ > 90 * s_ or (isinstance(m, (int, float)) and sm_ > m)):
+                        errors.append(f"{at} {pl.get('name')}: starts {s_} / start_mins {sm_} impossible for {m}'")
+                    else:
+                        starts += s_
+            if starts > fm.get("matches", 0):
+                errors.append(f"{at} has {starts} starts in {fm.get('matches')} matches")
+            if abs(p_mins - st) > 1:
+                errors.append(f"{at} player mins ({p_mins}) != slot total ({st})")
+            if not (98.0 <= p_pct <= 102.0):
+                errors.append(f"{at} player share_pct sum ({p_pct:.1f}%) not ~100%")
+        for ts in fm.get("tactical_subs") or []:
+            if ts.get("id") is not None and ts["id"] not in pids:
+                errors.append(f"{where}[{fname}].tactical_subs unknown player id {ts['id']}")
+    for u in sl.get("utility") or []:
+        sp = u.get("split") or []
+        if len(sp) < 2 or abs(sum(x.get("mins", 0) for x in sp) - u.get("mins", -1)) > 1 \
+                or not (98.0 <= sum(x.get("pct", 0) for x in sp) <= 102.0):
+            errors.append(f"{where}.utility {u.get('name')}: split must have 2+ roles summing to its minutes and ~100%")
+        if u.get("id") is not None and u["id"] not in pids:
+            errors.append(f"{where}.utility unknown player id {u['id']}")
+    if isinstance(n_matches, int) and sum(f.get("matches", 0) for f in forms) != n_matches:
+        errors.append(f"{where} formation matches do not add up to {n_matches}")
+    return True
+
+
 def check_slot_minutes(D, errors, warnings):
-    """Slot minutes (slot_minutes.py -> team.slots): verify minute sums, share percentages and FPL player ids.
-    Missing data (API_FOOTBALL_KEY not set) is fine and reported in sources.slot_minutes; an unreadable file
-    (ok is False) is a warning; malformed slot shares or unknown player ids are hard errors."""
+    """Slot minutes (slot_minutes.py -> team.slots): verify minute sums, share percentages, starts, utility splits
+    and FPL player ids for the Season window and the Last 5 window (slots.last5).
+    Missing data (not collected yet) is fine and reported in sources.slot_minutes; an unreadable file
+    (ok is False) is a warning; malformed slot shares or unknown player ids are hard errors.
+    Last 5 missing (summary built before windows existed) or None (a club's match couldn't be dated) is a warning:
+    the Team tab says Last 5 is unavailable for that club rather than guessing which matches were the last 5."""
     sm_src = (D.get("sources") or {}).get("slot_minutes") or {}
     if sm_src.get("ok") is False:
         warnings.append("slot_minutes/summary.json was unreadable: Team tab slot minutes are omitted")
+    if (sm_src.get("undated_matches") or 0) > 0:
+        warnings.append(f"Slot minutes: {sm_src['undated_matches']} match(es) have no kickoff date, so their clubs show no Last 5 view")
+    last_n = sm_src.get("last_n") or 5
     pids = {p["id"] for p in (D.get("players") or [])}
+    no_l5 = []
     for tid, t in (D.get("teams") or {}).items():
         sl = t.get("slots")
         if sl is None:
@@ -621,47 +698,22 @@ def check_slot_minutes(D, errors, warnings):
         if not isinstance(sl, dict):
             errors.append(f"teams[{tid}].slots must be a dict")
             continue
-        tot = sl.get("total_mins")
-        forms = sl.get("formations")
-        if not isinstance(tot, (int, float)) or tot <= 0 or not isinstance(forms, list) or not forms:
-            errors.append(f"teams[{tid}].slots has invalid total_mins or empty formations")
+        if not _check_slot_window(f"teams[{tid}].slots", sl, pids, errors):
             continue
-        form_sum = sum(f.get("mins", 0) for f in forms if isinstance(f, dict))
-        if abs(form_sum - tot) > max(1, len(forms)):
-            errors.append(f"teams[{tid}].slots formation minutes ({form_sum}) do not match total_mins ({tot})")
-        for fm in forms:
-            fname = fm.get("name") or "?"
-            fshare = fm.get("share_pct")
-            if not isinstance(fshare, (int, float)) or not (0 <= fshare <= 100.5):
-                errors.append(f"teams[{tid}].slots[{fname}] share_pct out of range: {fshare}")
-            for slot in fm.get("slots") or []:
-                st = slot.get("total_mins")
-                ps = slot.get("players") or []
-                if not isinstance(st, (int, float)) or st <= 0 or not ps:
-                    errors.append(f"teams[{tid}].slots[{fname}][{slot.get('grid')}] has invalid total_mins or empty players")
-                    continue
-                p_mins = 0
-                p_pct = 0.0
-                for pl in ps:
-                    m = pl.get("mins")
-                    spct = pl.get("share_pct")
-                    if not isinstance(m, (int, float)) or m < 0:
-                        errors.append(f"teams[{tid}].slots[{fname}][{slot.get('grid')}] negative minutes: {m}")
-                    else:
-                        p_mins += m
-                    if not isinstance(spct, (int, float)) or not (0 <= spct <= 100.5):
-                        errors.append(f"teams[{tid}].slots[{fname}][{slot.get('grid')}] share_pct out of range: {spct}")
-                    else:
-                        p_pct += spct
-                    if pl.get("id") is not None and pl["id"] not in pids:
-                        errors.append(f"teams[{tid}].slots[{fname}][{slot.get('grid')}] unknown player id {pl['id']}")
-                if abs(p_mins - st) > 1:
-                    errors.append(f"teams[{tid}].slots[{fname}][{slot.get('grid')}] player mins ({p_mins}) != slot total ({st})")
-                if not (98.0 <= p_pct <= 102.0):
-                    errors.append(f"teams[{tid}].slots[{fname}][{slot.get('grid')}] player share_pct sum ({p_pct:.1f}%) not ~100%")
-            for ts in fm.get("tactical_subs") or []:
-                if ts.get("id") is not None and ts["id"] not in pids:
-                    errors.append(f"teams[{tid}].slots[{fname}].tactical_subs unknown player id {ts['id']}")
+        if "last5" not in sl or sl["last5"] is None:
+            no_l5.append(t.get("short") or str(tid))
+            continue
+        l5 = sl["last5"]
+        if not isinstance(l5, dict) or not _check_slot_window(f"teams[{tid}].slots.last5", l5, pids, errors):
+            continue
+        if not (1 <= (l5.get("matches") or 0) <= min(last_n, sl.get("matches") or 0)):
+            errors.append(f"teams[{tid}].slots.last5 has {l5.get('matches')} matches (season {sl.get('matches')}, window {last_n})")
+        if l5.get("total_mins", 0) > sl.get("total_mins", 0):
+            errors.append(f"teams[{tid}].slots.last5 has more minutes than the season")
+        if not (isinstance(l5.get("from"), str) and isinstance(l5.get("to"), str) and l5["from"] <= l5["to"]):
+            errors.append(f"teams[{tid}].slots.last5 from/to dates missing or out of order")
+    if no_l5:
+        warnings.append(f"Slot minutes: no Last 5 window for {', '.join(no_l5)} (not built yet or a match has no date)")
 
 
 def check_season_end(meta, errors, warnings):

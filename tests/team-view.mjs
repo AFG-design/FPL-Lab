@@ -96,3 +96,72 @@ test('Team view renders formation selector, pitch slots, drilldown bars and tact
   assert.match(html, /Tactical subs \(out-of-position\)/);
   assert.match(html, /Havertz/);
 });
+
+// T-02..T-04: Season | Last 5 windows, FPL flags, average minutes per start and utility callouts
+function windowed() {
+  const form = (lb, mins, extra = {}) => ({
+    matches: mins / 90, total_mins: mins, utility: [],
+    formations: [{
+      name: '4-3-3', matches: mins / 90, mins, share_pct: 100.0, tactical_subs: [],
+      slots: [
+        { grid: '1:3', row: 1, col: 3, pos: 'G', label: 'GK', role: 'GK', total_mins: mins, players: [{ id: 1, name: 'Raya', mins, share_pct: 100.0, starts: mins / 90, start_mins: mins }] },
+        { grid: '2:5', row: 2, col: 5, pos: 'D', label: 'LB', role: 'LB', total_mins: mins, players: lb },
+      ],
+    }],
+    ...extra,
+  });
+  const season = form([
+    { id: 3, name: 'Calafiori', mins: 630, share_pct: 70.0, starts: 8, start_mins: 520 },
+    { id: 4, name: 'Lewis-Skelly', mins: 270, share_pct: 30.0, starts: 2, start_mins: 170 },
+  ], 900, {
+    utility: [{ id: 4, name: 'Lewis-Skelly', mins: 400, split: [{ role: 'LB', mins: 270, pct: 67.5 }, { role: 'CM', mins: 130, pct: 32.5 }] }],
+  });
+  season.last5 = form([
+    { id: 4, name: 'Lewis-Skelly', mins: 360, share_pct: 80.0, starts: 4, start_mins: 345 },
+    { id: 3, name: 'Calafiori', mins: 90, share_pct: 20.0, starts: 1, start_mins: 65 },
+  ], 450, { from: '2026-10-18', to: '2026-11-21', gw_from: 8, gw_to: 12 });
+  return season;
+}
+
+test('Team view defaults to Last 5 and recalculates shares, starters and averages for Season', () => {
+  const ctx = makeCtx(windowed());
+  ctx.S.teamWin = 'last5';
+  let html = vm.runInContext('vTeam()', ctx);
+  assert.match(html, /data-twin="last5" aria-pressed="true"/);
+  assert.match(html, /Last 5 matches, GW8–GW12/);
+  assert.match(html, /80\.0%/);                         // Lewis-Skelly leads the LB slot recently
+  assert.match(html, /86'\/start/);                     // 345 / 4 starts on his slot card
+  ctx.S.teamWin = 'season';
+  html = vm.runInContext('vTeam()', ctx);
+  assert.match(html, /data-twin="season" aria-pressed="true"/);
+  assert.match(html, /Season: 10 finished matches/);
+  assert.match(html, /70\.0%/);
+  assert.match(html, /8 starts here · avg 65' per start/);
+  assert.doesNotMatch(html, /Last 5 isn't available|hasn't been built/);
+});
+
+test('Team view shows the FPL flag with its news, and utility players with their split', () => {
+  const ctx = makeCtx(windowed());
+  ctx.P[3].news = 'Knock - 75% chance of playing';
+  ctx.S.teamWin = 'season';
+  ctx.S.teamSlot = '2:5';
+  const html = vm.runInContext('vTeam()', ctx);
+  assert.match(html, /class="tm-sl-flag warn" title="Knock - 75% chance of playing">75%</);
+  assert.match(html, /Knock - 75% chance of playing<\/div>/);  // news visible in the drill-down, not only on hover
+  assert.match(html, />Utility</);
+  assert.match(html, /LB 68% \/ CM 33%/);
+  assert.match(html, /Utility players/);
+});
+
+test('Team view falls back to Season and says why when a club has no Last 5', () => {
+  const sl = windowed();
+  sl.last5 = null;
+  sl.last5_missing = 2;
+  const ctx = makeCtx(sl);
+  ctx.S.teamWin = 'last5';
+  const html = vm.runInContext('vTeam()', ctx);
+  assert.match(html, /2 of its matches have no kickoff date yet/);
+  assert.match(html, /data-twin="season" aria-pressed="true"/);
+  assert.match(html, /data-twin="last5" aria-pressed="false" disabled/);
+  assert.match(html, /Season: 10 finished matches/);
+});
