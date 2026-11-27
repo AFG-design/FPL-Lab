@@ -108,6 +108,34 @@ function applyExtras(src) {
 }
 function saveSandbox() { SB.updated = Date.now(); _base = null; store.set(sbKey(), sbState()); syncPush(); }
 function setOv(g, fn) { SB.ov[g] = SB.ov[g] || { start: [], bench: [] }; fn(SB.ov[g]); saveSandbox(); }
+// Your saved lineup for week g (players you started or benched yourself) against the automatic best XI for the same
+// squad, keeping your captain and vice choices. Returns null when you set no lineup that week, or when yours is
+// within 0.05 xP of the automatic one (rounding). Otherwise { gap, start, bench }: the xP the automatic XI adds, and
+// who it would start and bench instead. Saved lineups never update themselves as the projections change hourly, so
+// this is how a stale one shows up (one drag used to lock all 15 players for the week).
+function lineupBehind(g, sq) {
+  const ov = SB?.ov?.[g];
+  if (!ov || !(ov.start?.length || ov.bench?.length)) return null;
+  const mine = bestXI(sq, g, ov), auto = bestXI(sq, g, { cap: ov.cap, vice: ov.vice });
+  const gap = auto.pts - mine.pts;
+  if (!(gap >= 0.05)) return null;
+  return { gap, start: auto.xi.filter(i => !mine.xi.includes(i)), bench: mine.xi.filter(i => !auto.xi.includes(i)) };
+}
+// Clear your lineup choices for week g (starters, benched players, bench order); captain and vice choices stay.
+function resetLineup(g) {
+  const o = SB.ov[g];
+  if (!o) return;
+  delete o.start; delete o.bench; delete o.order;
+  if (!o.cap && !o.vice) delete SB.ov[g];
+  saveSandbox();
+}
+// The warning shown above the pitch when your saved lineup is behind the automatic one (lineupBehind), with a reset.
+function lineupBehindNote(g, sq) {
+  const b = lineupBehind(g, sq);
+  if (!b) return "";
+  const who = `${b.start.length ? `start ${b.start.map(i => esc(P[i].name)).join(", ")}` : ""}${b.start.length && b.bench.length ? ", " : ""}${b.bench.length ? `bench ${b.bench.map(i => esc(P[i].name)).join(", ")}` : ""}`;
+  return `<div class="verdict lu-behind" role="status"><p>Your GW${g} lineup choices project ${f1(b.gap)} xP below the best XI for this squad. Saved choices stay as you set them when projections change. The best XI would ${who}.</p><button class="btn sm" data-lureset="${g}">Use the best XI</button></div>`;
+}
 // solved: the optimiser's own lineup and captain per week ({gw: {sq, xi, cap}}), kept with the moves it chose them
 // for (Re-plan). Anything else that sets or edits the plan clears it, so a lineup never outlives its squad.
 function activatePlan(plan, source, editing = null) {

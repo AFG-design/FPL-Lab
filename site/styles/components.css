@@ -100,6 +100,8 @@ a.btn { text-decoration: none; }
 .cbadge.used { background: var(--sunk); color: var(--faint); text-decoration: line-through; }
 .chipset { display: inline-flex; gap: 3px; }
 .verdict { border-left: 3px solid var(--accent-text); background: var(--sunk); padding: 12px 14px; border-radius: 0 var(--r-sm) var(--r-sm) 0; }
+.verdict.lu-behind { border-left-color: var(--warn); margin: 0; font-size: var(--fs-sm); }
+.verdict.lu-behind p { margin: 0 0 8px; }
 
 /* ---------- FDRChip: official difficulty, number always shown ---------- */
 .fdr {
