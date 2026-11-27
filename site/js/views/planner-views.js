@@ -1,7 +1,8 @@
 // Planner page: three tabs.
 //   Plan      one recommendation for this gameweek from the server optimiser, for the strategy picked in its switch
 //             (Balanced / Play safe / Chase rank), with the roll next to it, the XI it leaves you and your flagged
-//             players. Picking here only previews; "Make this my active plan" adopts it (pvPlan).
+//             players, then the full Squad rating (components/rating.js; Home shows it in one line). Picking here only
+//             previews; "Make this my active plan" adopts it (pvPlan).
 //   Edit      the full editor (views/planner.js): your moves, the pitch, and Suggestions, Captains, Re-plan with my
 //             rules and Drafts as folds under it
 //   Compare   every path (Hold, the strategies, your saved paths) in one table (views/tpaths.js); the strategy details
@@ -274,7 +275,8 @@ function pvPlan() {
       ${flagged.length ? `<div class="panel"><h3>Flagged in your squad</h3><div class="moves">${flagged.map(i => `<div class="move"><button data-p="${i}" class="linkish"><b>${esc(P[i].name)}</b></button><span class="muted">${esc(P[i].news || "flagged")}</span><span class="mono">${f1(xpFrom(i, g0, PG.length))} xP / ${PG.length} GWs</span></div>`).join("")}</div></div>`
         : `<div class="panel"><h3>Flagged in your squad</h3><p class="note" style="margin:0">Nobody: FPL has no injury, suspension or doubt flag on any of your 15.</p></div>`}
     </div>
-  </div>`;
+  </div>
+  ${typeof squadRatingPanel === "function" ? squadRatingPanel() : ""}`;
 }
 /* ---------- Compare ---------- */
 function pvCompare() {

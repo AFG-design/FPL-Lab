@@ -60,8 +60,9 @@ test('Flags starter with <70% ESPN last-5 minute share, thin bench cover, and de
   const ctx = makeCtx({ players, teams, fixtures });
   const me = { xi: [1, 2, 3, 4], bench: [5, 6, 7, 8] };
   const w0 = { sq: [1, 2, 3, 4, 5, 6, 7, 8] };
-  const html = ctx.squadTrapsPanel(me, w0);
-  assert.match(html, /3 to check/);
+  // FL-275's panel is now items in Home's "Before the deadline" list (squadTrapsItems): one counted item per trap
+  const items = ctx.squadTrapsItems(me, w0), html = items.map(t => t[1]).join(" ");
+  assert.equal(items.filter(t => t[2]).length, 3);
   assert.match(html, /1 starter with rotation risk/);
   assert.match(html, /RotMid/);
   assert.match(html, /58% of ARS's mins/);
@@ -69,7 +70,7 @@ test('Flags starter with <70% ESPN last-5 minute share, thin bench cover, and de
   assert.match(html, /GW14 defender fixture clash: 4 of 4 in tough\/blank games|GW14 defender fixture clash: 3 of 4 in tough\/blank games/);
 });
 
-test('Shows Clear when starters are nailed, bench has 2+ nailed outfielders, and no defender clash', () => {
+test('Says no hidden traps when starters are nailed, bench has 2+ nailed outfielders, and no defender clash', () => {
   const players = [
     { id: 1, name: 'NailedMid', pos: 'MID', team: 1, status: 'a', nailed: 92 },
     { id: 2, name: 'DefA', pos: 'DEF', team: 1, status: 'a', nailed: 90 },
@@ -86,7 +87,9 @@ test('Shows Clear when starters are nailed, bench has 2+ nailed outfielders, and
     3: { short: 'LIV' },
   };
   const ctx = makeCtx({ players, teams });
-  const html = ctx.squadTrapsPanel({ xi: [1, 2, 3, 4], bench: [5, 6, 7, 8] }, { sq: [1, 2, 3, 4, 5, 6, 7, 8] });
-  assert.match(html, /Clear/);
-  assert.match(html, /No hidden traps/);
+  const items = ctx.squadTrapsItems({ xi: [1, 2, 3, 4], bench: [5, 6, 7, 8] }, { sq: [1, 2, 3, 4, 5, 6, 7, 8] });
+  // clear: one uncounted "good" line that says what was checked
+  assert.equal(items.length, 1);
+  assert.deepEqual([items[0][0], items[0][2]], ["good", false]);
+  assert.match(items[0][1], /no hidden traps/);
 });
