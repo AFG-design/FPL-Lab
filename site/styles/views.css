@@ -569,14 +569,12 @@ tr.is-rival td { background: var(--accent-soft); }
 .dc-nums div { min-width: 0; }
 .dc-nums dt { font-size: 11px; color: var(--faint); }
 .dc-nums dd { margin: 0; font-family: var(--display); font-size: 20px; font-weight: 700; }
-.dc-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
-.dc-inline { font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
+.dc-acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .dc-caps { display: grid; gap: 4px; }
-.dcc { display: grid; grid-template-columns: minmax(195px, 1.8fr) minmax(36px, 160px) auto; align-items: center; gap: 8px; padding: 4px 6px; margin: 0 -6px; background: none; border: 0; border-radius: var(--r-sm); color: inherit; text-align: left; }
+.dcc { display: grid; grid-template-columns: minmax(195px, 1.8fr) minmax(36px, 1fr) auto; align-items: center; gap: 8px; padding: 4px 6px; margin: 0 -6px; background: none; border: 0; border-radius: var(--r-sm); color: inherit; text-align: left; }
 
 @media (hover: hover) and (pointer: fine) { .dcc:hover { background: var(--raised); } }
 .dcc-n { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 650; white-space: nowrap; }
-.dcc-name { overflow: hidden; text-overflow: ellipsis; }
 .dcc-fx { flex-shrink: 0; font-size: var(--fs-xs); font-weight: 500; }
 .dcc-alt { flex-shrink: 0; font-size: 11px; font-weight: 700; color: var(--muted); border: 1px solid var(--line-strong); border-radius: 9px; padding: 0 5px; }
 .dcc-bar { height: 7px; border-radius: 4px; background: var(--sunk); overflow: hidden; }
@@ -584,8 +582,8 @@ tr.is-rival td { background: var(--accent-soft); }
 .dcc.top .dcc-bar i { background: var(--hi); }
 .dcc > b { font-family: var(--display); font-size: 22px; font-weight: 700; }
 
-/* pitch on the left (capped at 660px — natural width of 5 full cards — so large monitors never stretch turf) */
-.home-main { display: grid; grid-template-columns: minmax(0, 660px) minmax(320px, 1fr); gap: 16px; align-items: start; }
+/* pitch on the left (capped so large monitors don't over-stretch it), research and checks on the right */
+.home-main { display: grid; grid-template-columns: minmax(0, 760px) minmax(320px, 1fr); gap: 16px; align-items: start; }
 
 /* Planner's lineup column fits five cards side by side without stretching past 740px on large monitors */
 .grid2.lu-cols { grid-template-columns: minmax(0, 740px) minmax(340px, 1fr); margin-bottom: 16px; }
@@ -597,7 +595,7 @@ tr.is-rival td { background: var(--accent-soft); }
 /* Next deadline desktop grid: pitch + Before the deadline on the left, GW12 decisions spanning the right column
    so neither column leaves a tall empty void underneath */
 @media (min-width: 1101px) {
-  .home-next-grid { grid-template-columns: minmax(0, 660px) minmax(340px, 1fr); grid-template-rows: auto 1fr; }
+  .home-next-grid { grid-template-columns: minmax(0, 760px) minmax(340px, 1fr); grid-template-rows: auto 1fr; }
   .home-next-grid > .home-pitch { grid-column: 1; grid-row: 1; }
   .home-next-grid > .dboard { grid-column: 2; grid-row: 1 / span 2; }
   .home-next-grid > .side { grid-column: 1; grid-row: 2; }

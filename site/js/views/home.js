@@ -83,15 +83,14 @@ function vNext() {
   if (!c) return `<header class="page-title"><h1>Next deadline</h1></header>${stateView({ title: "No gameweek to plan", body: "The next deadline appears here once FPL publishes it." })}`;
   const { g, me, w0, moves0 } = c, k = planKind(), n = moves0.length;
   const intro = !WEEK_INTRO_DONE; WEEK_INTRO_DONE = true;   // entrance motion on the first draw only
-  const metaBits = [
-    k.kind === "model" ? `${MODES[S.mode]} (${esc(k.plan)})` : k.kind === "replan" ? "Locked rules re-plan" : "Custom draft",
-    c.later.length ? `+${c.later.length} later move${c.later.length > 1 ? "s" : ""}` : "",
-  ].filter(Boolean).join(" · ");
+  const why = k.kind === "model" ? `Straight from the optimiser's ${MODES[S.mode]} strategy (${esc(k.plan)}). Change anything and it becomes your draft.`
+    : k.kind === "replan" ? "The optimiser re-planned around your locks and rules. Change anything and it becomes your draft."
+    : "Your draft is separate from the model's recommendation. Compare them before you commit.";
   // the verdict on one band: what you're doing this week on the left, the two ways on to the Planner on the right
   const hero = `<section class="hero compact${intro ? " intro" : ""}" aria-label="Your plan for GW${g}">
-    <div class="hero-main"><p class="eyebrow">GW${g} · <span class="hero-kind">${k.label}</span></p>
+    <div class="hero-main"><p class="eyebrow">GW${g} · <span class="hero-kind">${k.label}</span> · Deadline ${ukTime(D.meta.deadline)} · <em>${countdown(D.meta.deadline)} left</em></p>
     <h1>${n ? `${n} move${n > 1 ? "s" : ""} planned.` : "No moves planned."} <span class="cap">${esc(P[me.cap].name)}</span> captain.</h1>
-    <p class="hero-why">${metaBits}</p></div>
+    <p class="hero-why">${why}${c.later.length ? ` ${c.later.length} more move${c.later.length > 1 ? "s" : ""} later in the plan.` : ""}</p></div>
     <div class="hero-acts">${n ? `<button class="btn primary" data-howto="${g}">Make these moves on FPL</button><button class="btn" data-plgo="plan">Open planner</button>` : `<button class="btn primary" data-plgo="plan">Open planner</button>`}</div>
   </section>`;
 
@@ -105,13 +104,16 @@ function vNext() {
   const mvList = n ? `<ul class="dc-moves">${moves0.map(m => `<li><span class="out"><span class="sr">Out: </span>${esc(P[m.out].name)}</span><span class="arr" aria-hidden="true">→</span><span class="in"><span class="sr">In: </span>${esc(P[m.in].name)}</span><span class="muted mono">${money(P[m.in].price)}</span><small class="dc-why">${why1(m)}</small>${reasonBtn(m.gw, m.out, m.in, "why")}</li>`).join("")}</ul>`
     : `<p class="dc-do">Roll: no transfers planned</p>`;
   // Compare whole plans over the same horizon. Only the transfer spend is specific to this deadline.
-  const freeUsed = n - w0.hits;
-  const spendTxt = w0.chip === "wildcard" || w0.chip === "freehit" ? CHIP_NAME[w0.chip]
-    : `${freeUsed} of ${w0.ft} FT${w0.hits ? ` · −${4 * w0.hits} hit` : ""}`;
-  const tSub = n ? `${spendTxt} · ${money(w0.bank)} bank`
-    : g < 38 ? `Roll · ${w0.next} FT for GW${g + 1}` : "Final gameweek · no transfers";
-  const tBody = `${n ? `<ul class="dc-moves">${moves0.map(m => `<li><span class="out"><span class="sr">Out: </span>${esc(P[m.out].name)}</span><span class="arr" aria-hidden="true">→</span><span class="in"><span class="sr">In: </span>${esc(P[m.in].name)}</span><button class="linkish dc-inline" data-decision="keep" data-keep="${m.out}" aria-label="What if I keep ${esc(P[m.out].name)}?">Keep ${esc(P[m.out].name)}?</button></li>`).join("")}</ul>` : `<p class="dc-do">Roll transfer</p>`}
-    <p class="dc-sub">${tSub}</p>
+  const gain = Number(f1(c.ptsVsRoll)), freeUsed = n - w0.hits;
+  const comparison = gain === 0 ? "projects the same points as rolling" :
+    `projects ${f1(Math.abs(gain))} ${gain > 0 ? "more" : "fewer"} points than rolling`;
+  const spend = w0.chip === "wildcard" || w0.chip === "freehit" ? `${CHIP_NAME[w0.chip]} covers the moves` :
+    `the plan uses ${freeUsed} free transfer${freeUsed === 1 ? "" : "s"}${w0.hits ? ` with a ${4 * w0.hits}-point hit` : ""}`;
+  const summary = n ? `This plan ${comparison} over ${PG.length} gameweek${PG.length === 1 ? "" : "s"} after hits. For GW${g}, ${spend}.` :
+    `Roll this week to start GW${g + 1} with ${w0.next} free transfer${w0.next === 1 ? "" : "s"}.`;
+  const tBody = `<p class="dc-do">${n || g < 38 ? summary : "No transfers planned for the final gameweek."}</p>
+    ${n ? `<ul class="dc-moves">${moves0.map(m => `<li><span class="out"><span class="sr">Out: </span>${esc(P[m.out].name)}</span>
+      <span class="arr" aria-hidden="true">→</span><span class="in"><span class="sr">In: </span>${esc(P[m.in].name)}</span><button class="btn sm" style="grid-column:1/-1" data-decision="keep" data-keep="${m.out}" aria-label="What if I keep ${esc(P[m.out].name)}?">What if I keep him?</button></li>`).join("")}</ul>` : ""}
     <details><summary>How this was calculated</summary>
       ${n ? mvList : ""}
       <dl class="dc-nums">
@@ -121,7 +123,7 @@ function vNext() {
       </dl>
       <p class="dc-sub">The ${horizon} projection includes lineup, captaincy and all transfer hits. ${ftScale() ? `The verdict also values banked free transfers left at the end on a falling scale (${ftScale().map(f1).join("/")} for the 2nd–5th).` : `The verdict also values each extra free transfer left at the end at ${ftValue()} points.`}</p>
     </details>`;
-  const tAct = `<button class="btn sm" data-plgo="edit:suggest">Compare transfers →</button>${n || decisionAlternative() ? '<button class="linkish dc-inline" data-decision="roll">vs roll</button>' : ""}`;
+  const tAct = `${n || decisionAlternative() ? '<button class="btn sm" data-decision="roll">Compare with saving the transfer</button>' : '<span class="note">Saving is recommended; no valid transfer alternative is available.</span>'}<button class="btn sm" data-plgo="edit:suggest">Compare transfers →</button>`;
 
   // captain: your captain and the best other starter, both as captain (xP × 2)
   const capRows = [me.cap, c.alt].filter(i => i != null);
@@ -133,32 +135,32 @@ function vNext() {
   if (c.cV.t === "Coin flip" && capRows.length > 1) {
     const lg = rvLeague(D.crowd?.leagues || []).lg, lc = leagueCaptains(lg, capRows);
     const hauls = capRows.map(i => `${esc(P[i].name)} ${pctTxt(haulChance(i, g))}`).join(" · ");
-    const lTxt = !lc ? "No mini-league sample yet."
-      : `GW${D.crowd.gw} ${esc(lg.name)} · ${lc.n} rivals (actual picks): ${lc.of.map(o => `${esc(P[o.id].name)} ${o.k || 0}`).join(" · ")}`
-        + (lc.top && !capRows.includes(lc.top.id) && P[lc.top.id] && lc.of.every(o => lc.top.k > o.k) ? ` · top: ${esc(P[lc.top.id].name)} (${lc.top.k})` : "");
-    cLead = `<ul class="dc-diff"><li>Chance of 10+ points in GW${g} (projected): ${hauls}</li><li>${lTxt}</li></ul>`;
+    const lTxt = !lc ? "No mini-league sample yet, so rivals' captains aren't shown."
+      : `In GW${D.crowd.gw}, of the ${lc.n} other ${esc(lg.name)} managers in this update, ${lc.of.map(o => `${o.k || "none"} captained ${esc(P[o.id].name)}`).join(" and ")}`
+        + (lc.top && !capRows.includes(lc.top.id) && P[lc.top.id] && lc.of.every(o => lc.top.k > o.k) ? `; their most popular captain was ${esc(P[lc.top.id].name)} (${lc.top.k})` : "") + " (actual picks).";
+    cLead = `<p class="dc-do">Too close to call on projected points. What differs:</p>
+    <ul class="dc-diff"><li>Chance of 10+ points in GW${g} (projected): ${hauls}</li><li>${lTxt}</li></ul>`;
   }
-  const cBody = `<div class="dc-caps">${capRows.map((i, j) => `<button type="button" class="dcc${j ? "" : " top"}" data-p="${i}">
-      <span class="dcc-n">${j ? '<span class="dcc-alt">Alt</span>' : '<span class="badge inline" aria-label="Captain">C</span>'}<span class="dcc-name">${esc(P[i].name)}</span><span class="muted dcc-fx">${fxText(P[i], g)}</span></span>
+  const cBody = `${cLead}<div class="dc-caps">${capRows.map((i, j) => `<button type="button" class="dcc${j ? "" : " top"}" data-p="${i}">
+      <span class="dcc-n">${j ? '<span class="dcc-alt">Alt</span>' : '<span class="badge inline" aria-label="Captain">C</span>'}${esc(P[i].name)}<span class="muted dcc-fx">${fxText(P[i], g)}</span></span>
       <span class="dcc-bar"><i style="width:${(xpg(i, g) / cmax * 100).toFixed(0)}%"></i></span><b>${f1(xpg(i, g) * 2)}</b></button>`).join("")}</div>
-    ${cLead}
-    <p class="dc-sub">Vice: ${esc(P[me.vice].name)}${me.capMine ? ` · model: ${esc(P[capPick(me.xi, g).cap].name)}` : ""} · ${c.capEO != null ? `${c.capEO.toFixed(0)}% ${c.capSample.label} (GW${c.capSample.gw})` : "no captaincy sample"}</p>`;
-  const cAct = `<button class="btn sm" data-plgo="edit:captains">Compare captains →</button><button class="linkish dc-inline" data-decision="captain">Compare mine</button>`;
+    <p class="dc-sub">Projected captain points for GW${g} (xP × 2).${me.capMine ? ` Your choice; the model's pick is ${esc(P[capPick(me.xi, g).cap].name)}.` : ""} Vice: ${esc(P[me.vice].name)}.${c.capEO != null ? ` ${c.capEO.toFixed(0)}% of ${c.capSample.label} captained ${esc(P[me.cap].name)} in GW${c.capSample.gw}.` : " Captaincy sample unavailable: neither managers near your rank nor the top 10k has a usable sample."}</p>`;
+  const cAct = `<button class="btn sm" data-decision="captain">Compare my captain</button><button class="btn sm" data-plgo="edit:captains">Compare captains →</button>`;
 
   // lineup
   const lTxt = c.starts.length || c.benches.length
     ? `${c.starts.length ? `Start ${c.starts.map(i => esc(P[i].name)).join(", ")}` : ""}${c.starts.length && c.benches.length ? "; " : ""}${c.benches.length ? `bench ${c.benches.map(i => esc(P[i].name)).join(", ")}` : ""}`
     : "Keep last week's starting XI";
   const lBody = `<p class="dc-do">${lTxt}</p>${lineupBehindNote(g, w0.sq)}
-    ${c.benchFirst && c.weakest ? `<p class="dc-sub">Closest call: ${esc(P[c.weakest].name)} ${f1(xpg(c.weakest, g))} vs ${esc(P[c.benchFirst].name)} ${f1(xpg(c.benchFirst, g))} (${f1(c.benchGap)} gap)</p>` : ""}`;
+    <p class="dc-sub">${c.benchFirst && c.weakest ? `Closest call: ${esc(P[c.weakest].name)} (${f1(xpg(c.weakest, g))} xP) starts over first sub ${esc(P[c.benchFirst].name)} (${f1(xpg(c.benchFirst, g))} xP), a gap of ${f1(c.benchGap)}.` : ""} Bench order: ${me.bench.map(i => esc(P[i].name)).join(", ")}.</p>`;
   const lAct = `<button class="btn sm" data-plgo="edit">Edit lineup →</button>`;
   // The decision board: the three calls as rows of one panel, each with its key number on the right, labelled for what
   // it is (the verdict pill says how sure; the number says by how much). Lineup with no bench outfielder to compare
   // (benchGap 9, see weekCalls) shows no number rather than a made-up gap.
   const key = (v, lbl) => `<span class="dc-key"><b>${v}</b><small>${lbl}</small></span>`;
-  const tKey = n ? key(`${sgn(c.ptsVsRoll)}`, `xP vs roll, ${PG.length} GW${PG.length === 1 ? "" : "s"}`) : g < 38 ? key(String(w0.next), `FT for GW${g + 1}`) : "";
+  const tKey = n ? key(`${sgn(c.ptsVsRoll)}`, `xP vs rolling, ${PG.length} GW${PG.length === 1 ? "" : "s"}`) : g < 38 ? key(String(w0.next), `free transfer${w0.next === 1 ? "" : "s"} for GW${g + 1}`) : "";
   const cKey = key(f1(xpg(me.cap, g) * 2), "captain xP");
-  const lKey = c.benchFirst && c.weakest ? key(f1(c.benchGap), "xP gap") : "";
+  const lKey = c.benchFirst && c.weakest ? key(f1(c.benchGap), "xP closest gap") : "";
   const dcard = (t, v, kv, body, act) => `<article class="dcard"><p class="dc-head">${t}<span class="pillwrap">${vPill(v)}</span>${kv}</p><div class="dc-body">${body}</div><div class="dc-acts">${act}</div></article>`;
   const board = `<section class="panel dboard" aria-label="GW${g} decisions"><div class="side-h"><h3>GW${g} decisions</h3></div>
     ${dcard("Transfers", c.tV, tKey, tBody, tAct)}${dcard("Captain", c.cV, cKey, cBody, cAct)}${dcard("Lineup", c.lV, lKey, lBody, lAct)}</section>`;
@@ -168,9 +170,9 @@ function vNext() {
   const tv = squadValue(w0.sq);
   // a labelled list (dt/dd, like Current GW's tiles), drawn as one line
   const mline = `<dl class="mrow hp-money">${[
-    ["Team value", tv != null ? money(tv) : null, tv != null ? "excl. cash" : "a player has no price", ""],
-    ["Bank", money(w0.bank), n ? `after GW${g} moves` : `GW${D.meta.squad_gw} deadline`, w0.bank < 0 ? "down" : ""],
-    ["Expected", `${f1(w0.team.pts)} xP`, `GW${g}, cap ×2${w0.hits ? `, pre −${4 * w0.hits} hit` : ""}`, ""],
+    ["Team value", tv != null ? money(tv) : null, tv != null ? "at today's prices, excluding cash" : "a player has no price", ""],
+    ["In the bank", money(w0.bank), n ? `after your GW${g} moves` : `FPL's figure since the GW${D.meta.squad_gw} deadline`, w0.bank < 0 ? "down" : ""],
+    ["Expected points", `${f1(w0.team.pts)} xP`, `GW${g}, captain ×2${w0.hits ? `, before the −${4 * w0.hits} hit` : ""}`, ""],
   ].map(([l, v, sub, cls]) => `<div class="mr"><dt>${l}</dt><dd class="mr-v${cls ? " " + cls : ""}">${v == null ? '<span class="mr-na">Unavailable</span>' : v}</dd><dd class="mr-s">${sub}</dd></div>`).join("")}</dl>`;
   const left = `<div class="home-pitch">
     <div class="bar"><h2>GW${g} team · ${esc(planName())}</h2><span class="lu-head">${lineupToggle()}</span></div>
@@ -194,7 +196,7 @@ function vNext() {
   const priceMoves = tracked.map(i => P[i]).filter(p => p && p.price_proj?.[0] != null && Math.abs(p.price_proj[0]) >= 85 && !warned(p))
     .sort((a, b) => Math.abs(b.price_proj[0]) - Math.abs(a.price_proj[0])).slice(0, 4);
   const priceItems = priceMoves.map(p => { named.add(p.id); const v = p.price_proj[0], up = v > 0;
-    return [up ? "good" : "warn", `${who(p.id)} · <span class="${up ? "up" : "down"}">${up ? "▲" : "▼"} ${Math.abs(v).toFixed(0)}%</span> ${up ? "rise" : "drop"} tonight`]; });
+    return [up ? "good" : "warn", `${who(p.id)} · <span class="${up ? "up" : "down"}">${up ? "▲" : "▼"} ${Math.abs(v).toFixed(0)}%</span> towards a price ${up ? "rise" : "drop"} tonight`]; });
   const attText = att.map(r => r[1]).join(" ");
   const newsItems = newsFor(7).filter(([, id]) => P[id] && (sqSet.has(id) || STARS.ids[id]) && !named.has(id) && !attText.includes(P[id].name))
     .slice(0, 3).map(([t, id, , cur]) => [newsCls(cur[0]), `${who(id)}: ${newsLine(cur)} <span class="muted">· ${agoTxt(t)}</span>`]);
@@ -206,16 +208,19 @@ function vNext() {
     ${items.length ? `<ul class="alerts side-alerts sa-main">${items.map(li).join("")}</ul>` : `<p class="muted side-empty">No injury flags, minutes worries, budget or club-limit problems, price moves or news on your squad and watchlist.</p>`}
     <div id="homeRadarTact" data-gw="${g}" data-sq="${w0.sq.join(",")}" data-wl="${watchOnly.join(",")}" data-has-price="${items.length ? 1 : 0}"><p class="note" style="margin:4px 0 0">Checking role shifts and GW${g} style edges…</p></div>
     ${clear ? `<ul class="alerts side-alerts">${clear}</ul>` : ""}
-    <div class="side-act">${items.length > 6 ? `<button class="btn sm" data-showall="1" aria-expanded="false">Show all ${items.length}</button>` : ""}<button class="btn sm" data-v-go="players">Players →</button>${stars.length ? `<span class="note" style="margin:0;align-self:center">${stars.length} on your watchlist</span>` : ""}</div></section>`;
+    <div class="side-act">${items.length > 6 ? `<button class="btn sm" data-showall="1" aria-expanded="false">Show all ${items.length}</button>` : ""}<button class="btn sm" data-v-go="players">Players →</button><span class="note" style="margin:0;align-self:center">${stars.length} on your watchlist</span></div></section>`;
 
   return `${hero}<div class="home-main home-next-grid">${left}${board}${deadline}</div>${prevGwStrip()}${squadRatingLine()}`;
 }
-// last finished gameweek in one line, with Review and Rivals (overall rank already lives in the top bar)
+// last finished gameweek in one line, with Review and Rivals
 function prevGwStrip() {
   const fin = D.meta.cur_finished ? D.meta.cur_gw : (D.meta.cur_gw || 1) - 1;
   const h = D.history.find(x => x.gw === fin); if (!h) return "";
+  const rank = fin === D.meta.cur_gw && D.manager?.overall_rank ? D.manager.overall_rank : h.rank;
+  const p = D.history.find(x => x.gw === fin - 1), mv = p && rank && p.rank ? p.rank - rank : 0;
   const avg = D.live && D.live.gw === fin && D.live.finished && D.live.average ? D.live.average : null;
   return `<p class="prevgw"><span><b>GW${fin}: ${h.pts} pts</b>${h.hit ? ` (−${h.hit} hit)` : ""}${avg != null ? ` · ${intSgn(h.pts - avg)} vs average (${avg})` : ""}</span>
+    <span>Overall rank <b>${rankFmt(rank)}</b>${mv ? ` <span class="${mv > 0 ? "up" : "down"}">${mv > 0 ? "▲" : "▼"} ${rankFmt(Math.abs(mv))}</span>` : ""}</span>
     <span class="prevgw-go"><button class="linkish" data-v-go="review">Open review →</button><button class="linkish" data-v-go="rivals">Rivals →</button></span></p>`;
 }
 
@@ -378,7 +383,7 @@ function vCurrent() {
     <p class="dc-sub">The forecast is the estimate saved before the deadline, not a guaranteed final score.</p>`);
 
   const scores = scoresStrip() + livePanel({ showTeamScore: false });
-  return `${hero}${lm}${tiles}<div class="home-main">${pitchCol}<div class="home-side">${rv}${nd}${ol}</div></div>
+  return `${hero}<div class="home-main">${lm}${rv}</div>${tiles}<div class="home-main">${pitchCol}<div class="home-side">${nd}${ol}</div></div>
     <div id="gwScores" tabindex="-1" class="gwscores">${scores || `<p class="note">Match cards for GW${cg} are shown until the GW${ng || ""} deadline.${phase === "final" ? ' Full breakdown in <button class="linkish" data-v-go="review">Review</button>.' : ""}</p>`}</div>
     ${seasonOver() ? "" : `<p class="prevgw"><span>GW${cg} squad is locked. Plan changes apply to the ${ng ? `GW${ng} ` : "next "}deadline.</span><span class="prevgw-go"><button class="linkish" data-plgo="edit">Continue planning →</button></span></p>`}`;
 }
