@@ -86,7 +86,9 @@ function pvRule(mode) {
   const hits = hitCap === 0 ? " It never takes a hit."
     : R.hit_gain != null ? ` It takes at most ${hitCap ?? 1} hit a week, and only when the plan beats its best hit-free version by the 4 points plus ${n(R.hit_gain)} more over the plan.` : "";
   if (mode === "safe") return `Never gives up projected points against Balanced. Where two plans are worth the same, it picks players owned by ${fieldSample()?.label || "the field"}, starters sure to play.${fieldSample() ? "" : " Ownership sample unavailable."}${profit}${hits}`;
-  if (mode === "chase") return `Gives up at most ${n(R.chase_budget ?? 4)} projected points against Balanced over the plan, to back differentials and players with a high chance of a big haul.${profit}${hits}`;
+  // Missing: a build without plan_rules.chase_budget shows "a few" and says the figure is missing, never a guessed number
+  // (the optimiser's limit is optimise.CHASE_BUDGET; validate.py stops a publish whose plans lack it)
+  if (mode === "chase") return `Gives up ${R.chase_budget != null ? `at most ${n(R.chase_budget)}` : "a few"} projected points against Balanced over the plan, to back differentials and players with a high chance of a big haul.${R.chase_budget != null ? "" : " This update doesn't say the exact limit."}${profit}${hits}`;
   return `Goes for the most projected points.${profit}${hits}`;
 }
 // FL-140: say when the optimiser's plan isn't what it looks like: the strategy found no plan of its own (Balanced's

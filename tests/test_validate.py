@@ -10,9 +10,11 @@ from unittest.mock import patch
 
 import validate
 import optimise
-# what build.py always ships in plan_rules beside the budgets (FL-075 settings, FL-108 margin, FL-125 ft_value)
+# what build.py always ships in plan_rules (FL-075 settings, FL-108 margin, FL-125 ft_value) and the strategy budgets,
+# which validate.py now requires instead of assuming (build.py's plan_rules always carries both)
 # Existing synthetic fixtures below compute value with flat ft_value=1.5, so ft_scale is None here (tested separately).
-SETTINGS = {**optimise.planner_settings(5), "ft_value": 1.5, "ft_scale": None, "recommend_margin": optimise.RECOMMEND_MARGIN}
+SETTINGS = {**optimise.planner_settings(5), "ft_value": 1.5, "ft_scale": None, "recommend_margin": optimise.RECOMMEND_MARGIN,
+            "safe_budget": optimise.SAFE_BUDGET, "chase_budget": optimise.CHASE_BUDGET}
 from squad_state import validation_source
 
 
@@ -260,6 +262,20 @@ class Validator(unittest.TestCase):
         self.run_check("lacks the planner settings ['pool']")
         self.D["plan_rules"].update(pool={"GKP": 0, "DEF": 40, "MID": 45, "FWD": 25})
         self.run_check("planner settings out of range")
+
+    def test_strategy_budgets_required_not_assumed(self):
+        """No silent default: plans whose plan_rules lack a strategy budget (or carry a non-number) stop the publish."""
+        self.D["plans"] = {"roll": {"weeks": [], "vs_balanced": 0, "vs_none": 0, "xp_total": 240, "ft_left": 1, "value": 241.5}}
+        self.D["plan_rules"] = {**SETTINGS, "tie": 0.1}
+        self.D["recommended"] = {"balanced": None, "safe": None, "chase": None}
+        self.run_check()
+        del self.D["plan_rules"]["chase_budget"]
+        self.run_check("strategy budgets missing or invalid")
+        self.D["plan_rules"]["chase_budget"] = float("nan")
+        self.run_check("strategy budgets missing or invalid")
+        self.D["plan_rules"]["chase_budget"] = optimise.CHASE_BUDGET
+        self.D["plan_rules"]["safe_budget"] = -1
+        self.run_check("strategy budgets missing or invalid")
 
     def test_planner_gain_matches_vs_none(self):
         """FL-125: the Planner rebuilds vs_none from xp_total, ft_left and plan_rules.ft_value."""
