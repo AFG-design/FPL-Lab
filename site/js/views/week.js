@@ -54,8 +54,8 @@ function weekCalls() {
   });
   if (w0.bank < 0) risks.push(["bad", `Your plan is ${money(-w0.bank)} over budget in GW${g}.`]);
   if (w0.over.length) risks.push(["bad", `Your plan has more than 3 players from ${w0.over.join(", ")}.`]);
-  threats(2).forEach(r => risks.push(["warn", `<b>${esc(P[r.id].name)}</b> is in ${r.own.toFixed(0)}% of top-10k teams and not in yours. If he hauls, you lose ground (${sgn(r.impact)} projected).`]));
-  moves0.forEach(m => { const pr = P[m.in].price_proj?.[0]; if (priceRising(pr)) risks.push(["good", priceTonight(pr) ? `<b>${esc(P[m.in].name)}</b> may rise tonight. Buy before the next price update.` : `<b>${esc(P[m.in].name)}</b> is ${priceMove(pr)}.`]); });
+  threats(2).forEach(r => risks.push(["warn", `<button class="linkish pname" data-p="${r.id}">${esc(P[r.id].name)}</button> · <span class="muted">${w0.sq.includes(r.id) ? "on your bench" : "not in squad"}</span> · ${r.own.toFixed(0)}% top-10k · <span class="down">${sgn(r.impact)} xP risk</span>`]));
+  moves0.forEach(m => { const pr = P[m.in].price_proj?.[0]; if (priceRising(pr)) risks.push(["good", priceTonight(pr) ? `<button class="linkish pname" data-p="${m.in}">${esc(P[m.in].name)}</button> · <span class="up">▲ ${Math.abs(pr).toFixed(0)}%</span> rise tonight` : `<button class="linkish pname" data-p="${m.in}">${esc(P[m.in].name)}</button> · ${priceMove(pr)}`]); });
   return { g, me, w0, ft, moves0, later, roll, ptsVsRoll, ftValue: ftBank, vsRoll, tV, starts, benches, benchFirst, weakest, benchGap, lV,
     capOpts, alt, capGap, capEO, capSample, cV, tc, bestTc, chipNow, risks };
 }

@@ -163,7 +163,7 @@ function squadTrapsItems(me, w0) {
   if (!res) return [];
   const { traps, gws } = res, span = `GW${gws[0]}–${gws[gws.length - 1]}`;
   const how = `Checks starting-XI minute share (under 70% over the last 5 ESPN games, or Nailed under 70), outfield bench cover (Nailed 70+) and ${span} defender fixture clashes (FDR 4–5 or blank).`;
-  if (!traps.length) return [["good", `<b>Rotation &amp; bench check:</b> no hidden traps. Every starter has strong recent minutes, 2+ nailed outfield subs, no ${span} week with 3+ defenders in tough fixtures. <span class="muted" title="${how}">How it's checked</span>`, false]];
+  if (!traps.length) return [["good", `<b>Rotation &amp; bench:</b> no hidden traps <span class="muted" title="${how}">· starters, bench &amp; ${span} fixtures OK</span>`, false]];
   return traps.map(t => [t.tone, `<b>${t.title}:</b> ${t.body}`, true]);
 }
 
