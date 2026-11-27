@@ -1486,6 +1486,12 @@ def main(path):
     rules = D.get("plan_rules") or {}
     if plans and not rules:
         warnings.append("plan_rules missing: the strategy budgets can't be checked")
+    # The Planner shows these limits and Re-plan solves with them: a build whose plans lack either (or carry a
+    # non-number) would show a guess or refuse to plan, so stop the publish. No default is assumed below.
+    if plans and rules:
+        bad_b = {k: rules.get(k) for k in ("safe_budget", "chase_budget") if is_bad(rules.get(k)) or rules.get(k) < 0}
+        if bad_b:
+            errors.append(f"plan_rules strategy budgets missing or invalid: {bad_b}")
     # FL-075 / FL-253: the browser planner (Re-plan, Transfer paths' Optimise) solves with these and refuses without them
     need_ = ("pool", "decay", "bench_w", "wc_bench_w", "hit", "max_moves_week", "eo_weeks", "ft_value", "variance", "variance_other")
     if plans and rules:
@@ -1512,8 +1518,9 @@ def main(path):
             errors.append(f"Plan {k}: non-finite or missing budget figures {amounts}")
             continue
         mode = k.split("_")[0] if "_" in k else "balanced"
-        budget = {"balanced": 0.0, "safe": rules.get("safe_budget", 0.0), "chase": rules.get("chase_budget", 2.0)}[mode]
-        if pl["vs_balanced"] < -(budget + rules.get("tie", 0.1) + 0.01):
+        budget = {"balanced": 0.0, "safe": rules.get("safe_budget"), "chase": rules.get("chase_budget")}[mode]
+        # a missing budget is already an error above (or plan_rules missing, warned): it isn't assumed, so it's skipped
+        if not is_bad(budget) and pl["vs_balanced"] < -(budget + rules.get("tie", 0.1) + 0.01):
             errors.append(f"Plan {k}: {pl['vs_balanced']:+.2f} vs Balanced, over its {budget:g}-point budget")
         nh = sum(wk.get("hits", 0) for wk in pl.get("weeks", []))
         cap = (rules.get("max_hits") or {}).get(mode)

@@ -61,3 +61,14 @@ test("the strategy tab is labelled as vs no transfers", () => {
   const html = run("pvTabs()");
   assert.match(html, /title="vs no transfers over 2 GWs, after hits, with each free transfer banked at the end worth 1\.5">Balanced \+10\.5</);
 });
+
+// No silent default: without plan_rules.chase_budget the Chase rank rule says the limit is missing instead of showing
+// a guessed number (it used to show 4, twice optimise.CHASE_BUDGET)
+test("Chase rank's rule text shows the build's budget, and no number when it's missing", () => {
+  const withB = app({ ft_value: 1.5, tie: 0.1, min_profit: 1, chase_budget: 2, strategy: {} })('pvRule("chase")');
+  assert.match(withB, /Gives up at most 2 projected points/);
+  const without = app({ ft_value: 1.5, tie: 0.1, min_profit: 1, strategy: {} })('pvRule("chase")');
+  assert.match(without, /Gives up a few projected points/);
+  assert.match(without, /doesn't say the exact limit/);
+  assert.doesNotMatch(without, /at most \d/);
+});

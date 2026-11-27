@@ -69,10 +69,11 @@ class Sources(unittest.TestCase):
         self.D["crowd"] = None
         self.assertEqual(self.run_check(), [])
 
-    def test_chase_budget_default_matches_the_optimiser(self):
-        import optimise
+    def test_strategy_budgets_have_no_default(self):
+        # validate.py used to fall back to 2.0 (kept equal to optimise.CHASE_BUDGET by this test); it now requires the
+        # budgets in plan_rules and stops the publish without them, so no default may come back
         src = Path(validate.__file__).read_text()
-        self.assertIn(f'rules.get("chase_budget", {optimise.CHASE_BUDGET})', src)
+        self.assertNotRegex(src, r'rules\.get\("(chase|safe)_budget", ')
 
 
 if __name__ == "__main__":
