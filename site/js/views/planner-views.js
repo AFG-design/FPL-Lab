@@ -240,28 +240,6 @@ function pvPlan() {
   const flagged = D.squad.map(s => s.id).filter(i => P[i] && P[i].status !== "a");
   const vsMine = t.pts - 4 * wk.hits - bw.team.pts;
   return `
-  <section class="panel pvrec" aria-labelledby="pvRecH">
-    <div class="bar" style="margin:0"><h3 id="pvRecH">GW${g0} · ${MODES[mode]} ${PV_VAR_LABEL[r.key.split("_").pop()]}${r.key === rec ? " ★" : ""}</h3>${vPill(r.conf)}</div>
-    ${sw}
-    <div class="pvrec-moves">${movesHTML}</div>
-    ${cost}
-    <p class="pvrec-g"><b class="pvc-gain ${cls(r.gain)}">${sgn(r.gain)}</b><small>xP vs no transfers over ${PG.length} GWs, ${GAIN_NOTE()}</small></p>
-    <p class="note" style="margin:0">${esc(MODE_HELP[mode])}${sameTxt ? ` <b>${sameTxt}</b>` : ""}</p>
-    ${alt}
-    <p class="pe-active" role="status">${status}${SB.prev ? `<button class="btn sm" data-undoplan="1">Undo last change</button>` : ""}</p>
-    <div class="pv-acts">${active ? `<button class="btn primary" data-pvgo="edit">Change it</button>` : `<button class="btn primary" data-pvuse="${mode}:${r.key}" aria-describedby="pvActNote">Make this my active plan</button><button class="btn" data-pvedit="${mode}:${r.key}">Change it</button>`}</div>
-    ${active ? "" : `<p class="note" id="pvActNote" style="margin:0"><b>Make this my active plan</b> replaces your plan with the whole ${PG.length}-GW ${MODES[mode]} plan and switches to its strategy; Undo brings the old one back. <b>Change it</b> does the same, then opens Edit.</p>`}
-    <details class="pe-fold pvmore" data-pefold="more" ${PE.more ? "open" : ""}><summary>More options <span class="pe-cur">other move counts, the rule, the full plan</span></summary>
-      <div class="pvmore-body">
-        ${varSeg}
-        <p class="note" style="margin:0">${pvRule(mode)}</p>
-        ${vsBal}
-        ${r.filled.length ? `<p class="note" style="margin:0">*${r.filled.map(x => "GW" + x).join(", ")} ${r.filled.length === 1 ? "is" : "are"} beyond the optimiser's ${D.plans[r.key].weeks.length}-GW plan: shown with no transfers and the best XI.</p>` : ""}
-        ${pvSolveNote(D.plans[r.key])}
-        <div class="tablebox"><table><thead><tr><th>GW</th><th>Moves</th><th class="n">FT</th><th class="n">Hits</th><th class="n">Bank</th><th>Captain</th><th class="n">xP</th><th class="n">vs My team</th></tr></thead><tbody>${timeline}</tbody></table></div>
-        <div class="pv-acts" style="margin:0"><button class="btn" data-pvdraft="${mode}:${r.key}" ${drafts.length >= 3 ? "disabled title=\"3 drafts saved: delete one in Edit → Drafts\"" : ""}>Save as a draft</button><button class="btn" data-pvgo="compare">Compare every path</button></div>
-      </div></details>
-  </section>
   ${r.dropped > 0 ? `<p class="verdict" style="border-color:var(--warn)">${r.dropped} move${r.dropped === 1 ? "" : "s"} in this plan named a player who is no longer in the data, so ${r.dropped === 1 ? "it was" : "they were"} left out. The numbers above are without ${r.dropped === 1 ? "it" : "them"}.</p>` : ""}
   ${fh}
   ${pvGwSel(r.sc.weeks, g)}
@@ -271,7 +249,29 @@ function pvPlan() {
       ${pitch(t.xi, t.bench, g, { cap: t.cap, vice: t.vice, fresh: pvFresh(r.moves, g), run: 3 })}
       <p class="note">GW${g}: <b>${f1(t.pts)}</b> xP, ${sgn(vsMine)} vs keeping your team that week (after hits) · captain ${esc(P[t.cap]?.name || "–")} · ${money(wk.bank)} in the bank. A green bar under a shirt marks a player bought in the plan. Tap a player for his details.${asm ? ` ${asm} projection${asm === 1 ? " rests" : "s rest"} on assumptions (dotted number): FPL hasn't given a return date or chance.` : ""}</p>
     </div>
-    <div style="display:grid;gap:20px;min-width:0;align-content:start">
+    <div style="display:grid;gap:14px;min-width:0;align-content:start">
+      <section class="panel pvrec" aria-labelledby="pvRecH">
+        <div class="bar" style="margin:0"><h3 id="pvRecH">GW${g0} · ${MODES[mode]} ${PV_VAR_LABEL[r.key.split("_").pop()]}${r.key === rec ? " ★" : ""}</h3>${vPill(r.conf)}</div>
+        ${sw}
+        <div class="pvrec-moves">${movesHTML}</div>
+        ${cost}
+        <p class="pvrec-g"><b class="pvc-gain ${cls(r.gain)}">${sgn(r.gain)}</b><small>xP vs no transfers over ${PG.length} GWs, ${GAIN_NOTE()}</small></p>
+        <p class="note" style="margin:0">${esc(MODE_HELP[mode])}${sameTxt ? ` <b>${sameTxt}</b>` : ""}</p>
+        ${alt}
+        <p class="pe-active" role="status">${status}${SB.prev ? `<button class="btn sm" data-undoplan="1">Undo last change</button>` : ""}</p>
+        <div class="pv-acts">${active ? `<button class="btn primary" data-pvgo="edit">Change it</button>` : `<button class="btn primary" data-pvuse="${mode}:${r.key}" aria-describedby="pvActNote">Make this my active plan</button><button class="btn" data-pvedit="${mode}:${r.key}">Change it</button>`}</div>
+        ${active ? "" : `<p class="note" id="pvActNote" style="margin:0"><b>Make this my active plan</b> replaces your plan with the whole ${PG.length}-GW ${MODES[mode]} plan and switches to its strategy; Undo brings the old one back. <b>Change it</b> does the same, then opens Edit.</p>`}
+        <details class="pe-fold pvmore" data-pefold="more" ${PE.more ? "open" : ""}><summary>More options <span class="pe-cur">other move counts, the rule, the full plan</span></summary>
+          <div class="pvmore-body">
+            ${varSeg}
+            <p class="note" style="margin:0">${pvRule(mode)}</p>
+            ${vsBal}
+            ${r.filled.length ? `<p class="note" style="margin:0">*${r.filled.map(x => "GW" + x).join(", ")} ${r.filled.length === 1 ? "is" : "are"} beyond the optimiser's ${D.plans[r.key].weeks.length}-GW plan: shown with no transfers and the best XI.</p>` : ""}
+            ${pvSolveNote(D.plans[r.key])}
+            <div class="tablebox"><table><thead><tr><th>GW</th><th>Moves</th><th class="n">FT</th><th class="n">Hits</th><th class="n">Bank</th><th>Captain</th><th class="n">xP</th><th class="n">vs My team</th></tr></thead><tbody>${timeline}</tbody></table></div>
+            <div class="pv-acts" style="margin:0"><button class="btn" data-pvdraft="${mode}:${r.key}" ${drafts.length >= 3 ? "disabled title=\"3 drafts saved: delete one in Edit → Drafts\"" : ""}>Save as a draft</button><button class="btn" data-pvgo="compare">Compare every path</button></div>
+          </div></details>
+      </section>
       ${flagged.length ? `<div class="panel"><h3>Flagged in your squad</h3><div class="moves">${flagged.map(i => `<div class="move"><button data-p="${i}" class="linkish"><b>${esc(P[i].name)}</b></button><span class="muted">${esc(P[i].news || "flagged")}</span><span class="mono">${f1(xpFrom(i, g0, PG.length))} xP / ${PG.length} GWs</span></div>`).join("")}</div></div>`
         : `<div class="panel"><h3>Flagged in your squad</h3><p class="note" style="margin:0">Nobody: FPL has no injury, suspension or doubt flag on any of your 15.</p></div>`}
     </div>
