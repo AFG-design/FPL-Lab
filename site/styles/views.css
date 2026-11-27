@@ -443,10 +443,10 @@ tr.is-rival td { background: var(--accent-soft); }
 .pvcmp th .btn { white-space: nowrap; }
 .pvcmp tr.pvsep td { padding-top: 14px; font-size: var(--fs-label); font-weight: 600; letter-spacing: var(--ls-label); text-transform: uppercase; color: var(--faint); }
 
-/* FL-186: below 640px the four tabs sit 2 x 2, so all four are always in view. As one sideways-scrolling row the
-   fourth ("Your plan") was cut off at 390px with no sign it was there. The open tab is always visible. */
+/* FL-186: below 640px the tabs sit in an even grid (now three across: Plan, Edit, Compare), so all of them are always
+   in view. As one sideways-scrolling row the last was cut off at 390px with no sign it was there. */
 @media (max-width: 640px) {
-  .pviews { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; margin: 0 -2px; width: calc(100% + 4px); }
+  .pviews { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; margin: 0 -2px; width: calc(100% + 4px); }
   .pviews button { min-width: 0; padding: 6px 10px; white-space: normal; text-align: center; }
 }
 .pvcmpbox { max-height: none; }
@@ -1196,6 +1196,12 @@ tr.is-rival td { background: var(--accent-soft); }
 .pe-cap { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; font-size: var(--fs-sm); }
 .pe-cap .linkish { margin-left: auto; color: var(--accent-text); font-weight: 600; }
 .pe-fold { margin: 0; }
+
+/* Edit → the tool folds (Transfer suggestions, Captains, Re-plan with my rules, Drafts): the summary is the heading */
+.pe-tool > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; width: 100%; color: var(--fg); }
+.pe-tool > summary h3 { display: inline; margin: 0; }
+.pe-tool > summary .pe-cur { margin-left: 0; }
+.pe-tool .pt-body { padding-top: 10px; min-width: 0; }
 .pe-fold .note { margin: 6px 0 0; }
 .pe-weeks { padding: 12px 14px; }
 .pe-weeks .tablebox { margin-top: 10px; }

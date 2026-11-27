@@ -1,21 +1,23 @@
-// Planner page: view tabs over the editor.
-//   My team     your 15 as they are, best XI and captain each week (the baseline every other tab is measured on)
-//   Suggested   the server optimiser's plan for one strategy (Balanced / Play safe / Chase rank switch), shown as
-//               the XI it leaves you; the switch says when two strategies make the same transfers
-//   Transfer paths  every path (Hold, the strategies, your saved paths) in one table (views/tpaths.js); the older
-//               side-by-side strategy table (pvCompare) sits under it
-//   Your plan   the full editor (views/planner.js)
+// Planner page: three tabs.
+//   Plan      one recommendation for this gameweek from the server optimiser, for the strategy picked in its switch
+//             (Balanced / Play safe / Chase rank), with the roll next to it, the XI it leaves you and your flagged
+//             players. Picking here only previews; "Make this my active plan" adopts it (pvPlan).
+//   Edit      the full editor (views/planner.js): your moves, the pitch, and Suggestions, Captains, Re-plan with my
+//             rules and Drafts as folds under it
+//   Compare   every path (Hold, the strategies, your saved paths) in one table (views/tpaths.js); the strategy details
+//             table (pvCompare: field ownership, haul chance, FTs left) sits under it
+// S.pview keeps "plan", "edit" or "compare"; the older "mine" and "suggest" (and a strategy name) open Plan (pvView).
 //
 // Missing or ambiguous data, and what each tab does about it:
 //   - No plans for a strategy (build.py skips Play safe and Chase rank when the field-ownership file is missing):
-//     that tab says so and offers the editor. It never shows another strategy's plan in its place (plan.js `mk` falls
+//     Plan says so and offers the editor. It never shows another strategy's plan in its place (plan.js `mk` falls
 //     back to Balanced; these tabs deliberately don't use it). validate.py warns on the Health page.
 //   - A plan move naming a player no longer in data.json: the move is dropped and the tab says how many were dropped.
 //   - Projections resting on assumptions (no return date, no chance given): the pitch marks them as before
-//     (dotted xP, "Assumed — no official data"), and My team counts them.
+//     (dotted xP, "Assumed — no official data"), and Plan counts them.
 //   - No field ownership (crowd data): the Compare "field ownership" row shows "–" rather than 0%.
 
-const PVIEWS = [["mine", "My team"], ["suggest", "Suggested"], ["compare", "Transfer paths"], ["edit", "Your plan"]];
+const PVIEWS = [["plan", "Plan"], ["edit", "Edit"], ["compare", "Compare"]];
 const PV_MODES = ["balanced", "safe", "chase"];
 const PV_VARIANTS = ["roll", "one", "two", "three", "best"];
 const PV_VAR_LABEL = { roll: "Roll", one: "1 move", two: "2 moves", three: "3 moves", best: "Optimal" };
@@ -129,11 +131,13 @@ function pvStrat(mode) {
 const pvGw = () => (PV.gw && PG.includes(PV.gw) ? PV.gw : PG[0]);
 const pvFresh = (moves, g) => new Set(moves.filter(m => m.gw <= g).map(m => m.in));
 
+// the open tab: an older build stored "mine", "suggest" or a strategy name; all of those open Plan now
+const pvView = () => (["edit", "compare"].includes(S.pview) ? S.pview : "plan");
 function pvTabs() {
-  const pv = S.pview;
+  const pv = pvView();
   return `<div class="seg pviews" role="tablist" aria-label="Planner views">${PVIEWS.map(([k, l]) => {
     let tag = "";
-    if (k === "suggest") { const r = pvStrat(S.pstrat); tag = r.key ? `<small class="${r.gain > 0.05 ? "up" : r.gain < -0.05 ? "down" : ""}" title="vs no transfers over ${PG.length} GWs, ${GAIN_NOTE()}">${MODES[S.pstrat]} ${sgn(r.gain)}</small>` : `<small>${MODES[S.pstrat]} –</small>`; }
+    if (k === "plan") { const r = pvStrat(S.pstrat); tag = r.key ? `<small class="${r.gain > 0.05 ? "up" : r.gain < -0.05 ? "down" : ""}" title="vs no transfers over ${PG.length} GWs, ${GAIN_NOTE()}">${MODES[S.pstrat]} ${sgn(r.gain)}</small>` : `<small>${MODES[S.pstrat]} –</small>`; }
     if (k === "edit" && SB.moves.length) tag = `<small>${SB.moves.length} move${SB.moves.length === 1 ? "" : "s"}</small>`;
     // FL-124: tabs say which is selected with aria-selected only (aria-pressed is for toggle buttons), as Home's do
     return `<button type="button" role="tab" id="pvtab-${k}" data-pview="${k}" aria-selected="${pv === k}" aria-controls="pvpanel" tabindex="${pv === k ? 0 : -1}">${l}${tag}</button>`;
@@ -143,151 +147,138 @@ function pvGwSel(weeks, g) {
   return `<div class="gwsel" role="group" aria-label="Gameweek">${weeks.map(w => `<button data-pvgw="${w.gw}" aria-pressed="${w.gw === g}">GW${w.gw}<small>${w.n ? `${w.n} move${w.n === 1 ? "" : "s"}${w.hits ? ` · −${4 * w.hits}` : ""} · ` : ""}${f1(w.team.pts)} xP</small></button>`).join("")}</div>`;
 }
 
-/* ---------- My team ---------- */
-// FL-208: on phones the strategy cards are a row you swipe; say how many there are. The count is PV_MODES, not the
-// plans in this build: a strategy with no plan still has a card ("No plan in this build"), so "all 3" stays true.
-// CSS shows it only on phones and only while the row scrolls (components.css, .pvswipe).
-const pvSwipeHint = () => `<span class="pvswipe muted">Swipe for all ${PV_MODES.length}</span>`;
-function pvMine() {
-  const base = pvBase(), g = pvGw(), wk = base.weeks.find(w => w.gw === g), t = wk.team;
-  const sq = D.squad.map(s => s.id);
-  const asm = sq.filter(i => isAsm(i, g)).length;
-  const flagged = sq.filter(i => P[i] && P[i].status !== "a");
-  // The three strategies first: the question this page answers. Each card: its gain over keeping your team (the same
-  // vs-no-transfers figure as everywhere, banked free transfers counted), how sure (vPill), what it does in the first
-  // gameweek, and what the strategy is for (MODE_HELP). A strategy with no plan in this build says so and still opens
-  // its tab, which explains why (pvMissing); nothing is filled in from another strategy.
-  // Free transfers and bank aren't repeated here: the header shows both on every screen.
-  const cards = PV_MODES.map(m => {
-    const r = pvStrat(m);
-    if (!r.key) return `<button type="button" class="pvcard" data-pview="${m}"><span class="pvc-name">${MODES[m]}</span><b class="pvc-gain">–</b><span class="pvc-now">No plan in this build</span></button>`;
-    const now = r.moves.filter(x => x.gw === PG[0]);
-    return `<button type="button" class="pvcard" data-pview="${m}"><span class="pvc-name">${MODES[m]}${vPill(r.conf)}</span>
-      <span class="pvc-g"><b class="pvc-gain ${r.gain > 0.05 ? "up" : r.gain < -0.05 ? "down" : ""}">${sgn(r.gain)}</b><small>xP vs no transfers, ${PG.length} GWs</small></span>
-      <span class="pvc-now"><b>GW${PG[0]}:</b> ${now.length ? now.map(x => `${esc(P[x.out].name)} → ${esc(P[x.in].name)}`).join(", ") : "roll the free transfer"}</span>
-      <span class="pvc-help">${esc(MODE_HELP[m])}</span></button>`;
-  }).join("");
-  return `
-  <section class="pvstrats" aria-labelledby="pvStratsH"><div class="bar"><h3 id="pvStratsH">What each strategy would do</h3>${pvSwipeHint()}</div>
-    <div class="pvcards">${cards}</div>
-    <p class="note">Gains are projected points over ${PG.length} GWs against keeping this team, ${GAIN_NOTE()}. Tap one to see its moves and the XI it leaves you.</p></section>
-  <div class="plansum">
-    <div class="kpi"><span class="lbl">No transfers · ${PG.length} GWs</span><b>${f1(base.tot)}</b><span class="delta muted">projected, best XI + captain each week</span></div>
-    <div class="kpi"><span class="lbl">GW${g} xP</span><b>${f1(t.pts)}</b><span class="delta muted">captain ${esc(P[t.cap]?.name || "–")}</span></div>
-  </div>
-  ${D.meta.fh_restored ? `<p class="note" style="margin:0">Free Hit active in GW${D.meta.picks_gw}: plans start from the squad and bank FPL gives back for GW${PG[0]} (your GW${D.meta.squad_gw} team).</p>` : ""}
-  <div class="grid2 lu-cols">
-    <div style="min-width:0;display:grid;gap:10px;align-content:start">
-      ${pvGwSel(base.weeks, g)}
-      <div class="bar lu-bar"><h3>GW${g} team · as it is</h3>${lineupToggle()}</div>
-      ${pitch(t.xi, t.bench, g, { cap: t.cap, vice: t.vice, run: 3 })}
-      <p class="note">Your 15 as they are, with the XI and captain picked for the most projected points each week. Tap a player for his details.${asm ? ` ${asm} projection${asm === 1 ? " rests" : "s rest"} on assumptions (dotted number): FPL hasn't given a return date or chance.` : ""}</p>
-    </div>
-    <div style="display:grid;gap:20px;min-width:0;align-content:start">
-      ${flagged.length ? `<div class="panel"><h3>Flagged in your squad</h3><div class="moves">${flagged.map(i => `<div class="move"><button data-p="${i}" class="linkish"><b>${esc(P[i].name)}</b></button><span class="muted">${esc(P[i].news || "flagged")}</span><span class="mono">${f1(xpFrom(i, PG[0], PG.length))} xP / ${PG.length} GWs</span></div>`).join("")}</div></div>`
-        : `<div class="panel"><h3>Flagged in your squad</h3><p class="note" style="margin:0">Nobody: FPL has no injury, suspension or doubt flag on any of your 15.</p></div>`}
-    </div>
-  </div>`;
-}
-
-/* ---------- Suggested: one strategy at a time ---------- */
 // which other strategies make exactly the same transfers over the plan (lineups and captains can still differ)
 function pvSameAs(mode) {
   const r = pvStrat(mode); if (!r.key) return [];
   return PV_MODES.filter(m => m !== mode).filter(m => { const o = pvStrat(m); return o.key && sameMoves(o.moves, r.moves); });
 }
-function pvStratSwitch() {
-  const cur = S.pstrat;
-  const btns = PV_MODES.map(m => {
+function pvSameText(mode) {
+  const same = pvSameAs(mode); if (!same.length) return "";
+  const why = mode === "safe" ? " Play safe can't give up points, so it only differs when a safer plan is worth the same." : mode === "chase" ? " No differential was worth its cost within the budget." : "";
+  return `Same transfers as ${same.map(m => MODES[m]).join(" and ")}${same.length === PV_MODES.length - 1 ? " this time: the strategies agree" : ""}.${same.includes("balanced") ? why : ""} Lineups and captains can still differ.`;
+}
+// the strategy switch, each button with its gain vs no transfers (FL-090: this row never fades)
+function pvStratSeg() {
+  return `<div class="seg pvstratseg" role="group" aria-label="Strategy">${PV_MODES.map(m => {
     const r = pvStrat(m);
     const sub = r.key ? `<small class="${r.gain > 0.05 ? "up" : r.gain < -0.05 ? "down" : ""}" title="vs no transfers over ${PG.length} GWs">${sgn(r.gain)}</small>` : "<small>no plan</small>";
-    return `<button data-pstrat="${m}" aria-pressed="${m === cur}">${MODES[m]}${sub}</button>`;
-  }).join("");
-  const same = pvSameAs(cur);
-  const why = cur === "safe" ? " Play safe can't give up points, so it only differs when a safer plan is worth the same." : cur === "chase" ? " No differential was worth its cost within the budget." : "";
-  const sameTxt = same.length ? `Same transfers as ${same.map(m => MODES[m]).join(" and ")}${same.length === PV_MODES.length - 1 ? " this time: the strategies agree" : ""}.${same.includes("balanced") ? why : ""} Lineups and captains can still differ.` : "";
-  return `<div class="panel pvstrat"><div class="bar" style="margin:0"><span class="lbl">${term("strategy", "Strategy")}</span>
-    <div class="seg pvstratseg" role="group" aria-label="Strategy">${btns}</div></div>
-    <p class="note" style="margin:8px 0 0">Figures are vs no transfers over ${PG.length} GWs, ${GAIN_NOTE()}. ${pvRule(cur)}${sameTxt ? ` <b>${sameTxt}</b>` : ""}</p></div>`;
+    return `<button data-pstrat="${m}" aria-pressed="${m === S.pstrat}">${MODES[m]}${sub}</button>`;
+  }).join("")}</div>`;
 }
 function pvMissing(mode) {
   const why = mode === "balanced" ? "The optimiser didn't produce any plans in this build." : `No ${MODES[mode]} plans in this build: they need the field-ownership data (managers near your rank or the top 10k), which wasn't available.`;
-  return `<div class="panel"><h3>${MODES[mode]}</h3><p class="verdict">${why} Nothing is shown in its place. Try again after the next refresh, or plan it yourself.</p>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-pview="edit">Open Your plan</button><button class="btn" data-pview="mine">Back to My team</button></div></div>`;
+  return `<p class="verdict" style="margin:0">${why} Nothing is shown in its place. Pick another strategy, try again after the next refresh, or plan it yourself.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-pvgo="edit">Plan it yourself</button></div>`;
 }
-function pvStrategy(mode) {
-  const r = pvStrat(mode);
-  if (!r.key) return pvStratSwitch() + pvMissing(mode);
-  const g = pvGw(), wk = r.sc.weeks.find(w => w.gw === g), t = wk.team, base = pvBase();
-  const bw = base.weeks.find(w => w.gw === g);
-  const now = r.moves.filter(m => m.gw === g);
-  const variants = pvKeys(mode);
-  const rec = recommendedPlan(mode);
-  const varSeg = variants.length > 1 ? `<div class="bar" style="margin:0 0 6px"><span class="lbl">This week</span><div class="seg" role="group" aria-label="Moves this week">${variants.map(k => {
-    const v = k.split("_").pop();
-    return `<button data-pvvar="${mode}:${k}" aria-pressed="${k === r.key}">${PV_VAR_LABEL[v]}${k === rec ? " ★" : ""}</button>`;
-  }).join("")}</div></div><p class="note" style="margin:0 0 8px">★ the pick: ${D.plan_rules?.recommend_margin != null ? `the fewest moves within ${D.plan_rules.recommend_margin} point${D.plan_rules.recommend_margin === 1 ? "" : "s"} of the best` : "the build’s recommended plan"}.</p>` : "";
-  // phones read top to bottom: strategy, gameweek, this week's moves with what they cost and leave you, the actions,
-  // then the squad they produce. From 1001px the squad goes back on the left and the moves on the right (CSS .pv-sugg).
-  const xin = m => xpFrom(m.in, g, planLeft(g)) - xpFrom(m.out, g, planLeft(g));
+// one plan variant scored the way pvStrat scores the open one (planScore, vs no transfers with banked FTs counted)
+function pvKeyScore(key) {
+  pvBase();
+  const c = "k:" + key; if (_pv.res[c]) return _pv.res[c];
+  const pl = D.plans[key], moves = cleanMoves(planMoves(pl).filter(m => PG.includes(m.gw) && P[m.in] && P[m.out]));
+  const sc = planScore(pl, moves);
+  return (_pv.res[c] = { key, moves, sc, gain: gainVsNone(sc, pvBase()) });
+}
+const pvIsRoll = k => k.split("_").pop() === "roll";
+
+/* ---------- Plan: one recommendation ---------- */
+// The question this tab answers: what should I do this gameweek? One card for the strategy picked in its switch
+// (S.pstrat): the moves it makes in the first gameweek of the plan (or a roll), its gain over keeping your team (the
+// same vs-no-transfers figure as everywhere, banked free transfers counted), how sure (vPill), and next to it the other
+// side of the choice: the roll when the pick makes moves, the most-points option when the pick is a roll. Every
+// strategy weighs rolling (CLAUDE.md), so the roll line is always there when the build has a roll plan.
+// Picking a strategy or option here only previews it: your active plan, its strategy, This week and Rivals change only
+// on "Make this my active plan" (Undo next to it brings the old one back). The other move options, the strategy's rule,
+// the full plan table and Save as a draft sit under More options; the pitch below shows the team the plan leaves you.
+// Missing or ambiguous: a strategy with no plan in this build says so (pvMissing) and shows nothing in its place; no
+// roll plan (or the roll is the same moves as the pick) -> no alternative line rather than a made-up figure; plan moves
+// naming a player no longer in the data are dropped and counted; weeks past the optimiser's plan are marked.
+function pvPlan() {
+  const mode = S.pstrat, r = pvStrat(mode), g0 = PG[0];
+  const sw = `<div class="bar" style="margin:0"><span class="lbl">${term("strategy", "Strategy")}</span>${pvStratSeg()}</div>`;
+  const fh = D.meta.fh_restored ? `<p class="note" style="margin:0">Free Hit active in GW${D.meta.picks_gw}: plans start from the squad and bank FPL gives back for GW${g0} (your GW${D.meta.squad_gw} team).</p>` : "";
+  if (!r.key) return `<section class="panel pvrec" aria-labelledby="pvRecH"><h3 id="pvRecH">${MODES[mode]}</h3>${sw}${pvMissing(mode)}</section>${fh}`;
+  const g = pvGw(), wk = r.sc.weeks.find(w => w.gw === g), t = wk.team, base = pvBase(), bw = base.weeks.find(w => w.gw === g);
+  const w0 = r.sc.weeks[0], now = r.moves.filter(m => m.gw === g0);
+  const keys = pvKeys(mode), rec = recommendedPlan(mode);
+  const cls = x => x > 0.05 ? "up" : x < -0.05 ? "down" : "";
+  const xin = m => xpFrom(m.in, g0, planLeft(g0)) - xpFrom(m.out, g0, planLeft(g0));
   const movesHTML = now.length ? now.map(m => `<div class="sugg">
       <div class="sg-top"><div class="move"><span class="out">▼ ${esc(P[m.out].name)}</span><span class="in">▲ <button data-p="${m.in}" class="linkish">${esc(P[m.in].name)}</button></span><span class="muted mono">${money(P[m.in].price)} · <span class="club-dot" style="--club:${clubCol(P[m.in])}" aria-hidden="true"></span>${T[P[m.in].team].short}</span></div>
-        <span class="sg-gain ${xin(m) > 0.05 ? "up" : "down"}" title="Player xP over ${planSpan(g)}, in minus out">${sgn(xin(m))}</span></div>
-      <div class="sg-meta"><span class="fx sgfx">${fxChips(P[m.in], g, 4)}</span><span class="muted" style="font-size:var(--fs-xs)">player xP over ${planSpan(g)}, in minus out</span></div>
-      <details class="sg-whyd"><summary>Why this move?</summary><div class="sg-why"><b>Out:</b> ${whyOut(m.out, g)}<br><b>In:</b> ${whyIn(m.in, g)}</div></details></div>`).join("")
-    : "";
+        <span class="sg-gain ${xin(m) > 0.05 ? "up" : "down"}" title="Player xP over ${planSpan(g0)}, in minus out">${sgn(xin(m))}</span></div>
+      <div class="sg-meta"><span class="fx sgfx">${fxChips(P[m.in], g0, 4)}</span><span class="muted" style="font-size:var(--fs-xs)">player xP over ${planSpan(g0)}, in minus out</span></div>
+      <details class="sg-whyd"><summary>Why this move?</summary><div class="sg-why"><b>Out:</b> ${whyOut(m.out, g0)}<br><b>In:</b> ${whyIn(m.in, g0)}</div></details></div>`).join("")
+    : `<p class="pv-lead">Roll the free transfer${w0.next > w0.ft ? `: you'll have ${w0.next} next week` : ""}.</p>`;
   const words = ["No", "One", "Two", "Three", "Four", "Five"];
-  const lead = now.length ? `${words[now.length] || now.length} move${now.length === 1 ? "" : "s"} in GW${g}. ${wk.hits ? `${wk.hits} hit (−${4 * wk.hits}).` : "No hit."}`
-    : `No transfer in GW${g}${wk.next > wk.ft ? `: roll it, so you have ${wk.next} free next week` : ""}.`;
-  const vsMine = t.pts - 4 * wk.hits - bw.team.pts;
-  const cons = `<ul class="pv-cons">
-      <li><b>${money(wk.bank)}</b> in the bank after GW${g}</li>
-      <li><b>${wk.n} of ${wk.ft}</b> free transfer${wk.ft === 1 ? "" : "s"} used${wk.hits ? `, <span class="down">${wk.hits} hit (−${4 * wk.hits})</span>` : ""} · ${wk.next} free next week</li>
-      <li><b>${f1(t.pts)}</b> xP in GW${g}, <span class="${vsMine > 0.05 ? "up" : vsMine < -0.05 ? "down" : ""}">${sgn(vsMine)}</span> vs My team that week (after hits)</li>
-      <li><b class="${r.gain > 0.05 ? "up" : r.gain < -0.05 ? "down" : ""}">${sgn(r.gain)}</b> vs no transfers over ${PG.length} GWs, the whole plan ${vPill(r.conf)}</li></ul>`;
+  const cost = now.length ? `<p class="note" style="margin:0">${words[now.length] || now.length} move${now.length === 1 ? "" : "s"} in GW${g0} · ${w0.n} of ${w0.ft} free transfer${w0.ft === 1 ? "" : "s"} used${w0.hits ? ` · <span class="down">${w0.hits} hit (−${4 * w0.hits})</span>` : " · no hit"} · ${money(w0.bank)} in the bank after</p>` : "";
+  // the other side of the choice
+  const altKey = pvIsRoll(r.key) ? keys.filter(k => !pvIsRoll(k)).pop() : keys.find(pvIsRoll);
+  let alt = "";
+  if (altKey) {
+    const a = pvKeyScore(altKey), a0 = a.sc.weeks[0], an = a.moves.filter(m => m.gw === g0).length;
+    const what = pvIsRoll(altKey) ? `Or roll the free transfer${a0.next > a0.ft ? ` (${a0.next} free next week)` : ""}` : `Or the most points: ${an} move${an === 1 ? "" : "s"} in GW${g0}${a0.hits ? `, ${a0.hits} hit` : ""}`;
+    alt = `<button class="pvalt" data-pvvar="${mode}:${altKey}"><span>${what}</span><b class="${cls(a.gain)}">${sgn(a.gain)}</b></button>`;
+  }
+  const drafts = getDrafts();
+  const active = sameMoves(SB.moves, r.moves) && S.mode === mode;
+  const status = active ? `<span>This is your <b>active plan</b>. This week and Rivals use it.</span>`
+    : `<span><span class="lbl">Previewing</span> picking here changes nothing until you make it your plan. Your active plan is <b>${esc(planName())}</b> (${MODES[S.mode]}).</span>`;
+  const sameTxt = pvSameText(mode);
+  const varSeg = keys.length > 1 ? `<div class="bar" style="margin:0"><span class="lbl">GW${g0} moves</span><div class="seg" role="group" aria-label="Moves this week">${keys.map(k => {
+    const v = k.split("_").pop();
+    return `<button data-pvvar="${mode}:${k}" aria-pressed="${k === r.key}">${PV_VAR_LABEL[v]}${k === rec ? " ★" : ""}</button>`;
+  }).join("")}</div></div><p class="note" style="margin:0">★ the pick: ${D.plan_rules?.recommend_margin != null ? `the fewest moves within ${D.plan_rules.recommend_margin} point${D.plan_rules.recommend_margin === 1 ? "" : "s"} of the best` : "the build’s recommended plan"}. Each option is ${MODES[mode]}'s best plan with that many moves this week.</p>` : "";
   const timeline = r.sc.weeks.map(w => {
     const mv = r.moves.filter(m => m.gw === w.gw);
     const b = base.weeks.find(x => x.gw === w.gw).team.pts, v = w.team.pts - 4 * w.hits;
-    return `<tr><td>GW${w.gw}</td><td style="white-space:normal;min-width:150px">${mv.length ? mv.map(m => `${esc(P[m.out].name)} → <b>${esc(P[m.in].name)}</b>`).join("<br>") : `<span class="muted">${w.next > w.ft ? "Roll" : "No transfer"}</span>`}</td><td class="n">${w.ft}</td><td class="n ${w.hits ? "down" : ""}">${w.hits ? "−" + 4 * w.hits : "0"}</td><td class="n">${money(w.bank)}</td><td>${esc(P[w.team.cap]?.name)}</td><td class="n">${f1(w.team.pts)}</td><td class="n ${v - b > 0.05 ? "up" : v - b < -0.05 ? "down" : ""}">${sgn(v - b)}</td></tr>`;
+    return `<tr><td>GW${w.gw}${w.filled ? "*" : ""}</td><td style="white-space:normal;min-width:150px">${mv.length ? mv.map(m => `${esc(P[m.out].name)} → <b>${esc(P[m.in].name)}</b>`).join("<br>") : `<span class="muted">${w.next > w.ft ? "Roll" : "No transfer"}</span>`}</td><td class="n">${w.ft}</td><td class="n ${w.hits ? "down" : ""}">${w.hits ? "−" + 4 * w.hits : "0"}</td><td class="n">${money(w.bank)}</td><td>${esc(P[w.team.cap]?.name)}</td><td class="n">${f1(w.team.pts)}</td><td class="n ${cls(v - b)}">${sgn(v - b)}</td></tr>`;
   }).join("");
-  const drafts = getDrafts();
-  const active = sameMoves(SB.moves, r.moves) && S.mode === mode;
+  const vsBal = mode === "balanced" ? "" : `<p class="note" style="margin:0">vs Balanced with the same moves this week: <b class="${r.vsBal < -0.05 ? "down" : ""}">${r.vsBal == null ? "–" : sgn(r.vsBal)}</b> value points${r.ftVsBal ? ` (${Math.abs(r.ftVsBal)} ${r.ftVsBal < 0 ? "fewer" : "more"} ${term("ft", "FT")} banked)` : ""}. ${mode === "safe" ? "Play safe never goes below Balanced." : D.plan_rules?.chase_budget != null ? `Chase rank may go at most ${f1(D.plan_rules.chase_budget)} below.` : "Chase rank's budget isn't in this build's plan rules."}</p>`;
+  const asm = D.squad.map(s => s.id).filter(i => isAsm(i, g)).length;
+  const flagged = D.squad.map(s => s.id).filter(i => P[i] && P[i].status !== "a");
+  const vsMine = t.pts - 4 * wk.hits - bw.team.pts;
   return `
-  ${pvStratSwitch()}
-  <p class="pe-active" role="status"><span>${active ? `This is your <b>active plan</b> (${esc(planName())}, ${MODES[S.mode]}).` : `<span class="lbl">Previewing</span> <b>${MODES[mode]} suggestion</b>: browsing it changes nothing. Your active plan is <b>${esc(planName())}</b> (${MODES[S.mode]}).`}</span></p>
-  <div class="plansum">
-    <div class="kpi"><span class="lbl">${MODES[mode]} · ${PG.length} GWs</span><b>${f1(r.sc.tot)}</b><span class="delta muted">projected, after hits</span></div>
-    <div class="kpi"><span class="lbl" title="${GAIN_NOTE()}">vs no transfers</span><b class="${r.gain > 0.05 ? "up" : r.gain < -0.05 ? "down" : ""}">${sgn(r.gain)}</b><span class="delta">${vPill(r.conf)}</span></div>
-    ${mode === "balanced" ? `<div class="kpi"><span class="lbl">GW${g} xP</span><b>${f1(t.pts)}</b><span class="delta muted">${sgn(t.pts - 4 * wk.hits - bw.team.pts)} vs My team that week</span></div>`
-      : `<div class="kpi"><span class="lbl">vs Balanced</span><b class="${r.vsBal < -0.05 ? "down" : ""}">${r.vsBal == null ? "–" : sgn(r.vsBal)}</b><span class="delta muted">${mode === "safe" ? "never below Balanced" : `budget −${f1(D.plan_rules?.chase_budget ?? 4)}`}${r.ftVsBal ? ` · ${Math.abs(r.ftVsBal)} ${r.ftVsBal < 0 ? "fewer" : "more"} ${term("ft", "FT")} banked` : ""}</span></div>`}
-    <div class="kpi"><span class="lbl">GW${g} ${term("ft", "transfers")}</span><b>${wk.n}/${wk.ft}</b><span class="delta muted">${wk.hits ? `${wk.hits} hit (−${4 * wk.hits})` : "no hits"} · bank ${money(wk.bank)}</span></div>
-  </div>
-  ${r.filled.length ? `<p class="note">${r.filled.map(x => "GW" + x).join(", ")} ${r.filled.length === 1 ? "is" : "are"} beyond the optimiser's ${D.plans[r.key].weeks.length}-GW plan: shown with no transfers and the best XI.</p>` : ""}
-  ${pvSolveNote(D.plans[r.key])}
+  <section class="panel pvrec" aria-labelledby="pvRecH">
+    <div class="bar" style="margin:0"><h3 id="pvRecH">GW${g0} · ${MODES[mode]} ${PV_VAR_LABEL[r.key.split("_").pop()]}${r.key === rec ? " ★" : ""}</h3>${vPill(r.conf)}</div>
+    ${sw}
+    <div class="pvrec-moves">${movesHTML}</div>
+    ${cost}
+    <p class="pvrec-g"><b class="pvc-gain ${cls(r.gain)}">${sgn(r.gain)}</b><small>xP vs no transfers over ${PG.length} GWs, ${GAIN_NOTE()}</small></p>
+    <p class="note" style="margin:0">${esc(MODE_HELP[mode])}${sameTxt ? ` <b>${sameTxt}</b>` : ""}</p>
+    ${alt}
+    <p class="pe-active" role="status">${status}${SB.prev ? `<button class="btn sm" data-undoplan="1">Undo last change</button>` : ""}</p>
+    <div class="pv-acts">${active ? `<button class="btn primary" data-pvgo="edit">Change it</button>` : `<button class="btn primary" data-pvuse="${mode}:${r.key}" aria-describedby="pvActNote">Make this my active plan</button><button class="btn" data-pvedit="${mode}:${r.key}">Change it</button>`}</div>
+    ${active ? "" : `<p class="note" id="pvActNote" style="margin:0"><b>Make this my active plan</b> replaces your plan with the whole ${PG.length}-GW ${MODES[mode]} plan and switches to its strategy; Undo brings the old one back. <b>Change it</b> does the same, then opens Edit.</p>`}
+    <details class="pe-fold pvmore" data-pefold="more" ${PE.more ? "open" : ""}><summary>More options <span class="pe-cur">other move counts, the rule, the full plan</span></summary>
+      <div class="pvmore-body">
+        ${varSeg}
+        <p class="note" style="margin:0">${pvRule(mode)}</p>
+        ${vsBal}
+        ${r.filled.length ? `<p class="note" style="margin:0">*${r.filled.map(x => "GW" + x).join(", ")} ${r.filled.length === 1 ? "is" : "are"} beyond the optimiser's ${D.plans[r.key].weeks.length}-GW plan: shown with no transfers and the best XI.</p>` : ""}
+        ${pvSolveNote(D.plans[r.key])}
+        <div class="tablebox"><table><thead><tr><th>GW</th><th>Moves</th><th class="n">FT</th><th class="n">Hits</th><th class="n">Bank</th><th>Captain</th><th class="n">xP</th><th class="n">vs My team</th></tr></thead><tbody>${timeline}</tbody></table></div>
+        <div class="pv-acts" style="margin:0"><button class="btn" data-pvdraft="${mode}:${r.key}" ${drafts.length >= 3 ? "disabled title=\"3 drafts saved: delete one in Edit → Drafts\"" : ""}>Save as a draft</button><button class="btn" data-pvgo="compare">Compare every path</button></div>
+      </div></details>
+  </section>
   ${r.dropped > 0 ? `<p class="verdict" style="border-color:var(--warn)">${r.dropped} move${r.dropped === 1 ? "" : "s"} in this plan named a player who is no longer in the data, so ${r.dropped === 1 ? "it was" : "they were"} left out. The numbers above are without ${r.dropped === 1 ? "it" : "them"}.</p>` : ""}
+  ${fh}
   ${pvGwSel(r.sc.weeks, g)}
-  <div class="grid2 lu-cols pv-sugg">
-    <div class="pv-side" style="display:grid;gap:20px;min-width:0;align-content:start">
-      <div class="panel"><div class="bar"><h3>Moves · GW${g}</h3><span class="pill ${active ? "good" : "mut"}">${active ? "Active plan" : "Previewing"}</span></div>${varSeg}
-        <p class="pv-lead">${lead}</p>${movesHTML}${cons}
-        <div class="pv-acts"><button class="btn primary" data-pvuse="${mode}:${r.key}" aria-describedby="pvActNote">${active ? "Make active again" : "Make this my active plan"}</button><button class="btn" data-pvdraft="${mode}:${r.key}" ${drafts.length >= 3 ? "disabled title=\"3 drafts saved: delete one in Your plan\"" : ""}>Save as a draft</button></div>
-        <p class="note" id="pvActNote"><b>Make this my active plan</b> replaces Your plan with the whole ${PG.length}-GW ${MODES[mode]} plan and switches to its strategy (Undo brings the old one back); This week and Rivals follow it. <b>Save as a draft</b> keeps a copy in Your plan → Drafts and leaves your active plan alone.</p></div>
-      <details class="panel pvtl" ${PG.length <= 3 ? "open" : ""}><summary>Full ${PG.length}-GW plan</summary>
-        <div class="tablebox" style="margin-top:10px"><table><thead><tr><th>GW</th><th>Moves</th><th class="n">FT</th><th class="n">Hits</th><th class="n">Bank</th><th>Captain</th><th class="n">xP</th><th class="n">vs My team</th></tr></thead><tbody>${timeline}</tbody></table></div></details>
-    </div>
-    <div class="pv-team" style="min-width:0;display:grid;gap:10px;align-content:start">
-      <div class="bar lu-bar"><h3>Resulting team · GW${g}</h3>${lineupToggle()}</div>
+  <div class="grid2 lu-cols">
+    <div style="min-width:0;display:grid;gap:10px;align-content:start">
+      <div class="bar lu-bar"><h3>GW${g} team after this plan</h3>${lineupToggle()}</div>
       ${pitch(t.xi, t.bench, g, { cap: t.cap, vice: t.vice, fresh: pvFresh(r.moves, g), run: 3 })}
-      <p class="note">The XI this plan leaves you in GW${g}. A green bar under a shirt marks a player bought in the plan. Confidence is the gain over keeping your team (${GAIN_NOTE()}): Strong at 3+ points over ${PG.length} GWs, Marginal at 1–3, otherwise a coin flip.</p>
+      <p class="note">GW${g}: <b>${f1(t.pts)}</b> xP, ${sgn(vsMine)} vs keeping your team that week (after hits) · captain ${esc(P[t.cap]?.name || "–")} · ${money(wk.bank)} in the bank. A green bar under a shirt marks a player bought in the plan. Tap a player for his details.${asm ? ` ${asm} projection${asm === 1 ? " rests" : "s rest"} on assumptions (dotted number): FPL hasn't given a return date or chance.` : ""}</p>
+    </div>
+    <div style="display:grid;gap:20px;min-width:0;align-content:start">
+      ${flagged.length ? `<div class="panel"><h3>Flagged in your squad</h3><div class="moves">${flagged.map(i => `<div class="move"><button data-p="${i}" class="linkish"><b>${esc(P[i].name)}</b></button><span class="muted">${esc(P[i].news || "flagged")}</span><span class="mono">${f1(xpFrom(i, g0, PG.length))} xP / ${PG.length} GWs</span></div>`).join("")}</div></div>`
+        : `<div class="panel"><h3>Flagged in your squad</h3><p class="note" style="margin:0">Nobody: FPL has no injury, suspension or doubt flag on any of your 15.</p></div>`}
     </div>
   </div>`;
 }
-
 /* ---------- Compare ---------- */
 function pvCompare() {
   const base = pvBase(), sample = fieldSample(), eo = sample?.data.eo;
   const baseTraits = withMode("balanced", () => planTraits(base));
-  const cols = [{ name: "My team", view: "mine", sc: base, gain: 0, moves: [], traits: baseTraits, hits: 0 },
+  const cols = [{ name: "My team", view: "plan", sc: base, gain: 0, moves: [], traits: baseTraits, hits: 0 },
     ...PV_MODES.map(m => { const r = pvStrat(m); return r.key ? { name: MODES[m], view: m, ...r } : { name: MODES[m], view: m, missing: true }; })];
   if (SB.moves.length) {
     const sc = scoreMoves(SB.moves);
@@ -312,7 +303,7 @@ function pvCompare() {
   const tl = PG.map(g => `<tr><td><b>GW${g}</b></td>${cols.map(c => {
     if (c.missing) return `<td class="n muted">No plan</td>`;
     const w = c.sc.weeks.find(x => x.gw === g), mv = c.moves.filter(m => m.gw === g);
-    return `<td class="pvcell"><span class="muted mono">${w.n}/${w.ft} FT · ${money(w.bank)}</span>${mv.length ? mv.map(m => `<span><span class="out">${esc(P[m.out].name)}</span> → <span class="in">${esc(P[m.in].name)}</span></span>`).join("") : `<span class="muted">${c.view === "mine" ? "–" : w.next > w.ft ? "Roll" : "No transfer"}</span>`}</td>`;
+    return `<td class="pvcell"><span class="muted mono">${w.n}/${w.ft} FT · ${money(w.bank)}</span>${mv.length ? mv.map(m => `<span><span class="out">${esc(P[m.out].name)}</span> → <span class="in">${esc(P[m.in].name)}</span></span>`).join("") : `<span class="muted">${c.view === "plan" ? "–" : w.next > w.ft ? "Roll" : "No transfer"}</span>`}</td>`;
   }).join("")}</tr>`).join("");
   return `<div class="panel"><div class="bar"><h3>Side by side · ${PG.length} GWs</h3></div>
     <p class="note" style="margin-top:0">Every column is scored the same way: best XI and captain each week, minus 4 per hit. Green marks the best in each row. ${sample ? `Effective ownership uses ${sample.label} in GW${sample.gw}.` : "Ownership sample unavailable: neither managers near your rank nor the top 10k has a usable sample."} "Chance of 10+ hauls" adds up each starter's chance of 10+ points (captain twice) over the plan.</p>
@@ -323,27 +314,22 @@ function pvCompare() {
 /* ---------- page ---------- */
 function vPlanner() {
   if (seasonOver()) return `<header class="page-title"><h1>Planner</h1></header>${seasonOverView("plan")}`;
-  const pv = S.pview;
-  const body = pv === "edit" ? plannerEditor() : pv === "compare" ? vTpaths() : pv === "suggest" ? pvStrategy(S.pstrat) : pvMine();
+  const pv = pvView();
+  const body = pv === "edit" ? plannerEditor() : pv === "compare" ? vTpaths() : pvPlan();
   return `
-  <header class="page-title"><h1>Planner</h1><p>Your team as it is, what each strategy would do, and your own plan, over the next ${PG.length} gameweeks.</p></header>
-  <div class="pvhead">${pvTabs()}
-    ${pv === "compare" || pv === "edit" ? "" : `<div class="bar" style="margin:0"><span class="lbl">${term("horizon", "Plan length")}</span>
-      <div class="seg" role="group" aria-label="Plan length">${[3, 5, 6].filter(h => h <= GWS.length).map(h => `<button data-horizon="${h}" aria-pressed="${S.horizon === h}">${h} GWs</button>`).join("")}</div></div>`}</div>
+  <header class="page-title"><h1>Planner</h1><p>What to do this gameweek, your own plan, and every path side by side, over the next ${PG.length} gameweeks.</p></header>
+  <div class="pvhead">${pvTabs()}</div>
   <div id="pvpanel" role="tabpanel" aria-labelledby="pvtab-${pv}">${body}</div>`;
 }
 function bindPlannerViews() {
   // keep the open tab in sight when the tab row scrolls sideways (phones)
   const bar = document.querySelector(".pviews"), cur = bar?.querySelector('[aria-selected="true"]');
   if (bar && cur && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = Math.max(0, cur.offsetLeft - (bar.clientWidth - cur.offsetWidth) / 2);
-  // FL-208: a strategy card reached with Tab scrolls fully into view (it used to keep focus while mostly off-screen);
-  // instant when reduced motion is on. No cards (another tab, season over): nothing to bind.
-  const cards = document.querySelector(".pvcards");
-  if (cards) cards.addEventListener("focusin", e => e.target.closest(".pvcard")?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: calm() ? "auto" : "smooth" }));
   const on = (sel, fn) => document.querySelectorAll(sel).forEach(el => el.onclick = () => fn(el));
-  on("[data-pview]", b => {
-    let v = b.dataset.pview;
-    if (PV_MODES.includes(v)) { S.pstrat = v; store.set("fpl.pstrat", v); v = "suggest"; }
+  // data-pview: the tabs (and Compare's column heads); data-pvgo: buttons inside a tab that open another one
+  on("[data-pview], [data-pvgo]", b => {
+    let v = b.dataset.pview || b.dataset.pvgo;
+    if (PV_MODES.includes(v)) { S.pstrat = v; store.set("fpl.pstrat", v); v = "plan"; }
     S.pview = v; store.set("fpl.pview", v); if (v !== "edit") SB.sel = null; render(); window.scrollTo({ top: 0 });
   });
   // arrow keys, Home and End move along the tabs, as on Home (the selected tab is the only one in the Tab order)
@@ -356,16 +342,20 @@ function bindPlannerViews() {
   on("[data-pstrat]", b => { S.pstrat = b.dataset.pstrat; store.set("fpl.pstrat", S.pstrat); render(); });
   on("[data-pvgw]", b => { PV.gw = +b.dataset.pvgw; render(); });
   on("[data-pvvar]", b => { const [m, k] = b.dataset.pvvar.split(":"); PV.variant[m] = k; render(); });
-  on("[data-pvuse]", b => {
-    const [m] = b.dataset.pvuse.split(":"), r = pvStrat(m); if (!r.key) return;
+  // Make this my active plan: stays on Plan, which then says it's the active plan and offers Undo.
+  // Change it: the same, then opens Edit on that plan.
+  const use = (b, edit) => {
+    const [m] = b.split(":"), r = pvStrat(m); if (!r.key) return;
     activatePlan({ moves: r.moves, mode: m, solved: solvedFrom(r.sc) }, "plan:" + r.key);
-    S.pview = "edit"; store.set("fpl.pview", "edit");
+    if (edit) { S.pview = "edit"; store.set("fpl.pview", "edit"); }
     render(); window.scrollTo({ top: 0 });
-    toast(`${MODES[m]} plan is now your active plan: ${sgn(r.gain)} vs no transfers over ${PG.length} GWs. Undo is in Your moves.`);
-  });
+    toast(`${MODES[m]} plan is now your active plan: ${sgn(r.gain)} vs no transfers over ${PG.length} GWs. Undo is next to it.`);
+  };
+  on("[data-pvuse]", b => use(b.dataset.pvuse, false));
+  on("[data-pvedit]", b => use(b.dataset.pvedit, true));
   on("[data-pvdraft]", b => {
     const [m] = b.dataset.pvdraft.split(":"), r = pvStrat(m), ds = getDrafts(); if (!r.key || ds.length >= 3) return;
     ds.push(tpStamp({ id: tpId(), name: `${MODES[m]} · ${PV_VAR_LABEL[r.key.split("_").pop()]}`, moves: r.moves.map(x => ({ ...x })), ov: {}, mode: m, solved: solvedFrom(r.sc), saved: Date.now(), from: `${MODES[m]} suggestion` }));
-    setDrafts(ds); render(); toast(`Saved as a draft. Compare drafts in Your plan → Drafts.`);
+    setDrafts(ds); render(); toast(`Saved as a draft. Compare drafts in Edit → Drafts or in Compare.`);
   });
 }

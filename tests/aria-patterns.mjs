@@ -30,7 +30,7 @@ function app() {
     P = Object.fromEntries(players.map(p => [p.id, p])); T = D.teams; GWS = PG = [10, 11];
     S.mode = "balanced"; SB = null; loadSandbox();
     // the Planner's tab bodies aren't under test here: only the tabs and the panel that wraps them
-    pvMine = pvStrategy = vTpaths = plannerEditor = () => "<p>body</p>";
+    pvPlan = vTpaths = plannerEditor = () => "<p>body</p>";
   `, ctx);
   return expr => vm.runInContext(expr, ctx);
 }
@@ -42,20 +42,21 @@ test("an AFG row's summary holds no control; the player button is in the expande
   assert.match(html.split("</summary>")[1], /<button[^>]*data-p="1"[^>]*>Player 1: player details<\/button>/);
 });
 
-for (const view of ["mine", "suggest", "compare", "edit"]) {
+// three tabs (Plan, Edit, Compare); the older stored values "mine" and "suggest" open Plan
+for (const [view, tab] of [["plan", "plan"], ["edit", "edit"], ["compare", "compare"], ["mine", "plan"], ["suggest", "plan"]]) {
   test(`Planner tabs are a tablist with ${view} selected: aria-selected, one tab in the Tab order, a tabpanel`, () => {
     const run = app();
     run(`S.pview = ${JSON.stringify(view)}`);
     const tabs = [...run("pvTabs()").matchAll(/<button[^>]*role="tab"[^>]*>/g)].map(m => m[0]);
-    assert.ok(tabs.length >= 4);
+    assert.equal(tabs.length, 3);
     for (const t of tabs) {
       assert.doesNotMatch(t, /aria-pressed/, "tabs carry aria-selected, not aria-pressed");
       assert.match(t, /aria-controls="pvpanel"/);
     }
     const on = tabs.filter(t => /aria-selected="true"/.test(t));
     assert.equal(on.length, 1);
-    assert.match(on[0], new RegExp(`id="pvtab-${view}"[^>]*tabindex="0"`));
+    assert.match(on[0], new RegExp(`id="pvtab-${tab}"[^>]*tabindex="0"`));
     assert.equal(tabs.filter(t => /tabindex="0"/.test(t)).length, 1, "only the selected tab is in the Tab order");
-    assert.match(run("vPlanner()"), new RegExp(`<div id="pvpanel" role="tabpanel" aria-labelledby="pvtab-${view}">`));
+    assert.match(run("vPlanner()"), new RegExp(`<div id="pvpanel" role="tabpanel" aria-labelledby="pvtab-${tab}">`));
   });
 }

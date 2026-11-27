@@ -165,7 +165,7 @@ function suggestionsHTML(g) {
   }).join("");
   return `<div class="bar"><h3>Transfer suggestions · GW${g}</h3><span class="tag">${freeLeft} free left</span></div>
     <p class="note" style="margin-top:0">The top 3 single moves on top of your current plan, judged on your whole squad's projected points over the rest of the plan${S.mode !== "balanced" ? ` and your ${MODES[S.mode].toLowerCase()} strategy` : ""}.</p>
-    ${rows || `<p class="muted">No single move improves your plan from GW${g}. Try another gameweek or Re-plan.</p>`}
+    ${rows || `<p class="muted">No single move improves your plan from GW${g}. Try another gameweek or Re-plan with my rules.</p>`}
     ${pairsHTML(g)}`;
 }
 /* ---------- captain planner ---------- */
@@ -258,13 +258,26 @@ function draftsHTML() {
       </section>`;
     }).join("")}</div>`;
 }
-// "Your plan" tab: the full editor (pitch, suggestions, captains, Re-plan, drafts). The page shell and the view tabs
+// Edit tab: the full editor (moves, pitch, and the suggestions, captains, Re-plan and drafts folds). The page shell and the view tabs
 // live in vPlanner (views/planner-views.js); in this tab the plan length sits with the strategy under Planning settings.
 // Phone order: which plan is active, a compact summary of the selected week (xP, bank, free transfers, gain over the
 // plan), the settings (collapsed, current choices in their summary), then the gameweek, the squad and its lineup tools.
 // The detailed week-by-week forecast is collapsed under the pitch. Nothing is computed differently: every figure is
 // the one the old KPI row and table showed (sandboxSummary).
-const PE = { set: false, weeks: false, edit: false };   // which of the editor's folds are open (this visit only)
+const PE = { set: false, weeks: false, edit: false, more: false };   // which folds are open (this visit only; more is on Plan)
+// The editor's tools (Transfer suggestions, Captains, Re-plan with my rules, Drafts) are folds under the pitch. A fold is
+// open if you opened it this visit (PT), else if it's the remembered tool (S.ptab, which shortcuts like Home's
+// "Compare captains" set). Each tool keeps its own panel; its heading tag moves into the fold's summary (ptFold).
+const PT = {};
+const PTOOLS = [["suggest", "Transfer suggestions"], ["captains", "Captains"], ["rules", "Re-plan with my rules"], ["drafts", "Drafts"]];
+function ptFold(k, label, html) {
+  // the tool's own heading bar (<div class="bar"><h3>…</h3><span class="tag">…</span></div>) is replaced by the
+  // fold's summary, its tag shown there; a tool whose markup doesn't start that way is shown whole
+  const m = html.match(/^\s*<div class="bar"><h3>[^<]*<\/h3>(?:<span class="tag">([^<]*)<\/span>)?<\/div>/);
+  const body = m ? html.slice(m[0].length) : html, cur = m?.[1] || "";
+  const open = PT[k] ?? S.ptab === k;
+  return `<details class="panel pe-tool" id="pt-${k}" data-ptool="${k}" ${open ? "open" : ""}><summary><h3>${label}</h3>${cur ? `<span class="pe-cur">${cur}</span>` : ""}</summary><div class="pt-body">${body}</div></details>`;
+}
 function activePlanLine() {
   const sc = scoreMoves(SB.moves), e = tpEditInfo();
   return `<div class="pe-active" role="status"><span><span class="lbl">Active plan</span> <b>${esc(planName())}</b>${e ? ` · from saved plan “${esc(e.d.name)}”` : ""} · ${MODES[S.mode]} · ${f1(sc.tot)} pts over ${PG.length} GWs</span>${SB.prev ? `<button class="btn sm" data-undoplan="1">Undo last change</button>` : ""}</div>`;
@@ -290,9 +303,12 @@ function plannerEditor() {
   const delta = sum.gain;
   const mult = {}; t.xi.forEach(i => mult[i] = 1); mult[t.cap] = 2;
   const sp = spreadVsField(mult, g);
-  const tab = S.ptab || "suggest";
-  const tabs = [["suggest", "Suggestions"], ["captains", "Captains"], ["rules", "Re-plan"], ["drafts", "Drafts"]];
-  const right = SB.sel ? selPanel() : tab === "rules" ? replanPanel(true) : tab === "drafts" ? draftsHTML() : tab === "captains" ? captainsHTML() : suggestionsHTML(g);
+  const toolHTML = { suggest: () => suggestionsHTML(g), captains: captainsHTML, rules: () => replanPanel(true), drafts: draftsHTML };
+  const tools = SB.sel ? `<div class="panel" id="candPanel">${selPanel()}</div>` : PTOOLS.map(([k, l]) => ptFold(k, l, toolHTML[k]())).join("");
+  const movesPanel = `<div class="panel"><div class="bar"><h3>Your moves</h3>${SB.prev ? `<button class="btn" data-undoplan="1">Undo last change</button>` : ""}</div>
+        <div class="moves">${movesList}</div>
+        <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-howto="${g}">${howtoLabel(g)}</button>${SB.moves.length ? `<button class="btn" data-reset="1">Clear all moves</button>` : ""}</div>
+        <p class="note">Planning only: nothing is sent to FPL. Saved on this device${syncReady() ? " and synced" : ""}. This week and Rivals use this plan.</p></div>`;
   const cls = x => x > 0.05 ? "up" : x < -0.05 ? "down" : "";
   return `${tpEditBar()}${activePlanLine()}
   <div class="gwsel" role="group" aria-label="Gameweek">${gwButtons}</div>
@@ -316,6 +332,7 @@ function plannerEditor() {
   ${problems.length ? `<p class="verdict" style="border-color:var(--bad)">${problems.map(w => `GW${w.gw}: ${w.bank < 0 ? `over budget by ${money(-w.bank)}` : ""}${w.bank < 0 && w.over.length ? "; " : ""}${w.over.length ? `more than 3 players from ${w.over.join(", ")}` : ""}`).join(". ")}. Adjust the plan before you make it on the FPL site.</p>` : ""}
   <div class="grid2 lu-cols">
     <div style="min-width:0;display:grid;gap:10px;align-content:start">
+      ${movesPanel}
       <div class="bar lu-bar"><h3>GW${g} team · ${esc(planName())}</h3>${lineupToggle()}</div>
       ${pitch(t.xi, t.bench, g, { cap: t.cap, vice: t.vice, act: "sbp", sel: SB.sel, fresh, run: 3, price: true })}
       <p class="pe-cap"><span>Captain: <b>${esc(P[t.cap]?.name || "–")}</b> · Vice: <b>${esc(P[t.vice]?.name || "–")}</b>${t.capMine ? " · your pick" : ""}</span><button class="linkish" data-pecap="1">All captains</button></p>
@@ -325,13 +342,8 @@ function plannerEditor() {
         <tbody>${sum.weeks.map(w => `<tr><td>GW${w.gw}${w.chip ? ` <span class="tag" title="${CHIP_NAME[w.chip]}">${CHIP_SHORT[w.chip]}</span>` : ""}</td><td class="n">${w.ft}</td><td class="n">${w.n}</td><td class="n ${w.hits ? "down" : ""}">${w.hits ? "−" + 4 * w.hits : "0"}</td><td class="n ${w.bank < 0 ? "down" : ""}">${w.bank.toFixed(1)}</td><td>${esc(P[w.team.cap]?.name)}</td><td class="n">${f1(w.team.pts)}</td><td class="n ${w.team.pts - 4 * w.hits - w.base > 0.05 ? "up" : ""}">${sgn(w.team.pts - 4 * w.hits - w.base)}</td></tr>`).join("")}</tbody></table></div>
         <p class="note">Free transfers roll over one per week up to 5. Moves beyond your free transfers cost 4 points each. Players bought in the plan sell back at their current price.${Object.keys(SB.chips || {}).length ? " Chips: WC Wildcard and FH Free Hit weeks' moves are free and keep your banked transfers (a Free Hit's last that week only); BB Bench Boost adds the bench to xP; TC Triple Captain counts the captain three times." : ""}</p></details>
     </div>
-    <div style="display:grid;gap:20px;min-width:0;align-content:start">
-      ${SB.sel ? "" : `<div class="seg ptabs" role="group" aria-label="Planner tools">${tabs.map(([k, l]) => `<button data-ptab="${k}" aria-pressed="${tab === k}">${l}</button>`).join("")}</div>`}
-      <div class="panel" id="candPanel">${right}</div>
-      <div class="panel"><div class="bar"><h3>Your moves</h3>${SB.prev ? `<button class="btn" data-undoplan="1">Undo last change</button>` : ""}</div>
-        <div class="moves">${movesList}</div>
-        <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-howto="${g}">${howtoLabel(g)}</button>${SB.moves.length ? `<button class="btn" data-reset="1">Clear all moves</button>` : ""}</div>
-        <p class="note">Planning only: nothing is sent to FPL. Saved on this device${syncReady() ? " and synced" : ""}. This week and Rivals use this plan.</p></div>
+    <div class="pe-tools" style="display:grid;gap:12px;min-width:0;align-content:start">
+      ${tools}
     </div>
   </div>`;
 }
