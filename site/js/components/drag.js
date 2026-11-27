@@ -48,10 +48,17 @@ function dropOn(src, kind, dst) {
   }
   const st = aXI ? dst : src, bn = aXI ? src : dst;
   const xi = t.xi.filter(i => i !== bn).concat(st), why = formationProblem(xi); if (why) return toast(why);
+  // Remember only this swap (st starts, bn is benched), adding to any earlier choices; everyone else stays
+  // automatic and follows the projections as they update. Locking all 11 here froze the whole lineup for the week.
+  // Rare case: if the automatic fill around the swap doesn't give the XI you were shown (a formation limit), lock that
+  // XI as before so the drag still does what it showed.
   setOv(g, o => {
-    o.start = xi.slice(); o.bench = t.bench.filter(i => i !== st).concat(bn);
+    o.start = [...new Set([...(o.start || []).filter(i => i !== bn), st])];
+    o.bench = [...new Set([...(o.bench || []).filter(i => i !== st), bn])];
     o.order = outfieldBench.map(i => i === st ? bn : i).filter(i => P[i].pos !== "GKP");
     if (o.cap === bn) o.cap = null; if (o.vice === bn) o.vice = null;
+    const got = bestXI(squadAt(g), g, o).xi;
+    if (got.length !== xi.length || !xi.every(i => got.includes(i))) o.start = xi.slice();
   });
   render(); toast(`${P[st].name} starts, ${P[bn].name} on the bench (GW${g}).`);
 }

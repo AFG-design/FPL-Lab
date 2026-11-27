@@ -151,7 +151,7 @@ function vNext() {
   const lTxt = c.starts.length || c.benches.length
     ? `${c.starts.length ? `Start ${c.starts.map(i => esc(P[i].name)).join(", ")}` : ""}${c.starts.length && c.benches.length ? "; " : ""}${c.benches.length ? `bench ${c.benches.map(i => esc(P[i].name)).join(", ")}` : ""}`
     : "Keep last week's starting XI";
-  const lBody = `<p class="dc-do">${lTxt}</p>
+  const lBody = `<p class="dc-do">${lTxt}</p>${lineupBehindNote(g, w0.sq)}
     <p class="dc-sub">${c.benchFirst && c.weakest ? `Closest call: ${esc(P[c.weakest].name)} (${f1(xpg(c.weakest, g))} xP) starts over first sub ${esc(P[c.benchFirst].name)} (${f1(xpg(c.benchFirst, g))} xP), a gap of ${f1(c.benchGap)}.` : ""} Bench order: ${me.bench.map(i => esc(P[i].name)).join(", ")}.</p>`;
   const lAct = `<button class="btn sm" data-plgo="edit">Edit lineup →</button>`;
   // The decision board: the three calls as rows of one panel, each with its key number on the right, labelled for what

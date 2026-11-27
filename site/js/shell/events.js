@@ -97,6 +97,7 @@ function bind() {
     });
     render();
   });
+  on("[data-lureset]", b => { resetLineup(+b.dataset.lureset); render(); });   // stale saved lineup -> best XI
   on("[data-unrule]", b => { const [kind, id] = b.dataset.unrule.split(":"); SB.rules[kind] = SB.rules[kind].filter(x => x !== +id); saveSandbox(); render(); });
   const hs = $("#hitsSel"); if (hs) hs.onchange = e => { SB.rules.maxHits = e.target.value === "" ? null : +e.target.value; saveSandbox(); };
   on("[data-act]", b => {
