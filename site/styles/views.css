@@ -591,6 +591,15 @@ tr.is-rival td { background: var(--accent-soft); }
 .home-pitch .bar { margin: 0; }
 .home-side { display: grid; gap: 12px; align-content: start; min-width: 0; }
 
+/* Next deadline desktop grid: pitch + Before the deadline on the left, GW12 decisions spanning the right column
+   so neither column leaves a tall empty void underneath */
+@media (min-width: 1101px) {
+  .home-next-grid { grid-template-columns: minmax(0, 1fr) minmax(340px, 400px); grid-template-rows: auto 1fr; }
+  .home-next-grid > .home-pitch { grid-column: 1; grid-row: 1; }
+  .home-next-grid > .dboard { grid-column: 2; grid-row: 1 / span 2; }
+  .home-next-grid > .side { grid-column: 1; grid-row: 2; }
+}
+
 .side { padding: 14px 16px; display: grid; gap: 10px; }
 .side-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .side-h h3 { font-size: var(--fs-lg); }
