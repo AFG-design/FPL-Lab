@@ -554,22 +554,6 @@ tr.is-rival td { background: var(--accent-soft); }
 .dc-key b { font-family: var(--display); font-size: 22px; font-weight: 700; line-height: 1; color: var(--fg); }
 .dc-key small { font-size: var(--fs-xs); font-weight: 500; color: var(--muted); }
 
-/* the pitch's plan-week preview: which plan, which gameweek */
-.hp-ctl { display: grid; gap: 8px; }
-.hp-plans { justify-self: start; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
-.hp-plans button { white-space: nowrap; }
-.hp-plans button:disabled { opacity: .5; cursor: not-allowed; }
-.hp-gws { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(88px, 1fr); gap: 6px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
-.hp-gw { display: grid; gap: 1px; padding: 8px 10px; text-align: left; scroll-snap-align: start; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); color: var(--fg); cursor: pointer; transition: border-color var(--t-fast) var(--ease), background var(--t-fast) var(--ease), transform var(--t-fast) var(--ease); }
-.hp-gw b { font-family: var(--display); font-size: 17px; font-weight: 700; line-height: 1.1; }
-.hp-gw small { font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; }
-.hp-gw[aria-pressed="true"] { border-color: var(--accent-text); background: var(--accent-soft); }
-.hp-gw:active, .hp-plans button:active { transform: scale(.97); }
-.hp-gw:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; }
-
-@media (hover: hover) and (pointer: fine) { .hp-gw:hover { border-color: var(--line-strong); } }
-.hp-note { margin: 0; padding: 8px 12px; font-size: var(--fs-sm); color: var(--fg); background: color-mix(in srgb, var(--info) 14%, var(--surface)); border-radius: var(--r-sm); }
-.hp-note .linkish { color: var(--accent-text); font-weight: 600; }
 .dc-body { display: grid; gap: 8px; align-content: start; min-width: 0; }
 .dc-do { margin: 0; font-size: 17px; font-weight: 650; }
 .dc-sub { margin: 0; font-size: var(--fs-xs); color: var(--muted); }
@@ -606,24 +590,7 @@ tr.is-rival td { background: var(--accent-soft); }
 .home-pitch { display: grid; gap: 10px; min-width: 0; }
 .home-pitch .bar { margin: 0; }
 .home-side { display: grid; gap: 12px; align-content: start; min-width: 0; }
-.home-side2 { display: grid; gap: 12px; align-content: start; min-width: 0; }
 
-/* mid-width screens (laptops, a zoomed browser): only one side column fits, so the decisions card stays beside
-   the pitch and the other three cards run in a row under both (three across, two on narrower
-   screens), instead of stacking below the decisions */
-@media (min-width: 1101px) and (max-width: 1639px) {
-  .home-side:has(.home-side2) { display: contents; }
-  .home-main:has(.home-side2) > .home-pitch { grid-column: 1; grid-row: 1; }
-  .home-main:has(.home-side2) .dboard { grid-column: 2; grid-row: 1; align-self: start; }
-  .home-main .home-side2 { grid-column: 1 / -1; grid-row: 2; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: start; }
-}
-
-/* wide monitors: the side cards split into two columns (decisions | checks, research, watchlist), so the
-   pitch column is no longer left with empty space under it while one long side column carries on */
-@media (min-width: 1640px) {
-  .home-main:has(.home-side2) { grid-template-columns: minmax(0, 1fr) minmax(0, 760px); }
-  .home-side:has(.home-side2) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
-}
 .side { padding: 14px 16px; display: grid; gap: 10px; }
 .side-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .side-h h3 { font-size: var(--fs-lg); }
@@ -631,15 +598,9 @@ tr.is-rival td { background: var(--accent-soft); }
 .side-empty { margin: 0; font-size: var(--fs-sm); }
 .side-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: var(--fs-sm); }
 .side-alerts { font-size: var(--fs-sm); }
-.qr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.qrb { display: flex; align-items: flex-start; gap: 8px; min-width: 0; padding: 9px 10px; background: var(--sunk); border: 1px solid var(--line); border-radius: var(--r-sm); color: var(--fg); text-align: left; font-weight: 600; font-size: var(--fs-sm); }
+.home-side > .panel { align-self: start; align-content: start; }   /* side by side on tablets: each panel keeps its own height */
 
-@media (hover: hover) and (pointer: fine) { .qrb:hover { border-color: var(--accent-text); } }
-.qrb .ic { flex: none; width: 16px; height: 16px; margin-top: 1px; color: var(--accent-text); }
-.qrb span { display: grid; min-width: 0; }
-.qrb small { font-size: var(--fs-xs); font-weight: 500; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-/* team value, bank and xP: one row above the pitch */
+/* team value, bank and xP: one row above the pitch (Current GW) */
 .mrow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
 .mr { display: grid; gap: 2px; align-content: start; min-width: 0; padding: 10px 14px; }
 .mr + .mr { border-left: 1px solid var(--line); }
@@ -649,6 +610,23 @@ tr.is-rival td { background: var(--accent-soft); }
 .mr-s { margin: 0; font-size: 11.5px; color: var(--muted); }
 .mr-na { font-family: var(--sans, inherit); font-size: var(--fs-sm); font-weight: 600; color: var(--muted); }
 .dash-big b.mr-na { font-size: var(--fs-md); }
+
+/* Home: team value, bank and xP in one labelled line above the pitch (Current GW keeps the .mrow tiles) */
+.mrow.hp-money { display: flex; flex-wrap: wrap; gap: 4px 18px; background: none; border: 0; border-radius: 0; font-size: var(--fs-sm); color: var(--muted); }
+.hp-money .mr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 5px; padding: 0; }
+.hp-money .mr + .mr { border-left: 0; }
+.hp-money .mr dt { font-size: var(--fs-sm); font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--muted); }
+.hp-money .mr-v { font-family: inherit; font-size: var(--fs-sm); font-weight: 700; color: var(--fg); font-variant-numeric: tabular-nums; }
+.hp-money .mr-s { font-size: var(--fs-xs); }
+
+/* the pitch key behind a "Key" toggle (Home) */
+.pitch-keyfold { border-top: 1px solid var(--line); }
+.pitch-keyfold > summary { padding: 8px 12px; font-size: var(--fs-xs); }
+.pitch-keyfold .pitch-key { border-top: 0; padding-top: 0; }
+
+/* Squad rating in one line, with a small score ring (the full panel is on Planner → Plan) */
+.sqr-ring { display: inline-grid; place-items: center; width: 30px; height: 30px; margin-right: 8px; vertical-align: middle; border-radius: 50%; font-family: var(--display); font-size: 14px; font-weight: 700; color: var(--fg); background: radial-gradient(closest-side, var(--surface) 76%, transparent 78%), conic-gradient(var(--accent) calc(var(--p) * 1%), var(--line) 0); }
+.home .sqr-line { margin-top: 0; }
 
 /* last gameweek, one line */
 .prevgw { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin: 0; padding: 10px 14px; font-size: var(--fs-sm); color: var(--muted); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
@@ -1577,6 +1555,6 @@ h4.rv-h { font-size: 20px; }
 /* Press feedback: a control shrinks slightly while pressed, so a tap visibly lands. No transition, so it never lags a
    quick tap; off with reduced motion. (Hover lifts on .pc and .mcard give way to this while pressed.) */
 @media (prefers-reduced-motion: no-preference) {
-  .btn:active, .seg button:active, .chipbtn:active, .qrb:active, .searchbtn:active, .theme-toggle:active, .pl-chip:active,
+  .btn:active, .seg button:active, .chipbtn:active, .searchbtn:active, .theme-toggle:active, .pl-chip:active,
   .rs-btn:active, .pc:active, .mcard:active, .sheetbody button:active, .bottomnav button:active, #sidenav button:active { transform: scale(.97); }
 }

@@ -702,7 +702,8 @@ def check_uplift(page):
         gws.forEach(g => { const n = mv.filter(m => m.gw === g).length, h = Math.max(0, n - ft); ft = n > ft ? 1 : Math.min(5, ft - n + 1);
           pts += bestXI(squadAt(g, mv), g, null).pts - 4 * h; });
         out.plan = { got: b.plan.pts, want: pts, moves: b.plan.moves.length };
-        S.home = "next"; setView("week");
+        // the full rating moved from Home to Planner → Plan (Home keeps a one-line summary linking to it)
+        S.pview = "plan"; setView("planner");
         out.shown = !!document.querySelector(".rate-uplift") && document.querySelector(".rating").textContent.includes(b.score + " → " + b.plan.score);
       }
       SB.moves = keep; RATE.key = ""; render();
@@ -715,7 +716,7 @@ def check_uplift(page):
         if abs(r["plan"]["got"] - r["plan"]["want"]) > 1e-6:
             fails.append(f"Uplift: plan points {r['plan']['got']:.2f}, expected {r['plan']['want']:.2f}")
         if not r.get("shown"):
-            fails.append("Uplift: the 'score to score with plan' line isn't shown on Home")
+            fails.append("Uplift: the 'score to score with plan' line isn't shown on Planner → Plan")
     else:
         print("  (uplift: the recommended plan has no moves this build; only the no-moves case checked)")
     return fails

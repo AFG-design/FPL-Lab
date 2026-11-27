@@ -61,7 +61,7 @@ function squadRatingPanel() {
   const r = squadRatingData(); if (!r) return "";
   const word = ratingWord(r.score);
   const n = i => esc(P[i]?.name || "?");
-  return `<div class="panel rating"><div class="bar"><h3>${term("rating", "Squad rating")}</h3><span class="muted">GW${r.gws[0]}–${r.gws[r.gws.length - 1]}, no transfers</span></div>
+  return `<div class="panel rating" id="squad-rating"><div class="bar"><h3>${term("rating", "Squad rating")}</h3><span class="muted">GW${r.gws[0]}–${r.gws[r.gws.length - 1]}, no transfers</span></div>
     <div class="rate-top">
       <div class="rate-badge" role="img" aria-label="Squad rating ${r.score} out of 100, ${word}"><div class="rate-score" style="--p:${r.score}"><b>${r.score}</b><span>/100</span></div><small>${word}</small></div>
       <div class="kpis">
@@ -77,6 +77,15 @@ function squadRatingPanel() {
     <div class="rate-pos">${r.pos.map(p => `<div><span class="grade g-${p.grade}">${p.grade}</span><span><b>${p.name}</b><small>${Math.round(p.pct * 100)}% of the best</small></span></div>`).join("")}</div>
     ${r.links.length ? `<span class="lbl">Weakest links</span><ul class="rate-links">${r.links.map(l => `<li><span class="rl-move"><button data-p="${l.out}" class="pname linkish">${n(l.out)}</button> <span class="muted">→</span> <button data-p="${l.in}" class="linkish">${n(l.in)}</button> <span class="muted">${money(P[l.in].price)}</span></span><span class="rl-gain up">+${f1(l.gain)}<small> over ${r.gws.length} GWs</small></span><button class="btn sm" data-rateplan="${l.out}:${l.in}">Add to plan</button></li>`).join("")}</ul>` : ""}
     <p class="note">50 = the average top-10k team (from their last published teams), 100 = the best 15 you could buy for the same money and hold for these weeks, 0 = 30% fewer projected points than the top-10k average. Best XI and captain each week. "With ${esc(r.plan.name)}" scores the squad after its moves the same way, minus 4 a hit.${r.tmpl != null ? ` Your XI's average top-10k ownership is ${r.tmpl.toFixed(0)}%${r.tmpl > 55 ? ": quite template" : r.tmpl < 30 ? ": lots of differentials" : ""}.` : ""}</p></div>`;
+}
+
+// Home: the rating in one line, linking to the full panel on Planner → Plan (#squad-rating). No rating (no data): nothing.
+function squadRatingLine() {
+  const r = squadRatingData(); if (!r) return "";
+  const pts = r.plan.moves.length ? ` · <span class="${r.plan.score > r.score ? "up" : ""}">${r.plan.score} with ${esc(r.plan.name)}</span>` : "";
+  const weak = r.pos.slice().sort((a, b) => a.pct - b.pct)[0];
+  return `<p class="prevgw sqr-line"><span><span class="sqr-ring" style="--p:${r.score}" aria-hidden="true">${r.score}</span><b>${term("rating", "Squad rating")} ${r.score}/100</b> ${ratingWord(r.score)} · GW${r.gws[0]}–${r.gws[r.gws.length - 1]}, no transfers${pts}${weak ? ` · weakest: ${weak.name.toLowerCase()} (${weak.grade})` : ""}</span>
+    <span class="prevgw-go"><button class="linkish" data-sqrgo="1">Full rating →</button></span></p>`;
 }
 
 // FL-275: Squad Rotation & Bench-Cover Check ("Hidden traps") using ESPN slot_minutes, nailed scores, and next-5 GW FDR.
@@ -147,15 +156,14 @@ function squadTrapsData(me, w0) {
   return { traps, gws: PG.slice(0, 5) };
 }
 
-function squadTrapsPanel(me, w0) {
+// Home's "Before the deadline" list: each trap as one item [tone, html, counts], or one "clear" line saying what was
+// checked. No data to check (no plan week): no line at all, rather than a "clear" it didn't earn.
+function squadTrapsItems(me, w0) {
   const res = squadTrapsData(me, w0);
-  if (!res) return "";
-  const { traps, gws } = res;
-  const badge = traps.length ? `<span class="pill warn">${traps.length} to check</span>` : `<span class="pill good">Clear</span>`;
-  const body = traps.length
-    ? `<ul class="alerts side-alerts">${traps.map(t => `<li class="${t.tone}"><span><b>${t.title}:</b> ${t.body}</span></li>`).join("")}</ul>`
-    : `<p class="muted side-empty">No hidden traps: every starter has strong recent minutes, your bench has 2+ nailed outfielders, and no week in GW${gws[0]}–${gws[gws.length - 1]} puts 3+ defenders in tough fixtures.</p>`;
-  return `<section class="panel" aria-label="Squad rotation and bench check"><div class="bar"><h3>Rotation &amp; bench check</h3>${badge}</div>${body}
-    <p class="note" style="margin-top:8px">Checks starting-XI minute share (&lt;70% over last 5 ESPN games, or Nailed &lt;70), outfield bench cover (Nailed 70+), and GW${gws[0]}–${gws[gws.length - 1]} defender fixture clashes (FDR 4–5 or blank).</p></section>`;
+  if (!res) return [];
+  const { traps, gws } = res, span = `GW${gws[0]}–${gws[gws.length - 1]}`;
+  const how = `Checks starting-XI minute share (under 70% over the last 5 ESPN games, or Nailed under 70), outfield bench cover (Nailed 70+) and ${span} defender fixture clashes (FDR 4–5 or blank).`;
+  if (!traps.length) return [["good", `<b>Rotation &amp; bench check:</b> no hidden traps. Every starter has strong recent minutes, 2+ nailed outfield subs, no ${span} week with 3+ defenders in tough fixtures. <span class="muted" title="${how}">How it's checked</span>`, false]];
+  return traps.map(t => [t.tone, `<b>${t.title}:</b> ${t.body}`, true]);
 }
 

@@ -74,7 +74,8 @@ function luCardC(o, p, end) {
 // bench slots in FPL's order: the keeper, then outfield subs 1, 2, 3 (an item's own o.np.pos when he isn't in P)
 const luPos = x => P[x.id]?.pos ?? x.np?.pos;
 const benchSlots = items => { let n = 0; return items.map(x => luPos(x) === "GKP" ? "GK" : String(++n)); };
-function luPitch(xi, bench, { key = "", note = "", label = "Starting XI" } = {}) {
+// keyFold: the key sits behind a "Key" toggle (Home, where you know it); elsewhere it shows in full
+function luPitch(xi, bench, { key = "", note = "", label = "Starting XI", keyFold = false } = {}) {
   const lines = ["GKP", "DEF", "MID", "FWD"].map(pos => xi.filter(x => luPos(x) === pos));
   const rows = lines.map(l => `<div class="row">${l.map(luCard).join("")}</div>`).join("");
   const slots = benchSlots(bench);
@@ -82,7 +83,7 @@ function luPitch(xi, bench, { key = "", note = "", label = "Starting XI" } = {})
   const most = Math.min(5, Math.max(3, ...lines.map(l => l.length)));
   return `<div class="pitchwrap lu lu-${S.lineup} lu-r${most}"><div class="pitch" role="group" aria-label="${label}">${rows}</div>
     <div class="bench lu-bench" role="group" aria-label="Bench, in substitution order"><span class="lbl">Bench</span>${bench.map((x, k) => luCard({ ...x, bench: slots[k], cls: (x.cls || "") + " lu-bn" })).join("")}</div>
-    ${note ? `<p class="bench-note">${note}</p>` : ""}<div class="pitch-key">${key}</div></div>`;
+    ${note ? `<p class="bench-note">${note}</p>` : ""}${keyFold ? `<details class="pitch-keyfold"><summary>Key</summary><div class="pitch-key">${key}</div></details>` : `<div class="pitch-key">${key}</div>`}</div>`;
 }
 
 /* ---------- projected points (Next deadline, Planner) ---------- */
@@ -122,6 +123,7 @@ function projItem(id, g, o) {
 function pitch(xi, bench, g, o = {}) {
   const it = id => projItem(id, g, o);
   return luPitch(xi.map(it).filter(Boolean), bench.map(it).filter(Boolean), {
+    keyFold: !!o.keyFold,
     key: `<span>Big number: projected points for GW${g}; the captain's ×2 is marked, not added</span>${S.lineup !== "kits" ? "<span>Assumed: no official return date or chance, so the projection rests on our defaults</span>" : ""}<span>C captain · V vice · % chance of playing · IN new signing</span>${o.run ? `<span>Dots: the next ${o.run} gameweeks' difficulty (split = double, hollow = blank)</span>` : ""}${o.price ? "<span>Price: your selling price for players you own, the buying price for signings</span>" : ""}${fdrKey()}`,
   });
 }
