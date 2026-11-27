@@ -17,9 +17,9 @@ const VIEWS = ["week", "afg", "planner", "rivals", "deadlines", "review", "fixtu
 { const v = store.get("fpl.view"); if (VIEWS.includes(v)) S.view = v; }
 S.mode = ["balanced", "safe", "chase"].includes(store.get("fpl.mode")) ? store.get("fpl.mode") : "balanced";
 S.ptab = ["suggest", "captains", "rules", "drafts"].includes(store.get("fpl.ptab")) ? store.get("fpl.ptab") : "suggest";
-// Planner view tabs: your team as it is, one tab per strategy, side by side, and the editor
-{ const v = store.get("fpl.pview");   // an older build stored a strategy name here: open Suggested on it
-  S.pview = ["mine", "suggest", "compare", "edit"].includes(v) ? v : ["balanced", "safe", "chase"].includes(v) ? "suggest" : "mine";
+// Planner tabs: Plan (one recommendation), Edit (the editor) and Compare (every path side by side)
+{ const v = store.get("fpl.pview");   // older builds stored "mine", "suggest" or a strategy name here: all open Plan now
+  S.pview = ["plan", "compare", "edit"].includes(v) ? v : "plan";
   S.pstrat = ["balanced", "safe", "chase"].includes(store.get("fpl.pstrat")) ? store.get("fpl.pstrat") : ["balanced", "safe", "chase"].includes(v) ? v : "balanced"; }
 S.stab = ["form", "ga", "leaders", "shots", "sp", "defence", "bonus", "value", "prices", "teams"].includes(store.get("fpl.stab")) ? store.get("fpl.stab") : "form";
 S.teamWin = store.get("fpl.teamWin") === "season" ? "season" : "last5";

@@ -92,7 +92,7 @@ def main():
                 page.goto(url + '#planner')
                 page.wait_for_selector('.view-planner')
                 page.locator('[data-pview="edit"]').click()
-                page.locator('[data-ptab="drafts"]').click()
+                page.locator('#pt-drafts summary').click()   # Edit's tools are folds now, not sub-tabs
                 page.wait_for_selector('[data-plan-review]')
                 # Price change makes this saved plan unaffordable, without changing unrelated players.
                 page.evaluate('''() => {

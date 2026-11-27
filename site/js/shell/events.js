@@ -78,7 +78,6 @@ function bind() {
     toast(`“${d.name || "Saved plan"}” is now your active plan, with its ${MODES[S.mode]} strategy. Undo is next to Active plan.`);
   });
   on("[data-draftdel]", b => { const ds = getDrafts(); ds.splice(+b.dataset.draftdel, 1); setDrafts(ds); render(); });
-  on("[data-ptab]", b => { S.ptab = b.dataset.ptab; store.set("fpl.ptab", S.ptab); render(); });
   on("[data-sugg]", b => {
     const [o, n] = b.dataset.sugg.split(":").map(Number), g = SB.gw;
     const gainTxt = (b.closest(".sugg")?.querySelector(".sg-gain")?.textContent || "").trim();
@@ -140,8 +139,10 @@ function bind() {
     if (r && (r.top < 60 || r.bottom > innerHeight - (innerWidth < 900 ? 80 : 0))) $("#candPanel")?.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "start" });
     head?.focus({ preventScroll: true });
   });
-  on("[data-pecap]", () => { SB.sel = null; S.ptab = "captains"; store.set("fpl.ptab", "captains"); render(); $("#candPanel")?.scrollIntoView({ block: "start" }); $("#candPanel h3")?.setAttribute("tabindex", "-1"); $("#candPanel h3")?.focus({ preventScroll: true }); });
+  on("[data-pecap]", () => { SB.sel = null; S.ptab = "captains"; PT.captains = true; store.set("fpl.ptab", "captains"); render(); $("#pt-captains")?.scrollIntoView({ block: "start" }); $("#pt-captains summary")?.focus({ preventScroll: true }); });
   document.querySelectorAll("[data-pefold]").forEach(d => { d.ontoggle = () => { PE[d.dataset.pefold] = d.open; }; });
+  // the editor's tool folds: remember which are open this visit, and the last one opened (opens first next time)
+  document.querySelectorAll("[data-ptool]").forEach(d => { d.ontoggle = () => { const k = d.dataset.ptool; PT[k] = d.open; if (d.open) { S.ptab = k; store.set("fpl.ptab", k); } }; });
   on("[data-missgw]", b => { S.missGw = +b.dataset.missgw; render(); });
   on("[data-rateplan]", b => { const [o, i] = b.dataset.rateplan.split(":").map(Number); makeTransfer(D.meta.next_gw, o, i); toast(`${P[o].name} → ${P[i].name} added to your GW${D.meta.next_gw} plan.`); render(); });
   on("[data-revgw]", b => { S.revGw = +b.dataset.revgw; render(); });
@@ -220,10 +221,9 @@ function bind() {
   bindPlannerViews();   // Planner view tabs (views/planner-views.js)
   bindStatsMore();   // Goals & assists, Defence and Points leaders controls (views/stats-more.js)
   // FL-122: strips that scroll sideways show it with a faded edge (components/ui.js), on Fixtures and Stats.
-  // FL-208: and the Planner's strategy cards on My team. Never the Planner's tabs (.pviews, .gwsel, .pvstratseg: FL-090).
+  // Never the Planner's tabs (.pviews, .gwsel, .pvstratseg: FL-090). FL-208's strategy cards left with the old My team tab.
   // The edge is checked on render and on scroll only, so a resize or late font can leave it stale until the next scroll.
   if (S.view === "fixtures" || S.view === "stats") scrollStrips("#app .seg");
-  if (S.view === "planner" && S.pview === "mine") scrollStrips("#app .pvcards");
   if (S.view === "fixtures") bindFixtures();
   if (S.view === "quiz") bindQuiz();
 }
