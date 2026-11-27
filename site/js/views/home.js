@@ -210,7 +210,7 @@ function vNext() {
     ${clear ? `<ul class="alerts side-alerts">${clear}</ul>` : ""}
     <div class="side-act">${items.length > 6 ? `<button class="btn sm" data-showall="1" aria-expanded="false">Show all ${items.length}</button>` : ""}<button class="btn sm" data-v-go="players">Players →</button><span class="note" style="margin:0;align-self:center">${stars.length} on your watchlist</span></div></section>`;
 
-  return `${hero}<div class="home-main">${left}<div class="home-side">${board}${deadline}</div></div>${prevGwStrip()}${squadRatingLine()}`;
+  return `${hero}<div class="home-main home-next-grid">${left}${board}${deadline}</div>${prevGwStrip()}${squadRatingLine()}`;
 }
 // last finished gameweek in one line, with Review and Rivals
 function prevGwStrip() {
