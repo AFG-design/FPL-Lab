@@ -582,11 +582,12 @@ tr.is-rival td { background: var(--accent-soft); }
 .dcc.top .dcc-bar i { background: var(--hi); }
 .dcc > b { font-family: var(--display); font-size: 22px; font-weight: 700; }
 
-/* pitch on the left, research and checks on the right */
-.home-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 380px); gap: 16px; align-items: start; }
+/* pitch on the left (capped so large monitors don't over-stretch it), research and checks on the right */
+.home-main { display: grid; grid-template-columns: minmax(0, 760px) minmax(320px, 1fr); gap: 16px; align-items: start; }
 
-/* the Planner's lineup column gets the same share (about 65%), so five cards fit side by side */
-.grid2.lu-cols { grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr); }
+/* Planner's lineup column fits five cards side by side without stretching past 740px on large monitors */
+.grid2.lu-cols { grid-template-columns: minmax(0, 740px) minmax(340px, 1fr); margin-bottom: 16px; }
+.grid2.lu-cols .pvrec { margin: 0; }
 .home-pitch { display: grid; gap: 10px; min-width: 0; }
 .home-pitch .bar { margin: 0; }
 .home-side { display: grid; gap: 12px; align-content: start; min-width: 0; }
@@ -594,7 +595,7 @@ tr.is-rival td { background: var(--accent-soft); }
 /* Next deadline desktop grid: pitch + Before the deadline on the left, GW12 decisions spanning the right column
    so neither column leaves a tall empty void underneath */
 @media (min-width: 1101px) {
-  .home-next-grid { grid-template-columns: minmax(0, 1fr) minmax(340px, 400px); grid-template-rows: auto 1fr; }
+  .home-next-grid { grid-template-columns: minmax(0, 760px) minmax(340px, 1fr); grid-template-rows: auto 1fr; }
   .home-next-grid > .home-pitch { grid-column: 1; grid-row: 1; }
   .home-next-grid > .dboard { grid-column: 2; grid-row: 1 / span 2; }
   .home-next-grid > .side { grid-column: 1; grid-row: 2; }
