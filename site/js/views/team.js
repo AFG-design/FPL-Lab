@@ -283,7 +283,7 @@ function vTeam() {
         </div>
       </div>
       <dl class="ph-stats" style="margin-top:12px">
-        ${statBadge("Record", `${rec.W}-${rec.D}-${rec.L}`, { sub: `Season (${tr.length} games) · goals ${rec.gf}–${rec.ga} · xG ${rec.xgf.toFixed(1)}–${rec.xga.toFixed(1)}` })}
+        ${statBadge("Record (W-D-L)", `${rec.W}-${rec.D}-${rec.L}`, { sub: `Season (${tr.length} games) · goals ${rec.gf}–${rec.ga} · xG ${rec.xgf.toFixed(1)}–${rec.xga.toFixed(1)}` })}
         ${statBadge("Strength", Math.round(st.pts) + "%", { sub: `win vs average ${Math.round(st.win)}%` })}
         ${statBadge("Attack", Math.round(st.att) + "%", { sub: "goals vs league average" })}
         ${statBadge("Defence", Math.round(st.def) + "%", { sub: "higher = tighter · 100% = avg" })}
