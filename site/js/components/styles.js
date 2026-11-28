@@ -158,14 +158,16 @@ async function fillTeamStyles() {
     // every mark is registered before any label, so a label never lands on another club's mark (contrast)
     pts.forEach(t => { const cx = sx(t.style.possession), cy = sy(t.style.press), r = (t.id === tid ? 7 : 5) + 1; placed.push([cx - r, cy - r, cx + r, cy + r]); });
     order.forEach(t => {
-      const cx = sx(t.style.possession), cy = sy(t.style.press), w = T[t.id].short.length * 10 + 2, r = t.id === tid ? 7 : 5;
+      const cx = sx(t.style.possession), cy = sy(t.style.press), w = T[t.id].short.length * 9 + 2, r = t.id === tid ? 7 : 5;
       const spots = [[cx, cy - r - 3], [cx, cy + r + 12], [cx + r + 3 + w / 2, cy + 4], [cx - r - 3 - w / 2, cy + 4],
-        [cx + r + w / 2, cy - r - 2], [cx - r - w / 2, cy - r - 2], [cx + r + w / 2, cy + r + 12], [cx - r - w / 2, cy + r + 12]];
-      const ok = spots.find(([x, y]) => { const bx = boxOf(x, y, w); return bx[0] >= 0 && bx[2] <= W && !placed.some(p => hit(p, bx)); })
+        [cx + r + w / 2, cy - r - 2], [cx - r - w / 2, cy - r - 2], [cx + r + w / 2, cy + r + 12], [cx - r - w / 2, cy + r + 12],
+        [cx, cy - r - 15], [cx, cy + r + 24], [cx + r + 12 + w / 2, cy + 4], [cx - r - 12 - w / 2, cy + 4]];
+      const ok = spots.find(([x, y]) => { const bx = boxOf(x, y, w); return bx[0] >= 0 && bx[2] <= W && bx[1] >= top - 4 && bx[3] <= H - bot + 4 && !placed.some(p => hit(p, bx)); })
         || (t.id === tid ? spots[0] : null);
       if (ok) placed.push(boxOf(ok[0], ok[1], w));
       lab[t.id] = ok;
     });
+    const unlabelled = pts.filter(t => !lab[t.id]).length;
     const dots = pts.slice().sort((a, b) => (a.id === tid) - (b.id === tid)).map(t => {
       const cx = sx(t.style.possession), cy = sy(t.style.press), me = t.id === tid, low = t.style.low_sample, at = lab[t.id];
       return `<g class="sty-pt${me ? " me" : ""}${low ? " low" : ""}"><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${me ? 7 : 5}"/>${at ? `<text x="${at[0].toFixed(1)}" y="${at[1].toFixed(1)}" text-anchor="middle">${esc(T[t.id].short)}</text>` : ""}<title>${esc(T[t.id].name)}: ${t.style.possession}% possession, ${t.style.press} opponent passes per defensive action${low ? `, only ${t.style.matches} matches so far` : ""}</title></g>`;
@@ -178,7 +180,7 @@ async function fillTeamStyles() {
       <text x="${padX}" y="${H - bot + 16}" class="sty-q">Less ball, sit off</text><text x="${W - padX}" y="${H - bot + 16}" text-anchor="end" class="sty-q">Keep the ball, sit off</text>
       <text x="${W / 2}" y="${H - 8}" text-anchor="middle" class="sty-ax">More possession →</text>
       <text x="12" y="${(top + H - bot) / 2}" text-anchor="middle" class="sty-ax" transform="rotate(-90 12 ${(top + H - bot) / 2})">More pressing →</text></svg>
-    <p class="note">Each club's average this season (ESPN). Pressing here is opponent passes per tackle, interception or foul anywhere on the pitch: fewer passes allowed = more pressing, so higher on the map. Lines mark the league average. Hollow marks have under 3 matches of stats.${pendNote}</p>`;
+    <p class="note">Each club's average this season (ESPN). Pressing here is opponent passes per tackle, interception or foul anywhere on the pitch: fewer passes allowed = more pressing, so higher on the map. Lines mark the league average. Hollow marks have under 3 matches of stats.${unlabelled ? ` ${unlabelled} crowded mark${unlabelled === 1 ? " is" : "s are"} unlabelled — hover or open the table below.` : ""}${pendNote}</p>`;
   }
   const me = d.teams?.[tid] || {}, lk = me.leak, st = me.style, ta = me.archetype, nT = styTeamCount(d);
   const teamArch = ta ? (ta.eligible
@@ -188,7 +190,7 @@ async function fillTeamStyles() {
   const leakList = lk ? `<ul class="tm-tlist">${(d.meta?.channels || Object.keys(STY_CH)).map(c => `<li><span>${esc(STY_CH[c]?.short || c)}</span><span><b>${lk.rank[c] <= nT / 2 ? `${styOrd(lk.rank[c])}-most` : `${styOrd(nT - lk.rank[c] + 1)}-fewest`}</b> <span class="muted">of ${nT} · ${lk.xga_pm[c].toFixed(2)} xG a match</span></span></li>`).join("")}</ul>
     <p class="note" style="margin:6px 0 0">xG conceded by type of chance, from ${lk.games} matches to ${styDate(d.meta?.shots_to)} (Understat), pulled toward the league average while the sample is small.</p>`
     : `<p class="note">No Understat shot data for this club.</p>`;
-  const styleList = st ? `<div class="brk" style="margin-top:8px">${[["Possession", st.possession + "%"], ["Pass accuracy", st.pass_pct != null ? st.pass_pct + "%" : "–"], ["Long balls per 100 passes", st.long_per100 ?? "–"], ["Crosses per 100 passes", st.cross_per100 ?? "–"], ["Opp. passes per def. action", st.press ?? "–"], ...(st.fouls_pm != null ? [["Fouls per match", st.fouls_pm]] : []), ...(st.clear_pm != null ? [["Clearances per match", st.clear_pm]] : []), ...(st.ppda_understat != null ? [["PPDA (Understat)", st.ppda_understat]] : [])].map(([l, v]) => `<div><span>${l}</span><b>${v}</b></div>`).join("")}</div><p class="note" style="margin:6px 0 0">From ${st.matches} match${st.matches === 1 ? "" : "es"} of ESPN stats.</p>` : `<p class="note">No ESPN match stats for this club yet.</p>`;
+  const styleList = st ? `<div class="brk sty-stats" style="margin-top:8px">${[["Possession", st.possession + "%"], ["Pass accuracy", st.pass_pct != null ? st.pass_pct + "%" : "–"], ["Long balls per 100 passes", st.long_per100 ?? "–"], ["Crosses per 100 passes", st.cross_per100 ?? "–"], ["Opp. passes per def. action", st.press ?? "–"], ...(st.fouls_pm != null ? [["Fouls per match", st.fouls_pm]] : []), ...(st.clear_pm != null ? [["Clearances per match", st.clear_pm]] : []), ...(st.ppda_understat != null ? [["PPDA (Understat)", st.ppda_understat]] : [])].map(([l, v]) => `<div><span>${l}</span><b>${v}</b></div>`).join("")}</div><p class="note" style="margin:6px 0 0">From ${st.matches} match${st.matches === 1 ? "" : "es"} of ESPN stats.</p>` : `<p class="note">No ESPN match stats for this club yet.</p>`;
   const table = pts.length ? `<details class="sty-table"><summary>Show every club as a table</summary><div class="tablebox"><table><thead><tr><th scope="col">Club</th><th scope="col">In possession</th><th scope="col">Out of possession</th><th class="n" scope="col">Possession</th><th class="n" scope="col">Opp. passes / def. action</th><th class="n" scope="col">Long /100</th><th class="n" scope="col">Crosses /100</th><th class="n" scope="col">Matches</th></tr></thead><tbody>${pts.slice().sort((a, b) => a.style.press - b.style.press).map(t => `<tr class="${t.id === tid ? "mine" : ""}"><td>${esc(T[t.id].name)}</td><td>${esc(t.archetype?.attack?.label || "–")}</td><td>${esc(t.archetype?.defence?.label || "–")}</td><td class="n">${t.style.possession}%</td><td class="n">${t.style.press}</td><td class="n">${t.style.long_per100 ?? "–"}</td><td class="n">${t.style.cross_per100 ?? "–"}</td><td class="n">${t.style.matches}</td></tr>`).join("")}</tbody></table></div></details>` : "";
   el.innerHTML = `${head}
     <div class="grid2 sty-grid"><div>${chart}${table}</div>
