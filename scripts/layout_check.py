@@ -58,7 +58,14 @@ def flagged_squad_variant(data):
     if d.get("live"):
         d["live"]["finished"] = True
         d["live"]["in_play"] = False
-    squad_ids = [s["id"] for s in (d.get("squad") or [])]
+    # Next GW on Home and the Planner show the squad *after* the first planned week's transfers, so a player any plan
+    # sells in its first week isn't on screen and can't carry a flag (GW13: every move plan sold Rogers, squad slot 6,
+    # so the "u" pill never rendered). Flag only players every plan keeps; fail loudly if too few are left.
+    sold = {pid for p in (d.get("plans") or {}).values() for pid in ((p.get("weeks") or [{}])[0].get("out") or ())}
+    squad_ids = [s["id"] for s in (d.get("squad") or []) if s["id"] not in sold]
+    if d.get("squad") and len(squad_ids) < len(FLAG_STATES):
+        raise SystemExit(f"flagged_squad_variant: only {len(squad_ids)} squad players are kept by every plan's first "
+                         f"week; {len(FLAG_STATES)} are needed to show every flag state")
     by_id = {p["id"]: p for p in (d.get("players") or [])}
     for pid, (st, ch, news) in zip(squad_ids, FLAG_STATES):
         if pid in by_id:

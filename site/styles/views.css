@@ -1477,6 +1477,11 @@ h4.rv-h { font-size: 20px; }
 .tm-sl-split { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; line-height: 1.2; padding: 0 5px; border-radius: 999px; border: 1px solid var(--on-turf-line); color: var(--on-turf-muted); }
 .tm-sp-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .tm-spflag { padding: 0 5px; font-size: 11px; vertical-align: 1px; }
+
+/* FL-284: these pills sit on a --sunk tile, where the usual see-through 15% tint fell to 4.35:1 (bad) and 4.51:1 (warn)
+   in light mode; tinting over --surface keeps the normal pill colour and gives 5.0:1 light, 4.8:1 dark */
+.tm-spflag.bad { background: color-mix(in srgb, var(--bad) 15%, var(--surface)); }
+.tm-spflag.warn { background: color-mix(in srgb, var(--warn) 15%, var(--surface)); }
 .tm-squad-tbl .pill.good { background: var(--sunk); color: var(--muted); border: 1px solid var(--line); }
 .tm-sm-head { align-items: flex-start; }
 .tm-win { flex: 0 0 auto; }
