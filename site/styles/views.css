@@ -1443,8 +1443,10 @@ h4.rv-h { font-size: 20px; }
 .tm-picker { margin-bottom: var(--gap); }
 .tm-pick-mobile { display: none; align-items: center; gap: 10px; }
 .tm-pick-lbl { font-size: var(--fs-xs); font-weight: 700; letter-spacing: var(--ls-label); text-transform: uppercase; color: var(--muted); }
-.tm-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.tm-chip { display: inline-flex; align-items: center; gap: 5px; min-height: 40px; padding: 5px 9px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--surface); color: var(--fg); font-size: var(--fs-xs); font-weight: 600; cursor: pointer; }
+.tm-chips { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px; }
+
+@media (min-width: 1600px) { .tm-chips { grid-template-columns: repeat(20, minmax(0, 1fr)); } }
+.tm-chip { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 40px; padding: 5px 6px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--surface); color: var(--fg); font-size: var(--fs-xs); font-weight: 600; cursor: pointer; min-width: 0; }
 .tm-chip:hover { border-color: var(--line-strong); }
 .tm-chip.has-mine { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
 .tm-chip.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); }
@@ -1454,7 +1456,7 @@ h4.rv-h { font-size: 20px; }
 .tm-forms { flex-wrap: wrap; }
 .tm-forms button small { opacity: 0.78; margin-left: 3px; font-variant-numeric: tabular-nums; }
 .tm-oneform { white-space: nowrap; }
-.tm-slot-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: var(--gap); align-items: start; margin-top: 12px; }
+.tm-slot-grid { display: grid; grid-template-columns: minmax(0, 620px) minmax(340px, 1fr); gap: var(--gap); align-items: start; margin-top: 12px; }
 .tm-pitch { display: flex; flex-direction: column; gap: 12px; padding: 18px 12px; border-radius: var(--r); border: 1px solid var(--on-turf-line); background: repeating-linear-gradient(180deg, var(--turf) 0 42px, var(--turf-2) 42px 84px); }
 .tm-prow { display: flex; justify-content: space-evenly; align-items: stretch; gap: 8px; flex-wrap: nowrap; }
 .tm-slot { flex: 1 1 0; min-width: 0; max-width: 122px; min-height: 66px; padding: 7px 6px; border-radius: var(--r-sm); border: 1px solid var(--on-turf-line); background: var(--on-turf-glass); color: var(--on-turf); display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 2px; text-align: center; cursor: pointer; }
@@ -1472,6 +1474,10 @@ h4.rv-h { font-size: 20px; }
 .tm-sl-flag { font-size: 11px; font-weight: 700; line-height: 1.2; padding: 0 5px; border-radius: 999px; border: 1px solid currentcolor; white-space: nowrap; }
 .tm-sl-flag.warn { color: var(--on-turf-warn); }
 .tm-sl-flag.bad { color: var(--on-turf-bad); }
+.tm-sl-split { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; line-height: 1.2; padding: 0 5px; border-radius: 999px; border: 1px solid var(--on-turf-line); color: var(--on-turf-muted); }
+.tm-sp-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.tm-spflag { padding: 0 5px; font-size: 11px; vertical-align: 1px; }
+.tm-squad-tbl .pill.good { background: var(--sunk); color: var(--muted); border: 1px solid var(--line); }
 .tm-sm-head { align-items: flex-start; }
 .tm-win { flex: 0 0 auto; }
 .tm-form-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
@@ -1509,6 +1515,8 @@ h4.rv-h { font-size: 20px; }
 .tm-likely h4 { margin: 0; font-size: var(--fs-md); }
 
 /* Style profiles (components/styles.js, Beta): neutral pills with an arrow, never a good/bad colour verdict */
+.sty-grid { grid-template-columns: minmax(0, 560px) minmax(340px, 1fr); }
+.sty-stats { grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); }
 .sty-pill { border: 1px solid var(--line-strong); color: var(--fg); margin-left: 4px; }
 .sty-pill.sty-weak { border-color: var(--accent); }
 .sty-pill.rs-side { border-color: var(--info); }
@@ -1535,7 +1543,8 @@ h4.rv-h { font-size: 20px; }
 .sty-table { margin-top: 8px; }
 
 @media (max-width: 900px) {
-  .tm-slot-grid { grid-template-columns: 1fr; }
+  .tm-slot-grid, .sty-grid { grid-template-columns: 1fr; }
+  .tm-sp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* FL-130: one vertical page scroll on phones; retain horizontal table scrolling. */
