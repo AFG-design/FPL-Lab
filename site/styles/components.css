@@ -647,8 +647,10 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
 @media (max-width: 560px) { .sm-wrap { grid-template-columns: 1fr; } }
 
 /* ---------- team profile ---------- */
-.tm-res { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-.tm-res > div { display: grid; justify-items: center; gap: 1px; padding: 6px 10px; border-radius: var(--r-sm); background: var(--sunk); font-size: var(--fs-sm); min-width: 64px; }
+.tm-res { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
+
+@media (max-width: 1440px) { .tm-res { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.tm-res > div { display: grid; justify-items: center; gap: 1px; padding: 6px; border-radius: var(--r-sm); background: var(--sunk); font-size: var(--fs-sm); min-width: 0; }
 .tm-res b { font-size: var(--fs-md); }
 .tm-res small { font-size: 11px; color: var(--muted); }
 .tm-res .r-W b { color: var(--good); }

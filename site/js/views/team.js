@@ -122,8 +122,16 @@ function slotMinutesHTML(t) {
       ).join("")}</div>`
     : `<span class="pill mut tm-oneform">${esc(activeForm.name)} · ${activeForm.matches}/${W.matches} starts</span>`;
 
+  // Count how many slots each player leads in this formation so multi-slot leaders (e.g. Rice at LDM & RDM) are flagged
+  const leadCount = {};
+  activeForm.slots.forEach(s => { const id = s.players[0]?.id; if (id != null) leadCount[id] = (leadCount[id] || 0) + 1; });
+
   const pitchHTML = `<div class="tm-pitch" role="group" aria-label="${esc(t.name)} ${esc(activeForm.name)} minute share by pitch slot, ${isL5 ? `last ${W.matches} matches` : "season"}">
-    ${pitchRows.map(row => `<div class="tm-prow">${row.map(slot => {
+    ${pitchRows.map(row => {
+      const lblCounts = {};
+      row.forEach(s => { lblCounts[s.label] = (lblCounts[s.label] || 0) + 1; });
+      const seenLbl = {};
+      return `<div class="tm-prow">${row.map(slot => {
       const top = slot.players[0];
       const pct = top ? top.share_pct : 0;
       const tier = slotTier(pct);
@@ -132,15 +140,19 @@ function slotMinutesHTML(t) {
       const owned = top?.id && MINE.has(top.id);
       const fl = slotFlag(top?.id);
       const avg = top ? slotAvg(top) : null;
-      const lbl = `${slot.label}: ${top?.name || "–"}, ${Math.round(pct)}% of slot minutes${avg != null ? `, averages ${avg} minutes per start` : ", no starts in this slot"}${fl ? `, FPL flag ${fl.word}: ${fl.news}` : ""}${top?.id && util.has(top.id) ? ", plays more than one role" : ""}${extra > 0 ? `, plus ${extra} other${extra === 1 ? "" : "s"}` : ""}`;
+      const idx = (seenLbl[slot.label] = (seenLbl[slot.label] || 0) + 1);
+      const dispPos = lblCounts[slot.label] === 2 && !/^[LR]/.test(slot.label) ? `${idx === 1 ? "L" : "R"}${slot.label}` : slot.label;
+      const multi = top?.id != null && leadCount[top.id] > 1;
+      const lbl = `${dispPos}: ${top?.name || "–"}, ${Math.round(pct)}% of slot minutes${avg != null ? `, averages ${avg} minutes per start` : ", no starts in this slot"}${multi ? ", leads multiple slots in this shape" : ""}${fl ? `, FPL flag ${fl.word}: ${fl.news}` : ""}${top?.id && util.has(top.id) ? ", plays more than one role" : ""}${extra > 0 ? `, plus ${extra} other${extra === 1 ? "" : "s"}` : ""}`;
       return `<button type="button" class="tm-slot ${tier.cls}${on ? " sel" : ""}${owned ? " mine" : ""}" data-tslot="${esc(slot.grid)}" aria-pressed="${on}" aria-label="${esc(lbl)}">
-        <span class="tm-sl-pos">${esc(slot.label)}${extra > 0 ? ` <span class="tm-sl-more">+${extra}</span>` : ""}</span>
+        <span class="tm-sl-pos">${esc(dispPos)}${extra > 0 ? ` <span class="tm-sl-more">+${extra}</span>` : ""}</span>
         <span class="tm-sl-name">${esc(top?.name || "–")}</span>
-        ${fl ? `<span class="tm-sl-flag ${fl.cls}" title="${esc(fl.news)}">${esc(fl.word)}</span>` : ""}
+        ${fl ? `<span class="tm-sl-flag ${fl.cls}" title="${esc(fl.news)}">${esc(fl.word)}</span>` : multi ? `<span class="tm-sl-split" title="Leads multiple slots across matches in this shape">split</span>` : ""}
         <span class="tm-sl-pct">${Math.round(pct)}%</span>
         <span class="tm-sl-avg">${avg != null ? `${avg}'/start` : "no starts"}</span>
       </button>`;
-    }).join("")}</div>`).join("")}
+    }).join("")}</div>`;
+    }).join("")}
   </div>
   <div class="pitch-key">
     <span><i class="tm-dot nailed"></i>85%+ nailed</span>
@@ -232,7 +244,10 @@ function vTeam() {
   const mine = (D.squad || []).map(s => P[s.id]).filter(p => p && p.team === tid);
 
   const sp = D.setpieces?.now?.[tid] || {};
-  const taker = k => (sp[k] || []).filter(i => P[i]).map(i => nm(P[i])).join(", ") || '<span class="muted">–</span>';
+  const taker = k => (sp[k] || []).filter(i => P[i]).map(i => {
+    const fl = slotFlag(i);
+    return `${nm(P[i])}${fl ? ` <span class="pill ${fl.cls} tm-spflag" title="${esc(fl.news)}">${esc(fl.word)}</span>` : ""}`;
+  }).join(", ") || '<span class="muted">–</span>';
   const fx = GWS.slice(0, 6).map(g => [g, t.fx[g] || []]);
   const sw = typeof swings === "function" ? swings().filter(r => r.t.id === tid && Math.abs(r.d) > (r.kind === "att" ? 0.12 : 0.04)) : [];
 
@@ -268,10 +283,10 @@ function vTeam() {
         </div>
       </div>
       <dl class="ph-stats" style="margin-top:12px">
-        ${statBadge("Record", `${rec.W}-${rec.D}-${rec.L}`, { sub: `goals ${rec.gf}–${rec.ga} · xG ${rec.xgf.toFixed(1)}–${rec.xga.toFixed(1)}` })}
+        ${statBadge("Record (W-D-L)", `${rec.W}-${rec.D}-${rec.L}`, { sub: `Season (${tr.length} games) · goals ${rec.gf}–${rec.ga} · xG ${rec.xgf.toFixed(1)}–${rec.xga.toFixed(1)}` })}
         ${statBadge("Strength", Math.round(st.pts) + "%", { sub: `win vs average ${Math.round(st.win)}%` })}
         ${statBadge("Attack", Math.round(st.att) + "%", { sub: "goals vs league average" })}
-        ${statBadge("Defence", Math.round(st.def) + "%", { sub: "100% = average" })}
+        ${statBadge("Defence", Math.round(st.def) + "%", { sub: "higher = tighter · 100% = avg" })}
       </dl>
     </div>
 
@@ -298,7 +313,7 @@ function vTeam() {
 
     <div class="panel" style="margin-top:var(--gap)">
       <h3>Set pieces</h3>
-      <div class="brk">
+      <div class="brk tm-sp-grid">
         <div><span>Penalties</span><b style="font-size:var(--fs-sm)">${taker("pen")}</b></div>
         <div><span>Corners</span><b style="font-size:var(--fs-sm)">${taker("cor")}</b></div>
         <div><span>Free kicks</span><b style="font-size:var(--fs-sm)">${taker("fk")}</b></div>
@@ -309,7 +324,7 @@ function vTeam() {
     <div class="panel" style="margin-top:var(--gap)">
       <div class="bar"><h3>Squad &amp; FPL picks</h3><span class="muted" style="font-size:var(--fs-xs)">${squad.length} available players · sorted by ${hLen ? `${hLen}-GW xP` : "start chance"}</span></div>
       <div class="tablebox">
-        <table>
+        <table class="tm-squad-tbl">
           <thead><tr><th>Player</th><th>Pos</th><th class="n">£m</th><th class="n">Mins</th><th class="n">Start %</th><th class="n">Nailed</th>${ngw ? `<th class="n">GW${ngw} xP</th>` : ""}${hLen ? `<th class="n">${hLen} GWs xP</th>` : ""}</tr></thead>
           <tbody>${squad.map(p => `<tr class="${MINE.has(p.id) ? "mine" : ""}">
             <td>${nm(p)}${squadBadge(p.id)}${p.status !== "a" ? ` <span class="pill ${p.status === "d" ? "warn" : "bad"}">${fplChance(p.chance)}</span>` : ""}${p.pos !== "GKP" && ngw ? ` <span data-sty-pid="${p.id}" data-sty-gw="${ngw}"></span>` : ""}${p.pos !== "GKP" ? ` <span data-rs-pid="${p.id}"></span>` : ""}</td>
