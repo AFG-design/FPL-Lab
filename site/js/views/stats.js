@@ -44,17 +44,18 @@ function vStats() {
   const k = S.stSort;
   rows.sort((a, b) => (k === "delta" ? (b.xgi90_4 - b.xgi90) - (a.xgi90_4 - a.xgi90) : (b[k] || 0) - (a[k] || 0)));
   rows = rows.slice(0, 25);
-  const th = (key, l) => `<th class="sort n" data-stsort="${key}" ${S.stSort === key ? 'aria-sort="descending"' : ""}>${l}${S.stSort === key ? " ↓" : ""}</th>`;
+  const statFlag = p => p && p.status !== "a" ? ` <span class="pill ${p.status === "d" ? "warn" : "bad"}" title="${esc(p.news || "Flagged")}">${fplChance(p.chance)}</span>` : "";
+  const th = (key, l, tip = "") => `<th class="sort n" data-stsort="${key}" ${S.stSort === key ? 'aria-sort="descending"' : ""}${tip ? ` title="${esc(tip)}"` : ""}>${l}${S.stSort === key ? " ↓" : ""}</th>`;
   const form = `<div class="panel"><div class="bar"><h3>Form by underlying numbers</h3>
       <div class="seg" role="group" aria-label="Position">${[["ATT", "MID+FWD"], ["DEF", "DEF"], ["ALL", "All"]].map(([v, l]) => `<button data-stpos="${v}" aria-pressed="${posF === v}">${l}</button>`).join("")}</div></div>
     <p class="note" style="margin-top:0">Last 4 gameweeks, players with 180+ minutes. Rising xGI/90 is the best early sign of a player coming into form, before the points arrive.</p>
-    <div class="tablebox"><table><thead><tr><th>Player</th><th class="n">£m</th><th class="n">Mins ${term("l4", "L4")}</th>${th("xgi90_4", "xGI/90 L4")}${th("xgi90_6", "L6")}<th class="n">Model</th>${th("delta", "Trend")}${th("pts4", "Pts L4")}${th("dc_rate", "DC %")}</tr></thead>
-    <tbody>${rows.map(p => { const d = p.xgi90_4 - p.xgi90; return `<tr class="${MINE.has(p.id) ? "mine" : ""}"><td><button data-p="${p.id}" class="pname linkish">${esc(p.name)}</button>${squadBadge(p.id)} <span class="muted">${T[p.team].short} ${p.pos}</span></td><td class="n">${p.price.toFixed(1)}</td><td class="n">${p.mins4}</td><td class="n"><b>${p.xgi90_4.toFixed(2)}</b></td><td class="n">${p.xgi90_6.toFixed(2)}</td><td class="n">${p.xgi90.toFixed(2)}</td><td class="n ${d > 0.05 ? "up" : d < -0.05 ? "down" : ""}">${d > 0 ? "▲" : d < 0 ? "▼" : ""} ${Math.abs(d).toFixed(2)}</td><td class="n">${p.pts4}</td><td class="n">${Math.round(p.dc_rate * 100)}%</td></tr>`; }).join("")}</tbody></table></div></div>`;
+    <div class="tablebox"><table><thead><tr><th class="sticky-col">Player</th><th class="n">£m</th><th class="n">Mins ${term("l4", "L4")}</th>${th("xgi90_4", "xGI/90 L4")}${th("xgi90_6", "L6")}<th class="n">Model</th>${th("delta", "Trend", "xGI/90 L4 minus Model long-run rate")}${th("pts4", "Pts L4")}${th("dc_rate", "DC %")}</tr></thead>
+    <tbody>${rows.map(p => { const d = p.xgi90_4 - p.xgi90; return `<tr class="${MINE.has(p.id) ? "mine" : ""}"><td class="sticky-col"><button data-p="${p.id}" class="pname linkish">${esc(p.name)}</button>${squadBadge(p.id)}${statFlag(p)} <span class="muted">${T[p.team].short} ${p.pos}</span></td><td class="n">${p.price.toFixed(1)}</td><td class="n">${p.mins4}</td><td class="n"><b>${p.xgi90_4.toFixed(2)}</b></td><td class="n">${p.xgi90_6.toFixed(2)}</td><td class="n">${p.xgi90.toFixed(2)}</td><td class="n ${d > 0.05 ? "up" : d < -0.05 ? "down" : ""}">${d > 0 ? "▲" : d < 0 ? "▼" : ""} ${Math.abs(d).toFixed(2)}</td><td class="n">${p.pts4}</td><td class="n">${Math.round(p.dc_rate * 100)}%</td></tr>`; }).join("")}</tbody></table></div></div>`;
   // over/under
   const att = D.players.filter(p => (p.pos === "MID" || p.pos === "FWD") && p.xg >= 1.2);
   const hot = att.slice().sort((a, b) => b.g_xg - a.g_xg).slice(0, 8);
   const due = att.slice().sort((a, b) => a.g_xg - b.g_xg).slice(0, 8);
-  const ou = list => `<div class="tablebox"><table><thead><tr><th>Player</th><th class="n">Goals</th><th class="n">xG</th><th class="n">Diff</th></tr></thead><tbody>${list.map(p => `<tr class="${MINE.has(p.id) ? "mine" : ""}"><td><button data-p="${p.id}" class="pname linkish">${esc(p.name)}</button>${squadBadge(p.id)} <span class="muted">${T[p.team].short}</span></td><td class="n">${p.goals}</td><td class="n">${p.xg.toFixed(1)}</td><td class="n ${p.g_xg > 0 ? "up" : "down"}">${p.g_xg > 0 ? "+" : ""}${p.g_xg.toFixed(1)}</td></tr>`).join("")}</tbody></table></div>`;
+  const ou = (list, isHot) => `<div class="tablebox"><table><thead><tr><th class="sticky-col">Player</th><th class="n">Goals</th><th class="n">xG</th><th class="n">Diff</th></tr></thead><tbody>${list.map(p => `<tr class="${MINE.has(p.id) ? "mine" : ""}"><td class="sticky-col"><button data-p="${p.id}" class="pname linkish">${esc(p.name)}</button>${squadBadge(p.id)}${statFlag(p)} <span class="muted">${T[p.team].short}</span></td><td class="n">${p.goals}</td><td class="n">${p.xg.toFixed(1)}</td><td class="n ${isHot ? "warn-t" : "up"}">${p.g_xg >= 0 ? "+" : "−"}${Math.abs(p.g_xg).toFixed(1)}</td></tr>`).join("")}</tbody></table></div>`;
   // team trend
   const tt = T[S.trendTeam];
   const tr = tt.trend;
@@ -66,19 +67,22 @@ function vStats() {
   const cls = ["s1", "s2", "s3", "s4"];
   const pc = cps.length ? `<div class="legend">${cps.map((p, i) => `<span><i class="${cls[i]}"></i>${esc(p.name)}</span>`).join("")}</div>
       <span class="lbl">Points per gameweek</span>${lineChart(cps.map((p, i) => ({ cls: cls[i], vals: p.s_pts })), gwl, { h: 180 })}
-      <span class="lbl">Expected goal involvement per gameweek</span>${lineChart(cps.map((p, i) => ({ cls: cls[i], vals: p.s_xgi })), gwl, { h: 180, yfmt: v => v.toFixed(1) })}`
-    : `<p class="muted">Pick players to chart below, or tick them in the Players tab.</p>`;
+      <span class="lbl">Expected goal involvement per gameweek</span>${lineChart(cps.map((p, i) => ({ cls: cls[i], vals: p.s_xgi })), gwl, { h: 180, yfmt: v => v.toFixed(1) })}` : "";
   const tabs = [["form", "Form"], ["ga", "Goals & assists"], ["leaders", "Points leaders"], ["shots", "Shots"], ["sp", "Set pieces"], ["defence", "Defence"], ["bonus", "Bonus"], ["value", "Value"], ["prices", "Prices"], ["teams", "Teams"]];
   const tab = S.stab || "form";
-  const nav = `<div class="stats-nav"><div class="seg ptabs" role="group" aria-label="Stats sections">${tabs.map(([k, l]) => `<button data-stab="${k}" aria-pressed="${tab === k}">${l}</button>`).join("")}</div>
+  const nav = `<div class="stats-nav"><select class="sel st-mob-sel" data-stab-sel aria-label="Stats section">${tabs.map(([k, l]) => `<option value="${k}" ${tab === k ? "selected" : ""}>${l}</option>`).join("")}</select><div class="seg ptabs" role="group" aria-label="Stats sections">${tabs.map(([k, l]) => `<button data-stab="${k}" aria-pressed="${tab === k}">${l}</button>`).join("")}</div>
     <button class="btn ghost sm" data-statlabels="${tab}" aria-haspopup="dialog">What the labels mean</button></div>`;
+  const chartList = `<datalist id="plist">${D.players.slice(0, 350).map(p => `<option value="${esc(p.name)} (${T[p.team].short})">`).join("")}</datalist>`;
+  const chartsPanel = cps.length
+    ? `<div class="panel"><div class="bar"><h3>Player charts</h3><span class="muted">${cps.length}/4 selected</span></div>${pc}
+        <div class="filters" style="margin-top:10px"><input type="search" id="chartq" list="plist" placeholder="Add a player to the chart" aria-label="Add a player to the chart">${chartList}${cps.map(p => `<button class="btn" data-uncmp="${p.id}">✕ ${esc(p.name)}</button>`).join("")}</div></div>`
+    : `<div class="panel st-charts-empty"><div class="st-ce-row"><h3>Player charts</h3><input type="search" id="chartq" list="plist" placeholder="Add a player to chart (or tick in Players)" aria-label="Add a player to the chart">${chartList}<span class="muted">0/4 selected</span></div></div>`;
   let body = "";
   if (tab === "form") body = `${form}
-  <div class="panel"><div class="bar"><h3>Player charts</h3><span class="muted">${cps.length}/4 selected</span></div>${pc}
-    <div class="filters" style="margin-top:10px"><input type="search" id="chartq" list="plist" placeholder="Add a player to the chart" aria-label="Add a player to the chart"><datalist id="plist">${D.players.slice(0, 350).map(p => `<option value="${esc(p.name)} (${T[p.team].short})">`).join("")}</datalist>${cps.map(p => `<button class="btn" data-uncmp="${p.id}">✕ ${esc(p.name)}</button>`).join("")}</div></div>
+  ${chartsPanel}
   <div class="statgrid">
-    <div class="panel"><h3>Running hot</h3><p class="note" style="margin-top:0">Scoring well above their xG. Finishing streaks rarely last, so expect fewer goals unless the chances rise.</p>${ou(hot)}</div>
-    <div class="panel"><h3>Due a goal</h3><p class="note" style="margin-top:0">Getting chances but scoring less than their xG. Often good value before the goals come.</p>${ou(due)}</div>
+    <div class="panel"><h3>Running hot</h3><p class="note" style="margin-top:0">Season so far · MID+FWD with 1.2+ xG. Scoring well above their xG. Finishing streaks rarely last, so expect fewer goals unless the chances rise.</p>${ou(hot, true)}</div>
+    <div class="panel"><h3>Due a goal</h3><p class="note" style="margin-top:0">Season so far · MID+FWD with 1.2+ xG. Getting chances but scoring less than their xG. Often good value before the goals come.</p>${ou(due, false)}</div>
   </div>`;
   else if (tab === "ga") body = gaHTML();
   else if (tab === "leaders") body = leadersHTML();
@@ -118,13 +122,16 @@ function understatNote() {
   return `Data from Understat (${cover}${when ? `, last updated ${when}` : ""}).`;
 }
 const posMatch = (p, f) => f === "ALL" || (f === "ATT" ? (p.pos === "MID" || p.pos === "FWD") : p.pos === f);
+function statFlagPill(p) {
+  return p && p.status !== "a" ? ` <span class="pill ${p.status === "d" ? "warn" : "bad"}" title="${esc(p.news || "Flagged")}">${fplChance(p.chance)}</span>` : "";
+}
 function spThreatHTML() {
   const f = S.spPos || "DEF";
   const rows = D.players.filter(p => p.us && p.mins >= 270 && posMatch(p, f)).sort((a, b) => b.us.sp_xg90 - a.us.sp_xg90).slice(0, 20);
   return `<div class="panel"><div class="bar"><h3>Set-piece threat</h3>${posSeg("spPos", [["DEF", "DEF"], ["ATT", "MID+FWD"], ["ALL", "All"]])}</div>
     <p class="note" style="margin-top:0">xG from corners, free kicks and other set pieces, separate from open play and penalties. Defenders who are dangerous from set pieces score far more than their attacking stats suggest, and they're often cheap. ${understatNote()}</p>
-    <div class="tablebox"><table><thead><tr><th>Player</th><th class="n">£m</th><th class="n">Set-piece xG/90</th><th class="n">Set-piece shots</th><th class="n">Set-piece headers</th><th class="n">Open-play xG/90</th><th class="n">Pen xG</th><th>Takes</th></tr></thead>
-    <tbody>${rows.map(p => `<tr class="${MINE.has(p.id) ? "mine" : ""}"><td><button data-p="${p.id}" class="pname linkish">${esc(p.name)}</button>${squadBadge(p.id)} <span class="muted">${T[p.team].short} ${p.pos}</span></td><td class="n">${p.price.toFixed(1)}</td><td class="n"><b>${p.us.sp_xg90.toFixed(2)}</b></td><td class="n">${p.us.sp_shots}</td><td class="n">${p.us.sp_headers}</td><td class="n">${p.us.op_xg90.toFixed(2)}</td><td class="n">${p.us.pen_xg.toFixed(1)}</td><td>${[p.sp?.pen === 1 ? "Pens" : "", p.sp?.cor === 1 ? "Corners" : "", p.sp?.fk === 1 ? "FKs" : ""].filter(Boolean).join(", ") || '<span class="muted">–</span>'}</td></tr>`).join("")}</tbody></table></div></div>`;
+    <div class="tablebox"><table><thead><tr><th class="sticky-col">Player</th><th class="n">£m</th><th class="n">Set-piece xG/90</th><th class="n">Set-piece shots</th><th class="n">Set-piece headers</th><th class="n">Open-play xG/90</th><th class="n">Pen xG</th><th>Takes</th></tr></thead>
+    <tbody>${rows.map(p => `<tr class="${MINE.has(p.id) ? "mine" : ""}"><td class="sticky-col"><button data-p="${p.id}" class="pname linkish">${esc(p.name)}</button>${squadBadge(p.id)}${statFlagPill(p)} <span class="muted">${T[p.team].short} ${p.pos}</span></td><td class="n">${p.price.toFixed(1)}</td><td class="n"><b>${p.us.sp_xg90.toFixed(2)}</b></td><td class="n">${p.us.sp_shots}</td><td class="n">${p.us.sp_headers}</td><td class="n">${p.us.op_xg90.toFixed(2)}</td><td class="n">${p.us.pen_xg.toFixed(1)}</td><td>${[p.sp?.pen === 1 ? "Pens" : "", p.sp?.cor === 1 ? "Corners" : "", p.sp?.fk === 1 ? "FKs" : ""].filter(Boolean).join(", ") || '<span class="muted">–</span>'}</td></tr>`).join("")}</tbody></table></div></div>`;
 }
 function teamSPHTML() {
   const rows = Object.values(T).filter(t => t.sp).sort((a, b) => b.sp.for - a.sp.for);
@@ -156,8 +163,8 @@ function shotsHTML() {
   return `<div class="panel"><div class="bar"><h3>Shots and big chances</h3>
       <div class="seg" role="group" aria-label="Position">${[["ATT", "MID+FWD"], ["DEF", "DEF"], ["ALL", "All"]].map(([v, l]) => `<button data-stpos="${v}" aria-pressed="${posF === v}">${l}</button>`).join("")}</div></div>
     <p class="note" style="margin-top:0">Who gets into scoring positions, often before the goals and xG add up. L4 = last 4 gameweeks (from GW${U.last4_from_gw ?? "–"}). ${understatNote()}</p>
-    <div class="tablebox"><table><thead><tr><th>Player</th><th class="n">£m</th>${th("shots90", "Shots/90")}${th("sib90", "In box/90", "inbox")}${th("sib90_4", "In box/90 L4", "inbox")}${th("bc90", "Big ch/90", "bigchance")}${th("bc_4", "Big ch L4", "bigchance")}<th class="n">Big ch scored</th>${th("cc90", "Created/90", "created")}${th("bcc90", "Big ch created/90", "bigchance")}</tr></thead>
-    <tbody>${rows.map(p => { const u = p.us; return `<tr class="${MINE.has(p.id) ? "mine" : ""}"><td><button data-p="${p.id}" class="pname linkish">${esc(p.name)}</button>${squadBadge(p.id)} <span class="muted">${T[p.team].short} ${p.pos}</span></td><td class="n">${p.price.toFixed(1)}</td><td class="n">${u.shots90.toFixed(1)}</td><td class="n">${u.sib90.toFixed(1)}</td><td class="n"><b>${u.sib90_4.toFixed(1)}</b></td><td class="n">${u.bc90.toFixed(2)}</td><td class="n">${u.bc_4}</td><td class="n">${u.bc_scored}/${u.bc}</td><td class="n">${u.cc90.toFixed(1)}</td><td class="n">${u.bcc90.toFixed(2)}</td></tr>`; }).join("")}</tbody></table></div></div>`;
+    <div class="tablebox"><table><thead><tr><th class="sticky-col">Player</th><th class="n">£m</th>${th("shots90", "Shots/90")}${th("sib90", "In box/90", "inbox")}${th("sib90_4", "In box/90 L4", "inbox")}${th("bc90", "Big ch/90", "bigchance")}${th("bc_4", "Big ch L4", "bigchance")}<th class="n">Big ch scored</th>${th("cc90", "Created/90", "created")}${th("bcc90", "Big ch created/90", "bigchance")}</tr></thead>
+    <tbody>${rows.map(p => { const u = p.us; return `<tr class="${MINE.has(p.id) ? "mine" : ""}"><td class="sticky-col"><button data-p="${p.id}" class="pname linkish">${esc(p.name)}</button>${squadBadge(p.id)}${statFlagPill(p)} <span class="muted">${T[p.team].short} ${p.pos}</span></td><td class="n">${p.price.toFixed(1)}</td><td class="n">${u.shots90.toFixed(1)}</td><td class="n">${u.sib90.toFixed(1)}</td><td class="n"><b>${u.sib90_4.toFixed(1)}</b></td><td class="n">${u.bc90.toFixed(2)}</td><td class="n">${u.bc_4}</td><td class="n">${u.bc_scored}/${u.bc}</td><td class="n">${u.cc90.toFixed(1)}</td><td class="n">${u.bcc90.toFixed(2)}</td></tr>`; }).join("")}</tbody></table></div></div>`;
 }
 function bonusHTML() {
   const k = S.boSort || "bps90";
@@ -167,12 +174,12 @@ function bonusHTML() {
   const th = (key, l) => `<th class="sort n" data-bosort="${key}" ${k === key ? 'aria-sort="descending"' : ""}>${l}${k === key ? " ↓" : ""}</th>`;
   return `<div class="panel"><h3>Bonus point form</h3>
     <p class="note" style="margin-top:0">The top 3 ${term("bps", "BPS")} scores in each match earn 3, 2 and 1 bonus points. Players who keep finishing top 3 in their match pick up bonus even in quiet games.</p>
-    <div class="tablebox"><table><thead><tr><th>Player</th><th class="n">£m</th>${th("bps90", "BPS/90 L4")}${th("top3", "Top 3 in match L6")}${th("bonus6", "Bonus L6")}${th("season", "Season BPS")}</tr></thead>
-    <tbody>${rows.map(p => `<tr class="${MINE.has(p.id) ? "mine" : ""}"><td><button data-p="${p.id}" class="pname linkish">${esc(p.name)}</button>${squadBadge(p.id)} <span class="muted">${T[p.team].short} ${p.pos}</span></td><td class="n">${p.price.toFixed(1)}</td><td class="n"><b>${p.bf4.bps90.toFixed(1)}</b></td><td class="n">${p.bf6.top3} of ${p.bf6.apps}</td><td class="n">${p.bf6.bonus}</td><td class="n">${p.bps_season}</td></tr>`).join("")}</tbody></table></div></div>`;
+    <div class="tablebox"><table><thead><tr><th class="sticky-col">Player</th><th class="n">£m</th>${th("bps90", "BPS/90 L4")}${th("top3", "Top 3 in match L6")}${th("bonus6", "Bonus L6")}${th("season", "Season BPS")}</tr></thead>
+    <tbody>${rows.map(p => `<tr class="${MINE.has(p.id) ? "mine" : ""}"><td class="sticky-col"><button data-p="${p.id}" class="pname linkish">${esc(p.name)}</button>${squadBadge(p.id)}${statFlagPill(p)} <span class="muted">${T[p.team].short} ${p.pos}</span></td><td class="n">${p.price.toFixed(1)}</td><td class="n"><b>${p.bf4.bps90.toFixed(1)}</b></td><td class="n">${p.bf6.top3} of ${p.bf6.apps}</td><td class="n">${p.bf6.bonus}</td><td class="n">${p.bps_season}</td></tr>`).join("")}</tbody></table></div></div>`;
 }
 function setPiecesHTML() {
   const SP = D.setpieces; if (!SP) return "";
-  const nm = id => id && P[id] ? `<button data-p="${id}" class="linkish${MINE.has(id) ? " pname" : ""}">${esc(P[id].name)}</button>${MINE.has(id) ? ' <span class="pill good">Yours</span>' : ""}` : '<span class="muted">–</span>';
+  const nm = id => id && P[id] ? `<button data-p="${id}" class="linkish${MINE.has(id) ? " pname" : ""}">${esc(P[id].name)}</button>${MINE.has(id) ? ' <span class="pill good">Yours</span>' : ""}${statFlagPill(P[id])}` : '<span class="muted">–</span>';
   const second = id => id && P[id] ? `<span class="muted">${esc(P[id].name)}</span>` : "";
   const rows = Object.values(T).sort((a, b) => a.name.localeCompare(b.name)).map(t => { const r = SP.now[t.id] || {}; return `<tr><td>${t.name}</td>${["pen", "cor", "fk"].map(k => `<td>${nm((r[k] || [])[0])}<br>${second((r[k] || [])[1])}</td>`).join("")}</tr>`; }).join("");
   const label = { pen: "penalties", cor: "corners", fk: "direct free kicks" };
@@ -200,8 +207,8 @@ function pricesHTML() {
   const pr = p => p.price_proj?.[0];
   const recNote = v => { const r = priceRecord(v); return r ? `: ${r.pct}% of players this close changed price that night (${r.n} cases)` : ""; };
   const chance = p => { const r = priceRecord(pr(p)); return r ? `<b>${r.pct}%</b> <span class="muted">(${r.n})</span>` : '<span class="muted">–</span>'; };
-  const row = p => `<tr class="${MINE.has(p.id) ? "mine" : ""}"><td><button data-p="${p.id}" class="pname linkish">${esc(p.name)}</button>${squadBadge(p.id)} <span class="muted">${T[p.team].short} ${p.pos}</span></td><td class="n">${p.price.toFixed(1)}</td><td>${priceCell(p)}</td><td class="n">${chance(p)}</td><td class="n">${(p.tin - p.tout).toLocaleString("en-GB")}</td></tr>`;
-  const tbl = list => `<div class="tablebox"><table><thead><tr><th>Player</th><th class="n">£m</th><th>FPL projection</th><th class="n">Our record</th><th class="n">Net transfers</th></tr></thead><tbody>${list.map(row).join("") || '<tr><td colspan="5" class="muted">None close</td></tr>'}</tbody></table></div>`;
+  const row = p => `<tr class="${MINE.has(p.id) ? "mine" : ""}"><td class="sticky-col"><button data-p="${p.id}" class="pname linkish">${esc(p.name)}</button>${squadBadge(p.id)}${statFlagPill(p)} <span class="muted">${T[p.team].short} ${p.pos}</span></td><td class="n">${p.price.toFixed(1)}</td><td>${priceCell(p)}</td><td class="n">${chance(p)}</td><td class="n">${(p.tin - p.tout).toLocaleString("en-GB")}</td></tr>`;
+  const tbl = list => `<div class="tablebox"><table><thead><tr><th class="sticky-col">Player</th><th class="n">£m</th><th>FPL projection</th><th class="n">Our record</th><th class="n">Net transfers</th></tr></thead><tbody>${list.map(row).join("") || '<tr><td colspan="5" class="muted">None close</td></tr>'}</tbody></table></div>`;
   const risers = D.players.filter(p => priceRising(pr(p))).sort((a, b) => pr(b) - pr(a)).slice(0, 12);
   const fallers = D.players.filter(p => priceFalling(pr(p))).sort((a, b) => pr(a) - pr(b)).slice(0, 12);
   // what matters to you: players you own that may fall, players you plan to buy that may rise

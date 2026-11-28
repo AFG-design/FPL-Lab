@@ -30,7 +30,7 @@ function saveStatsPrefs() {
   const o = {}; for (const k of Object.keys(STATS_PREFS)) if (S[k] != null) o[k] = S[k];
   store.set("fpl.statsf", o);
 }
-const pcell = p => `<td><button data-p="${p.id}" class="pname linkish">${esc(p.name)}</button>${squadBadge(p.id)} <span class="muted">${T[p.team].short} ${p.pos}</span></td>`;
+const pcell = p => `<td class="sticky-col"><button data-p="${p.id}" class="pname linkish">${esc(p.name)}</button>${squadBadge(p.id)}${p.status !== "a" ? ` <span class="pill ${p.status === "d" ? "warn" : "bad"}" title="${esc(p.news || "Flagged")}">${fplChance(p.chance)}</span>` : ""} <span class="muted">${T[p.team].short} ${p.pos}</span></td>`;
 const leftOut = (n, what) => n ? `<p class="note">${n} player${n === 1 ? "" : "s"} left out: no ${what} in this build.</p>` : "";
 
 /* ---------- Goals & assists ---------- */
@@ -86,7 +86,7 @@ function gaHTML() {
     ${leftOut(missing, "last-6 data")}</div>
   <div class="panel"><h3>Leaders table</h3>
     <p class="note" style="margin-top:0">${gaWindowText()}. Tap a column to sort. Per 90 only counts players with ${minM}+ minutes in the window. +/− is goals plus assists minus xGI.</p>
-    <div class="tablebox"><table><thead><tr><th>Player</th><th class="n">£m</th>${sortTh("gaSort", "mins", "Mins")}${sortTh("gaSort", "g", "G")}${sortTh("gaSort", "xg", "xG")}${sortTh("gaSort", "a", "A")}${sortTh("gaSort", "xa", "xA")}${sortTh("gaSort", "gi", "G+A")}${sortTh("gaSort", "xgi", "xGI")}${sortTh("gaSort", "diff", "+/−")}${sortTh("gaSort", "gi90", "G+A/90")}</tr></thead>
+    <div class="tablebox"><table><thead><tr><th class="sticky-col">Player</th><th class="n">£m</th>${sortTh("gaSort", "mins", "Mins")}${sortTh("gaSort", "g", "G")}${sortTh("gaSort", "xg", "xG")}${sortTh("gaSort", "a", "A")}${sortTh("gaSort", "xa", "xA")}${sortTh("gaSort", "gi", "G+A")}${sortTh("gaSort", "xgi", "xGI")}${sortTh("gaSort", "diff", "+/−")}${sortTh("gaSort", "gi90", "G+A/90")}</tr></thead>
     <tbody>${tbl.map(r => { const d = r.gi - r.xgi; return `<tr class="${MINE.has(r.p.id) ? "mine" : ""}">${pcell(r.p)}<td class="n">${r.p.price.toFixed(1)}</td><td class="n">${r.mins}</td><td class="n">${r.g}</td><td class="n">${num(r.xg, 1)}</td><td class="n">${r.a}</td><td class="n">${num(r.xa, 1)}</td><td class="n"><b>${r.gi}</b></td><td class="n">${num(r.xgi, 1)}</td><td class="n ${d > 0.5 ? "up" : d < -0.5 ? "down" : ""}">${d >= 0 ? "+" : "−"}${Math.abs(d).toFixed(1)}</td><td class="n">${r.mins >= minM ? (r.gi / r.mins * 90).toFixed(2) : '<span class="muted" title="Fewer than ' + minM + ' minutes">–</span>'}</td></tr>`; }).join("") || '<tr><td colspan="11" class="muted">No players match these filters.</td></tr>'}</tbody></table></div></div>`;
 }
 
@@ -109,7 +109,7 @@ function dcHTML() {
   const ptsCell = p => p.dcs.pts == null ? '<span class="muted" title="Not in this build">–</span>' : p.dcs.pts;
   return `<div class="panel"><div class="bar"><h3>Defensive contribution leaders</h3><div class="fx-controls">${posSeg("dcPos", [["DEF", "DEF"], ["MID", "MID"], ["FWD", "FWD"]])}${priceSel("dcMax")}</div></div>
     <p class="note" style="margin-top:0">A ${term("dc", "defensive contribution")} is worth 2 points: ${f === "DEF" ? "10 clearances, blocks, interceptions and tackles" : "12 clearances, blocks, interceptions, tackles and recoveries"} in a match. Hit rate = how often he reached it in games of 60+ minutes. Chance next = the model's estimate for his next game, allowing for small samples and how likely he is to start. DC points = what FPL actually gave him, including hits in shorter games. At least 4 games of 60+ minutes; tap a column to sort.</p>
-    <div class="tablebox"><table><thead><tr><th>Player</th><th class="n">£m</th>${sortTh("dcSort", "mins", "Mins")}${sortTh("dcSort", "per90", `Per 90 (need ${thr})`)}${sortTh("dcSort", "rate", "Hit rate")}${sortTh("dcSort", "next", "Chance next")}${sortTh("dcSort", "pts", "DC points")}${sortTh("dcSort", "l6", "Last 6")}${sortTh("dcSort", "nailed", term("nailed", "Nailed"))}${sortTh("dcSort", "xp", `xP ${PG.length} GWs`)}</tr></thead>
+    <div class="tablebox"><table><thead><tr><th class="sticky-col">Player</th><th class="n">£m</th>${sortTh("dcSort", "mins", "Mins")}${sortTh("dcSort", "per90", `Per 90 (need ${thr})`)}${sortTh("dcSort", "rate", "Hit rate")}${sortTh("dcSort", "next", "Chance next")}${sortTh("dcSort", "pts", "DC points")}${sortTh("dcSort", "l6", "Last 6")}${sortTh("dcSort", "nailed", term("nailed", "Nailed"))}${sortTh("dcSort", "xp", `xP ${PG.length} GWs`)}</tr></thead>
     <tbody>${rows.map(p => `<tr class="${MINE.has(p.id) ? "mine" : ""}">${pcell(p)}<td class="n">${p.price.toFixed(1)}</td><td class="n">${p.dcs.mins ?? p.mins}</td><td class="n">${p.dcs.per90.toFixed(1)}</td><td class="n">${Math.round(100 * p.dcs.hits / p.dcs.apps)}% <span class="muted">(${p.dcs.hits}/${p.dcs.apps})</span></td><td class="n"><b>${Math.round(100 * exp(p))}%</b></td><td class="n">${ptsCell(p)}</td><td class="n">${p.dc6 ? `${p.dc6.hits}/${p.dc6.apps}` : "–"}</td><td class="n">${nailedPill(p)}</td><td class="n">${f1(xpFrom(p.id, PG[0], PG.length))}</td></tr>`).join("") || '<tr><td colspan="10" class="muted">No players with 4+ games of 60 minutes match these filters.</td></tr>'}</tbody></table></div>
     ${leftOut(missing, "defensive record")}</div>`;
 }
