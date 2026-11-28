@@ -154,7 +154,17 @@ tr.mine td.sticky-col { box-shadow: inset 3px 0 0 var(--hi-text); }
 }
 
 /* the one toolbar row, the Filters panel, and the chips that show filters while the panel is shut */
-.pl-tools input[type="search"] { flex-basis: 140px; }
+.pl-tools { gap: 6px; }
+.pl-tools input[type="search"] { flex: 1 1 110px; max-width: 170px; }
+.pl-tact-mob { display: none; }
+.nailed-pill.good { background: var(--sunk); color: var(--muted); border: 1px solid var(--line); }
+
+@media (max-width: 1440px) and (min-width: 641px) {
+  .pl-tools { gap: 4px; }
+  .pl-tools input[type="search"] { flex: 1 1 96px; max-width: 120px; padding: 5px 7px; font-size: var(--fs-xs); }
+  .pl-tools .btn, .pl-tools .seg button, .pl-tools .colpick summary { padding: 5px 7px; font-size: var(--fs-xs); }
+  .explorer .pcell .ptags > :nth-child(n+2) { display: none; }
+}
 .pl-fbtn { display: inline-flex; align-items: center; gap: 6px; }
 .pl-fbtn .ic { width: 16px; height: 16px; }
 .pl-fbtn[aria-expanded="true"] { border-color: var(--accent-text); color: var(--accent-text); }
@@ -215,6 +225,10 @@ tr.sel td.sticky-col { background: color-mix(in srgb, var(--accent) 12%, var(--s
 
 @media (max-width: 640px) {
   .explorer .filters select { flex: 1 1 140px; }
+  .explorer .pv-bar { display: none; }
+  .pl-tools > .pl-tact { display: none; }
+  .pl-tact-mob { display: flex; }
+  .pl-tools input[type="search"] { max-width: none; flex: 1 1 100%; }
 
   /* Phones: the Columns button can sit anywhere along a wrapped filter row, so a 220px popover hung off the button ran
      off the right edge and made the whole page scroll sideways. Hang it off the filter row instead, full width. */

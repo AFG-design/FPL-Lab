@@ -2,8 +2,8 @@
 /* ---------- Players ---------- */
 // [key, header, numeric, shown by default]
 const COLS = [["team", "Team", 0, 1], ["pos", "Pos", 0, 1], ["price", "£m", 1, 1], ["form", "Form", 1, 1], ["pts", "Pts", 1, 1],
-  ["xg", "xG", 1, 1], ["xa", "xA", 1, 1], ["xgi90_4", "xGI/90 L4", 1, 1], ["own", "Own %", 1, 1], ["t10k", "Top 10k", 1, 0],
-  ["nailed", "Nailed", 1, 1], ["xmin", "xMins", 1, 0], ["xp1", "xP next", 1, 1], ["xp5", "xP 5", 1, 1], ["val", "xP5/£m", 1, 0], ["pc", "Price change", 1, 1]];
+  ["xg", "xG", 1, 0], ["xa", "xA", 1, 0], ["xgi90_4", "xGI/90 L4", 1, 1], ["own", "Own %", 1, 1], ["t10k", "Top 10k", 1, 0],
+  ["nailed", "Nailed", 1, 1], ["xmin", "xMins", 1, 0], ["xp1", "xP next", 1, 1], ["xp5", "xP 5", 1, 1], ["val", "xP5/£m", 1, 0], ["pc", "Price %", 1, 1]];
 // the columns shown, in the order shown (FL-156: you can reorder them). "fpl.cols" was always a list of keys, so the
 // columns you'd picked before carry forward (in the order they were saved); a key no longer in COLS is ignored.
 const colsDefault = () => COLS.filter(c => c[3]).map(c => c[0]);
@@ -202,7 +202,7 @@ function colMove(k, d) {
 }
 function nailedPill(p) {
   const n = p.nailed ?? 0, c = n >= 85 ? "good" : n >= 60 ? "warn" : "bad";
-  return `<span class="pill ${c}" title="${esc(p.mflag || (n >= 85 ? "Nailed on" : n >= 60 ? "Usually starts" : "Rotation or bench risk"))}">${n}</span>`;
+  return `<span class="pill nailed-pill ${c}" title="${esc(p.mflag || (n >= 85 ? "Nailed on" : n >= 60 ? "Usually starts" : "Rotation or bench risk"))}">${n}</span>`;
 }
 const COLTERM = { xgi90_4: "xgi", nailed: "nailed", xmin: "xmins", xp1: "xp", xp5: "xp" };
 // FL-156: the "xp5" and "val" columns follow the forecast period (S.xh); their keys stay the same so saved column
@@ -210,8 +210,10 @@ const COLTERM = { xgi90_4: "xgi", nailed: "nailed", xmin: "xmins", xp1: "xp", xp
 const colLabel = (k, l) => k === "xp5" ? `xP ${fcLabel()}` : k === "val" ? `xP ${fcLabel()}/£m` : l;
 function priceCell(p) {
   const v = p.price_proj?.[0]; if (v == null) return "–";
-  const w = Math.min(100, Math.abs(v)) * 0.5;
-  return `<span class="minibar ${v < 0 ? "neg" : ""}" style="width:${w}px" title="${v.toFixed(0)}% towards a ${v < 0 ? "fall" : "rise"}"></span> <span class="mono">${v.toFixed(0)}%</span>`;
+  const tip = `${Math.abs(v).toFixed(0)}% of the way towards a £0.1m ${v < 0 ? "drop" : "rise"} tonight`;
+  if (Math.abs(v) < 50) return `<span class="muted mono" title="${tip}">${v < 0 ? "−" : ""}${Math.abs(v).toFixed(0)}%</span>`;
+  const w = Math.min(100, Math.abs(v)) * 0.42;
+  return `<span class="minibar ${v < 0 ? "neg" : ""}" style="width:${w}px" title="${tip}"></span> <span class="mono ${v < 0 ? "down" : "up"}" title="${tip}">${v < 0 ? "▼" : "▲"} ${Math.abs(v).toFixed(0)}%</span>`;
 }
 function hasRoleShift(pid) {
   const rp = typeof ROLE_SHIFTS !== "undefined" ? ROLE_SHIFTS.data?.players?.[pid] : null;
@@ -282,7 +284,7 @@ function vPlayers() {
   };
   const cell = {
     team: p => T[p.team].short, pos: p => p.pos, price: p => p.price.toFixed(1), form: p => f1(p.form), pts: p => p.pts,
-    xg: p => (p.xg ?? 0).toFixed(1), xa: p => (p.xa ?? 0).toFixed(1), xgi90_4: p => p.xgi90_4.toFixed(2), own: p => p.own.toFixed(1),
+    xg: p => (p.xg ?? 0).toFixed(1), xa: p => (p.xa ?? 0).toFixed(1), xgi90_4: p => p.xgi90_4.toFixed(2), own: p => p.own.toFixed(1) + "%",
     t10k: p => D.crowd ? t10(p).toFixed(0) + "%" : "–", nailed: p => nailedPill(p), xmin: p => p.xmin, xp1: p => xpCell(p.id, D.meta.next_gw),
     xp5: p => xpRun(p), val: p => (fcTot(p).sum / p.price).toFixed(2), pc: p => priceCell(p),
   };
@@ -325,6 +327,11 @@ function vPlayers() {
     ${tactNotes.length ? `<p class="note" role="status">${tactNotes.join(" ")}</p>` : ""}
     ${active ? `<div class="pl-chips" role="group" aria-label="Filters on">${fOpen ? "" : chips.map(([k, t]) => `<button type="button" class="pl-chip" data-fdrop="${k}" aria-label="Remove filter: ${esc(t)}">${esc(t)}<span aria-hidden="true">×</span></button>`).join("")}<button class="btn ghost sm" data-fclear="1">Clear filters (${active})</button></div>` : ""}
     <div class="pl-fpanel" id="plFilters"${fOpen ? "" : " hidden"}>
+      <div class="filters pl-tact-mob" role="group" aria-label="Quick filters">
+        <button class="btn pl-tact" type="button" data-ftoggle="mineOnly" aria-pressed="${!!S.mineOnly}">My squad &amp; watchlist</button>
+        <button class="btn pl-tact" type="button" data-ftoggle="rshift" aria-pressed="${!!S.rshift}">Role shift</button>
+        <button class="btn pl-tact" type="button" data-ftoggle="sedge" aria-pressed="${!!S.sedge}">Style edge</button>
+      </div>
       <div class="filters presets" role="group" aria-label="Quick presets"><span class="pv-lbl">Presets</span>${Object.entries(PRESETS).map(([k, p]) => `<button class="btn preset-btn" type="button" data-preset="${k}" aria-pressed="${S.presetAsk === k}">${p.name}</button>`).join("")}
         <select id="presetSel" class="preset-sel" aria-label="Presets"><option value="">Choose a preset…</option>${Object.entries(PRESETS).map(([k, p]) => `<option value="${k}" ${S.presetAsk === k ? "selected" : ""}>${p.name}</option>`).join("")}</select></div>
       ${presetAsk()}
