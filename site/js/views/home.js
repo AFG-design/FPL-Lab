@@ -27,9 +27,20 @@ let WEEK_INTRO_DONE = false;   // the hero's entrance motion plays on the first 
 const HOME_VIEWS = [["next", "Next deadline"], ["current", "Current GW"]];
 { const v = store.get("fpl.home"); S.home = HOME_VIEWS.some(([k]) => k === v) ? v : null; }
 const gwInProgress = () => D.meta.cur_gw != null && !D.meta.cur_finished;
+const homePhase = () => gwInProgress() ? `live:${D.meta.cur_gw}` : `plan:${D.meta.next_gw || D.meta.cur_gw || 0}`;
+let HOME_SYNCED_PHASE = null;
 function homeView() {
-  // Season over (FL-060): no next deadline, so Current GW opens whatever was stored or picked first
-  if (!S.home) S.home = gwInProgress() || seasonOver() ? "current" : "next";   // first visit: fixed for the visit, not stored
+  const ph = homePhase();
+  if (HOME_SYNCED_PHASE !== ph) {
+    HOME_SYNCED_PHASE = ph;
+    const saved = store.get("fpl.home"), savedPh = store.get("fpl.home.phase");
+    // A saved choice from a previous phase (e.g. "next" picked before the deadline) expires when a live GW starts
+    // or finishes, so Current GW is the default throughout a live GW and Next deadline once it ends.
+    // A saved choice with no phase (direct localStorage override in checks) is kept.
+    if (HOME_VIEWS.some(([k]) => k === saved) && (!savedPh || savedPh === ph)) S.home = saved;
+    else if (!S.home || savedPh) S.home = gwInProgress() || seasonOver() ? "current" : "next";
+  }
+  if (!S.home) S.home = gwInProgress() || seasonOver() ? "current" : "next";
   return S.home;
 }
 const hm = iso => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
@@ -40,8 +51,9 @@ function vHome() {
   const v = homeView(), cg = D.meta.cur_gw, ng = D.meta.next_gw;
   const tabs = HOME_VIEWS.map(([k, l]) => {
     const gw = k === "next" ? ng : cg, on = k === v;
+    const liveDot = k === "current" && gwInProgress() ? '<span class="live-dot" aria-hidden="true"></span>' : "";
     return `<button type="button" role="tab" id="hometab-${k}" data-home="${k}" aria-selected="${on}" aria-controls="homepanel" tabindex="${on ? 0 : -1}">
-      ${l}<span class="ht-gw">${gw ? "GW" + gw : "–"}</span></button>`;
+      ${liveDot}${l}<span class="ht-gw">${gw ? "GW" + gw : "–"}</span></button>`;
   }).join("");
   const hint = v === "next" && gwInProgress() ? `<span class="home-hint"><span class="live-dot" aria-hidden="true"></span>GW${cg} is under way: its points are in Current GW.</span>`
     : v === "current" && ng ? `<span class="home-hint">Plan changes apply to the GW${ng} deadline.</span>` : "";
@@ -392,7 +404,7 @@ function vCurrent() {
 function bindHome() {
   const tabs = [...document.querySelectorAll("[data-home]")];
   const pick = (k, focus) => {
-    if (k !== S.home) { S.home = k; store.set("fpl.home", k); render(); }
+    if (k !== S.home) { S.home = k; store.set("fpl.home", k); store.set("fpl.home.phase", homePhase()); render(); }
     if (focus) $(`#hometab-${k}`)?.focus();
   };
   tabs.forEach(b => {
