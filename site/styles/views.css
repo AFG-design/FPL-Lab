@@ -1634,6 +1634,7 @@ h4.rv-h { font-size: 20px; }
   .tm-likely .xi-lines { row-gap: 12px; }
   .tm-likely .xi-lines dd { padding: 8px 0; }
   .tm-tlist li { min-height: 40px; }
+  .side-list li { min-height: 40px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
   .tm-bars { gap: 14px; }
   .rb-x { min-width: 40px; min-height: 40px; }
   .rb-aff { min-height: 40px; }
