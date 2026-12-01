@@ -305,11 +305,6 @@ function startRebuild(g) {
   RB.sel = null;
   RB.msg = "";
 }
-function rbCancel() {
-  RB.active = false;
-  RB.sel = null;
-  RB.msg = "";
-}
 function rbReset() {
   if (!RB.active) return;
   const wk = scoreMoves(SB.moves).weeks.find(w => w.gw === RB.gw);
