@@ -168,6 +168,33 @@ function bind() {
   });
   on("[data-undo]", b => { editPlan(() => SB.moves.splice(+b.dataset.undo, 1)); render(); });
   on("[data-reset]", () => { setPlan([], "custom"); render(); });
+  // Quick GW chip toggle and fpl.team / official FPL-style squad rebuild & Transfer market
+  on("[data-qchip]", b => { const k = b.dataset.qchip, g = SB.gw; setChipPin(k, SB.chips?.[k] === g ? "" : g); render(); $(`[data-qchip="${k}"]`)?.focus({ preventScroll: true }); });
+  on("[data-rbstart]", () => { startRebuild(SB.gw); render(); $("[data-rbclear]")?.focus({ preventScroll: true }); });
+  on("[data-rbcancel]", () => { rbCancel(); render(); $("[data-rbstart]")?.focus({ preventScroll: true }); });
+  on("[data-rbclear]", () => { rbClearAll(); render(); $("[data-rbsel=\"0\"]")?.focus({ preventScroll: true }); });
+  on("[data-rbreset]", () => { rbReset(); render(); });
+  on("[data-rbfill]", () => { rbAutoFill(); render(); $("[data-rbconfirm]")?.focus({ preventScroll: true }); });
+  on("[data-rbconfirm]", () => {
+    const g = SB.gw, n = rbConfirm();
+    if (n) { render(); toast(`${n} transfer${n === 1 ? "" : "s"} added to your GW${g} plan. Undo is in Your moves.`); }
+  });
+  on("[data-rbrem]", b => { const idx = +b.dataset.rbrem; rbRemoveSlot(idx); render(); $(`[data-rbsel="${idx}"]`)?.focus({ preventScroll: true }); });
+  on("[data-rbsel]", b => {
+    const idx = +b.dataset.rbsel;
+    RB.sel = RB.sel === idx ? null : idx;
+    if (RB.sel != null && RB.slots[idx]) { RB.pos = RB.slots[idx].pos; PT.market = true; }
+    render();
+    $(`[data-rbsel="${idx}"]`)?.focus({ preventScroll: true });
+  });
+  on("[data-rbpos]", b => { RB.pos = b.dataset.rbpos; render(); $(`[data-rbpos="${RB.pos}"]`)?.focus({ preventScroll: true }); });
+  on("[data-rbadd]", b => {
+    const pid = +b.dataset.rbadd;
+    if (rbAddPlayer(pid)) { render(); toast(`${P[pid].name} added to your rebuild draft.`); }
+  });
+  const rbt = $("#rbteam"); if (rbt) rbt.onchange = () => { RB.team = rbt.value; render(); $("#rbteam")?.focus({ preventScroll: true }); };
+  const rbs = $("#rbsort"); if (rbs) rbs.onchange = () => { RB.sort = rbs.value; render(); $("#rbsort")?.focus({ preventScroll: true }); };
+  const rba = $("#rbaff"); if (rba) rba.onchange = () => { RB.aff = rba.checked; render(); $("#rbaff")?.focus({ preventScroll: true }); };
   on("th[data-sort]", th => { const k = th.dataset.sort; if (S.sort === k) S.dir *= -1; else { S.sort = k; S.dir = ["name", "team", "pos"].includes(k) ? 1 : -1; } render(); });
   on("[data-stsort]", th => { S.stSort = th.dataset.stsort; render(); });
   on("[data-stab]", b => { S.stab = b.dataset.stab; store.set("fpl.stab", S.stab); render(); });
@@ -188,7 +215,7 @@ function bind() {
     const el = $(id); if (!el) return;
     el.oninput = () => { obj[key] = el.value; clearTimeout(el._t); el._t = setTimeout(() => { const pos = el.selectionStart; render(); const n = $(id); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }, 200); };
   };
-  live("#q", "q", S); live("#candq", "q", SB);
+  live("#q", "q", S); live("#candq", "q", SB); live("#rbq", "q", RB);
   // player explorer filters and column toggles
   on("[data-fpos]", b => { S.pos = b.dataset.fpos; render(); });
   on("[data-ftoggle]", b => { const k = b.dataset.ftoggle; S[k] = !S[k]; render(); $(`[data-ftoggle="${k}"]`)?.focus({ preventScroll: true }); });
