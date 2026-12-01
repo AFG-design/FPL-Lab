@@ -168,22 +168,23 @@ function bind() {
   });
   on("[data-undo]", b => { editPlan(() => SB.moves.splice(+b.dataset.undo, 1)); render(); });
   on("[data-reset]", () => { setPlan([], "custom"); render(); });
-  // Quick GW chip toggle and fpl.team / official FPL-style squad rebuild & Transfer market
+  // Quick GW chip toggle and dedicated Rebuild tab controls (Optimise, Undo/Redo, Draft | My real team, Market)
   on("[data-qchip]", b => { const k = b.dataset.qchip, g = SB.gw; setChipPin(k, SB.chips?.[k] === g ? "" : g); render(); $(`[data-qchip="${k}"]`)?.focus({ preventScroll: true }); });
-  on("[data-rbstart]", () => { startRebuild(SB.gw); render(); $("[data-rbclear]")?.focus({ preventScroll: true }); });
-  on("[data-rbcancel]", () => { rbCancel(); render(); $("[data-rbstart]")?.focus({ preventScroll: true }); });
+  on("[data-rbview]", b => { RB.view = b.dataset.rbview === "real" ? "real" : "draft"; render(); $(`[data-rbview="${RB.view}"]`)?.focus({ preventScroll: true }); });
+  on("[data-rbopt]", () => { rbOptimise(); });
+  on("[data-rbundo]", () => { if (rbUndo()) { render(); $("[data-rbundo]")?.focus({ preventScroll: true }); } });
+  on("[data-rbredo]", () => { if (rbRedo()) { render(); $("[data-rbredo]")?.focus({ preventScroll: true }); } });
   on("[data-rbclear]", () => { rbClearAll(); render(); $("[data-rbsel=\"0\"]")?.focus({ preventScroll: true }); });
   on("[data-rbreset]", () => { rbReset(); render(); });
-  on("[data-rbfill]", () => { rbAutoFill(); render(); $("[data-rbconfirm]")?.focus({ preventScroll: true }); });
   on("[data-rbconfirm]", () => {
     const g = SB.gw, n = rbConfirm();
-    if (n) { render(); toast(`${n} transfer${n === 1 ? "" : "s"} added to your GW${g} plan. Undo is in Your moves.`); }
+    if (n) { render(); toast(`${n} transfer${n === 1 ? "" : "s"} added to your GW${g} plan. Undo is in Edit → Your moves.`); }
   });
   on("[data-rbrem]", b => { const idx = +b.dataset.rbrem; rbRemoveSlot(idx); render(); $(`[data-rbsel="${idx}"]`)?.focus({ preventScroll: true }); });
   on("[data-rbsel]", b => {
     const idx = +b.dataset.rbsel;
     RB.sel = RB.sel === idx ? null : idx;
-    if (RB.sel != null && RB.slots[idx]) { RB.pos = RB.slots[idx].pos; PT.market = true; }
+    if (RB.sel != null && RB.slots[idx]) RB.pos = RB.slots[idx].pos;
     render();
     $(`[data-rbsel="${idx}"]`)?.focus({ preventScroll: true });
   });

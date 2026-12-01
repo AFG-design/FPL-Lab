@@ -1573,12 +1573,12 @@ h4.rv-h { font-size: 20px; }
 .sty-q, .sty-ax { font-size: 14.5px; fill: var(--muted); }
 .sty-table { margin-top: 8px; }
 
-/* Planner: quick GW chip bar, squad rebuild mode (empty slots) and Transfer market */
-.pe-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+/* Planner: dedicated Rebuild tab (quick GW chip bar, empty slots, real-team compare, Transfer market) */
+.pe-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .pe-chips .seg button small { opacity: 0.78; margin-left: 3px; font-weight: 500; }
-.lu-bar-acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rb-head { display: grid; gap: 10px; }
+.rb-kpis { padding-top: 10px; border-top: 1px solid var(--line); }
 .rb-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--raised); }
-.rb-stat { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .rb-acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .rb-warn { border-color: var(--warn); }
 .rb-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 132px)); justify-content: center; gap: 8px; }
@@ -1586,6 +1586,9 @@ h4.rv-h { font-size: 20px; }
 .rb-bench > .lbl { grid-column: 1 / -1; }
 .rb-card { display: flex; flex-direction: column; justify-content: space-between; gap: 4px; min-height: 84px; padding: 7px 8px; border-radius: var(--r-sm); border: 1px solid var(--line-strong); border-top: 3px solid var(--club, var(--accent)); background: var(--surface); color: var(--fg); font-size: var(--fs-xs); }
 .rb-card.newin { border-color: var(--accent); }
+.rb-card.rb-out { border-color: var(--bad); opacity: 0.78; }
+.rb-tag { font-size: 11px; padding: 1px 5px; }
+.rb-diff { font-size: var(--fs-sm); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .rb-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
 .rb-nm { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rb-x { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; padding: 0 4px; border-radius: 6px; border: 1px solid var(--line-strong); background: var(--raised); color: var(--fg); font-size: 12px; font-weight: 700; cursor: pointer; }

@@ -18,7 +18,7 @@
 //     (dotted xP, "Assumed — no official data"), and Plan counts them.
 //   - No field ownership (crowd data): the Compare "field ownership" row shows "–" rather than 0%.
 
-const PVIEWS = [["plan", "Plan"], ["edit", "Edit"], ["compare", "Compare"]];
+const PVIEWS = [["plan", "Plan"], ["edit", "Edit"], ["rebuild", "Rebuild"], ["compare", "Compare"]];
 const PV_MODES = ["balanced", "safe", "chase"];
 const PV_VARIANTS = ["roll", "one", "two", "three", "best"];
 const PV_VAR_LABEL = { roll: "Roll", one: "1 move", two: "2 moves", three: "3 moves", best: "Optimal" };
@@ -135,13 +135,14 @@ const pvGw = () => (PV.gw && PG.includes(PV.gw) ? PV.gw : PG[0]);
 const pvFresh = (moves, g) => new Set(moves.filter(m => m.gw <= g).map(m => m.in));
 
 // the open tab: an older build stored "mine", "suggest" or a strategy name; all of those open Plan now
-const pvView = () => (["edit", "compare"].includes(S.pview) ? S.pview : "plan");
+const pvView = () => (["edit", "rebuild", "compare"].includes(S.pview) ? S.pview : "plan");
 function pvTabs() {
   const pv = pvView();
   return `<div class="seg pviews" role="tablist" aria-label="Planner views">${PVIEWS.map(([k, l]) => {
     let tag = "";
     if (k === "plan") { const r = pvStrat(S.pstrat); tag = r.key ? `<small class="${r.gain > 0.05 ? "up" : r.gain < -0.05 ? "down" : ""}" title="vs no transfers over ${PG.length} GWs, ${GAIN_NOTE()}">${MODES[S.pstrat]} ${sgn(r.gain)}</small>` : `<small>${MODES[S.pstrat]} –</small>`; }
     if (k === "edit" && SB.moves.length) tag = `<small>${SB.moves.length} move${SB.moves.length === 1 ? "" : "s"}</small>`;
+    if (k === "rebuild" && typeof RB !== "undefined" && RB.active && RB.gw === SB.gw) { const mc = rbDiff().movesCount; if (mc) tag = `<small>${mc} draft</small>`; }
     // FL-124: tabs say which is selected with aria-selected only (aria-pressed is for toggle buttons), as Home's do
     return `<button type="button" role="tab" id="pvtab-${k}" data-pview="${k}" aria-selected="${pv === k}" aria-controls="pvpanel" tabindex="${pv === k ? 0 : -1}">${l}${tag}</button>`;
   }).join("")}</div>`;
@@ -319,7 +320,7 @@ function pvCompare() {
 function vPlanner() {
   if (seasonOver()) return `<header class="page-title"><h1>Planner</h1></header>${seasonOverView("plan")}`;
   const pv = pvView();
-  const body = pv === "edit" ? plannerEditor() : pv === "compare" ? vTpaths() : pvPlan();
+  const body = pv === "edit" ? plannerEditor() : pv === "rebuild" ? plannerRebuild() : pv === "compare" ? vTpaths() : pvPlan();
   return `
   <header class="page-title"><h1>Planner</h1><p>What to do this gameweek, your own plan, and every path side by side, over the next ${PG.length} gameweeks.</p></header>
   <div class="pvhead">${pvTabs()}</div>

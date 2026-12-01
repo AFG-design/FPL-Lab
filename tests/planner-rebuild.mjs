@@ -76,9 +76,10 @@ test("multi-move rebuild credits real selling prices to live bank and confirms a
   assert.equal(run(`rbBank()`), 0.8);
   assert.equal(run(`rbDiff().valid`), true);
 
-  // Confirm commits both moves atomically into SB.moves
+  // Confirm commits both moves atomically into SB.moves and refreshes RB on the Rebuild tab
   assert.equal(run(`rbConfirm()`), 2);
-  assert.equal(run(`RB.active`), false);
+  assert.equal(run(`RB.active`), true);
+  assert.equal(run(`rbDiff().movesCount`), 0);
   assert.equal(run(`SB.moves.length`), 2);
   assert.equal(run(`bankAt(12)`), 0.8);
 
@@ -86,6 +87,33 @@ test("multi-move rebuild credits real selling prices to live bank and confirms a
   run(`undoPlan()`);
   assert.equal(run(`SB.moves.length`), 0);
   assert.equal(run(`bankAt(12)`), 0.5);
+});
+
+test("multi-step Undo and Redo step backward and forward through rebuild edits", () => {
+  const run = app();
+  run(`startRebuild(12)`);
+  const midIdx = run(`RB.slots.findIndex(s => s.id === 10)`);
+  const fwdIdx = run(`RB.slots.findIndex(s => s.id === 14)`);
+  run(`rbRemoveSlot(${midIdx})`);
+  run(`rbRemoveSlot(${fwdIdx})`);
+  run(`rbAddPlayer(25)`);
+  assert.equal(run(`rbDiff().empty`), 1);
+  assert.equal(run(`RB.history.length`), 3);
+
+  // Undo add -> back to 2 empty slots
+  assert.equal(run(`rbUndo()`), true);
+  assert.equal(run(`rbDiff().empty`), 2);
+  assert.equal(run(`RB.future.length`), 1);
+
+  // Undo second remove -> back to 1 empty slot
+  assert.equal(run(`rbUndo()`), true);
+  assert.equal(run(`rbDiff().empty`), 1);
+
+  // Redo twice -> back to MID #25 added and 1 empty slot
+  assert.equal(run(`rbRedo()`), true);
+  assert.equal(run(`rbRedo()`), true);
+  assert.equal(run(`rbDiff().empty`), 1);
+  assert.equal(run(`RB.slots.some(s => s.id === 25)`), true);
 });
 
 test("Clear all 15 credits full squad selling value and Auto-fill empty completes a valid 15-man squad", () => {
