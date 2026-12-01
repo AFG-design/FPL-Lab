@@ -196,6 +196,7 @@ function bind() {
   const rbt = $("#rbteam"); if (rbt) rbt.onchange = () => { RB.team = rbt.value; render(); $("#rbteam")?.focus({ preventScroll: true }); };
   const rbs = $("#rbsort"); if (rbs) rbs.onchange = () => { RB.sort = rbs.value; render(); $("#rbsort")?.focus({ preventScroll: true }); };
   const rba = $("#rbaff"); if (rba) rba.onchange = () => { RB.aff = rba.checked; render(); $("#rbaff")?.focus({ preventScroll: true }); };
+  const rbo = $("#rboptmode"); if (rbo) rbo.onchange = () => { RB.optMode = rbo.value; render(); $("#rboptmode")?.focus({ preventScroll: true }); };
   on("th[data-sort]", th => { const k = th.dataset.sort; if (S.sort === k) S.dir *= -1; else { S.sort = k; S.dir = ["name", "team", "pos"].includes(k) ? 1 : -1; } render(); });
   on("[data-stsort]", th => { S.stSort = th.dataset.stsort; render(); });
   on("[data-stab]", b => { S.stab = b.dataset.stab; store.set("fpl.stab", S.stab); render(); });

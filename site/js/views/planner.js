@@ -277,7 +277,7 @@ const PTOOLS = [["suggest", "Transfer suggestions"], ["captains", "Captains"], [
 // In-memory only until confirmed, so SB.moves, Drafts, This week and Rivals stay untouched until you confirm.
 const RB = {
   active: false, gw: null, base: [], slots: [], history: [], future: [],
-  view: "draft", sel: null, pos: "ALL", team: "ALL", q: "", sort: "xp", aff: false, busy: false, msg: "",
+  view: "draft", sel: null, pos: "ALL", team: "ALL", q: "", sort: "xp", aff: false, optMode: "allft", busy: false, msg: "",
 };
 const rbSnap = () => RB.slots.map(s => ({ ...s }));
 function rbPush() {
@@ -438,26 +438,76 @@ function rbAutoFill(push = true) {
   RB.sel = null;
   RB.view = "draft";
 }
+function rbOptOptions(wk) {
+  const ft = Math.max(0, wk?.ft || 0);
+  const freeChip = wk?.chip === "wildcard" || wk?.chip === "freehit";
+  if (freeChip) return [["wc15", `${CHIP_NAME[wk.chip]} (best 15)`]];
+  const opts = [];
+  if (ft > 0) {
+    opts.push(["allft", ft === 1 ? "Use 1 FT" : `Use all ${ft} FT`]);
+    for (let k = 1; k < ft; k++) opts.push([String(k), `Use ${k} FT`]);
+  }
+  opts.push(["auto", "Best plan (may roll)"]);
+  opts.push(["wc15", "Best 15 (Wildcard)"]);
+  return opts;
+}
+function rbOptSpec(mode, wk, g) {
+  const ft = Math.max(0, wk?.ft || 0);
+  const freeChip = wk?.chip === "wildcard" || wk?.chip === "freehit";
+  if (freeChip || mode === "wc15") {
+    return {
+      kind: "wc15",
+      chips: freeChip ? (SB.chips || {}) : { ...(SB.chips || {}), wildcard: g },
+      week1Moves: null,
+      maxMovesWeek: null,
+      skipProfitRule: true,
+      label: freeChip ? CHIP_NAME[wk.chip] : "Best 15 (Wildcard)",
+    };
+  }
+  if (mode === "auto" || ft === 0) {
+    return { kind: "auto", chips: SB.chips || {}, week1Moves: null, maxMovesWeek: null, skipProfitRule: false, label: "Best plan (may roll)" };
+  }
+  const k = mode === "allft" ? ft : Math.max(1, Math.min(ft, +mode || ft));
+  return { kind: "ft", k, chips: SB.chips || {}, week1Moves: k, maxMovesWeek: Math.max(3, k), skipProfitRule: true, label: `Use ${k} FT` };
+}
 async function rbOptimise() {
   if (RB.busy) return;
   if (!RB.active || RB.gw !== SB.gw) startRebuild(SB.gw);
   const g = RB.gw;
+  const wk = scoreMoves(SB.moves).weeks.find(w => w.gw === g);
   const diff = rbDiff();
   const partial = diff.empty > 0 && diff.empty < 15;
+  const opts = rbOptOptions(wk);
+  if (!opts.some(([v]) => v === RB.optMode)) RB.optMode = opts[0][0];
+  const spec = rbOptSpec(RB.optMode, wk, g);
+  const sq0 = RB.base.slice();
+  const sell0 = Object.fromEntries(sq0.map(id => [id, rbSellVal(id, g)]));
+  const bank0 = bankAt(g);
+  const gws0 = PG.filter(x => x >= g);
   RB.busy = true;
-  RB.msg = "Running the solver…";
+  RB.msg = `Running solver (${partial ? `fill ${diff.empty} open` : spec.label})…`;
   render();
   try {
     const kept = RB.slots.map(s => s.id).filter(Boolean);
     const rules = partial
       ? { ...SB.rules, locked: [...new Set([...(SB.rules.locked || []), ...kept])] }
       : SB.rules;
-    const res = await optimiseMoves(S.mode, {
-      ov: SB.ov, rules, poolExtra: kept, chips: SB.chips || {},
+    const solveOpts = {
+      ov: SB.ov, rules, poolExtra: kept,
+      squad: sq0, sell: sell0, bank: bank0, ft0: wk?.ft ?? Math.min(5, D.manager.free_transfers), gws: gws0,
+      chips: partial ? (SB.chips || {}) : spec.chips,
+      week1Moves: partial ? diff.empty : spec.week1Moves,
+      maxMovesWeek: partial ? Math.max(3, diff.empty) : spec.maxMovesWeek,
+      skipProfitRule: partial ? true : spec.skipProfitRule,
       status: m => { RB.msg = m; render(); },
+    };
+    const res = await optimiseMoves(S.mode, solveOpts);
+    const nextSq = sq0.slice();
+    res.moves.filter(m => m.gw === g).forEach(m => {
+      const i = nextSq.indexOf(m.out);
+      if (i >= 0) nextSq[i] = m.in;
     });
-    const sq = squadAt(g, res.moves, SB.chips || {});
-    const team = bestXI(sq, g, {});
+    const team = bestXI(nextSq, g, {});
     rbPush();
     RB.slots = [
       ...team.xi.map(id => ({ pos: P[id].pos, id, bench: false })),
@@ -467,8 +517,8 @@ async function rbOptimise() {
     RB.view = "draft";
     const after = rbDiff();
     RB.msg = after.outs.length
-      ? `Solver suggested ${after.outs.length} change${after.outs.length === 1 ? "" : "s"} for GW${g}. Use Undo/Redo or “My real team” to compare, then Confirm.`
-      : `Solver recommends keeping your current GW${g} squad (no move cleared the profit rule).`;
+      ? `${partial ? `Filled ${diff.empty} open slot${diff.empty === 1 ? "" : "s"}` : spec.label}: ${after.outs.length} transfer${after.outs.length === 1 ? "" : "s"} in draft for GW${g}. Use Undo/Redo or “My real team” to compare, then Confirm.`
+      : `${spec.label}: solver kept your current GW${g} squad.`;
   } catch (e) {
     if (partial) {
       rbAutoFill(true);
@@ -632,6 +682,10 @@ function plannerRebuild() {
     : "Confirm";
   const cls = x => x > 0.05 ? "up" : x < -0.05 ? "down" : "";
 
+  const optOpts = rbOptOptions(wk);
+  if (!optOpts.some(([v]) => v === RB.optMode)) RB.optMode = optOpts[0][0];
+  const optSel = `<select id="rboptmode" class="sel rb-opt-sel" aria-label="Optimise mode" ${RB.busy ? "disabled" : ""}>${optOpts.map(([v, l]) => `<option value="${v}" ${RB.optMode === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
+
   return `<div class="gwsel" role="group" aria-label="Gameweek">${gwButtons}</div>
   <div class="panel rb-head">
     ${quickChipBar(g)}
@@ -651,6 +705,7 @@ function plannerRebuild() {
           <button type="button" data-rbview="real" aria-pressed="${showingReal}">My real team</button>
         </div>
         <div class="rb-acts">
+          ${optSel}
           <button type="button" class="btn sm" data-rbopt="1" ${RB.busy ? "disabled" : ""}>${RB.busy ? "Optimising…" : "Optimise"}</button>
           <button type="button" class="btn sm" data-rbundo="1" ${RB.history.length ? "" : "disabled"} aria-label="Undo rebuild step">Undo</button>
           <button type="button" class="btn sm" data-rbredo="1" ${RB.future.length ? "" : "disabled"} aria-label="Redo rebuild step">Redo</button>
@@ -922,7 +977,7 @@ function bookingConflict(input) {
   }
   return `no legal hit-free plan found for ${moves}: ${why}`;
 }
-async function optimiseMoves(mode, { ov = {}, rules = SB.rules, poolExtra = [], status = () => {}, chips = {}, week1Moves = null } = {}) {
+async function optimiseMoves(mode, { ov = {}, rules = SB.rules, poolExtra = [], status = () => {}, chips = {}, week1Moves = null, squad = null, sell = null, bank = null, ft0 = null, gws = null, maxMovesWeek = null, skipProfitRule = false } = {}) {
   const highs = await getHighs();
   status("Planning…");
   await new Promise(r => setTimeout(r, 30));
@@ -942,9 +997,10 @@ async function optimiseMoves(mode, { ov = {}, rules = SB.rules, poolExtra = [], 
   const ruleKeys = ["safe_budget", "chase_budget", "min_profit", "hit_gain", "tie", "strategy"];
   if (!settings || ruleKeys.some(k => R[k] == null)) throw new Error("this data update doesn't carry the planner's settings; try again after the next refresh");
   if (mode !== "balanced" && !eoFrac) throw new Error(`${MODES[mode]} needs the field-ownership data, which isn't in this build`);
-  const common = { players, squad: D.squad.map(s => s.id), sell: Object.fromEntries(D.squad.map(s => [s.id, s.sell])), bank: D.manager.bank,
-    ft0: Math.min(5, D.manager.free_transfers), gws: PG, locked: rules.locked, banned: rules.banned, captains,
-    maxHits: 0, poolExtra, ...settings, chips, week1Moves, bookings: rules.bookings || [],
+  const useGws = gws || PG;
+  const common = { players, squad: squad || D.squad.map(s => s.id), sell: sell || Object.fromEntries(D.squad.map(s => [s.id, s.sell])), bank: bank ?? D.manager.bank,
+    ft0: ft0 ?? Math.min(5, D.manager.free_transfers), gws: useGws, locked: rules.locked, banned: rules.banned, captains,
+    maxHits: 0, poolExtra, ...settings, ...(maxMovesWeek != null ? { maxMovesWeek } : {}), chips, week1Moves, bookings: rules.bookings || [],
     ...(Array.isArray(D.scenarios) && D.scenarios.length ? { scenarios: D.scenarios } : {}) };
   // FL-005: keeping the squad still plays a pinned Bench Boost or Triple Captain (not transfers); a Wildcard or Free
   // Hit needs moves, so the no-transfers yardstick goes without them, as baseScore does
@@ -989,7 +1045,7 @@ async function optimiseMoves(mode, { ov = {}, rules = SB.rules, poolExtra = [], 
     status(`Planning ${MODES[mode]}…`); await new Promise(r => setTimeout(r, 30));
     const st = R.strategy?.[mode] || {};
     let floor = mode === "safe" ? bal.value - R.safe_budget - R.tie : (bal || none).value - R.chase_budget;
-    if (!common.bookings.length && !forced.length && bal.value >= none.value + R.min_profit) floor = Math.max(floor, none.value + R.min_profit);
+    if (!skipProfitRule && !common.bookings.length && !forced.length && bal.value >= none.value + R.min_profit) floor = Math.max(floor, none.value + R.min_profit);
     const inp = { ...common, eo: eoFrac, floor, lam: st.lam || 0, haulW: st.haul_w || 0, nailW: st.nail_w || 0, hitMargin: st.hit_margin || 0 };
     if (mode === "chase" && chaseCap > 0) inp.maxHits = chaseCap;
     try { res = (await hitRule(await solveP(inp), { ...inp, maxHits: 0 })) || bal; } catch (e) { res = bal; }
@@ -1003,8 +1059,8 @@ async function optimiseMoves(mode, { ov = {}, rules = SB.rules, poolExtra = [], 
   // The roll plan is worked out as the server's is: Balanced with no moves this week, then for Play safe / Chase rank
   // their own terms held to the same budget against Balanced's roll plan (falling back to it).
   // a Wildcard or Free Hit pinned to this week is a choice to move now, so there's no rolling it to compare against
-  const chipNow = chips.wildcard === PG[0] || chips.freehit === PG[0];
-  if (!forced.length && !chipNow && res.moves.some(m => m.gw === PG[0])) {
+  const chipNow = chips.wildcard === useGws[0] || chips.freehit === useGws[0];
+  if (!skipProfitRule && !forced.length && !chipNow && res.moves.some(m => m.gw === useGws[0])) {
     status("Checking against rolling the transfer…"); await new Promise(r => setTimeout(r, 30));
     let roll = null;
     try { roll = await solveP({ ...common, week1Moves: 0 }); } catch (e) { roll = null; }
@@ -1015,7 +1071,7 @@ async function optimiseMoves(mode, { ov = {}, rules = SB.rules, poolExtra = [], 
     }
     if (roll && res.value < roll.value + R.min_profit) res = roll;
   }
-  if (!common.bookings.length && !forced.length && res.moves.length && res.value < none.value + R.min_profit) res = { ...none, moves: [] };
+  if (!skipProfitRule && !common.bookings.length && !forced.length && res.moves.length && res.value < none.value + R.min_profit) res = { ...none, moves: [] };
   // keep the optimiser's own lineup and captain with its moves, so what's shown (and the gain) is the plan that
   // passed the points budget, not one re-picked by the browser's milder rules
   // a Free Hit week's squad comes back from the solver as that week's squad, not as transfers: turn it into that

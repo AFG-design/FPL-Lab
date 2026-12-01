@@ -1579,7 +1579,8 @@ h4.rv-h { font-size: 20px; }
 .rb-head { display: grid; gap: 10px; }
 .rb-kpis { padding-top: 10px; border-top: 1px solid var(--line); }
 .rb-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--raised); }
-.rb-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.rb-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.rb-opt-sel { padding: 5px 8px; font-size: var(--fs-xs); }
 .rb-warn { border-color: var(--warn); }
 .rb-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 132px)); justify-content: center; gap: 8px; }
 .rb-bench { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; align-items: stretch; }
