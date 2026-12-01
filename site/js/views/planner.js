@@ -347,7 +347,7 @@ function rbAddPlayer(pid) {
   if (!p) return false;
   if (!RB.active || RB.gw !== SB.gw) startRebuild(SB.gw);
   if (RB.slots.some(s => s.id === pid)) return false;
-  let idx = (RB.sel != null && RB.slots[RB.sel] && !RB.slots[RB.sel].id && RB.slots[RB.sel].pos === p.pos)
+  const idx = (RB.sel != null && RB.slots[RB.sel] && !RB.slots[RB.sel].id && RB.slots[RB.sel].pos === p.pos)
     ? RB.sel
     : RB.slots.findIndex(s => !s.id && s.pos === p.pos);
   if (idx < 0) return false;
