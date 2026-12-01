@@ -513,8 +513,15 @@ tr.is-rival td { background: var(--accent-soft); }
 :is(.view-fixtures, .view-stats) .seg.more-l { mask-image: linear-gradient(90deg, transparent, #000 20%); }
 :is(.view-fixtures, .view-stats) .seg.more-l.more-r { mask-image: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent); }
 
+.st-mob-sel { display: none; }
+.st-charts-empty { padding: 12px 16px; }
+.st-ce-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.st-ce-row h3 { margin: 0; font-size: var(--fs-md); }
+.st-ce-row input[type="search"] { flex: 1 1 240px; max-width: 340px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--sunk); color: var(--fg); font: inherit; font-size: var(--fs-sm); }
+.st-ce-row .muted { margin-left: auto; font-size: var(--fs-xs); }
+
 @media (max-width: 720px) {
-  /* Stats tabs: one row to swipe instead of three wrapped rows; the faded edge shows there's more */
+  /* Stats tabs: one row to swipe on tablets; below 640px a native select lists all 10 sections */
   .stats-nav .ptabs { flex-wrap: nowrap; overflow-x: auto; scroll-snap-type: x proximity; overscroll-behavior-x: contain; }
   .stats-nav .ptabs button { scroll-snap-align: center; }
 
@@ -524,6 +531,11 @@ tr.is-rival td { background: var(--accent-soft); }
   .ld-extra { display: none; }
   .ld-rank, .leaders td.ld-pts { font-size: 21px; }
   .gabars li { grid-template-columns: minmax(84px, 120px) minmax(0, 1fr) 54px; gap: 8px; }
+}
+
+@media (max-width: 640px) {
+  .stats-nav .ptabs { display: none; }
+  .st-mob-sel { display: inline-flex; flex: 1 1 160px; }
 }
 
 /* ---------- Home: Next deadline / Current GW ---------- */
