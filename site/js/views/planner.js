@@ -269,7 +269,268 @@ const PE = { set: false, weeks: false, edit: false, more: false };   // which fo
 // open if you opened it this visit (PT), else if it's the remembered tool (S.ptab, which shortcuts like Home's
 // "Compare captains" set). Each tool keeps its own panel; its heading tag moves into the fold's summary (ptFold).
 const PT = {};
-const PTOOLS = [["suggest", "Transfer suggestions"], ["captains", "Captains"], ["rules", "Re-plan with my rules"], ["drafts", "Drafts"]];
+const PTOOLS = [["market", "Transfer market"], ["suggest", "Transfer suggestions"], ["captains", "Captains"], ["rules", "Re-plan with my rules"], ["drafts", "Drafts"]];
+
+// Multi-player squad rebuild (fpl.team / official FPL style): empty pitch slots, real selling value credited
+// immediately to the live bank, "Clear all 15", "Auto-fill empty", and one atomic Confirm (with full Undo).
+// In-memory only until confirmed, so SB.moves, Drafts, This week and Rivals stay untouched until you confirm.
+const RB = { active: false, gw: null, base: [], slots: [], sel: null, pos: "ALL", team: "ALL", q: "", sort: "xp", aff: false };
+function rbSellVal(id, g) {
+  const isOrig = D.squad.some(s => s.id === id) && !movesFor(g, SB.moves, SB.chips).some(m => m.in === id);
+  return isOrig ? sellPrice(id) : P[id].price;
+}
+function startRebuild(g) {
+  const wk = scoreMoves(SB.moves).weeks.find(w => w.gw === g);
+  if (!wk) return;
+  RB.active = true;
+  RB.gw = g;
+  RB.base = wk.sq.slice();
+  RB.slots = [
+    ...wk.team.xi.map(id => ({ pos: P[id].pos, id, bench: false })),
+    ...wk.team.bench.map(id => ({ pos: P[id].pos, id, bench: true })),
+  ];
+  RB.sel = null;
+  SB.sel = null;
+  SB.pick = null;
+  PT.market = true;
+  S.ptab = "market";
+}
+function rbCancel() {
+  RB.active = false;
+  RB.sel = null;
+}
+function rbReset() {
+  if (!RB.active) return;
+  startRebuild(RB.gw);
+}
+function rbBank() {
+  if (!RB.active) return bankAt(SB.gw);
+  const g = RB.gw;
+  const baseSet = new Set(RB.base);
+  const curIds = RB.slots.map(s => s.id).filter(Boolean);
+  const curSet = new Set(curIds);
+  let b = bankAt(g);
+  RB.base.forEach(id => { if (!curSet.has(id)) b += rbSellVal(id, g); });
+  curIds.forEach(id => { if (!baseSet.has(id)) b -= P[id].price; });
+  return Math.round(b * 10) / 10;
+}
+function rbDiff() {
+  const baseSet = new Set(RB.base);
+  const curIds = RB.slots.map(s => s.id).filter(Boolean);
+  const curSet = new Set(curIds);
+  const outs = RB.base.filter(id => !curSet.has(id));
+  const ins = curIds.filter(id => !baseSet.has(id));
+  const empty = RB.slots.filter(s => !s.id).length;
+  const cc = clubCounts(curIds);
+  const over = Object.entries(cc).filter(([, n]) => n > 3).map(([tid]) => T[tid].short);
+  const bank = rbBank();
+  const valid = empty === 0 && bank >= -0.001 && over.length === 0 && outs.length > 0 && outs.length === ins.length;
+  return { outs, ins, empty, cc, over, bank, valid, movesCount: Math.max(outs.length, ins.length) };
+}
+function rbClearAll() {
+  if (!RB.active) startRebuild(SB.gw);
+  RB.slots.forEach(s => { s.id = null; });
+  RB.sel = 0;
+  RB.pos = RB.slots[0]?.pos || "GKP";
+  PT.market = true;
+}
+function rbRemoveSlot(idx) {
+  const s = RB.slots[idx];
+  if (!s || !s.id) return;
+  s.id = null;
+  RB.sel = idx;
+  RB.pos = s.pos;
+  PT.market = true;
+}
+function rbAddPlayer(pid) {
+  const p = P[pid];
+  if (!p) return false;
+  if (!RB.active || RB.gw !== SB.gw) startRebuild(SB.gw);
+  if (RB.slots.some(s => s.id === pid)) return false;
+  let idx = (RB.sel != null && RB.slots[RB.sel] && !RB.slots[RB.sel].id && RB.slots[RB.sel].pos === p.pos)
+    ? RB.sel
+    : RB.slots.findIndex(s => !s.id && s.pos === p.pos);
+  if (idx < 0) return false;
+  const cc = clubCounts(RB.slots.map(s => s.id).filter(Boolean));
+  if ((cc[p.team] || 0) >= 3) return false;
+  RB.slots[idx].id = pid;
+  const nextEmpty = RB.slots.findIndex(s => !s.id);
+  RB.sel = nextEmpty >= 0 ? nextEmpty : null;
+  if (nextEmpty >= 0) RB.pos = RB.slots[nextEmpty].pos;
+  return true;
+}
+function rbAutoFill() {
+  if (!RB.active) return;
+  const g = RB.gw, H = planLeft(g);
+  const emptyIdxs = RB.slots.map((s, i) => [s, i]).filter(([s]) => !s.id);
+  if (!emptyIdxs.length) return;
+  const minPriceByPos = {};
+  ["GKP", "DEF", "MID", "FWD"].forEach(pos => {
+    const ps = D.players.filter(p => p.pos === pos && p.ok !== false && !SB.rules.banned.includes(p.id));
+    minPriceByPos[pos] = ps.length ? Math.min(...ps.map(p => p.price)) : 4.0;
+  });
+  const owned = new Set(RB.slots.map(s => s.id).filter(Boolean));
+  const cc = clubCounts([...owned]);
+  emptyIdxs.forEach(([s], k) => {
+    const reserve = emptyIdxs.slice(k + 1).reduce((a, [rem]) => a + (minPriceByPos[rem.pos] || 4.0), 0);
+    const maxP = rbBank() - reserve;
+    const pool = D.players.filter(p => p.pos === s.pos && !owned.has(p.id) && p.ok !== false
+      && !SB.rules.banned.includes(p.id) && (cc[p.team] || 0) < 3);
+    const pick = pool.filter(p => p.price <= maxP + 1e-9).sort((a, b) => xpFrom(b.id, g, H) - xpFrom(a.id, g, H))[0]
+      || pool.sort((a, b) => a.price - b.price)[0];
+    if (pick) {
+      s.id = pick.id;
+      owned.add(pick.id);
+      cc[pick.team] = (cc[pick.team] || 0) + 1;
+    }
+  });
+  RB.sel = null;
+}
+function rbConfirm() {
+  if (!RB.active) return false;
+  const diff = rbDiff();
+  if (!diff.valid) return false;
+  const g = RB.gw;
+  const outsByPos = {};
+  diff.outs.forEach(id => { (outsByPos[P[id].pos] ||= []).push(id); });
+  const pairs = [];
+  diff.ins.forEach(inn => {
+    const out = outsByPos[P[inn].pos]?.shift();
+    if (out) pairs.push([out, inn]);
+  });
+  if (!pairs.length) return false;
+  editPlan(() => {
+    pairs.forEach(([out, inn]) => {
+      const same = SB.moves.find(m => m.gw === g && m.in === out);
+      if (same) {
+        same.in = inn;
+        if (same.in === same.out) SB.moves = SB.moves.filter(m => m !== same);
+      } else {
+        SB.moves = SB.moves.filter(m => !(m.gw >= g && m.out === out));
+        SB.moves.push({ gw: g, out, in: inn });
+      }
+    });
+  });
+  RB.active = false;
+  RB.sel = null;
+  return pairs.length;
+}
+function quickChipBar(g) {
+  const pins = SB.chips || {};
+  const btns = Object.keys(CHIP_NAME).map(k => {
+    const onHere = pins[k] === g;
+    const availHere = !!chipWindow(k, g);
+    const elsewhere = pins[k] && pins[k] !== g ? pins[k] : null;
+    const disabled = !availHere && !onHere;
+    const title = onHere ? `Remove ${CHIP_NAME[k]} from GW${g}`
+      : elsewhere ? `${CHIP_NAME[k]} is pinned to GW${elsewhere} (tap to move to GW${g})`
+      : availHere ? `Play ${CHIP_NAME[k]} in GW${g}`
+      : `${CHIP_NAME[k]} unavailable in GW${g}`;
+    return `<button type="button" data-qchip="${k}" aria-pressed="${onHere}" ${disabled ? "disabled" : ""} title="${esc(title)}">${CHIP_SHORT[k]}${elsewhere ? ` <small>GW${elsewhere}</small>` : ""}</button>`;
+  }).join("");
+  return `<div class="pe-chips"><span class="lbl">GW${g} chip</span><div class="seg" role="group" aria-label="GW${g} chip">${btns}</div></div>`;
+}
+function rebuildPitchHTML(g, wk) {
+  const diff = rbDiff();
+  const freeChip = wk.chip === "wildcard" || wk.chip === "freehit";
+  const pendingHits = freeChip ? 0 : Math.max(0, wk.n + diff.movesCount - wk.ft);
+  const baseSet = new Set(RB.base);
+  const renderSlot = (s, idx) => {
+    const active = RB.sel === idx;
+    if (!s.id) {
+      return `<button type="button" class="rb-empty${active ? " on" : ""}" data-rbsel="${idx}" aria-pressed="${active}" aria-label="Empty ${s.pos} slot, tap to pick a ${s.pos}">
+        <span class="rb-plus" aria-hidden="true">+</span><span class="rb-plbl">Pick ${s.pos}</span></button>`;
+    }
+    const p = P[s.id];
+    const isNew = !baseSet.has(s.id);
+    const val = rbSellVal(s.id, g);
+    const priceTxt = isNew ? `Buy ${money(p.price)}` : `Sell ${money(val)}`;
+    return `<div class="rb-card${isNew ? " newin" : ""}" style="--club:${clubCol(p)}">
+      <div class="rb-top"><span class="rb-nm" title="${esc(p.name)}">${esc(p.name)}</span>
+        <button type="button" class="rb-x" data-rbrem="${idx}" aria-label="Remove ${esc(p.name)} (${priceTxt} to bank)" title="Remove ${esc(p.name)} (+${money(val)} to bank)">✕</button></div>
+      <div class="rb-mid"><span class="muted">${T[p.team].short}</span><b>${f1(xpg(p.id, g))} xP</b></div>
+      <div class="rb-bot">${fxChipsGw(p, g)}<span class="mono">${priceTxt}</span></div>
+    </div>`;
+  };
+  const rows = ["GKP", "DEF", "MID", "FWD"].map(pos => {
+    const items = RB.slots.map((s, i) => [s, i]).filter(([s]) => !s.bench && s.pos === pos);
+    return `<div class="row rb-row">${items.map(([s, i]) => renderSlot(s, i)).join("")}</div>`;
+  }).join("");
+  const benchItems = RB.slots.map((s, i) => [s, i]).filter(([s]) => s.bench);
+  const warn = [];
+  if (diff.empty) warn.push(`<b>${diff.empty} empty slot${diff.empty === 1 ? "" : "s"}</b> — tap an empty slot or click <b>+ Add</b> in the Transfer market.`);
+  if (diff.bank < -0.001) warn.push(`<b>Over budget by ${money(-diff.bank)}</b> — downgrade a player or clear another slot.`);
+  if (diff.over.length) warn.push(`<b>More than 3 players from ${diff.over.join(", ")}</b>.`);
+  const confirmLbl = diff.valid
+    ? `Confirm ${diff.ins.length} transfer${diff.ins.length === 1 ? "" : "s"}${pendingHits ? ` (−${4 * pendingHits})` : ""}`
+    : "Confirm transfers";
+  return `<div class="rb-bar">
+      <div class="rb-stat"><span class="tag">Rebuild · GW${g}</span> <b>${15 - diff.empty}/15</b> · Bank <b class="${diff.bank < -0.001 ? "down" : "up"}">${money(diff.bank)}</b>${diff.outs.length || diff.ins.length ? ` · ${diff.outs.length} out, ${diff.ins.length} in` : ""}</div>
+      <div class="rb-acts">
+        <button type="button" class="btn sm" data-rbclear="1">Clear all 15</button>
+        ${diff.empty ? `<button type="button" class="btn sm" data-rbfill="1">Auto-fill empty</button>` : ""}
+        ${diff.outs.length || diff.ins.length ? `<button type="button" class="btn sm" data-rbreset="1">Reset</button>` : ""}
+        <button type="button" class="btn sm" data-rbcancel="1">Cancel</button>
+        <button type="button" class="btn sm primary" data-rbconfirm="1" ${diff.valid ? "" : "disabled"}>${confirmLbl}</button>
+      </div>
+    </div>
+    ${warn.length ? `<p class="verdict rb-warn" style="margin:0">${warn.join(" ")}</p>` : ""}
+    <div class="pitchwrap rb-wrap"><div class="pitch" role="group" aria-label="Rebuild squad starting XI">${rows}</div>
+      <div class="bench rb-bench" role="group" aria-label="Rebuild squad bench"><span class="lbl">Bench</span>${benchItems.map(([s, i]) => renderSlot(s, i)).join("")}</div></div>`;
+}
+function marketHTML(g) {
+  const inRb = RB.active && RB.gw === g;
+  const bank = inRb ? rbBank() : bankAt(g);
+  const owned = new Set(inRb ? RB.slots.map(s => s.id).filter(Boolean) : squadAt(g));
+  const cc = clubCounts([...owned]);
+  const openByPos = { GKP: 0, DEF: 0, MID: 0, FWD: 0 };
+  if (inRb) RB.slots.forEach(s => { if (!s.id) openByPos[s.pos]++; });
+  const totalOpen = Object.values(openByPos).reduce((a, b) => a + b, 0);
+  const H = planLeft(g);
+  const q = (RB.q || "").trim().toLowerCase();
+  const clubs = Object.values(T).sort((a, b) => a.short.localeCompare(b.short));
+  const list = D.players.filter(p => {
+    if (owned.has(p.id) || p.ok === false) return false;
+    if (RB.pos !== "ALL" && p.pos !== RB.pos) return false;
+    if (RB.team !== "ALL" && String(p.team) !== String(RB.team)) return false;
+    if (q && !(p.name + " " + (p.full || "") + " " + T[p.team].short + " " + T[p.team].name).toLowerCase().includes(q)) return false;
+    if (RB.aff && p.price > bank + 1e-9) return false;
+    return true;
+  }).map(p => ({ p, v: xpFrom(p.id, g, H), x1: xpg(p.id, g) })).sort((a, b) =>
+    RB.sort === "price" ? a.p.price - b.p.price || b.v - a.v
+    : RB.sort === "gw" ? b.x1 - a.x1 || b.v - a.v
+    : b.v - a.v
+  ).slice(0, 40);
+  const posBtns = ["ALL", "GKP", "DEF", "MID", "FWD"].map(pos => {
+    const n = pos === "ALL" ? totalOpen : openByPos[pos];
+    return `<button type="button" data-rbpos="${pos}" aria-pressed="${RB.pos === pos}">${pos === "ALL" ? "All" : pos}${inRb && n ? ` (${n})` : ""}</button>`;
+  }).join("");
+  return `<div class="bar"><h3>Transfer market</h3><span class="tag">${inRb ? `${totalOpen} open · ${money(bank)}` : `Bank ${money(bank)}`}</span></div>
+    ${inRb ? "" : `<p class="note" style="margin-top:0">Browse targets across all positions, or start <b>Rebuild squad</b> to sell multiple players into empty slots first (like Wildcard / Free Hit on FPL).</p>`}
+    <div class="seg rb-pos" role="group" aria-label="Filter market by position">${posBtns}</div>
+    <div class="filters rb-filt">
+      <input type="search" id="rbq" value="${esc(RB.q)}" placeholder="Search player or club…" aria-label="Search transfer market">
+      <select id="rbteam" class="sel" aria-label="Filter by club"><option value="ALL">All clubs</option>${clubs.map(c => `<option value="${c.id}" ${String(RB.team) === String(c.id) ? "selected" : ""}>${esc(c.short)}${cc[c.id] ? ` (${cc[c.id]}/3)` : ""}</option>`).join("")}</select>
+      <select id="rbsort" class="sel" aria-label="Sort transfer market">
+        <option value="xp" ${RB.sort === "xp" ? "selected" : ""}>Sort: ${H}-GW xP</option>
+        <option value="gw" ${RB.sort === "gw" ? "selected" : ""}>Sort: GW${g} xP</option>
+        <option value="price" ${RB.sort === "price" ? "selected" : ""}>Sort: Price</option>
+      </select>
+    </div>
+    <div class="bar rb-subbar">
+      <label class="rb-aff"><input type="checkbox" id="rbaff" ${RB.aff ? "checked" : ""}> Affordable only (≤ ${money(Math.max(0, bank))})</label>
+      ${inRb ? "" : `<button type="button" class="btn sm primary" data-rbstart="1">Rebuild squad</button>`}
+    </div>
+    <div class="candlist rb-list">${list.map(({ p, v, x1 }) => {
+      const hasOpen = inRb && openByPos[p.pos] > 0;
+      const clubFull = (cc[p.team] || 0) >= 3;
+      const canAff = p.price <= bank + 1e-9;
+      const btn = inRb
+        ? `<button type="button" class="btn sm ${hasOpen && !clubFull ? "primary" : ""}" data-rbadd="${p.id}" ${hasOpen && !clubFull ? "" : "disabled"}>${!hasOpen ? `No ${p.pos}` : clubFull ? `3/3 ${T[p.team].short}` : "+ Add"}</button>`
+        : `<button type="button" class="btn sm" data-p="${p.id}">Info</button>`;
+      return `<div class="rb-row-item"><div class="rb-ri-main"><button type="button" class="pname linkish" data-p="${p.id}">${esc(p.name)}</button> <span class="muted">${T[p.team].short} · ${p.pos}</span>${playerTags(p, 1)}<div class="rb-ri-meta">GW${g} <b>${f1(x1)}</b> · ${H} GWs <b>${f1(v)}</b> · ${GWS.filter(x => x >= g).slice(0, 3).map(x => fxFor(p.team, x).map(oppTxt).join("+") || "–").join(", ")}</div></div><div class="rb-ri-act"><span class="mono ${inRb && !canAff ? "down" : ""}">${money(p.price)}</span>${btn}</div></div>`;
+    }).join("") || `<p class="muted">No players match these filters.</p>`}</div>`;
+}
 function ptFold(k, label, html) {
   // the tool's own heading bar (<div class="bar"><h3>…</h3><span class="tag">…</span></div>) is replaced by the
   // fold's summary, its tag shown there; a tool whose markup doesn't start that way is shown whole
@@ -295,16 +556,17 @@ function planSettings(sp, g) {
 function plannerEditor() {
   const sum = sandboxSummary();
   const g = SB.gw, wk = sum.weeks.find(w => w.gw === g);
+  if (RB.active && RB.gw !== g) RB.active = false;
   const t = wk.team;
   const fresh = new Set(SB.moves.filter(m => m.gw <= g).map(m => m.in));
   const problems = sum.weeks.filter(w => w.bank < 0 || w.over.length);
   const gwButtons = sum.weeks.map(w => `<button data-sbgw="${w.gw}" aria-pressed="${w.gw === g}">GW${w.gw}${w.chip ? ` <span class="tag">${CHIP_SHORT[w.chip]}</span>` : ""}<small>${w.n} move${w.n === 1 ? "" : "s"}${w.hits ? ` · −${4 * w.hits}` : ""} · ${f1(w.team.pts)}</small></button>`).join("");
-  const movesList = SB.moves.length ? SB.moves.map((m, k) => `<div class="move" data-mv="${m.gw}:${m.in}" style="justify-content:space-between"><span><span class="tag">GW${m.gw}</span> <span class="out">▼ ${esc(P[m.out].name)}</span> <span class="in">▲ ${esc(P[m.in].name)}</span> <span class="muted mono" title="Player xP over ${planSpan(m.gw)}, in minus out">${sgn(xpFrom(m.in, m.gw, planLeft(m.gw)) - xpFrom(m.out, m.gw, planLeft(m.gw)))}</span></span><button class="btn" data-undo="${k}" aria-label="Remove move ${esc(P[m.out].name)} to ${esc(P[m.in].name)}">Remove</button></div>`).join("") : `<p class="muted" style="margin:0">No moves yet. Add a suggestion, tap a player on the pitch, or load an optimiser plan.</p>`;
+  const movesList = SB.moves.length ? SB.moves.map((m, k) => `<div class="move" data-mv="${m.gw}:${m.in}" style="justify-content:space-between"><span><span class="tag">GW${m.gw}</span> <span class="out">▼ ${esc(P[m.out].name)}</span> <span class="in">▲ ${esc(P[m.in].name)}</span> <span class="muted mono" title="Player xP over ${planSpan(m.gw)}, in minus out">${sgn(xpFrom(m.in, m.gw, planLeft(m.gw)) - xpFrom(m.out, m.gw, planLeft(m.gw)))}</span></span><button class="btn" data-undo="${k}" aria-label="Remove move ${esc(P[m.out].name)} to ${esc(P[m.in].name)}">Remove</button></div>`).join("") : `<p class="muted" style="margin:0">No moves yet. Add a suggestion, tap a player on the pitch, use <b>Rebuild squad</b>, or load an optimiser plan.</p>`;
   const delta = sum.gain;
   const mult = {}; t.xi.forEach(i => mult[i] = 1); mult[t.cap] = 2;
   const sp = spreadVsField(mult, g);
-  const toolHTML = { suggest: () => suggestionsHTML(g), captains: captainsHTML, rules: () => replanPanel(true), drafts: draftsHTML };
-  const tools = SB.sel ? `<div class="panel" id="candPanel">${selPanel()}</div>` : PTOOLS.map(([k, l]) => ptFold(k, l, toolHTML[k]())).join("");
+  const toolHTML = { market: () => marketHTML(g), suggest: () => suggestionsHTML(g), captains: captainsHTML, rules: () => replanPanel(true), drafts: draftsHTML };
+  const tools = SB.sel && !RB.active ? `<div class="panel" id="candPanel">${selPanel()}</div>` : PTOOLS.map(([k, l]) => ptFold(k, l, toolHTML[k]())).join("");
   const movesPanel = `<div class="panel"><div class="bar"><h3>Your moves</h3>${SB.prev ? `<button class="btn" data-undoplan="1">Undo last change</button>` : ""}</div>
         <div class="moves">${movesList}</div>
         <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-howto="${g}">${howtoLabel(g)}</button>${SB.moves.length ? `<button class="btn" data-reset="1">Clear all moves</button>` : ""}</div>
@@ -319,6 +581,7 @@ function plannerEditor() {
       <div class="pe-k"><dt>${term("ft", "Free transfers")}</dt><dd>${wk.ft}</dd><dd class="pe-s pe-ft">${wk.hits ? `${wk.hits} hit (−${wk.hits * 4})` : `${wk.n} used · next week ${wk.next}`}</dd></div>
       <div class="pe-k pe-gain"><dt>vs no transfers · ${PG.length} GWs</dt><dd class="${cls(delta)}" title="${GAIN_NOTE()}">${sgn(delta)}</dd><dd class="pe-s">${f1(sum.tot)} pts vs ${f1(sum.baseTot)} · banked FTs counted</dd></div>
     </dl>
+    ${quickChipBar(g)}
     ${planSettings(sp, g)}
     ${Array.isArray(D.scenarios) && D.scenarios.length ? (() => {
       const plSc = D.plans?.[SB.from]?.scenarios;
@@ -332,11 +595,11 @@ function plannerEditor() {
   ${problems.length ? `<p class="verdict" style="border-color:var(--bad)">${problems.map(w => `GW${w.gw}: ${w.bank < 0 ? `over budget by ${money(-w.bank)}` : ""}${w.bank < 0 && w.over.length ? "; " : ""}${w.over.length ? `more than 3 players from ${w.over.join(", ")}` : ""}`).join(". ")}. Adjust the plan before you make it on the FPL site.</p>` : ""}
   <div class="grid2 lu-cols">
     <div style="min-width:0;display:grid;gap:10px;align-content:start">
-      <div class="bar lu-bar"><h3>GW${g} team · ${esc(planName())}</h3>${lineupToggle()}</div>
+      <div class="bar lu-bar"><h3>GW${g} team · ${esc(planName())}</h3><div class="lu-bar-acts">${RB.active ? "" : `<button type="button" class="btn sm" data-rbstart="1">Rebuild squad</button>`}${lineupToggle()}</div></div>
       ${lineupBehindNote(g, wk.sq)}
-      ${pitch(t.xi, t.bench, g, { cap: t.cap, vice: t.vice, act: "sbp", sel: SB.sel, fresh, run: 3, price: true })}
-      <p class="pe-cap"><span>Captain: <b>${esc(P[t.cap]?.name || "–")}</b> · Vice: <b>${esc(P[t.vice]?.name || "–")}</b>${t.capMine ? " · your pick" : ""}</span><button class="linkish" data-pecap="1">All captains</button></p>
-      <p class="note" style="margin:0">Tap a player to make him captain, bench or start him, lock him, or replace him. Anything you don't set is picked automatically for the best projected score.</p>
+      ${RB.active ? rebuildPitchHTML(g, wk) : pitch(t.xi, t.bench, g, { cap: t.cap, vice: t.vice, act: "sbp", sel: SB.sel, fresh, run: 3, price: true })}
+      ${RB.active ? "" : `<p class="pe-cap"><span>Captain: <b>${esc(P[t.cap]?.name || "–")}</b> · Vice: <b>${esc(P[t.vice]?.name || "–")}</b>${t.capMine ? " · your pick" : ""}</span><button class="linkish" data-pecap="1">All captains</button></p>
+      <p class="note" style="margin:0">Tap a player to make him captain, bench or start him, lock him, or replace him. Use <b>Rebuild squad</b> to clear multiple players into empty slots first.</p>`}
       ${movesPanel}
       <details class="pe-fold" data-pefold="edit" ${PE.edit ? "open" : ""}><summary>Drag and keyboard</summary><p class="note">Drag a starter onto a sub to swap them, a sub onto another sub to change the bench order, or a replacement from the list onto the player he replaces. On a phone, press and hold to drag. Every drag has a tap or keyboard equivalent: select a player, then use his actions (Bench him, Start him) or choose his replacement from the list.</p></details>
       <details class="panel pe-fold pe-weeks" data-pefold="weeks" ${PE.weeks ? "open" : ""}><summary>Week-by-week forecast <span class="pe-cur">${PG.length} GWs · ${f1(sum.tot)} pts</span></summary><div class="tablebox"><table><thead><tr><th>GW</th><th class="n">FT</th><th class="n">Moves</th><th class="n">Hits</th><th class="n">Bank</th><th>Captain</th><th class="n">xP</th><th class="n">vs none</th></tr></thead>
