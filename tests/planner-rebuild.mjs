@@ -131,3 +131,34 @@ test("Clear all 15 credits full squad selling value and Auto-fill empty complete
   assert.ok(d.bank >= -0.001, `within budget (bank=${d.bank})`);
   assert.equal(d.valid, true);
 });
+
+test("rbOptOptions and rbOptSpec build FT-aware solver specs (Use all N FT, k FT, Auto, Best 15)", () => {
+  const run = app();
+  const wk4 = { gw: 12, ft: 4, chip: null };
+  const opts = JSON.parse(run(`JSON.stringify(rbOptOptions(${JSON.stringify(wk4)}))`));
+  assert.deepEqual(opts, [
+    ["allft", "Use all 4 FT"],
+    ["1", "Use 1 FT"],
+    ["2", "Use 2 FT"],
+    ["3", "Use 3 FT"],
+    ["auto", "Best plan (may roll)"],
+    ["wc15", "Best 15 (Wildcard)"],
+  ]);
+
+  const specAll = JSON.parse(run(`JSON.stringify(rbOptSpec("allft", ${JSON.stringify(wk4)}, 12))`));
+  assert.equal(specAll.week1Moves, 4);
+  assert.equal(specAll.maxMovesWeek, 4);
+  assert.equal(specAll.skipProfitRule, true);
+
+  const spec2 = JSON.parse(run(`JSON.stringify(rbOptSpec("2", ${JSON.stringify(wk4)}, 12))`));
+  assert.equal(spec2.week1Moves, 2);
+  assert.equal(spec2.skipProfitRule, true);
+
+  const specAuto = JSON.parse(run(`JSON.stringify(rbOptSpec("auto", ${JSON.stringify(wk4)}, 12))`));
+  assert.equal(specAuto.week1Moves, null);
+  assert.equal(specAuto.skipProfitRule, false);
+
+  const specWc = JSON.parse(run(`JSON.stringify(rbOptSpec("wc15", ${JSON.stringify(wk4)}, 12))`));
+  assert.equal(specWc.chips.wildcard, 12);
+  assert.equal(specWc.skipProfitRule, true);
+});
