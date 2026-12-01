@@ -579,7 +579,7 @@ def make_plans():
         for k, pl in plans.items():
             rk = "roll" if "_" not in k else k.split("_")[0] + "_roll"
             if rk in plans:
-                pl["vs_roll"] = round(pl["xp_total"] + optimise.FT_VALUE * (pl["ft_left"] - plans[rk]["ft_left"]) - plans[rk]["xp_total"], 2)
+                pl["vs_roll"] = round(pl["value"] - plans[rk]["value"], 2)
     # the recommended plan per strategy (FL-108): worked out once here, from vs_roll above, and used by every screen
     # (data.json "recommended") and saved in the deadline snapshot for the journal and You vs the model. No plans -> every
     # strategy None (validate.py checks each named plan exists and that the rule gives the same answer).
