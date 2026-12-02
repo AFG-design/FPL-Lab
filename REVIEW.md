@@ -3,7 +3,7 @@
 What to look for in this codebase, drawn from CLAUDE.md, AGENTS.md and past audits in `docs/`. CLAUDE.md is the rule
 book; this is the checklist. If they disagree, CLAUDE.md wins.
 
-Tag every finding:
+Tag every finding (the only severity scale; AGENTS.md points here):
 - **Important**: breaks a rule below, or would show the owner a wrong number or wrong advice. Must be fixed before merge.
 - **Nit**: wording, naming, a missing comment. Fix if cheap.
 - **Pre-existing**: a problem the PR didn't cause. Note it (file and line) for a follow-up; don't block the PR on it.
@@ -20,10 +20,11 @@ Tag every finding:
   - a flagged player's minutes cut by both a low start chance and the ×0.75 flag (audit 2, N1);
   - a fixture counted twice in a data file (model log, GW10 double-counted match).
 - A model change (`fplmodel.py`, params, priors, odds) needs the backtest and bench evidence and a decision-table row
-  in the PR (CLAUDE.md, Model changes). No evidence, or no row named: **Important**.
+  in the PR (`docs/model-changes.md`, which also has the PR table to check against). No evidence, or no row named:
+  **Important**.
 - A backtest `--compare` segment whose members the projection picks (top N, an xP band, a position × xP band) must be
   in `backtest.PROJECTED_GROUPS`, or a rescale trips it on membership alone. Missing: **Important**.
-- `history/` files are write-once. Anything that could lose or overwrite them is **Important** (AGENTS.md P0). A PR
+- `history/` files are write-once. Anything that could lose or overwrite them is **Important**. A PR
   should never commit `history/` changes from a local build.
 
 ## 2. Units
@@ -67,12 +68,13 @@ Tag every finding:
   the screenshots CI keeps.
 - New tables scroll inside `.tablebox`, never the page. New colours need contrast in both themes
   (`scripts/contrast_check.py`). Tap targets on touch (`scripts/tap_check.py`).
-- Keep the existing design: AFG suggestion, Model and Data health stay where they are.
+- Keep the existing design and the fixed tabs (CLAUDE.md, Tabs and planner). Breaking either is **Important**.
 
 ## 6. Checks and the PR itself
-- A new data field or join comes with a `validate.py` check where it's cheap. A check that can't fail is **Important**
-  (AGENTS.md P1).
-- A PR must not edit the test or check that judges it (tests, `validate.py`, `check.yml`) without explaining why that
-  check was wrong. No skipped, retried, slept or loosened tests (CLAUDE.md, Verification).
-- The PR says what was wrong, what changed, what it's worth, and includes the verify skill's PASS/FAIL summary.
-- No paid data, no Claude API in the app, and no FPL Review data in the repo or on the site.
+- A new data field or join comes with a `validate.py` check where it's cheap. A check that can't fail is **Important**.
+- Editing the check that judges the PR without saying why it was wrong, or a skipped, retried, slept or loosened
+  test: **Important** (CLAUDE.md, Verification).
+- The PR says what was wrong, what changed, what it's worth, and has the verify skill's PASS/FAIL summary (or "docs
+  only, verify not run" when it touches only Markdown and `docs/`).
+- Paid data, the Claude API in the app, a data source missing from CLAUDE.md's list, or FPL Review data in the repo
+  or on the site: **Important** (CLAUDE.md, Data and cost).

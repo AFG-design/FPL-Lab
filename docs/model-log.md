@@ -127,6 +127,9 @@ from odds/archive/ since PR #24, 31 Oct 2026).
   Past seasons (`--bucketed` segments, same PR, paired): V3 trips **0** in 2024/25 and 2025/26; V2 trips 23, the same
   top-band players over-projected in both seasons (FWD 5+ Δbias `+0.410 / +0.422`, MID 5+ `+0.390 / +0.375`): at the top end
   the squash is earning its place.
+  **Under the accuracy-change route (added 2 Dec, FL-289, ADR 0001):** V3 pooled squared miss `−0.0051 [−0.0090, −0.0013]`
+  better, pooled 5-GW picks `−0.004 [−0.044, +0.037] ~0`, no segment flagged on any season. Not adopted yet: the planner
+  replay (2 seasons x Balanced, Chase) is still to run, as a separate item.
 - **Decision:** all three are tweaks with the deciding CI including zero (V2, V3) or wholly below it (V1): **Don't adopt.**
   Keep `cal_slope 0.90 / cal_int 0.18` (its season-end re-check stands). V3 is the only one that is neutral-to-better
   on accuracy (MAE, 1-GW corr) but it lifts Haaland by only ~0.14 xP, so it would not close the gap to outside models

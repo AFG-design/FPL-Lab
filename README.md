@@ -88,7 +88,7 @@ npm run dev                               # serves site/ at http://localhost:800
 
 `build.py` also updates files in `history/`; discard those changes (`git checkout -- history/`) unless you mean to commit them. The site needs no build step: GitHub Pages publishes `site/` exactly as it is.
 
-Before changing the model, run `python3 scripts/fetch_raw.py` (saves `raw/`: `bootstrap.json`, `fixtures.json`, `live1.json`…; `build.py` does not write it), then `python3 bench.py`. Model changes also need the backtest; what to run and when to adopt a change are in `CLAUDE.md` ("Model changes").
+Before changing the model, run `python3 scripts/fetch_raw.py` (saves `raw/`: `bootstrap.json`, `fixtures.json`, `live1.json`…; `build.py` does not write it), then `python3 bench.py`. Model changes also need the backtest; what to run and when to adopt a change are in `docs/model-changes.md`.
 
 Before committing front-end changes:
 

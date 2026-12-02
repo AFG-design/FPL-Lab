@@ -41,4 +41,4 @@ Options: `--no-build` reuses the current `site/data.json` (for a site-only chang
 Python unit tests (`python3 -m unittest discover tests`, ~90 s) and the slower browser checks CI runs
 (`contrast_check.py`, `tap_check.py`, `players_check.py`, `rivals_check.py`, `behaviour_check.py`). Run the unit tests
 before every PR as well; run the others when your change touches what they check. Model changes still need the
-backtest and bench evidence in CLAUDE.md.
+evidence in `docs/model-changes.md`.
