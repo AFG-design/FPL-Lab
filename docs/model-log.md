@@ -122,6 +122,8 @@ from odds/archive/ since PR #24, 31 Oct 2026).
   V3: 0 without, 1 with (`xP >= 5.0` n=39, ΔMAE `+0.288`, Δbias `−0.738`; headline MAE `1.7985 → 1.7975`). The
   `xP >= 5.0` trips are membership churn (the segment is picked by the projection, n=30 → 39–57), not a like-for-like
   worsening, but they are reported as tripped.
+  Re-run after `--compare` scored those segments on the base run's members (same PR): V3 trips **0** (`xP >= 5.0`
+  n=30 ΔMAE `+0.035`, Δbias `+0.152`); V2 still trips 4 (same players over-projected: `xP >= 5.0` Δbias `+0.405`).
 - **Decision:** all three are tweaks with the deciding CI including zero (V2, V3) or wholly below it (V1): **Don't adopt.**
   Keep `cal_slope 0.90 / cal_int 0.18` (its season-end re-check stands). V3 is the only one that is neutral-to-better
   on accuracy (MAE, 1-GW corr) but it lifts Haaland by only ~0.14 xP, so it would not close the gap to outside models

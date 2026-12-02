@@ -525,9 +525,11 @@ def _flagged_at(status_log, k):
     return {int(pid) for pid, (st, ch) in rows.items() if st != "a" or (ch is not None and ch < 100)}
 
 
-def segments(ctx, gws, params=None, flag_log=None):
+def segments(ctx, gws, params=None, flag_log=None, rows_out=None):
     """Error by segment, on the same players and projections as evaluate() (pool: played in the last 3 GWs).
     flag_log: status log used only to label players flagged at each deadline (None: that split is skipped).
+    rows_out: a list to append every pool row to as [gw, pid, xp, actual], so --compare can score the
+    projection-picked segments on one run's members in both runs (paired_projected).
     Price is today's price from the bootstrap, not the price at each deadline (the API keeps no history of it).
     Returns {segment group: {segment name: {n, mae, corr, bias}}}."""
     from fplmodel import POS
@@ -548,6 +550,8 @@ def segments(ctx, gws, params=None, flag_log=None):
             if a is None or not _in_pool(ctx, pid, k):
                 continue
             rows.append((x, a, pid))
+            if rows_out is not None:
+                rows_out.append([k, pid, x, a])
             e = E[pid]
             add("All", "all", x, a)
             add("Position", POS[e["element_type"]], x, a)
@@ -603,6 +607,43 @@ def print_segments(seg, title):
         last = group
 
 
+PROJECTED_GROUPS = ("Top 30 projected", "Projected xP")   # segments whose members the projection itself picks
+
+
+def _stats(pairs):
+    n = len(pairs)
+    xs, ys = [p for p, _ in pairs], [q for _, q in pairs]
+    return {"n": n, "mae": sum(abs(p - q) for p, q in pairs) / n, "corr": corr(xs, ys),
+            "bias": sum(p - q for p, q in pairs) / n}
+
+
+def paired_projected(rows_a, rows_b):
+    """The projection-picked segments, scored in both runs on the BASE run's members: base top 30 each GW and base
+    xP bands. Picking members per run lets a rescale that pulls new players into a band read as that band getting
+    worse when nothing changed for the players already in it. Rows are [gw, pid, xp, actual] (segments(rows_out=)).
+    Returns ({group: {name: (base stats, new stats)}}, number of base rows missing from the new run)."""
+    new = {(k, pid): x for k, pid, x, _ in rows_b}
+    by_gw = defaultdict(list)
+    for k, pid, x, a in rows_a:
+        by_gw[k].append((x, a, pid))
+    members = defaultdict(list)
+    for k, rows in by_gw.items():
+        rows.sort(key=lambda t: (t[0], t[1]), reverse=True)   # the same order as segments()
+        for i, (x, a, pid) in enumerate(rows):
+            if i < 30:
+                members[("Top 30 projected", "top 30 each GW")].append((k, pid, x, a))
+            for label, lo in TOP_XP_BANDS:
+                if x >= lo:
+                    members[("Projected xP", label)].append((k, pid, x, a))
+    out, missing = {}, 0
+    for (group, name), ms in members.items():
+        kept = [(x, new[(k, pid)], a) for k, pid, x, a in ms if (k, pid) in new]
+        missing += len(ms) - len(kept)
+        if kept:
+            out.setdefault(group, {})[name] = (_stats([(x, a) for x, _, a in kept]), _stats([(y, a) for _, y, a in kept]))
+    return out, missing
+
+
 def compare(base_path, new_path):
     """Print per-segment deltas (new − base) and flag segments with n >= 30 where MAE worsens by more than 0.05
     or bias moves by more than 0.2. Returns the number of flagged segments."""
@@ -617,7 +658,21 @@ def compare(base_path, new_path):
     print(f"  {'Segment':20} {'':24} {'n':>5} {'ΔMAE':>7} {'Δcorr':>7} {'Δbias':>7}")
     flagged, last = [], None
     sa = A["segments"]
-    for group, name, b in _ordered(B["segments"]):
+    segs_b = B["segments"]
+    if A.get("rows") is not None and B.get("rows") is not None:
+        paired, missing = paired_projected(A["rows"], B["rows"])
+        sa = {g: n for g, n in sa.items() if g not in PROJECTED_GROUPS}
+        segs_b = {g: n for g, n in segs_b.items() if g not in PROJECTED_GROUPS}
+        for group, names in paired.items():
+            for name, (pa_, pb_) in names.items():
+                sa.setdefault(group, {})[name] = pa_
+                segs_b.setdefault(group, {})[name] = pb_
+        print(f"  {', '.join(PROJECTED_GROUPS)}: paired on the base run's members (same players in both runs)"
+              + (f"; {missing} base rows missing from the new run, left out" if missing else ""))
+    else:
+        print(f"  {', '.join(PROJECTED_GROUPS)}: each run's own members (a file has no rows, written before paired "
+              "segments), so a rescale that moves players across a threshold can trip them on membership alone")
+    for group, name, b in _ordered(segs_b):
         a = sa.get(group, {}).get(name)
         if a is None:
             print(f"  {group if group != last else '':20} {name:24} {b['n']:5d}   (not in base)")
@@ -635,7 +690,7 @@ def compare(base_path, new_path):
         last = group
     for group, names in sa.items():
         for name in names:
-            if name not in B["segments"].get(group, {}):
+            if name not in segs_b.get(group, {}):
                 print(f"  {group} / {name}: in base only")
     ma, mb = A.get("minutes"), B.get("minutes")
     if ma and mb:
@@ -1012,7 +1067,8 @@ if __name__ == "__main__":
         ctx0 = prepare(boot, fixtures, live, None, status_log=status_log)
         print("Without priors"); evaluate(ctx0, gws, params=params, verbose=True)
         print("Baseline (average of last 4 GWs points)", baseline(ctx, gws))
-    seg = segments(ctx, gws, params=params, flag_log=flag_log)
+    seg_rows = []
+    seg = segments(ctx, gws, params=params, flag_log=flag_log, rows_out=seg_rows)
     mins = minutes_eval(ctx, gws, params=params)
     print()
     print_minutes(mins, "Minutes accuracy (one-fixture weeks)")
@@ -1038,7 +1094,7 @@ if __name__ == "__main__":
         with open(args.json, "w") as f:
             json.dump({"gws": list(gws), "status_log": args.status_log, "flag_log": flag_path if flag_log else None,
                        "headline": {k: head[k] for k in ("n", "mae", "rmse", "corr", "bias")},
-                       "params": params, "segments": seg, "minutes": mins, "parts": parts,
+                       "params": params, "segments": seg, "rows": seg_rows, "minutes": mins, "parts": parts,
                        "regular_pool": head["regular"],
                        "part_scores": {str(k): {str(p): v for p, v in rows.items()} for k, rows in pscores.items()}},
                       f, indent=1)
