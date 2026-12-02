@@ -163,7 +163,10 @@ def build_gw_record(gw, raw_dir=None, hist_dir=None, priors_path=None, odds_path
     snap_label, snap_built, snap_rows = _select_pre_deadline_snapshot(hist_odds, deadline_dt)
 
     if lives is None:
-        lives = _load_lives_before(gw, raw_dir=raw_dir, use_api=(source == "fpl_api"))
+        # Live GWs come from the same place as boot/fx: the FPL API when this function fetched from it, or when the
+        # caller says so (record_auto passes use_api=True with the boot/fx it already fetched, as in CI where raw/
+        # doesn't exist). Otherwise raw_dir; a missing raw_dir then raises FileNotFoundError (refresh.py warns).
+        lives = _load_lives_before(gw, raw_dir=raw_dir, use_api=(source == "fpl_api" or bool(use_api)))
 
     priors = _load_json(priors_path) if os.path.exists(priors_path) else None
     # Historical market ratings use ONLY played matches from g < gw
