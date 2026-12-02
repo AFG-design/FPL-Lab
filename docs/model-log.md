@@ -59,6 +59,34 @@ Re-run each with `bench.py` at the stated time, candidate = the old value agains
   `−0.00081 [−0.00125, −0.00037]` better, pooled 5-GW picks `+0.006 [−0.060, +0.074] ~0`, Top-30 Bonus r/p
   `1.36 → 1.14`, 0 segments tripped. Revert if the Bonus part gain has gone.
 
+## Tested, not adopted: index
+One line per lever: what was tried and where the entry is (search the date heading). Before proposing a test, search
+this list and the log for the parameter or part; quote the earlier result in the proposal. Add a line here with every
+"Don't adopt" entry.
+- **Attackers below outside models (FPL Review, Pundit, Solio)**: asked twice. GW8 Haaland (23 Oct, "Haaland
+  under-projection"): a Haaland effect, not a top-end one; global fixes all hurt captain picks. GW14 forwards
+  (2 Dec, "Less top-end squash"): ~0.35 of the ~0.9 gap is calibration, rest goals and minutes; nothing adopted.
+- **Final calibration `cal_slope` / `cal_int`**: `1.00/0.00`, `0.96/0.00` (24 Nov, "Fit-player xmins"), `0.98/0.00`
+  with rescaled planner (24 Nov, "Halfway calibration"), `0.95/0.09`, `1.00/0.00`, `0.95/0.04` (2 Dec). A rescale
+  keeps the order, so picks can't improve; only the planner replay moves.
+- **Per-part calibration** (multipliers per part and position): top-5 worse both seasons; "don't retry unless the
+  structure of the model changes" (22 Oct, "tested, not adopted"). Top-end hinge `+0.14 × max(0, raw − 2.4)`:
+  `−0.027 ~0` (24 Nov, "Fit-player xmins").
+- **Goal rate shrinkage `w_pos` / `w_last` / `recency`**: `w_pos` 250/200/150/100 worse; minute-fading `w_pos` on
+  xG and xG+xA `~0`, split seasons (24 Nov, "Fit-player xmins"; 23 Oct, "Haaland"); `w_last` 1200/1500 hurt captain.
+- **Finishing skill `goals / xG`** (25 Nov). **Share of team xG**: 22 Oct not adopted; re-done as `goal_share_w` and
+  adopted 24 Nov. **`goal_mult` 0.93** with calibration (24 Nov). **Team goal cap `goal_cap`** (24 Nov, FL-246).
+  **Goal-sum fix** (21 Nov, FL-237). **`assist_mult` recalibration** (21 Nov). **Player odds for goals** (23 Nov,
+  FL-021). **Strong-attack odds weight `direct_w`** (23 Nov, FL-238: hold).
+- **Clean sheets `cs_k` and defender scoring, `def_bonus_mult`**: 14 Nov (FL-114), 18 Nov, 20 Nov, 24 Nov (FL-160).
+- **Minutes**: longer window, club substitution priors, start-rate prior, flat start squeeze (22 Oct); walk-forward
+  retraining (16 Nov, FL-162); 3-bucket model (20 Nov, FL-236); returning regulars (18 Nov FL-173, 23 Nov FL-174,
+  26 Nov FL-276); European minutes `eu_cut` (13 Nov FL-115, 19 Nov FL-214); injury rules one at a time (13 Nov, FL-031).
+- **This-season evidence cap `cred_recency`**: 1.0 / 0.95 (14 Nov); 0.9 adopted for xG and DC only.
+- **Other**: home advantage 1.12/1.20 and four more settings (13 Nov, FL-114); penalty-taker bonus, FPL form blend
+  (22 Oct); bonus fixture response (29 Oct); absence-adjusted team strength (29 Oct); double gameweeks (13 Nov,
+  FL-053); team-mate returning (13 Nov, FL-094).
+
 What has been tested on the projection model, with results, so ideas aren't re-tried blindly.
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).

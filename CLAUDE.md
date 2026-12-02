@@ -44,7 +44,9 @@ then `validate.py` gates the publish. UK spelling, £, metric. Keep the existing
 
 ## Model changes (`fplmodel.py`, params, priors, odds)
 This is the only version of the model-change rule (AGENTS.md points here). Model results are logged in
-`docs/model-log.md`. Every model change needs both kinds of evidence below in its PR.
+`docs/model-log.md`. Before proposing a model test, search its "Tested, not adopted" index and the log for every
+parameter or part the test touches, and quote the earlier result in the proposal. Every model change needs both kinds
+of evidence below in its PR.
 
 **1. Backtest.** Run the backtest before and after, both without and with the status log, and compare segments:
 
