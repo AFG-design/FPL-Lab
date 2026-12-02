@@ -621,7 +621,11 @@ def check_lineup(browser, url):
     if not page.locator(".pitchwrap.lu-kits").count():
         out.append("Kits wasn't remembered after a reload")
     # Current GW: the captain's number is his points times the armband, once
-    page.evaluate("() => { S.home = 'current'; setView('week'); }")
+    # Switch with the tab, as a visitor does. Setting S.home directly here (the page was reloaded on the Planner, so Home
+    # hasn't drawn yet) is replaced by the saved choice ("next", clicked above) when Home first syncs to the gameweek
+    # phase (#347), and Current GW never appears.
+    page.evaluate("() => setView('week')")
+    page.click("#hometab-current")
     page.wait_for_selector(".home-current")
     cap = page.evaluate("""() => { const s = liveState(); if (!s) return null; const r = s.capOut ? s.vice : s.cap; if (!r) return null;
       const el = document.querySelector(`.pitch [data-p="${r.id}"] .xp`); return el ? [el.textContent, r.live, s.mult(r)] : null; }""")
