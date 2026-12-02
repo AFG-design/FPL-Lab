@@ -80,7 +80,7 @@ def score(rows_by_gw):
     P, A = [], []
     pos_pa = defaultdict(lambda: ([], []))
     spear, cap1, cap5, picks = [], [], [], []
-    per = {"cap1": {}, "cap5": {}, "picks": {}}   # per-gameweek series and captain ids, for paired CIs
+    per = {"cap1": {}, "cap5": {}, "picks": {}, "sse": {}}   # per-gameweek series and captain ids, for paired CIs
     corr_blocks = {}
     capid = {}
     for g, rows in rows_by_gw.items():
@@ -89,6 +89,7 @@ def score(rows_by_gw):
         for _, pos, p, a in rows:
             P.append(p); A.append(a)
             pos_pa[pos][0].append(p); pos_pa[pos][1].append(a)
+        per["sse"][g] = (sum((r[2] - r[3]) ** 2 for r in rows), len(rows))   # FL-289: squared miss, accuracy route
         # Within-week centred sums let the bootstrap reconstruct season Pearson r
         # without copying every player's row into each draw.
         pred_mean = rows[0][2] + sum(r[2] - rows[0][2] for r in rows) / len(rows)
@@ -528,6 +529,36 @@ def pooled(res, names, quiet=False, n=2000, seed=1):
                       + ("" if lo > 0 or hi < 0 else " ~0") + f" ({len(tot)} origins)")
         elif not quiet:
             print(f"  {H5 or 5}-GW picks: not run (--no-h5), so no pooled deciding interval")
+        # FL-289 accuracy-change route (docs/model-changes.md, ADR 0001): squared miss of the 1-GW projections, paired
+        # over the same player-weeks, GWs resampled within each season, then pooled. Statistic: total squared-miss
+        # difference / total player-weeks (negative = candidate better). A GW one side lacks is left out, not zeroed.
+        # Missing: a result without per-GW squared miss (built outside score()) prints that the line is unavailable.
+        sse = []
+        for s in POOL:
+            b = res[s][names[0]].get("_per", {}).get("sse")
+            c = res[s][name].get("_per", {}).get("sse")
+            if b is None or c is None:
+                sse = None
+                break
+            sse.append([(c[g][0] - b[g][0], b[g][1]) for g in sorted(set(b) & set(c)) if b[g][1] == c[g][1]])
+        sse = [d for d in sse if d] if sse is not None else None
+        if not sse:
+            if not quiet:
+                print(f"  squared miss   {name:<16} unavailable: no paired per-GW squared miss in these results")
+        else:
+            rng = random.Random(seed)
+            ms = []
+            for _ in range(n):
+                draw = [d[rng.randrange(len(d))] for d in sse for _ in d]
+                ms.append(sum(x for x, _ in draw) / sum(m for _, m in draw))
+            ms.sort()
+            est = sum(x for d in sse for x, _ in d) / sum(m for d in sse for _, m in d)
+            lo, hi = ms[int(0.025 * n)], ms[int(0.975 * n) - 1]
+            out["sq_miss"] = (est, lo, hi, sum(m for d in sse for _, m in d))
+            if not quiet:
+                print(f"  squared miss   {name:<16} {est:+.4f} [{lo:+.4f}, {hi:+.4f}]"
+                      + (" better" if hi < 0 else " worse" if lo > 0 else " ~0")
+                      + f" (1-GW, {out['sq_miss'][3]} player-weeks; accuracy-change route, negative = better)")
         out["scores"] = scores_ci({s: res[s][names[0]]["_scores"] for s in POOL},
                                   {s: res[s][name]["_scores"] for s in POOL})
         if not quiet:
