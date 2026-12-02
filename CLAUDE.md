@@ -16,7 +16,11 @@ then `validate.py` gates the publish. UK spelling, £, metric. Keep the existing
 
 ## Data and cost
 - No paid data sources or APIs, and no Claude API in the app. Free sources only (public FPL API, Understat,
-  football-data.co.uk odds).
+  football-data.co.uk odds, ESPN's public Premier League API for formations and pitch-slot minutes in
+  `slot_minutes.py`).
+- ESPN's API is public but undocumented, so it can change or go away without notice. `slot_minutes.py` keeps
+  the last cached matches if a request fails. It feeds the Team tab, role shifts and style profiles, never the
+  model or the planner.
 - FPL Review is the owner's personal subscription: manual CSV exports for his own use only. Never scrape it,
   commit its data to the repo or publish it on the site.
 
