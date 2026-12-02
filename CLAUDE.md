@@ -51,8 +51,9 @@ of evidence below in its PR.
 **1. Backtest.** Run the backtest before and after, both without and with the status log, and compare segments:
 
 ```
-python3 backtest.py RAW --json base.json                 # on main (no status log: original behaviour)
-python3 backtest.py RAW --status-log --json base_sl.json # as the live build runs
+python3 scripts/fetch_raw.py                             # saves raw/ (build.py doesn't)
+python3 backtest.py raw --json base.json                 # on main (no status log: original behaviour)
+python3 backtest.py raw --status-log --json base_sl.json # as the live build runs
 # ...same on the branch -> new.json, new_sl.json
 python3 backtest.py --compare base.json new.json
 python3 backtest.py --compare base_sl.json new_sl.json
