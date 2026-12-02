@@ -91,6 +91,18 @@ What has been tested on the projection model, with results, so ideas aren't re-t
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
 
+## 2 Dec 2026 — FL-291: V3 planner replay (accuracy-change route) — in progress
+
+- **Replay 1 (V3 alone, `strategy_replay.py 2024-25 2025-26 --modes balanced,chase --chips none --seed 0 --sim 150`):**
+  2024/25 Balanced `2,080 → 2,060 (−20)`, Chase `2,155 → 2,092 (−63)`; 2025/26 Balanced `1,957 → 1,994 (+37)`, Chase
+  `1,937 → 2,000 (+63)`. Sum `+17`, but Chase 2024/25 is below −30: **fails** the replay bar. Solver time limits hit
+  71 (base) and 68 (V3) times.
+- **Package listed before its run (docs/model-changes.md step 2):** V3 (`cal_slope 0.95, cal_int 0.04`) + planner
+  thresholds scaled by `0.95 / 0.90 = 1.056`: `MIN_PROFIT 1.1 → 1.16` (and `RECOMMEND_MARGIN`, which equals it),
+  `HIT_GAIN 2.75 → 2.90`, `FT_SCALE (2.25, 1.8, 1.45, 1.25) → (2.38, 1.9, 1.53, 1.32)`. Linked because V3 widens the
+  gaps between players by that factor, so fixed thresholds react to the scale, not the players. One variant only.
+  If it fails, V3 is not adopted.
+
 ## 2 Dec 2026 — Less top-end squash (`cal_slope` 0.95 / 1.00) re-run after FL-248 (Don't adopt)
 
 - **Why:** Owner compared GW14 xP with two outside models. Defenders and keepers agreed (±0.15), but our forwards
