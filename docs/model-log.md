@@ -66,7 +66,8 @@ this list and the log for the parameter or part; quote the earlier result in the
 - **Attackers below outside models (FPL Review, Pundit, Solio)**: asked twice. GW8 Haaland (23 Oct, "Haaland
   under-projection"): a Haaland effect, not a top-end one; global fixes all hurt captain picks. GW14 forwards
   (2 Dec, "Less top-end squash"): ~0.35 of the ~0.9 gap is calibration, rest goals and minutes; nothing adopted.
-- **Final calibration `cal_slope` / `cal_int`**: `1.00/0.00`, `0.96/0.00` (24 Nov, "Fit-player xmins"), `0.98/0.00`
+- **Final calibration `cal_slope` / `cal_int`** (replay, 2 Dec FL-291: V3 `0.95/0.04` passes squared miss but fails the
+  planner replay alone `+17` with Chase 24/25 `−63`, and with thresholds x1.056 `−189`): `1.00/0.00`, `0.96/0.00` (24 Nov, "Fit-player xmins"), `0.98/0.00`
   with rescaled planner (24 Nov, "Halfway calibration"), `0.95/0.09`, `1.00/0.00`, `0.95/0.04` (2 Dec). A rescale
   keeps the order, so picks can't improve; only the planner replay moves.
 - **Per-part calibration** (multipliers per part and position): top-5 worse both seasons; "don't retry unless the
@@ -91,7 +92,7 @@ What has been tested on the projection model, with results, so ideas aren't re-t
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
 
-## 2 Dec 2026 — FL-291: V3 planner replay (accuracy-change route) — in progress
+## 2 Dec 2026 — FL-291: V3 planner replay (accuracy-change route) (Don't adopt)
 
 - **Replay 1 (V3 alone, `strategy_replay.py 2024-25 2025-26 --modes balanced,chase --chips none --seed 0 --sim 150`):**
   2024/25 Balanced `2,080 → 2,060 (−20)`, Chase `2,155 → 2,092 (−63)`; 2025/26 Balanced `1,957 → 1,994 (+37)`, Chase
@@ -102,6 +103,15 @@ from odds/archive/ since PR #24, 31 Oct 2026).
   `HIT_GAIN 2.75 → 2.90`, `FT_SCALE (2.25, 1.8, 1.45, 1.25) → (2.38, 1.9, 1.53, 1.32)`. Linked because V3 widens the
   gaps between players by that factor, so fixed thresholds react to the scale, not the players. One variant only.
   If it fails, V3 is not adopted.
+- **Replay 2 (the package):** 2024/25 Balanced `2,080 → 2,065 (−15)`, Chase `2,155 → 2,024 (−131)`; 2025/26 Balanced
+  `1,957 → 1,949 (−8)`, Chase `1,937 → 1,902 (−35)`. Sum `−189`, two cells below −30: **fails**. Solver time limits hit
+  60 times.
+- **Decision row (docs/model-changes.md):** accuracy change; squared miss `−0.0051 [−0.0090, −0.0013]` better, pooled
+  5-GW picks `−0.004 [−0.044, +0.037] ~0`, no segment flagged, but the planner replay fails with and without resized
+  thresholds → **Don't adopt.** `cal_slope 0.90 / cal_int 0.18` and the 24 Nov thresholds stay.
+- **Read:** the replay moves a lot between near-identical settings (Chase 2024/25 `−63` with V3 alone, `−131` with
+  thresholds 6% higher), more than the ±30 bar. A single-seed replay may be too noisy to judge a change this small;
+  whether to require several seeds is a rule question for the owner, not changed here.
 
 ## 2 Dec 2026 — Less top-end squash (`cal_slope` 0.95 / 1.00) re-run after FL-248 (Don't adopt)
 
