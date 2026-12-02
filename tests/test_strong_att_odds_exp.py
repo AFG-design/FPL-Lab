@@ -296,6 +296,39 @@ class TestStrongAttOddsExp(unittest.TestCase):
             self.assertEqual(r4["action"], "skip")
             self.assertIn("frozen", r4["reason"])
 
+    def test_record_auto_via_api_without_raw_dir(self):
+        """As in CI: no raw/ folder, so record_auto fetches boot, fixtures and live GWs from the FPL API.
+
+        Regression: record_auto passed use_api=True with the fetched boot/fx, but build_gw_record ignored use_api
+        once boot/fx were supplied and listed raw/ for the live GWs, crashing with FileNotFoundError on every refresh.
+        """
+        from unittest import mock
+        import tools.strong_att_forward as saf
+
+        boot, fx, lives = _synthetic_fpl_data()
+        rows = [{"fixture": f["id"], "lam_h": 1.8, "lam_a": 1.1} for f in fx if f["event"] == 12]
+
+        def fake_fpl(path):
+            if path == "/bootstrap-static/":
+                return boot
+            if path == "/fixtures/":
+                return fx
+            g = int(path.split("/")[2])
+            return lives.get(g, {"elements": []})   # synthetic data has GW1-10 played; GW11 is unplayed
+
+        with tempfile.TemporaryDirectory() as td:
+            none_p = os.path.join(td, "none")
+            with open(os.path.join(td, "fixture_odds_gw12.json"), "w") as fh:
+                json.dump({"gw": 12, "deadline": "2026-11-27T18:30:00Z",
+                           "snapshots": {"72": {"built": "2026-11-24T19:07:00+00:00", "rows": rows}}}, fh)
+            with mock.patch.object(saf.odds_mod, "fpl", side_effect=fake_fpl) as fpl:
+                r = record_auto(
+                    now=dt.datetime(2026, 11, 24, 19, 8, tzinfo=dt.timezone.utc),
+                    raw_dir=os.path.join(td, "no_raw_here"), hist_dir=td, priors_path=none_p, odds_path=none_p,
+                )
+            self.assertEqual(r["action"], "recorded")
+            self.assertIn(mock.call("/event/10/live/"), fpl.call_args_list)
+
     def test_score_forward_logs_checks_both_timestamps_and_missed_gws(self):
         boot, fx, _ = _synthetic_fpl_data()
         f10 = next(f for f in fx if f["event"] == 10 and f["finished"])
