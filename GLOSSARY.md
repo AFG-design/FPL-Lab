@@ -1,0 +1,54 @@
+# FPL Lab
+
+An FPL assistant: it projects each player's points and plans transfers. These are the words used when judging a
+change to the projections. The rule that uses them is `docs/model-changes.md`.
+
+## Projections
+
+**xP**:
+A player's projected points for one gameweek: the average he would score if the week were played many times, not his
+usual score. Spans longer than one week are named (xP over 5 GWs).
+_Avoid_: prediction, expected score (unqualified)
+
+**Squash**:
+The final calibration that pulls every **xP** towards the middle (`0.90 × raw + 0.18 × chance of playing`).
+_Avoid_: cap, shrinkage (shrinkage is the earlier pull of a player's rates towards his position's average)
+
+## Judging a change
+
+**5-GW picks**:
+The average real points of the model's top picks per position over 5 gameweeks: the deciding measure for most
+**model changes**, because it is what the planner uses.
+_Avoid_: accuracy, picks score
+
+**Squared miss**:
+The average of (xP − real points)², so a big miss counts far more than a small one. Decides an **accuracy change**.
+_Avoid_: MSE (in prose), error
+
+**Average miss**:
+The average of |xP − real points|: the backtest's readable headline and the measure behind its segment flags, never
+the judge of an **accuracy change**.
+_Avoid_: MAE (in prose), accuracy
+
+**Model change**:
+Any change to the projection model, its params, priors or odds. Exactly one kind: **known-error fix**, **targeted
+change**, **accuracy change** or **tweak**.
+
+**Known-error fix**:
+A **model change** that corrects something wrong without reference to the backtest score (a hindsight leak, a double
+count, a formula that disagrees with FPL's scoring rules, a crash, wrong data), recorded before the fix was written.
+
+**Targeted change**:
+A **model change** aimed at one named scoring part and judged on that part's own score.
+
+**Accuracy change**:
+A **model change** that makes **xP** truer overall without having to change the **5-GW picks**; judged on **squared
+miss** plus the planner replay.
+
+**Tweak**:
+A **model change** whose only evidence is that something else scores better, such as retuning a weight. Needs the
+**5-GW picks** interval above zero.
+_Avoid_: tune-up, improvement
+
+**Adopt as Marginal**:
+Adopted, but re-checked at season end against the old value and reverted if its gain has gone.

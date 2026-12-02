@@ -1,0 +1,111 @@
+# Model changes
+
+The only version of the model-change rule. It applies to any change to `fplmodel.py`, its params, priors or odds.
+CLAUDE.md, AGENTS.md and REVIEW.md point here. Terms in *italics* are defined in `GLOSSARY.md`; why the accuracy-change
+route exists is in `docs/adr/0001-accuracy-change-route.md`. Results go in `docs/model-log.md`.
+
+## Steps
+
+Do them in order. Each ends when its "Done when" holds.
+
+1. **Check the log.** Search `docs/model-log.md` ("Tested, not adopted" index first, then the whole log) for every
+   parameter or scoring part the change touches.
+   *Done when* the proposal quotes each earlier result, or says none was found.
+
+2. **Say what kind of change it is and list the variants, before any run.** Pick one kind: *known-error fix*,
+   *targeted change* (name the part), *accuracy change*, or *tweak*. A *package* (settings tested together, including
+   planner thresholds resized with an accuracy change) is named with the reason they are linked. At most 3 variants.
+   *Done when* the PR description lists kind, package and variants, and nothing has been run yet.
+
+3. **Backtest**, before (on main) and after (on the branch), this season with and without the status log, and the
+   past seasons:
+
+   ```
+   python3 scripts/fetch_raw.py                             # saves raw/ (build.py doesn't)
+   python3 backtest.py raw --json base.json                 # no status log: original behaviour
+   python3 backtest.py raw --status-log --json base_sl.json # as the live build runs
+   python3 backtest.py --bucketed --json past_base.json     # 2024/25 and 2025/26
+   # ...same on the branch -> new.json, new_sl.json, past_new.json (or pass --params '{...}' on main)
+   python3 backtest.py --compare base.json new.json
+   python3 backtest.py --compare base_sl.json new_sl.json
+   python3 backtest.py --compare past_base.json past_new.json
+   ```
+
+   Read the part the change targets, not only the total: minutes accuracy and each scoring part on its own (raw,
+   before the final calibration, which can hide a part that is badly off).
+   *Done when* all three `--compare` results are in the PR, with every flagged segment explained.
+
+4. **Bench** all three seasons: `python3 bench.py '{...}'` (one candidate per run).
+   *Done when* the PR table below has every bench row filled.
+
+5. **Planner replay** (accuracy changes, and any change that resizes planner thresholds):
+
+   ```
+   python3 strategy_replay.py 2024-25 2025-26 --modes balanced,chase --chips none --seed 0 --sim 150 --json base_r.json
+   python3 strategy_replay.py 2024-25 2025-26 --modes balanced,chase --chips none --seed 0 --sim 150 --params '{...}' --json new_r.json
+   ```
+
+   Planner thresholds live in `optimise.py`, not `--params`: a package that resizes them runs the second line on the
+   branch. *Done when* the four cells (2 seasons x Balanced, Chase) are in the PR table.
+
+6. **Decide.** Find the first row of the decision table below that matches. *Done when* the PR names the row.
+
+7. **Log it.** Add an entry to `docs/model-log.md` in its existing format. Don't adopt: add a line to its "Tested, not
+   adopted" index. Adopt as Marginal: add it to the re-check list at its top, with the old value to test against.
+   *Done when* the log entry is in the same PR.
+
+## What decides
+
+- **Deciding metric: 5-GW picks**, the average real points of the model's top picks over 5 gameweeks (what the planner
+  optimises). One paired bootstrap 95% interval pooled over 2024/25 and 2025/26: `bench.py`'s "pooled" line (gameweeks
+  resampled within each season, then pooled). "Above zero" means that pooled interval is above zero.
+- **This season** is reported but doesn't decide. From GW20 its own 5-GW picks interval must not be wholly below zero
+  (a no-harm check). At season end it becomes a past season.
+- **Targeted change:** aimed at one scoring part (clean sheets, start chance, goals, assists, bonus, defensive
+  contributions, saves) and decided on that part's pooled score (`bench.py` "part scores", raw, before calibration;
+  lower loss is better). Retuning a weight with no named part is a tweak.
+- **Accuracy change:** makes projections truer without having to change who the planner picks. Decided on *squared
+  miss* (`bench.py` pooled "squared miss" line, 1-GW projections, negative = better) plus the planner replay. The
+  replay passes when the four cells sum to zero or more and no cell is below −30 points.
+- **Segment checks:** `--compare` flags a segment (position, price band, flagged/unflagged, top 30, xP band, GW; on
+  past seasons also position x xP band) with n >= 30 where average miss (MAE) worsens by more than 0.05 or bias moves
+  by more than 0.2. Segments the projection picks are scored on the base run's players in both runs.
+- **No harm:** any other bench metric (1-GW picks, top-5, captain, correlation) with its interval wholly below zero in
+  any season counts as a flagged segment.
+- **Known-error fix vs tweak:** a known-error fix corrects something that can be stated without the backtest score (a
+  hindsight leak, a double count, a formula that disagrees with FPL's scoring rules, a crash, wrong data) and was
+  recorded in the model log, an audit or a reproduced bug before the fix was written. Anything else is a tweak.
+  Retuning a weight, decay or threshold is a tweak unless the old value broke a rule.
+
+| Result | Decision |
+|---|---|
+| Any segment flagged by `--compare` (or a no-harm failure) | Don't adopt until it is fixed or explained. |
+| Pooled 5-GW picks interval above zero | Adopt. |
+| Known-error fix, picks interval includes zero | Adopt as Marginal. |
+| Targeted change: the part's pooled interval clear of zero in the right direction, picks interval not wholly below zero | Adopt as Marginal. |
+| Accuracy change: squared-miss interval wholly below zero, picks interval not wholly below zero, replay passes | Adopt as Marginal. |
+| Anything else (a tweak whose picks interval includes zero) | Don't adopt. Log the result. |
+
+Adopt as Marginal means: log it, re-check it at season end against the old value, and revert it if its gain has gone.
+
+## PR table
+
+Copy into the PR and fill every cell ("–" only where a step doesn't apply to this kind of change):
+
+```
+Kind: known-error fix / targeted (part: ...) / accuracy / tweak    Package: none / <settings, reason>
+Variants (listed before running): V1 ..., V2 ..., V3 ...
+Earlier results (step 1): ...
+
+|                                   | V1 | V2 | V3 |
+|-----------------------------------|----|----|----|
+| Pooled 5-GW picks (deciding)      |    |    |    |
+| Pooled part score (targeted)      |    |    |    |
+| Pooled squared miss (accuracy)    |    |    |    |
+| 5-GW picks 2024/25 · 2025/26 · now|    |    |    |
+| 1-GW picks 2024/25 · 2025/26 · now|    |    |    |
+| No-harm failures                  |    |    |    |
+| --compare flags (now / now+log / past) |  |  |  |
+| Replay Bal/Chase 24/25 · 25/26    |    |    |    |
+| Decision row                      |    |    |    |
+```
