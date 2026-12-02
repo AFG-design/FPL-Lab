@@ -63,6 +63,43 @@ What has been tested on the projection model, with results, so ideas aren't re-t
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
 
+## 2 Dec 2026 — Less top-end squash (`cal_slope` 0.95 / 1.00) re-run after FL-248 (Don't adopt)
+
+- **Why:** Owner compared GW14 xP with two outside models. Defenders and keepers agreed (±0.15), but our forwards
+  were ~0.9 lower (Haaland 5.25, N. Jackson 4.38, Calvert-Lewin 4.82) and attacking midfielders 0.6–0.9 lower.
+  Parts split: the final calibration takes ~0.3–0.4 of that (Haaland raw 5.63 → 5.25), the rest is goals (shrunk xG/90)
+  and minutes (Jackson 73', Calvert-Lewin 78'). Past seasons agree the top end is a little low: projected 4–5 xP came
+  in `−0.19 / −0.25` low (2024/25, 2025/26) and `−0.47` this season, and FWD in the 3–4 xP band `−0.48 / −0.29`;
+  FWD at 5+ xP was not low (`+0.44 / +0.04`, n=49/36). FL-172 tested `1.00 / 0.00` before FL-248, `goal_share_w` and
+  `bonus_scale` landed, so this is a re-run on the current model. Not a known error: a tweak.
+- **3 variants, listed before running:** V1 `{"cal_slope": 0.95, "cal_int": 0.09}`; V2 `{"cal_slope": 1.0,
+  "cal_int": 0.0}` (no squash); V3 `{"cal_slope": 0.95, "cal_int": 0.04}` (intercept fitted to keep the pooled past-season
+  mean level: raw mean 2.364, mean P(play)×fixtures 0.850, actual 2.256).
+- **`bench.py`** (vs main; 1-GW and 5-GW picks, top-5 and captain unchanged in every season because a near-linear
+  rescale keeps the order):
+
+  | | V1 0.95/0.09 | V2 1.00/0.00 | V3 0.95/0.04 |
+  |---|---|---|---|
+  | **Pooled 5-GW picks** | **`−0.024 [−0.050, −0.004]` worse** | `−0.012 [−0.055, +0.030] ~0` | `−0.004 [−0.044, +0.037] ~0` |
+  | 2025/26 5-GW picks | `−0.04 [−0.10, −0.00]` worse | `−0.01 [−0.08, +0.06]` | `−0.01 [−0.08, +0.06]` |
+  | 2024/25 5-GW picks | `−0.00 [−0.01, +0.00]` | `−0.01 [−0.05, +0.03]` | `+0.00 [−0.02, +0.04]` |
+  | 2026/27 5-GW picks (6 origins) | `+0.00` | `+0.00` | `+0.00` |
+  | 1-GW corr 2024/25 | `+0.00038 [+0.00008, +0.00068]` | `+0.00066 [+0.00008, +0.00124]` | `+0.00055 [+0.00009, +0.00100]` |
+  | 1-GW corr 2025/26 | `+0.00020 ~0` | `+0.00033 ~0` | `+0.00027 ~0` |
+  | MAE 2025/26 / 2024/25 | `+0.014 / +0.013` | `+0.029 / +0.025` | `−0.001 / −0.004` |
+  | Bias 2025/26 / 2024/25 | `+0.06 / +0.07` (from `+0.01 / +0.03`) | `+0.11 / +0.11` | `+0.02 / +0.03` |
+
+- **`backtest.py --compare` (2026/27 GW3–12):** V1: 0 segments without the status log, 1 with (`xP >= 5.0` n=41). V2:
+  2 without (`Top 30` bias `+0.275`, `xP >= 3.5` bias `+0.309`), 4 with (adds `£7.0–9.9m` bias `+0.200`, `xP >= 5.0`).
+  V3: 0 without, 1 with (`xP >= 5.0` n=39, ΔMAE `+0.288`, Δbias `−0.738`; headline MAE `1.7985 → 1.7975`). The
+  `xP >= 5.0` trips are membership churn (the segment is picked by the projection, n=30 → 39–57), not a like-for-like
+  worsening, but they are reported as tripped.
+- **Decision:** all three are tweaks with the deciding CI including zero (V2, V3) or wholly below it (V1): **Don't adopt.**
+  Keep `cal_slope 0.90 / cal_int 0.18` (its season-end re-check stands). V3 is the only one that is neutral-to-better
+  on accuracy (MAE, 1-GW corr) but it lifts Haaland by only ~0.14 xP, so it would not close the gap to outside models
+  either. `strategy_replay.py` was not run because nothing was adopted. Closing the attacker gap, if it is real, is a
+  goals-part (xG/90 shrinkage) or minutes question to test as a targeted change, not a calibration one.
+
 ## 26 Nov 2026 — Backup-GK bench weight `GK_BENCH_W = 0.02` (branch `feat/gk-bench-weight`)
 
 - **Why:** Flat `BENCH_W = 0.1` treated the backup goalkeeper identically to outfield subs, causing the 5-GW planner to spend free transfers upgrading a £4.0m backup GK (e.g. `Dubravka → Tzolakis` on the live GW12 squad) even though starting GKs play ~98% of matches.
