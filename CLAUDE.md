@@ -9,6 +9,8 @@ during matches (Refresh workflow),
 then `validate.py` gates the publish. UK spelling, £, metric. Keep the existing design.
 
 ## How to work
+- The backlog sheet "FPL Lab feature backlog" (Google Drive; Board and Cycles tabs) says what's next and holds every
+  item's FL ID. Add or claim the item's row before starting work, and start the PR title with its FL ID.
 - Build on a branch and open a PR for the owner to review. Never merge until the owner says "merge", and don't
   start the next item until the owner says so.
 - Only build things that add real value. When asked about a feature, give an honest worth-it verdict first.
@@ -44,7 +46,8 @@ then `validate.py` gates the publish. UK spelling, £, metric. Keep the existing
 ## Checks
 - New data field or join: add a `validate.py` check where it is cheap (range, sums, one-to-one ids, snapshot used).
   Errors stop the publish; warnings go to the Health page.
-- Run `python3 validate.py site/data.json` after a local build, and `npm test` for site JS/CSS.
+- Run `python3 validate.py site/data.json` after a local build, `npm test` for site JS/CSS, and `ruff check .` for Python
+  (pyflakes rules only; config in `pyproject.toml`).
 
 ## Model changes (`fplmodel.py`, params, priors, odds)
 This is the only version of the model-change rule (AGENTS.md points here). Model results are logged in
@@ -140,3 +143,5 @@ season, the pooled 5-GW picks interval, and (for a targeted change) the pooled i
 - `gh pr create` fails in these sessions (GraphQL blocked). Open PRs with the REST API:
   `gh api repos/AFG-design/fpl-lab/pulls -f title=... -f head=BRANCH -f base=main -f body=...`
 - Never merge without the owner's say-so.
+- When the session can push to only one branch, put each item in its own commit, list every FL ID in the PR title,
+  and say in the PR body that it bundles items.

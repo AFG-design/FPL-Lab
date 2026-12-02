@@ -21,6 +21,8 @@ Tag every finding:
   - a fixture counted twice in a data file (model log, GW10 double-counted match).
 - A model change (`fplmodel.py`, params, priors, odds) needs the backtest and bench evidence and a decision-table row
   in the PR (CLAUDE.md, Model changes). No evidence, or no row named: **Important**.
+- A backtest `--compare` segment whose members the projection picks (top N, an xP band, a position × xP band) must be
+  in `backtest.PROJECTED_GROUPS`, or a rescale trips it on membership alone. Missing: **Important**.
 - `history/` files are write-once. Anything that could lose or overwrite them is **Important** (AGENTS.md P0). A PR
   should never commit `history/` changes from a local build.
 
