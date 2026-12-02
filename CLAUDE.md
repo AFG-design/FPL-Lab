@@ -57,6 +57,8 @@ python3 backtest.py raw --status-log --json base_sl.json # as the live build run
 # ...same on the branch -> new.json, new_sl.json
 python3 backtest.py --compare base.json new.json
 python3 backtest.py --compare base_sl.json new_sl.json
+python3 backtest.py --bucketed --json past_base.json     # 2024/25 and 2025/26; same on the branch -> past_new.json
+python3 backtest.py --compare past_base.json past_new.json
 ```
 
 Also judge a change on the part it targets, not only on total points: the backtest prints minutes accuracy (start and
@@ -65,8 +67,9 @@ part that is badly off). `bench.py` prints 5-GW totals (what the planner uses) n
 A change that helps its own part but not the total is still worth recording in the model log.
 Keep a change only if it also holds up on past seasons, not just the current one.
 
-`--compare` flags any segment (position, price band, flagged/unflagged, top 30, GW) with n ≥ 30 where MAE
-worsens by more than 0.05 or bias moves by more than 0.2. A change that improves the headline but trips a
+`--compare` flags any segment (position, price band, flagged/unflagged, top 30, xP band, GW; on past seasons also
+position × xP band) with n ≥ 30 where MAE worsens by more than 0.05 or bias moves by more than 0.2. Segments the
+projection picks (top 30, xP bands) are scored on the base run's players in both runs. A change that improves the headline but trips a
 segment must be called out in the PR, with the numbers. Put the before/after table in the PR.
 
 **2. Bench.** Run `bench.py` on all three seasons (this season, 2025/26 and 2024/25) and put in the PR description the

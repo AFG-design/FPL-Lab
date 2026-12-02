@@ -512,7 +512,8 @@ def print_minutes(mn, title):
 
 # ---------------------------------------------------------------- segment breakdown
 PRICE_BANDS = [("<£5.0m", 0, 50), ("£5.0–6.9m", 50, 70), ("£7.0–9.9m", 70, 100), ("£10m+", 100, 10 ** 6)]
-TOP_XP_BANDS = [("xP >= 3.5", 3.5), ("xP >= 5.0", 5.0)]   # cumulative top-end calibration check; omitted if empty
+TOP_XP_BANDS = [("xP >= 3.5", 3.5), ("xP >= 5.0", 5.0)]
+XP_BANDS = [("0–2", float("-inf"), 2), ("2–3", 2, 3), ("3–4", 3, 4), ("4–5", 4, 5), ("5+", 5, float("inf"))]   # --bucketed   # cumulative top-end calibration check; omitted if empty
 COMPARE_MAE, COMPARE_BIAS, COMPARE_N = 0.05, 0.2, 30   # --compare flags a segment past these with n >= 30
 
 
@@ -578,11 +579,13 @@ def segments(ctx, gws, params=None, flag_log=None, rows_out=None):
     return out
 
 
-GROUP_ORDER = ["All", "Position", "Price (today's)", "Flag at deadline", "Top 30 projected", "Projected xP",
-               "Last-season prior", "Gameweek"]
+GROUP_ORDER = ["All", "Position", "Price (today's)", "Price (at arrival)", "Flag at deadline", "Top 30 projected",
+               "Projected xP", "Position x xP band", "Last-season prior", "Gameweek"]
 NAME_ORDER = {"Position": ["GKP", "DEF", "MID", "FWD"], "Price (today's)": [b[0] for b in PRICE_BANDS],
               "Flag at deadline": ["flagged", "unflagged", "unknown (no log for GW)"],
-              "Projected xP": [b[0] for b in TOP_XP_BANDS]}
+              "Price (at arrival)": [b[0] for b in PRICE_BANDS] + ["unknown"],
+              "Projected xP": [b[0] for b in TOP_XP_BANDS],
+              "Position x xP band": [f"{p} {b}" for p in ("GKP", "DEF", "MID", "FWD") for b, _, _ in XP_BANDS]}
 
 
 def _ordered(seg):
@@ -607,7 +610,7 @@ def print_segments(seg, title):
         last = group
 
 
-PROJECTED_GROUPS = ("Top 30 projected", "Projected xP")   # segments whose members the projection itself picks
+PROJECTED_GROUPS = ("Top 30 projected", "Projected xP", "Position x xP band")   # segments whose members the projection itself picks
 
 
 def _stats(pairs):
@@ -620,12 +623,14 @@ def _stats(pairs):
 def paired_projected(rows_a, rows_b):
     """The projection-picked segments, scored in both runs on the BASE run's members: base top 30 each GW and base
     xP bands. Picking members per run lets a rescale that pulls new players into a band read as that band getting
-    worse when nothing changed for the players already in it. Rows are [gw, pid, xp, actual] (segments(rows_out=)).
+    worse when nothing changed for the players already in it. Rows are [gw, pid, xp, actual] (segments(rows_out=)),
+    or [gw, pid, pos, price, xp, actual] from --bucketed.
     Returns ({group: {name: (base stats, new stats)}}, number of base rows missing from the new run)."""
-    new = {(k, pid): x for k, pid, x, _ in rows_b}
+    new = {(r[0], r[1]): r[-2] for r in rows_b}   # rows start [gw, pid] and end [xp, actual] (--bucketed adds pos, price)
     by_gw = defaultdict(list)
-    for k, pid, x, a in rows_a:
-        by_gw[k].append((x, a, pid))
+    pos = {(r[0], r[1]): r[2] for r in rows_a if len(r) == 6}   # --bucketed rows carry the position
+    for r in rows_a:
+        by_gw[r[0]].append((r[-2], r[-1], r[1]))
     members = defaultdict(list)
     for k, rows in by_gw.items():
         rows.sort(key=lambda t: (t[0], t[1]), reverse=True)   # the same order as segments()
@@ -635,6 +640,9 @@ def paired_projected(rows_a, rows_b):
             for label, lo in TOP_XP_BANDS:
                 if x >= lo:
                     members[("Projected xP", label)].append((k, pid, x, a))
+            if (k, pid) in pos:
+                band = next(n for n, lo, hi in XP_BANDS if lo <= x < hi)
+                members[("Position x xP band", f"{pos[(k, pid)]} {band}")].append((k, pid, x, a))
     out, missing = {}, 0
     for (group, name), ms in members.items():
         kept = [(x, new[(k, pid)], a) for k, pid, x, a in ms if (k, pid) in new]
@@ -644,23 +652,13 @@ def paired_projected(rows_a, rows_b):
     return out, missing
 
 
-def compare(base_path, new_path):
-    """Print per-segment deltas (new − base) and flag segments with n >= 30 where MAE worsens by more than 0.05
-    or bias moves by more than 0.2. Returns the number of flagged segments."""
-    A, B = json.load(open(base_path)), json.load(open(new_path))
-    for key in ("status_log", "flag_log"):
-        if A.get(key) != B.get(key):
-            print(f"Warning: {key} differs ({A.get(key)} vs {B.get(key)}): the runs are not like for like")
-    ha, hb = A["headline"], B["headline"]
-    print(f"Headline: corr {ha['corr']:.4f} -> {hb['corr']:.4f} ({hb['corr'] - ha['corr']:+.4f}), "
-          f"MAE {ha['mae']:.4f} -> {hb['mae']:.4f} ({hb['mae'] - ha['mae']:+.4f}), "
-          f"bias {ha['bias']:+.3f} -> {hb['bias']:+.3f}")
+def _compare_segments(sa, segs_b, rows_a, rows_b):
+    """Print per-segment deltas (new − base); return the flagged segment labels. With both runs' rows, the
+    projection-picked segments are scored on the base run's members in both (paired_projected)."""
     print(f"  {'Segment':20} {'':24} {'n':>5} {'ΔMAE':>7} {'Δcorr':>7} {'Δbias':>7}")
     flagged, last = [], None
-    sa = A["segments"]
-    segs_b = B["segments"]
-    if A.get("rows") is not None and B.get("rows") is not None:
-        paired, missing = paired_projected(A["rows"], B["rows"])
+    if rows_a is not None and rows_b is not None:
+        paired, missing = paired_projected(rows_a, rows_b)
         sa = {g: n for g, n in sa.items() if g not in PROJECTED_GROUPS}
         segs_b = {g: n for g, n in segs_b.items() if g not in PROJECTED_GROUPS}
         for group, names in paired.items():
@@ -692,6 +690,23 @@ def compare(base_path, new_path):
         for name in names:
             if name not in segs_b.get(group, {}):
                 print(f"  {group} / {name}: in base only")
+    return flagged
+
+
+def compare(base_path, new_path):
+    """Print per-segment deltas (new − base) and flag segments with n >= 30 where MAE worsens by more than 0.05
+    or bias moves by more than 0.2. Returns the number of flagged segments."""
+    A, B = json.load(open(base_path)), json.load(open(new_path))
+    if "seasons" in A or "seasons" in B:
+        return _compare_bucketed(A, B)
+    for key in ("status_log", "flag_log"):
+        if A.get(key) != B.get(key):
+            print(f"Warning: {key} differs ({A.get(key)} vs {B.get(key)}): the runs are not like for like")
+    ha, hb = A["headline"], B["headline"]
+    print(f"Headline: corr {ha['corr']:.4f} -> {hb['corr']:.4f} ({hb['corr'] - ha['corr']:+.4f}), "
+          f"MAE {ha['mae']:.4f} -> {hb['mae']:.4f} ({hb['mae'] - ha['mae']:+.4f}), "
+          f"bias {ha['bias']:+.3f} -> {hb['bias']:+.3f}")
+    flagged = _compare_segments(A["segments"], B["segments"], A.get("rows"), B.get("rows"))
     ma, mb = A.get("minutes"), B.get("minutes")
     if ma and mb:
         print(f"Minutes (one-fixture weeks; Brier: lower is better)")
@@ -728,6 +743,31 @@ def compare(base_path, new_path):
             print(line)
     elif sa_ or sb_:
         print("Proper scores per part: only one file has them (written before FL-161), so no paired interval")
+    if flagged:
+        print(f"{len(flagged)} segment(s) past the limits (MAE +{COMPARE_MAE}, bias ±{COMPARE_BIAS}, n >= {COMPARE_N}): "
+              + "; ".join(flagged))
+    else:
+        print(f"No segment past the limits (MAE +{COMPARE_MAE}, bias ±{COMPARE_BIAS}, n >= {COMPARE_N}).")
+    return len(flagged)
+
+
+def _compare_bucketed(A, B):
+    """--compare on two --bucketed --json files: the segment checks for each past season both files hold."""
+    if "seasons" not in A or "seasons" not in B:
+        raise SystemExit("--compare: one file is from --bucketed and the other is not; compare like with like")
+    flagged = []
+    for season in [s for s in A["seasons"] if s in B["seasons"]]:
+        sa, sb = A["seasons"][season].get("segments"), B["seasons"][season].get("segments")
+        print(f"Season {season}: total xP MAE {A['seasons'][season]['xp']['mae']:.4f} -> "
+              f"{B['seasons'][season]['xp']['mae']:.4f}, bias {A['seasons'][season]['xp']['bias']:+.3f} -> "
+              f"{B['seasons'][season]['xp']['bias']:+.3f}")
+        if sa is None or sb is None:
+            print("  no segments in a file (written before --bucketed had them): segment checks skipped for this season")
+            continue
+        flagged += [f"{season} {f}" for f in _compare_segments(
+            sa, sb, (A.get("rows") or {}).get(season), (B.get("rows") or {}).get(season))]
+    for season in set(A["seasons"]) ^ set(B["seasons"]):
+        print(f"Season {season}: in one file only, not compared")
     if flagged:
         print(f"{len(flagged)} segment(s) past the limits (MAE +{COMPARE_MAE}, bias ±{COMPARE_BIAS}, n >= {COMPARE_N}): "
               + "; ".join(flagged))
@@ -786,7 +826,7 @@ def collect_bucketed_season(season, params=None, gws=range(4, 39)):
     cs_k = P["cs_k"]
 
     minutes, team_cs, player_cs, ga = [], [], [], []
-    xp_by_gw = {}
+    xp_by_gw, seg_rows = {}, []
     for k in gws:
         cx = dict(ctx)
         cx["elements"] = {pid: dict(e, team=team_at(pid, k) or e["team"]) for pid, e in ctx["elements"].items()}
@@ -818,6 +858,8 @@ def collect_bucketed_season(season, params=None, gws=range(4, 39)):
             a = cx["pts_gw"].get(pid, {}).get(k)
             if a is not None:
                 gw_xp.append((pid, r["xp"].get(k, 0.0), float(a)))
+                e_ = cx["elements"][pid]   # segment rows: price is the price at arrival (archive.py, FL-030)
+                seg_rows.append([k, pid, POS[e_["element_type"]], e_.get("now_cost"), r["xp"].get(k, 0.0), float(a)])
             e = cx["elements"][pid]
             s = cx["pstats"].get(pid, {}).get(k)
             if s is None or nfx.get((e["team"], k)) != 1:
@@ -858,6 +900,7 @@ def collect_bucketed_season(season, params=None, gws=range(4, 39)):
         "player_cs": player_cs,
         "ga": ga,
         "xp_by_gw": xp_by_gw,
+        "seg_rows": seg_rows,
     }
 
 
@@ -871,6 +914,29 @@ def _err_stats(pairs):
         "mae": sum(abs(p - a) for p, a in pairs) / n,
         "bias": sum(p - a for p, a in pairs) / n,
     }
+
+
+def bucketed_segments(rows):
+    """Past-season error by segment, the same {group: {name: {n, mae, corr, bias}}} shape as segments().
+    rows: [gw, pid, pos, price at arrival (tenths, None if unknown), xp, actual]. Missing price goes to its own
+    'unknown' bucket rather than a guessed band. Top 30 uses segments()'s order (xp, then actual, high first)."""
+    groups = defaultdict(lambda: defaultdict(list))
+    by_gw = defaultdict(list)
+    for k, pid, pos, cost, x, a in rows:
+        g = groups
+        g["Position"][pos].append((x, a))
+        price = "unknown" if cost is None else next(n for n, lo, hi in PRICE_BANDS if lo <= cost < hi)
+        g["Price (at arrival)"][price].append((x, a))
+        for label, lo in TOP_XP_BANDS:
+            if x >= lo:
+                g["Projected xP"][label].append((x, a))
+        band = next(n for n, lo, hi in XP_BANDS if lo <= x < hi)
+        g["Position x xP band"][f"{pos} {band}"].append((x, a))
+        by_gw[k].append((x, a))
+    for k, rs in by_gw.items():
+        rs.sort(reverse=True)
+        groups["Top 30 projected"]["top 30 each GW"].extend(rs[:30])
+    return {g: {n: _stats(ps) for n, ps in names.items()} for g, names in groups.items()}
 
 
 def summarize_bucketed(obs):
@@ -935,17 +1001,26 @@ def summarize_bucketed(obs):
         "top50_gws": len(top50_sp),
     }
 
-    return {"minutes": min_out, "clean_sheets": cs_out, "goals_assists": ga_out, "xp": xp_out}
+    # 5. Segments (position, price, xP bands, top 30); None when the observations carry no rows (older collectors)
+    seg = bucketed_segments(obs["seg_rows"]) if obs.get("seg_rows") is not None else None
+    return {"minutes": min_out, "clean_sheets": cs_out, "goals_assists": ga_out, "xp": xp_out, "segments": seg}
 
 
 def bucketed_eval(seasons=BUCKETED_SEASONS, params=None, gws=range(4, 39), collector=None):
     """Run the four-area backtest independently for each season, then pool the raw observations."""
     collect = collector or collect_bucketed_season
     per_season = {}
-    pooled_obs = {"minutes": [], "team_cs": [], "player_cs": [], "ga": [], "xp_by_gw": {}}
+    pooled_obs = {"minutes": [], "team_cs": [], "player_cs": [], "ga": [], "xp_by_gw": {}, "seg_rows": []}
+    seg_by_season = {}
     for s in seasons:
         obs = collect(s, params=params, gws=gws)
         per_season[s] = summarize_bucketed(obs)
+        if obs.get("seg_rows") is None:
+            pooled_obs["seg_rows"] = None
+        else:
+            seg_by_season[s] = obs["seg_rows"]
+            if pooled_obs["seg_rows"] is not None:   # pooled top 30 is per (season, GW), never across seasons
+                pooled_obs["seg_rows"].extend([f"{s}:{r[0]}"] + r[1:] for r in obs["seg_rows"])
         pooled_obs["minutes"].extend(obs["minutes"])
         pooled_obs["team_cs"].extend(obs["team_cs"])
         pooled_obs["player_cs"].extend(obs["player_cs"])
@@ -956,6 +1031,7 @@ def bucketed_eval(seasons=BUCKETED_SEASONS, params=None, gws=range(4, 39), colle
         "seasons": per_season,
         "pooled": summarize_bucketed(pooled_obs),
         "params": dict(params or {}),
+        "rows": seg_by_season,   # per season, for --compare's paired projection-picked segments
     }
 
 
@@ -993,6 +1069,13 @@ def print_bucketed(report):
         x = d["xp"]
         print(f"  {label:8} {x['n']:6d} {x['gws']:4d} {_f(x['rmse'], '8.4f')} {_f(x['mae'], '8.4f')} "
               f"{_f(x['bias'], '+8.4f')} {_f(x['top50_spearman'], '10.4f')}")
+
+    print("\n5. Segments (all weeks, a-priori pool; bias = pred - act; price is the price at arrival)")
+    for label, d in rows:
+        if d.get("segments") is None:
+            print(f"  {label}: no segment rows (observations from a collector written before segments)")
+            continue
+        print_segments(d["segments"], f"  {label}")
 
 
 if __name__ == "__main__":

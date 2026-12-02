@@ -124,6 +124,9 @@ from odds/archive/ since PR #24, 31 Oct 2026).
   worsening, but they are reported as tripped.
   Re-run after `--compare` scored those segments on the base run's members (same PR): V3 trips **0** (`xP >= 5.0`
   n=30 ΔMAE `+0.035`, Δbias `+0.152`); V2 still trips 4 (same players over-projected: `xP >= 5.0` Δbias `+0.405`).
+  Past seasons (`--bucketed` segments, same PR, paired): V3 trips **0** in 2024/25 and 2025/26; V2 trips 23, the same
+  top-band players over-projected in both seasons (FWD 5+ Δbias `+0.410 / +0.422`, MID 5+ `+0.390 / +0.375`): at the top end
+  the squash is earning its place.
 - **Decision:** all three are tweaks with the deciding CI including zero (V2, V3) or wholly below it (V1): **Don't adopt.**
   Keep `cal_slope 0.90 / cal_int 0.18` (its season-end re-check stands). V3 is the only one that is neutral-to-better
   on accuracy (MAE, 1-GW corr) but it lifts Haaland by only ~0.14 xP, so it would not close the gap to outside models
