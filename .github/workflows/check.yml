@@ -42,6 +42,10 @@ jobs:
         run: |
           pip install -r requirements.txt playwright
           python3 -m playwright install --with-deps chromium
+      - name: Python lint (pyflakes rules and syntax errors, pyproject.toml)
+        run: |
+          pip install ruff==0.16.9
+          ruff check .
       - name: Python unit tests
         run: python3 -m unittest discover tests -v
       - name: Build data.json from the live FPL API

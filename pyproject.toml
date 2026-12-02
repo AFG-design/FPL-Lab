@@ -1,0 +1,8 @@
+# Python lint (ruff), run in CI by .github/workflows/check.yml. Only the bug-catching pyflakes rules (F: undefined
+# names, unused imports and variables, redefinitions) and syntax errors (E9). The pycodestyle style rules (E4/E7:
+# semicolons, one-line ifs, lambdas, several imports per line) are left off: they are this repo's house style.
+[tool.ruff]
+extend-exclude = ["node_modules", "archive", "raw"]
+
+[tool.ruff.lint]
+select = ["F", "E9"]

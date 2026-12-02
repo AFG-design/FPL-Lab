@@ -23,7 +23,7 @@ Files up to GW9 have only `p_assist`, which mixed fair and Over-only prices (abo
 average, test of 31 Oct 2026): research rescaling can treat these as margin-bearing, but they are not known raw
 prices. snapshots(data) exposes the old single-snapshot shape as "legacy", without rewriting it.
 """
-import json, os, statistics, sys, time, tempfile, unicodedata, urllib.request, urllib.error, datetime as dt
+import json, os, statistics, tempfile, unicodedata, urllib.request, urllib.error, datetime as dt
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "odds", "players.json")

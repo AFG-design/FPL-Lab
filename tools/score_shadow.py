@@ -14,7 +14,7 @@ listed; a player in the block with no live row (left the club, not registered) i
 Decision rule to switch xmins_sell on: start-chance Brier and xP MAE lower for the shadow over the pooled weeks, with
 the paired bootstrap CI over GWs of the Brier difference below 0.
 """
-import json, math, os, random, sys, urllib.request
+import json, os, random, sys, urllib.request
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HIST = os.path.join(HERE, "history")
@@ -41,7 +41,7 @@ def main(argv):
                                      headers={"User-Agent": "Mozilla/5.0 fpl-lab"})
         with urllib.request.urlopen(req, timeout=30) as r:
             boot_ev = {e["id"]: e for e in json.load(r)["events"]}
-    except Exception as ex:
+    except Exception:
         if not raw:
             raise
         boot_ev = {e["id"]: e for e in json.load(open(os.path.join(raw, "bootstrap.json")))["events"]}

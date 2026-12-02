@@ -1,5 +1,4 @@
 """FL-248: unit tests for fwd_assist_mult (FWD-only assist multiplier in fplmodel.py)."""
-import math
 import os
 import sys
 import unittest

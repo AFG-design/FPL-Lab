@@ -343,7 +343,6 @@ def live_team_points(p, pts, mins, state, pos, chip=None, vice=None):
     to play (never assumed finished); no vice known -> the armband never moves (said in the result).
     Returns {"total", "subs": [[out, in, sure]], "vice_known"}."""
     els = [el for el, _ in p]
-    mult = {el: m for el, m in p}
     st = lambda el: state.get(el, "to play")
     over = lambda el: mins.get(el, 0) <= 0 and st(el) in ("done", "blank")
     cap = next((el for el, m in p if m >= 2), None)

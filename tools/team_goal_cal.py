@@ -49,7 +49,6 @@ sys.path.insert(0, REPO)
 
 import archive
 import bench
-import fplmodel
 from fplmodel import DEFAULTS, europe_dates, euro_weeks, prepare, team_ratings
 
 ATT_BANDS = (

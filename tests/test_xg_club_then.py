@@ -6,7 +6,7 @@ week; build.py lists those player-weeks in meta.club_ambiguous and validate.py w
 """
 import unittest
 
-from fplmodel import DEFAULTS, clubs_then, prepare, team_ratings
+from fplmodel import DEFAULTS, prepare, team_ratings
 import validate
 from tests.test_honest_backtest import fx, row
 

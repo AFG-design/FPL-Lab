@@ -144,7 +144,6 @@ def _run_window(season, ctx, team_at, price, pts, mins, conf_dates, k_from, k_to
 
     methods = ("single", "avg_xp", "stochastic", "commit_100")
     totals = {m: [] for m in methods}
-    diff_moves = {m: 0 for m in methods}
 
     for seed in range(seeds):
         init_gws = proj_cache[k_from]["gws"]
