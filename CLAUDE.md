@@ -48,16 +48,21 @@ then `validate.py` gates the publish. UK spelling, £, metric. Keep the existing
 
 ## Model changes (`fplmodel.py`, params, priors, odds)
 This is the only version of the model-change rule (AGENTS.md points here). Model results are logged in
-`docs/model-log.md`. Every model change needs both kinds of evidence below in its PR.
+`docs/model-log.md`. Before proposing a model test, search its "Tested, not adopted" index and the log for every
+parameter or part the test touches, and quote the earlier result in the proposal. Every model change needs both kinds
+of evidence below in its PR.
 
 **1. Backtest.** Run the backtest before and after, both without and with the status log, and compare segments:
 
 ```
-python3 backtest.py RAW --json base.json                 # on main (no status log: original behaviour)
-python3 backtest.py RAW --status-log --json base_sl.json # as the live build runs
+python3 scripts/fetch_raw.py                             # saves raw/ (build.py doesn't)
+python3 backtest.py raw --json base.json                 # on main (no status log: original behaviour)
+python3 backtest.py raw --status-log --json base_sl.json # as the live build runs
 # ...same on the branch -> new.json, new_sl.json
 python3 backtest.py --compare base.json new.json
 python3 backtest.py --compare base_sl.json new_sl.json
+python3 backtest.py --bucketed --json past_base.json     # 2024/25 and 2025/26; same on the branch -> past_new.json
+python3 backtest.py --compare past_base.json past_new.json
 ```
 
 Also judge a change on the part it targets, not only on total points: the backtest prints minutes accuracy (start and
@@ -66,8 +71,9 @@ part that is badly off). `bench.py` prints 5-GW totals (what the planner uses) n
 A change that helps its own part but not the total is still worth recording in the model log.
 Keep a change only if it also holds up on past seasons, not just the current one.
 
-`--compare` flags any segment (position, price band, flagged/unflagged, top 30, GW) with n ≥ 30 where MAE
-worsens by more than 0.05 or bias moves by more than 0.2. A change that improves the headline but trips a
+`--compare` flags any segment (position, price band, flagged/unflagged, top 30, xP band, GW; on past seasons also
+position × xP band) with n ≥ 30 where MAE worsens by more than 0.05 or bias moves by more than 0.2. Segments the
+projection picks (top 30, xP bands) are scored on the base run's players in both runs. A change that improves the headline but trips a
 segment must be called out in the PR, with the numbers. Put the before/after table in the PR.
 
 **2. Bench.** Run `bench.py` on all three seasons (this season, 2025/26 and 2024/25) and put in the PR description the

@@ -43,6 +43,9 @@ FL-230 extensions (analysis & replay tooling only; never changes fplmodel.py or 
     season archive lacks per-GW averages — no silent fallback).
   - --cache-dir DIR: cache/load precomputed rolling-origin projections (pickle) so multi-seed runs stay fast and
     share byte-identical projections.
+  - --params JSON: model params for every projection (fplmodel.DEFAULTS keys, e.g. '{"cal_slope": 0.95}'), to replay a
+    model variant without editing code. Unknown keys fail. The projection cache is keyed by the params. Planner settings
+    (FT_SCALE, MIN_PROFIT, HIT_GAIN) stay in optimise.py.
 
 Missing or approximate data, said out loud:
   - Past seasons have no "managers around your rank" ownership; overall ownership (merged_gw.csv `selected`) stands in
@@ -60,7 +63,7 @@ from datetime import datetime, timedelta
 import archive
 import bench
 import optimise
-from fplmodel import project, POS
+from fplmodel import project, POS, DEFAULTS
 
 H = 5
 MODES = ("balanced", "safe", "chase")
@@ -423,6 +426,34 @@ def app_pick(plans, mode):
     return next(k for k in keys if sub[k]["vs_roll"] >= top - optimise.MIN_PROFIT)
 
 
+# --params: model params for every projection in the replay (e.g. {"cal_slope": 0.95}). Planner settings
+# (FT_SCALE, MIN_PROFIT, HIT_GAIN...) live in optimise.py and are not covered.
+MODEL_PARAMS = {}
+
+
+def parse_model_params(text):
+    """--params JSON -> dict. Fails loudly on anything but an object of known fplmodel.DEFAULTS keys, so a typo can't
+    silently replay the default model; use_flags and sim are set by the replay itself."""
+    try:
+        params = json.loads(text)
+    except ValueError as e:
+        raise SystemExit(f"--params: not JSON ({e})")
+    if not isinstance(params, dict):
+        raise SystemExit("--params: must be a JSON object, e.g. '{\"cal_slope\": 0.95}'")
+    bad = sorted(k for k in params if k not in DEFAULTS or k in ("use_flags", "sim"))
+    if bad:
+        raise SystemExit(f"--params: unknown or replay-controlled keys {bad} (see fplmodel.DEFAULTS)")
+    return params
+
+
+def _params_tag():
+    """Cache-file suffix for MODEL_PARAMS, so a cached default run is never reused for a variant ('' when empty)."""
+    if not MODEL_PARAMS:
+        return ""
+    import hashlib
+    return "_p" + hashlib.sha1(json.dumps(MODEL_PARAMS, sort_keys=True).encode()).hexdigest()[:10]
+
+
 def make_projections(ctx, team_at, price, k, last, sim, season=None, conf_dates=None):
     """Compute rolling-origin projections for GW k using strictly data from GWs < k and causal fixtures."""
     cx = dict(ctx)
@@ -432,7 +463,7 @@ def make_projections(ctx, team_at, price, k, last, sim, season=None, conf_dates=
         cx["fixtures"] = fx_k
         cx["team_fix"] = team_fix_from_fixtures(fx_k)
     gws = list(range(k, min(k + H, last + 1)))
-    res = project(cx, k, len(gws), {"use_flags": False, "sim": sim})["players"]
+    res = project(cx, k, len(gws), {**MODEL_PARAMS, "use_flags": False, "sim": sim})["players"]
     pl = {}
     for pid, r in res.items():
         if pid not in price.get(k, {}):
@@ -450,7 +481,7 @@ def load_or_build_cache(season, k_from, k_to, sim, cache_dir, ctx, team_at, pric
     """Load or compute {k: (pl, gws)} for all GWs in [k_from, k_to] with causal 5-GW fixtures."""
     if cache_dir:
         os.makedirs(cache_dir, exist_ok=True)
-        path = os.path.join(cache_dir, f"{season}_gw{k_from}_{k_to}_sim{sim}_causal2.pkl")
+        path = os.path.join(cache_dir, f"{season}_gw{k_from}_{k_to}_sim{sim}_causal2{_params_tag()}.pkl")
         if os.path.exists(path):
             with open(path, "rb") as f:
                 return pickle.load(f)
@@ -1225,8 +1256,13 @@ def main():
     ap.add_argument("--field", choices=("proxy", "real-avg"), default="proxy",
                     help="field benchmark: proxy (ownership-weighted) or real-avg (official events[].average_entry_score for GWs < k)")
     ap.add_argument("--cache-dir", default=None, help="directory to cache/load rolling-origin projections")
+    ap.add_argument("--params", default="{}", help="JSON of model params for every projection, e.g. "
+                    "'{\"cal_slope\": 0.95}' (fplmodel.DEFAULTS keys; planner settings stay in optimise.py)")
     ap.add_argument("--quiet", action="store_true", help="suppress per-GW progress output")
     a = ap.parse_args()
+    MODEL_PARAMS.update(parse_model_params(a.params))
+    if MODEL_PARAMS:
+        print("Model params:", MODEL_PARAMS)
     if not os.path.exists(os.path.join(bench.HERE, "raw", "bootstrap.json")):
         sys.exit("strategy_replay: needs raw/bootstrap.json (the scoring rules); save bootstrap-static there first")
     if a.old:
@@ -1267,7 +1303,7 @@ def main():
             if r["mode_counts"]:
                 print(f"  modes: {r['mode_counts']}")
     if a.json:
-        json.dump(res, open(a.json, "w"), indent=1)
+        json.dump(dict(res, model_params=MODEL_PARAMS) if MODEL_PARAMS else res, open(a.json, "w"), indent=1)
 
 
 if __name__ == "__main__":

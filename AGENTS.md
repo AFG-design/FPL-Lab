@@ -9,8 +9,8 @@ to CLAUDE.md.
 - This repo is also worked on by Claude Code. One backlog item = one branch = one PR.
 - Branches: `fix/fl-nnn-short-name` or `feat/fl-nnn-short-name`. PR title: `FL-nnn: ...`.
 - If a branch for the item already exists, stop and ask; don't start a parallel one.
-- Model experiments are logged in `docs/model-log.md`. Check it before proposing a model
-  change, and add results there in the existing format.
+- Model experiments are logged in `docs/model-log.md`, in the existing format. Checking it
+  before proposing a test is a CLAUDE.md rule ("Model changes").
 
 ## Review guidelines
 Full checklist, with examples and Important / Nit / Pre-existing tags: **REVIEW.md**. The short version:
