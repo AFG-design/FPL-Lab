@@ -1,5 +1,4 @@
 """FL-160: unit tests for def_bonus_mult (validation, DEF/GKP-only scaling in all 3 places, 1.0 identity)."""
-import math
 import unittest
 
 import fplmodel

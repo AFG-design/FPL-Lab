@@ -83,7 +83,6 @@ def implied(odds):
 
 def fit_lambdas(p_h, p_a, p_over):
     """Poisson rates (home, away) that best reproduce the market's home/away win and over-2.5 chances."""
-    best, bl = None, (1.4, 1.1)
     def err(lh, la):
         w, d, l, o = outcome_probs(lh, la)
         return (w - p_h) ** 2 + (l - p_a) ** 2 + (0.6 * (o - p_over)) ** 2 if p_over is not None else (w - p_h) ** 2 + (l - p_a) ** 2

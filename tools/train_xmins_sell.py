@@ -14,7 +14,7 @@ started; bench appearance on rows where he did not start (conditional: the shipp
 fplmodel's default "B" combine caps it at 1 - start chance); minutes if a bench appearance.
 Fixed hyperparameters (same for A and B, all four targets): HP below, 320 rounds (as the shipped boosters), seed 0.
 """
-import csv, json, math, os, random, sys
+import csv, json, os, random, sys
 from collections import defaultdict
 import numpy as np
 import xgboost as xgb

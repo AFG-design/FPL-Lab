@@ -19,7 +19,6 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 
 import role_shifts  # noqa: E402
-import styles       # noqa: E402
 
 
 def fpl_get(path):

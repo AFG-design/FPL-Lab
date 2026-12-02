@@ -11,7 +11,6 @@ Tests:
     loudly in a local run)
 """
 import json
-import os
 from pathlib import Path
 import unittest
 from unittest.mock import patch

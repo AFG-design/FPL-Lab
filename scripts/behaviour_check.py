@@ -272,7 +272,6 @@ def check_extra(browser, url):
     when every try fails Stats shows an error with Try again (not a blank or half-filled page)."""
     fails = []
     real = (SITE / "data-extra.json").read_text()
-    built = json.loads((SITE / "data.json").read_text())["meta"]["built"]
 
     def run(handler, expect):
         ctx = browser.new_context(service_workers="block")

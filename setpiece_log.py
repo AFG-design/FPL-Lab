@@ -25,7 +25,6 @@ Missing, late or ambiguous input (status, shown on Data health and the Stats pag
     Changes seeded from the deployed site carry no season and are tagged with the current one (they were this
     season's: the list was only ever kept within a season's deploys).
 """
-import datetime as dt
 import json
 import os
 

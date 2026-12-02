@@ -709,7 +709,7 @@ def compare(base_path, new_path):
     flagged = _compare_segments(A["segments"], B["segments"], A.get("rows"), B.get("rows"))
     ma, mb = A.get("minutes"), B.get("minutes")
     if ma and mb:
-        print(f"Minutes (one-fixture weeks; Brier: lower is better)")
+        print("Minutes (one-fixture weeks; Brier: lower is better)")
         print(f"  {'Pool':5} {'Segment':20} {'':16} {'n':>5} {'xMin MAE':>17} {'Brier start':>19} {'Brier 60+':>19}")
         for p_ in ("pool", "all"):
             for group, names in mb.get(p_, {}).items():

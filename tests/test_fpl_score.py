@@ -3,7 +3,7 @@ import json, os, sys, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
-from fpl_score import score_team, auto_subs, as_submitted
+from fpl_score import score_team, as_submitted
 
 # a 4-4-2: keeper 1, defenders 2-5, midfielders 6-9, forwards 10-11; bench: keeper 12, then 13 (DEF), 14 (MID), 15 (FWD)
 POS = {1: "GKP", **{i: "DEF" for i in (2, 3, 4, 5)}, **{i: "MID" for i in (6, 7, 8, 9)}, 10: "FWD", 11: "FWD",

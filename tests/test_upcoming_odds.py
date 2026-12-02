@@ -130,7 +130,6 @@ class Fetch(unittest.TestCase):
             self.assertEqual((api.calls, st["skipped"]), ([], "no ODDS_API_KEY"))
             _, st = t.run(DEADLINE - dt.timedelta(hours=100), api=api)
             self.assertEqual((api.calls, st["skipped"]), ([], "no checkpoint due"))
-            month = (DEADLINE - dt.timedelta(hours=70)).isoformat()
             (t.root / "odds" / "players.json").write_text(json.dumps({"credits_left": 41, "built": dt.datetime.now(UTC).isoformat()}))
             _, st = t.run(DEADLINE - dt.timedelta(hours=70), api=api)
             self.assertEqual(api.calls, [])

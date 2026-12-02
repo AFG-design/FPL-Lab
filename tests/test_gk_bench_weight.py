@@ -1,5 +1,4 @@
 """Unit tests for backup-GK bench weight (GK_BENCH_W = 0.02) in optimise.solve."""
-import math
 import unittest
 import optimise
 

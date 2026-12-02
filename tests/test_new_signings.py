@@ -13,7 +13,6 @@ import json
 from pathlib import Path
 import unittest
 
-import fplmodel
 from fplmodel import ARRIVAL_START, prepare, project
 import validate
 
