@@ -15,6 +15,19 @@ sheet and went stale. Git history has them.
   genuine big scorers, over-rates others", so the next model lever to test is player by player.
 - **Understat (FL-288):** down since 1 Nov and still feeding the set-piece input; owner to decide what to do.
 
+## 3 Dec 2026: planner direction from the research note and grill-with-docs (no code yet)
+Sources: `docs/research-planner-vs-solvers.md` (FPL Lab against open-fpl-solver and AIrsenal) and a 3 Dec interview.
+- **Fix the replay tool first (FL-297):** `replay_compare.py --planner` silently ignored `DECAY`, `BENCH_W`,
+  `GK_BENCH_W`, `WC_BENCH_W`, `FT_VALUE`, `HIT` and `MAX_MOVES_WEEK`, and can't change plan length or turn chips on.
+- **Chip-week search for Bench Boost and Triple Captain (FL-298):** re-solve with the chip pinned to each plan week; hold
+  value is a calendar rule (hold for a confirmed double later in the chip window), not fitted numbers, because FL-157's
+  fitted hold values did not transfer across seasons. Replay first, against `--chips solver`; adopt only on no clear harm
+  and a positive five-seed average. Wildcard and Free Hit unchanged.
+- **Strategies differ by risk against the field (FL-299, FL-300):** Balanced stays the default (most xP). Play safe and
+  Chase rank each get a 2-point allowance to trade xP for less or more risk. Chase loses voluntary hits; any strategy may
+  take one necessary hit a week. Safe and Chase are to be judged on a rank-based replay measure, not season points.
+- **Order:** FL-297, FL-298, FL-299, FL-300.
+
 ## 22 Nov 2026: lever priorities from the full-season replay (FL-242, PR #250, analysis only)
 Replaying GW1–38 with causal 5-GW fixtures, causal chips and official transfer rules on 2024-25 and 2025-26 (5 seeds,
 live `FT_SCALE`, 0 rule violations in 60 runs; likely flattering, as these seasons tuned the current settings) puts

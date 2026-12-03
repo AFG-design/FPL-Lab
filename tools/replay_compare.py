@@ -9,10 +9,18 @@ Cells whose average is worse than -50 are marked ** (information only, not part 
     python3 tools/replay_compare.py --params '{"cal_slope": 0.95, "cal_int": 0.04}'          # an accuracy change
     python3 tools/replay_compare.py --planner '{"MIN_PROFIT": 1.2}'                            # a planner setting
     python3 tools/replay_compare.py --params '{...}' --planner '{"MIN_PROFIT": 1.16}' --seeds 5-9
+    python3 tools/replay_compare.py --plan-gws 6                                                # plan length 6 vs 5
+    python3 tools/replay_compare.py --chips solver --chip-plan horizon                         # chips on both sides
 
 --params are fplmodel.DEFAULTS keys (checked by strategy_replay.py); --planner are names of existing optimise.py
 settings (MIN_PROFIT, HIT_GAIN, FT_SCALE, BENCH_W ...); --base-params / --base-planner set the base side (default: the
 code as it stands). Projections are cached per params in --cache-dir, so the planner-only comparison reuses them.
+
+FL-297: a --planner override reaches every optimise.py function that takes that setting as a default (solve's decay,
+bench_w, gk_bench_w, wc_bench_w, ft_value, hit, max_moves_week; ft_bonus; recommended's margin), not only the module
+name. Before FL-297 those defaults were bound when optimise.py loaded, so the override was silently ignored and the
+replay judged the unchanged planner. --plan-gws / --base-plan-gws set the plan length (strategy_replay.py's H, default
+5); --chips (both sides, default none) and --chip-plan / --base-chip-plan turn chips on.
 
 Missing or failed runs: if any replay exits non-zero or its JSON lacks a cell, the tool stops with the run's log path
 and prints no verdict. It never fills a missing cell.
@@ -48,10 +56,77 @@ def planner_overrides(text):
         raise SystemExit(f"--planner: not JSON ({e})")
     if not isinstance(d, dict):
         raise SystemExit("--planner: must be a JSON object, e.g. '{\"MIN_PROFIT\": 1.2}'")
-    bad = sorted(k for k in d if not k.isupper() or not hasattr(optimise, k))
+    bad = sorted(k for k in d if not k.isupper() or k.startswith("_") or not hasattr(optimise, k))
     if bad:
         raise SystemExit(f"--planner: unknown optimise.py settings {bad}")
     return d
+
+
+def default_links(op):
+    """[(function, parameter, SETTING)] for every module-level optimise.py function whose parameter default is an
+    upper-case setting of the module, e.g. ("solve", "decay", "DECAY"). Read from the source, so a new link is covered
+    without editing this list."""
+    import ast, inspect
+    links = []
+    for node in ast.parse(inspect.getsource(op)).body:
+        if not isinstance(node, ast.FunctionDef):
+            continue
+        a = node.args
+        pos = a.posonlyargs + a.args
+        pairs = list(zip(pos[len(pos) - len(a.defaults):], a.defaults)) + list(zip(a.kwonlyargs, a.kw_defaults))
+        for arg, d in pairs:
+            if isinstance(d, ast.Name) and d.id.isupper() and not d.id.startswith("_") and hasattr(op, d.id):
+                links.append((node.name, arg.arg, d.id))
+    return links
+
+
+def apply_planner(op, planner):
+    """Set planner overrides on module op AND on every function default that reads them (default_links), so the
+    override is what actually runs. MIN_PROFIT also moves RECOMMEND_MARGIN unless that is given ("RECOMMEND_MARGIN is
+    MIN_PROFIT", optimise.py, FL-110). Raises if a linked default didn't take the new value: an override must never be
+    silently ignored."""
+    for k, v in planner.items():
+        setattr(op, k, tuple(v) if isinstance(v, list) else v)
+    if "MIN_PROFIT" in planner and "RECOMMEND_MARGIN" not in planner:
+        op.RECOMMEND_MARGIN = op.MIN_PROFIT
+    for func, param, const in default_links(op):
+        f = getattr(op, func)
+        val = getattr(op, const)
+        if f.__kwdefaults__ and param in f.__kwdefaults__:
+            f.__kwdefaults__ = {**f.__kwdefaults__, param: val}
+        else:
+            import inspect
+            names = [p.name for p in inspect.signature(f).parameters.values()
+                     if p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)]
+            d = list(f.__defaults__)
+            d[names.index(param) - (len(names) - len(d))] = val
+            f.__defaults__ = tuple(d)
+        import inspect
+        if inspect.signature(f).parameters[param].default is not val:
+            raise RuntimeError(f"replay_compare: {func}({param}=...) did not take the {const} override")
+
+
+def side(params, planner, chip_plan, plan_gws):
+    """One side of the comparison: what the replay is run with."""
+    return {"params": params, "planner": planner, "chip_plan": chip_plan, "plan_gws": plan_gws}
+
+
+def check_replay_options(chips, chip_plans, plan_gws):
+    """Fail loudly on options strategy_replay.py would reject, before any replay starts."""
+    sys.path.insert(0, HERE)
+    if chips not in ("none", "simple", "solver"):
+        raise SystemExit(f"--chips: expected none, simple or solver, got {chips!r}")
+    from strategy_replay import parse_chip_plan
+    for cp in chip_plans:
+        try:
+            parse_chip_plan(cp)
+        except ValueError as e:
+            raise SystemExit(f"--chip-plan: {e}")
+        if cp != "off" and chips == "none":
+            raise SystemExit("--chip-plan needs --chips simple or solver (chips are off)")
+    for n in plan_gws:
+        if not 1 <= n <= 8:
+            raise SystemExit(f"--plan-gws: expected 1 to 8 gameweeks, got {n}")
 
 
 def verdict(base, cand, n=5000, seed=1):
@@ -75,20 +150,23 @@ def _child(args):
     planner = json.loads(args.planner_json)
     sys.path.insert(0, HERE)
     import optimise
-    for k, v in planner.items():
-        setattr(optimise, k, tuple(v) if isinstance(v, list) else v)
-    if "MIN_PROFIT" in planner and "RECOMMEND_MARGIN" not in planner:
-        optimise.RECOMMEND_MARGIN = optimise.MIN_PROFIT   # "RECOMMEND_MARGIN is MIN_PROFIT" (optimise.py, FL-110)
+    apply_planner(optimise, planner)
     import runpy
     sys.argv = ["strategy_replay.py"] + args.rest
     runpy.run_path(os.path.join(HERE, "strategy_replay.py"), run_name="__main__")
 
 
-def run_side(name, seed, params, planner, out_dir, cache_dir, sim):
+def replay_cmd(sd, seed, chips, sim, cache_dir, out):
+    """The child command for one side and seed (sd from side())."""
+    return [sys.executable, os.path.abspath(__file__), "--_child", json.dumps(sd["planner"]), "--",
+            *SEASONS, "--modes", ",".join(MODES), "--chips", chips, "--chip-plan", sd["chip_plan"],
+            "--plan-gws", str(sd["plan_gws"]), "--seed", str(seed), "--sim", str(sim), "--quiet",
+            "--cache-dir", cache_dir, "--params", json.dumps(sd["params"]), "--json", out + ".json"]
+
+
+def run_side(name, seed, sd, chips, out_dir, cache_dir, sim):
     out = os.path.join(out_dir, f"{name}_s{seed}")
-    cmd = [sys.executable, os.path.abspath(__file__), "--_child", json.dumps(planner), "--",
-           *SEASONS, "--modes", ",".join(MODES), "--chips", "none", "--seed", str(seed), "--sim", str(sim), "--quiet",
-           "--cache-dir", cache_dir, "--params", json.dumps(params), "--json", out + ".json"]
+    cmd = replay_cmd(sd, seed, chips, sim, cache_dir, out)
     with open(out + ".log", "w") as log:
         rc = subprocess.run(cmd, cwd=HERE, stdout=log, stderr=subprocess.STDOUT).returncode
     if rc != 0:
@@ -129,6 +207,11 @@ def main(argv=None):
     ap.add_argument("--planner", default="{}", help="candidate optimise.py settings, e.g. '{\"MIN_PROFIT\": 1.2}'")
     ap.add_argument("--base-params", default="{}")
     ap.add_argument("--base-planner", default="{}")
+    ap.add_argument("--chips", default="none", help="chips on both sides: none (default), simple or solver")
+    ap.add_argument("--chip-plan", default="off", help="candidate --chip-plan (strategy_replay.py), e.g. horizon")
+    ap.add_argument("--base-chip-plan", default="off")
+    ap.add_argument("--plan-gws", type=int, default=5, help="candidate plan length in gameweeks (default 5)")
+    ap.add_argument("--base-plan-gws", type=int, default=5)
     ap.add_argument("--seeds", default="0-4")
     ap.add_argument("--sim", type=int, default=150)
     ap.add_argument("--jobs", type=int, default=4)
@@ -136,21 +219,23 @@ def main(argv=None):
     ap.add_argument("--cache-dir", default=os.path.join(HERE, "replay_cache"))
     a = ap.parse_args(argv)
     seeds = parse_seeds(a.seeds)
-    sides = {"base": (json.loads(a.base_params), planner_overrides(a.base_planner)),
-             "cand": (json.loads(a.params), planner_overrides(a.planner))}
+    check_replay_options(a.chips, (a.chip_plan, a.base_chip_plan), (a.plan_gws, a.base_plan_gws))
+    sides = {"base": side(json.loads(a.base_params), planner_overrides(a.base_planner), a.base_chip_plan,
+                          a.base_plan_gws),
+             "cand": side(json.loads(a.params), planner_overrides(a.planner), a.chip_plan, a.plan_gws)}
     if sides["base"] == sides["cand"]:
         raise SystemExit("base and candidate are identical: nothing to compare")
     os.makedirs(a.out, exist_ok=True)
     jobs = [(name, s) for name in sides for s in seeds]
     print(f"{len(jobs)} replays ({len(seeds)} seeds x base, candidate), {a.jobs} at a time; logs in {a.out}", flush=True)
     with ThreadPoolExecutor(a.jobs) as ex:
-        res = dict(zip(jobs, ex.map(lambda j: run_side(j[0], j[1], *sides[j[0]], a.out, a.cache_dir, a.sim), jobs)))
+        res = dict(zip(jobs, ex.map(lambda j: run_side(j[0], j[1], sides[j[0]], a.chips, a.out, a.cache_dir, a.sim), jobs)))
     v = verdict({s: res[("base", s)] for s in seeds}, {s: res[("cand", s)] for s in seeds})
     print(report(v))
     with open(os.path.join(a.out, "verdict.json"), "w") as f:
         json.dump({"seeds": v["seeds"], "totals": v["totals"], "mean": v["mean"], "lo": v["lo"], "hi": v["hi"],
                    "pass": v["pass"], "cells": {f"{s} {m}": x for (s, m), x in v["cells"].items()},
-                   "base": sides["base"], "candidate": sides["cand"]}, f, indent=1)
+                   "chips": a.chips, "base": sides["base"], "candidate": sides["cand"]}, f, indent=1)
     return 0 if v["pass"] else 1
 
 

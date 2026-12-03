@@ -46,7 +46,12 @@ Do them in order. Each ends when its "Done when" holds.
    python3 tools/replay_compare.py --params '{...}'                     # a model change
    python3 tools/replay_compare.py --planner '{"MIN_PROFIT": 1.2}'      # a planner setting (optimise.py names)
    python3 tools/replay_compare.py --params '{...}' --planner '{...}'   # a package
+   python3 tools/replay_compare.py --plan-gws 6                         # plan length (base 5)
+   python3 tools/replay_compare.py --chips solver --chip-plan horizon   # a chip change (chips on both sides)
    ```
+
+   Every `--planner` name reaches the functions that use it as a default (`solve`, `ft_bonus`, `recommended`); before
+   FL-297, `DECAY`, `BENCH_W`, `GK_BENCH_W`, `WC_BENCH_W`, `FT_VALUE`, `HIT` and `MAX_MOVES_WEEK` were silently ignored.
 
    It runs both sides on the same *seeds* 0–4 (both past seasons, Balanced and Chase) and prints the table, each
    cell's average, the average of the four cells summed and its likely range, and the verdict. About 40 minutes on

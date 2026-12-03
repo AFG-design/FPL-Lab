@@ -65,3 +65,45 @@ shown to hurt.
 
 **Adopt as Marginal**:
 Adopted, but re-checked at season end against the old value and reverted if its gain has gone.
+
+## Chips
+
+**Chip window**:
+The span of gameweeks in which one copy of a chip can be played. From 2025-26 each chip has two: GW1–19 and GW20–38.
+_Avoid_: chip period, half (unqualified)
+
+**Chip week**:
+The gameweek a plan puts a Bench Boost or Triple Captain in.
+_Avoid_: best week (that is the Chips page's no-transfer estimate), target GW
+
+**Hold value**:
+The points you would expect from saving a chip for a better week later in its **chip window**. A plan only gets a
+**chip week** when playing beats the hold value; otherwise not using the chip wins.
+_Avoid_: threshold, bar
+
+## Strategies
+
+**Risk**:
+How far your score can swing away from the field's score. It is what moves your rank, so the strategies are told apart by
+risk, not by how many points they aim for.
+_Avoid_: volatility, variance (in prose), aggression
+
+**Balanced**:
+The default strategy: the most projected points over the plan, ignoring **risk**. The yardstick the other two are
+measured against.
+_Avoid_: normal, standard
+
+**Play safe**:
+The strategy that takes less **risk** than **Balanced**, giving up at most a small fixed amount of projected points to do
+it.
+_Avoid_: conservative, defensive, safe mode
+
+**Chase rank**:
+The strategy that takes more **risk** than **Balanced** (differentials, players likely to haul), giving up at most a small
+fixed amount of projected points to do it.
+_Avoid_: aggressive, risky, differential mode
+
+**Necessary hit**:
+A −4 taken only because, after free transfers and the bench, your best starting XI would still include a player with no
+chance of playing. At most one a week, for any strategy; no other hit is ever planned.
+_Avoid_: forced transfer, emergency hit
