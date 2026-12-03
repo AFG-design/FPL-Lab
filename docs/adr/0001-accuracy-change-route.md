@@ -23,5 +23,6 @@ change if the package is named before testing.
 
 - `bench.py` prints a pooled "squared miss" interval (1-GW projections, negative = better).
 - The first candidate to check is V3 (`cal_slope 0.95, cal_int 0.04`, 2 Dec): squared miss −0.0051 [−0.0090, −0.0013],
-  pooled 5-GW picks −0.004 [−0.044, +0.037], no segment flagged on any season. It still needs the replay.
+  pooled 5-GW picks −0.004 [−0.044, +0.037], no segment flagged on any season. It then failed the planner replay,
+  alone and with resized thresholds, so it was not adopted (model log, FL-291).
 - The rule itself is in `docs/model-changes.md`.
