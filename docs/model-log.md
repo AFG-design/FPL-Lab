@@ -88,10 +88,58 @@ this list and the log for the parameter or part; quote the earlier result in the
 - **Other**: home advantage 1.12/1.20 and four more settings (13 Nov, FL-114); penalty-taker bonus, FPL form blend
   (22 Oct); bonus fixture response (29 Oct); absence-adjusted team strength (29 Oct); double gameweeks (13 Nov,
   FL-053); team-mate returning (13 Nov, FL-094).
+- **Chip timing (Bench Boost, Triple Captain)**: FL-157 week chooser and fitted hold values (23 Nov, "FL-157 Stage 2":
+  keep opt-in); FL-298 chip-week search with a calendar hold rule (3 Dec: −72 a season, Triple Captain played GW6–9
+  instead of on doubles).
 
 What has been tested on the projection model, with results, so ideas aren't re-tried blindly.
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
+
+## 3 Dec 2026 — FL-298: chip-week search for Bench Boost and Triple Captain (Don't adopt; kept as a replay option)
+
+**Kind:** planner change (chips), replay only. **Decided by the owner, 3 Dec:** don't adopt; live planner and site
+unchanged. Design settled in the 3 Dec grill-with-docs (Q2–Q14); glossary terms **chip window**, **chip week**,
+**hold value**.
+
+**What it does** (`strategy_replay.py --chips solver --chip-plan search`): for each available Bench Boost / Triple
+Captain, play now if its window is closing; hold for a confirmed double later in the window but after the 5-GW plan
+(Bench Boost: 4+ teams doubling; Triple Captain: the team of a top-10 projected player); otherwise re-solve with the chip
+pinned to each plan week (`bb_week` / `tc_week`, FL-260) and keep the best, so transfers are planned around it. Chips
+never share a week. Wildcard and Free Hit keep the solver rules on both sides.
+
+**Replay** (`tools/replay_compare.py --chips solver --chip-plan search`; base `--chips solver`; seeds 0–4, GW5–38,
+sim 150, both seasons, Balanced and Chase; pass mark set by the owner: no clear harm **and** a positive average):
+
+| Seed | 2024-25 Balanced | 2024-25 Chase | 2025-26 Balanced | 2025-26 Chase | Total |
+|---|---|---|---|---|---|
+| 0 | −86 | −72 | −32 | +41 | −149 |
+| 1 | −4 | +133 | +45 | −11 | +163 |
+| 2 | −23 | −66 | −11 | −6 | −106 |
+| 3 | +30 | −26 | −33 | −101 | −130 |
+| 4 | −17 | −19 | −33 | −69 | −138 |
+| Average | −20.0 | −10.0 | −12.8 | −29.2 | **−72.0** |
+
+Likely range of the average total [−140.4, +46.8]: no clear harm under the standard rule, but the average is negative,
+so it fails the bar set for this feature.
+
+**Why:** Triple Captain went far too early. With no confirmed double to wait for, any plan week with the chip adds
+projected points, so search spends it within 5 weeks. Projected totals rose (+16 in 2024-25, +35 in 2025-26 per run)
+while real points fell.
+
+| Chip (avg real gain per use) | Current rule (`--chips solver`) | Search |
+|---|---|---|
+| 2024-25 Triple Captain | GW24 in 10/10 runs (Salah's double): +29.0 | GW7–9: +4.0 |
+| 2025-26 Triple Captain | GW17 / 26 / 33: +12.2 | GW6 in 10/20 runs: +9.8 |
+| 2024-25 Bench Boost | GW35–38: +4.7 | mostly GW6–8: +8.3 |
+| 2025-26 Bench Boost | +13.4 | +11.0 |
+
+**Not tried (owner's option 2, not taken):** Triple Captain searching only when a confirmed double falls inside the
+plan, Bench Boost kept. Rough arithmetic from the table puts it near zero, not clearly positive; it would need fresh
+seeds 5–9 because it was designed after seeing these results.
+
+**Kept:** `--chip-plan search` stays in `strategy_replay.py` (opt-in, not part of `all`), with
+`tests/test_chip_week_search.py`.
 
 ## 3 Dec 2026 — FL-292: planner replay noise measured; replay rule replaced (FL-293, ADR 0002)
 

@@ -116,14 +116,16 @@ def check_replay_options(chips, chip_plans, plan_gws):
     sys.path.insert(0, HERE)
     if chips not in ("none", "simple", "solver"):
         raise SystemExit(f"--chips: expected none, simple or solver, got {chips!r}")
-    from strategy_replay import parse_chip_plan
+    from strategy_replay import parse_chip_plan, check_chip_plan
     for cp in chip_plans:
         try:
-            parse_chip_plan(cp)
+            parts = check_chip_plan(parse_chip_plan(cp))
         except ValueError as e:
             raise SystemExit(f"--chip-plan: {e}")
         if cp != "off" and chips == "none":
             raise SystemExit("--chip-plan needs --chips simple or solver (chips are off)")
+        if "search" in parts and chips != "solver":
+            raise SystemExit("--chip-plan search needs --chips solver")
     for n in plan_gws:
         if not 1 <= n <= 8:
             raise SystemExit(f"--plan-gws: expected 1 to 8 gameweeks, got {n}")
