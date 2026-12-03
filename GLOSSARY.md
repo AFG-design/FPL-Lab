@@ -11,7 +11,8 @@ usual score. Spans longer than one week are named (xP over 5 GWs).
 _Avoid_: prediction, expected score (unqualified)
 
 **Squash**:
-The final calibration that pulls every **xP** towards the middle (`0.90 × raw + 0.18 × chance of playing`).
+The final calibration that pulls every **xP** towards the middle (`0.90 × raw + 0.18 × chance of playing`). How hard
+it pulls is chosen by **squared miss** alone, never to suit the planner.
 _Avoid_: cap, shrinkage (shrinkage is the earlier pull of a player's rates towards his position's average)
 
 ## Judging a change
@@ -43,7 +44,7 @@ A **model change** aimed at one named scoring part and judged on that part's own
 
 **Accuracy change**:
 A **model change** that makes **xP** truer overall without having to change the **5-GW picks**; judged on **squared
-miss** plus the planner replay.
+miss**. Its **replay** decides whether a **planner re-set** follows, not whether it is adopted.
 
 **Tweak**:
 A **model change** whose only evidence is that something else scores better, such as retuning a weight. Needs the
@@ -62,6 +63,11 @@ _Avoid_: run, trial
 **No clear harm**:
 A **replay** result whose likely range, over **seeds**, is not wholly below zero: the change may not help, but it isn't
 shown to hurt.
+
+**Planner re-set**:
+Re-tuning the planner's bars and fitted weights to an **accuracy change**'s numbers, because those settings were tuned
+on the old ones.
+_Avoid_: planner fix, rescale (a rescale is one way to do it)
 
 **Adopt as Marginal**:
 Adopted, but re-checked at season end against the old value and reverted if its gain has gone.

@@ -96,6 +96,15 @@ What has been tested on the projection model, with results, so ideas aren't re-t
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
 
+## 3 Dec 2026 — FL-302: rule change, xP accuracy comes first (ADR 0003)
+
+**Owner decision, 3 Dec.** The model is judged on how close xP is to real points; planner settings are re-set to fit
+the model. An accuracy change's planner replay no longer decides adoption: average at or above zero, nothing more;
+below zero with no clear harm, adopt and open a planner re-set item; clear harm, hold and ship with the re-set
+(`docs/model-changes.md`, ADR 0003, superseding ADR 0001's replay gate). Prompted by V3 (FL-291, FL-294): squared miss
+clearly better, picks unchanged, replay −24 over ten seeds. Next: V3 adopted as Marginal (FL-294, PR #359), then
+`MIN_PROFIT` / `HIT_GAIN` re-set on V3's numbers (FL-301); fitted weights `VARIANCE` / `haul_w` with FL-300.
+
 ## 3 Dec 2026 — FL-298: chip-week search for Bench Boost and Triple Captain (Don't adopt; kept as a replay option)
 
 **Kind:** planner change (chips), replay only. **Decided by the owner, 3 Dec:** don't adopt; live planner and site

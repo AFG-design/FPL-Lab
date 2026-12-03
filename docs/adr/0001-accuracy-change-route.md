@@ -1,5 +1,8 @@
 # Accuracy changes get their own adoption route, judged on squared miss plus the planner replay
 
+**Superseded in part (3 Dec 2026) by ADR 0003:** the planner replay no longer gates an accuracy change; it decides
+whether a planner re-set follows. The squared-miss route below stands.
+
 Until 2 Dec 2026 a model change could only be adopted on 5-GW picks, a known-error fix or one scoring part. A change
 that makes projections truer without changing who the planner picks (a lighter final squash, for example) could never
 pass, although the owner's aim is projections as close to real points as possible. We added a fourth route: an

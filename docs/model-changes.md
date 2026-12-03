@@ -3,8 +3,12 @@
 The only version of the model-change rule. It applies to any change to `fplmodel.py`, its params, priors or odds, and
 its replay test (step 5) also applies to any change to a planner setting in `optimise.py`.
 CLAUDE.md, AGENTS.md and REVIEW.md point here. Terms in *italics* are defined in `GLOSSARY.md`; why the accuracy-change
-route exists is in `docs/adr/0001-accuracy-change-route.md`, and why the replay uses five seeds in
-`docs/adr/0002-replay-five-seeds-no-clear-harm.md`. Results go in `docs/model-log.md`.
+route exists is in `docs/adr/0001-accuracy-change-route.md`, why the replay uses five seeds in
+`docs/adr/0002-replay-five-seeds-no-clear-harm.md`, and why an accuracy change's replay triggers a *planner re-set*
+instead of blocking it in `docs/adr/0003-xp-accuracy-first.md`. Results go in `docs/model-log.md`.
+
+**xP accuracy comes first.** The model is judged on how close its numbers are to real points. Planner settings are
+re-set to fit the model, never the model bent to suit the planner.
 
 ## Steps
 
@@ -76,13 +80,17 @@ Do them in order. Each ends when its "Done when" holds.
   contributions, saves) and decided on that part's pooled score (`bench.py` "part scores", raw, before calibration;
   lower loss is better). Retuning a weight with no named part is a tweak.
 - **Accuracy change:** makes projections truer without having to change who the planner picks. Decided on *squared
-  miss* (`bench.py` pooled "squared miss" line, 1-GW projections, negative = better) plus the planner replay.
+  miss* (`bench.py` pooled "squared miss" line, 1-GW projections, negative = better). Its planner replay still runs,
+  but it decides what happens to the **planner**, not to the model (ADR 0003): average at or above zero, nothing
+  more; average below zero with no clear harm, adopt and open a *planner re-set* item; clear harm, hold the change
+  until its planner re-set is ready and ship both in one PR.
 - **Planner replay: no clear harm.** Fails only when the likely range (95%, over seeds) of the five-seed average of
   the four cells summed is wholly below zero. A cell averaging worse than −50 is shown in bold for the reviewer; it
   doesn't decide. One seed is not enough: the same change passed on 2 of 5 seeds under the old one-seed bar (ADR
   0002). The replay is a safety net against a change that clearly upsets the planner, not a measure of small gains.
 - **Planner setting changes** (`optimise.py`) must also pass the planner replay (no clear harm). This doesn't change
-  what else a planner PR needs.
+  what else a planner PR needs. A *planner re-set* after an accuracy change is a planner setting change, judged
+  against the new model with the old settings.
 - **Segment checks:** `--compare` flags a segment (position, price band, flagged/unflagged, top 30, xP band, GW; on
   past seasons also position x xP band) with n >= 30 where average miss (MAE) worsens by more than 0.05 or bias moves
   by more than 0.2. Segments the projection picks are scored on the base run's players in both runs.
@@ -99,7 +107,9 @@ Do them in order. Each ends when its "Done when" holds.
 | Pooled 5-GW picks interval above zero | Adopt. |
 | Known-error fix, picks interval includes zero | Adopt as Marginal. |
 | Targeted change: the part's pooled interval clear of zero in the right direction, picks interval not wholly below zero | Adopt as Marginal. |
-| Accuracy change: squared-miss interval wholly below zero, picks interval not wholly below zero, replay shows no clear harm | Adopt as Marginal. |
+| Accuracy change: squared-miss interval wholly below zero, picks interval not wholly below zero, replay average at or above zero | Adopt as Marginal. |
+| Accuracy change as above, replay average below zero but no clear harm | Adopt as Marginal, and open a *planner re-set* item in the same PR. |
+| Accuracy change as above, replay shows clear harm | Hold: ship it in one PR with its *planner re-set*, judged together. |
 | Anything else (a tweak whose picks interval includes zero) | Don't adopt. Log the result. |
 
 Adopt as Marginal means: log it, re-check it at season end against the old value, and revert it if its gain has gone.
