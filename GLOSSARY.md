@@ -65,3 +65,18 @@ shown to hurt.
 
 **Adopt as Marginal**:
 Adopted, but re-checked at season end against the old value and reverted if its gain has gone.
+
+## Chips
+
+**Chip window**:
+The span of gameweeks in which one copy of a chip can be played. From 2025-26 each chip has two: GW1–19 and GW20–38.
+_Avoid_: chip period, half (unqualified)
+
+**Chip week**:
+The gameweek a plan puts a Bench Boost or Triple Captain in.
+_Avoid_: best week (that is the Chips page's no-transfer estimate), target GW
+
+**Hold value**:
+The points you would expect from saving a chip for a better week later in its **chip window**. A plan only gets a
+**chip week** when playing beats the hold value; otherwise not using the chip wins.
+_Avoid_: threshold, bar
