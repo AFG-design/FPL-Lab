@@ -46,6 +46,8 @@ FL-230 extensions (analysis & replay tooling only; never changes fplmodel.py or 
   - --params JSON: model params for every projection (fplmodel.DEFAULTS keys, e.g. '{"cal_slope": 0.95}'), to replay a
     model variant without editing code. Unknown keys fail. The projection cache is keyed by the params. Planner settings
     (FT_SCALE, MIN_PROFIT, HIT_GAIN) stay in optimise.py.
+  - --plan-gws N (FL-297): plan length in gameweeks, 1-8 (default 5, the live PLAN_GWS). The projection cache is keyed
+    by it when it isn't 5, so existing caches stay valid.
 
 Missing or approximate data, said out loud:
   - Past seasons have no "managers around your rank" ownership; overall ownership (merged_gw.csv `selected`) stands in
@@ -446,6 +448,12 @@ def parse_model_params(text):
     return params
 
 
+def _plan_tag():
+    """FL-297: cache-file suffix for the plan length, so a projection cache built for one H is never reused for another
+    ('' for the default 5, so existing caches stay valid)."""
+    return "" if H == 5 else f"_h{H}"
+
+
 def _params_tag():
     """Cache-file suffix for MODEL_PARAMS, so a cached default run is never reused for a variant ('' when empty)."""
     if not MODEL_PARAMS:
@@ -481,7 +489,7 @@ def load_or_build_cache(season, k_from, k_to, sim, cache_dir, ctx, team_at, pric
     """Load or compute {k: (pl, gws)} for all GWs in [k_from, k_to] with causal 5-GW fixtures."""
     if cache_dir:
         os.makedirs(cache_dir, exist_ok=True)
-        path = os.path.join(cache_dir, f"{season}_gw{k_from}_{k_to}_sim{sim}_causal2{_params_tag()}.pkl")
+        path = os.path.join(cache_dir, f"{season}_gw{k_from}_{k_to}_sim{sim}_causal2{_params_tag()}{_plan_tag()}.pkl")
         if os.path.exists(path):
             with open(path, "rb") as f:
                 return pickle.load(f)
@@ -1229,6 +1237,7 @@ def summary(teams, season=None):
 
 
 def main():
+    global H
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("seasons", nargs="*", default=["2025-26", "2024-25"])
     ap.add_argument("--from", dest="k_from", type=int, default=5)
@@ -1259,7 +1268,12 @@ def main():
     ap.add_argument("--params", default="{}", help="JSON of model params for every projection, e.g. "
                     "'{\"cal_slope\": 0.95}' (fplmodel.DEFAULTS keys; planner settings stay in optimise.py)")
     ap.add_argument("--quiet", action="store_true", help="suppress per-GW progress output")
+    ap.add_argument("--plan-gws", type=int, default=H,
+                    help="FL-297: plan length in gameweeks (default 5, the live planner's PLAN_GWS)")
     a = ap.parse_args()
+    if not 1 <= a.plan_gws <= 8:
+        sys.exit(f"strategy_replay: --plan-gws must be 1 to 8, got {a.plan_gws}")
+    H = a.plan_gws
     MODEL_PARAMS.update(parse_model_params(a.params))
     if MODEL_PARAMS:
         print("Model params:", MODEL_PARAMS)
