@@ -59,6 +59,10 @@ then `validate.py` gates the publish. UK spelling, £, metric. Keep the existing
 ## Model changes (`fplmodel.py`, params, priors, odds)
 - Changing any of these? Read `docs/model-changes.md` first and follow its steps exactly: it is the only version of the
   model-change rule (what to run, the decision table, the PR table). Results go in `docs/model-log.md`.
+- xP accuracy comes first: the model is judged only on how close its numbers are to real points (squared miss).
+  Planner settings are re-set to fit the model, never the model bent to suit the planner. A planner replay that leans
+  negative after an accuracy change opens a planner re-set item; it doesn't block the change. Clear harm (the replay's
+  whole likely range below zero): the change waits and ships together with its planner re-set. (ADR 0003)
 
 ## UI wording
 - Text that asserts a fact ("out", "tonight", "starts", "injured") must test the same condition the data uses
