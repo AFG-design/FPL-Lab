@@ -10,3 +10,5 @@ site/data-extra.json
 layout-shots/
 site/awards.json
 players-shots/
+replay_compare_out/
+replay_cache/
