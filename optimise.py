@@ -79,7 +79,8 @@ def spread(players, mult, eo, gw):
 # Points a free transfer still banked at the end of the plan is worth. Part of every plan's VALUE (below), so it is in
 # vs_none / vs_balanced too; data.json's plan_rules.ft_value carries it to the Planner (FL-125).
 FT_VALUE = 1.5
-# FL-165: falling per-FT value for 2nd..5th banked FT (adopted 20 Nov 2026; rescaled 24 Nov 2026 with cal_slope 0.90).
+# FL-165: falling per-FT value for 2nd..5th banked FT (adopted 20 Nov 2026; rescaled 24 Nov 2026 with cal_slope 0.90;
+# kept as is when the calibration moved to 0.95/0.04 on 3 Dec 2026, FL-294).
 # Tuned on the cal_slope 0.90 / cal_int 0.18 model: re-set after an accuracy change (ADR 0003; FL-301).
 # Set to None to revert to flat FT_VALUE. Must be 4 non-increasing non-negative numbers so the LP fills them in order.
 FT_SCALE = (2.25, 1.8, 1.45, 1.25)

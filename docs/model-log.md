@@ -2,6 +2,10 @@
 
 ## On probation (Adopt as Marginal): re-check list
 Re-run each with `bench.py` at the stated time, candidate = the old value against main. Revert if the gain has gone.
+- **cal_slope 0.95 / cal_int 0.04, V3 (FL-294)** (adopted 3 Dec 2026, entry below). Accuracy change. Re-check at season
+  end against `{"cal_slope": 0.90, "cal_int": 0.18}`: `bench.py` pooled squared miss (was `−0.0051 [−0.0090, −0.0013]`)
+  and `tools/replay_compare.py` (seeds 5–9: average `−60.6`, range `[−160, +44]`). Revert if the squared-miss gain has
+  gone. A replay that leans negative or shows clear harm calls for a planner re-set (FL-301, ADR 0003), not a revert.
 - **cred_recency 0.9 for xG and DC** (adopted 14 Nov 2026, entry below). Re-check at GW20 (this season then has enough
   5-GW origins to count) and at season end. Old value to test against: `{"cred_recency": null}`. Adopted at pooled 5-GW
   +0.036 [-0.038, +0.114]; goals and DC part scores clearly better.
@@ -49,7 +53,8 @@ Re-run each with `bench.py` at the stated time, candidate = the old value agains
   Start chance Brier `−0.00056 [−0.00112, −0.00002]` better, 60+ Brier `−0.00054 [−0.00104, −0.00005]` better, Bonus
   sq. error `−0.00022 [−0.00040, −0.00003]` better (all 8 parts improved), pooled 5-GW picks `+0.089 [−0.049, +0.221]`.
   Revert if the Start/60+ Brier gains have gone.
-- **cal_slope 0.90 / cal_int 0.18 + rescaled planner (`FT_SCALE`, `MIN_PROFIT`, `HIT_GAIN`)** (adopted 24 Nov 2026,
+- **cal_slope 0.90 / cal_int 0.18 + rescaled planner (`FT_SCALE`, `MIN_PROFIT`, `HIT_GAIN`)** (calibration superseded
+  by V3 on 3 Dec, FL-294; the rescaled planner thresholds stay and keep this re-check) (adopted 24 Nov 2026,
   entry below). Re-check at season end with `strategy_replay.py` against `{"cal_slope": 0.86, "cal_int": 0.33}` +
   old `FT_SCALE=(2.0, 1.6, 1.3, 1.1), MIN_PROFIT=1.0, HIT_GAIN=2.0`. Adopted at `+118 pts` across 2 seasons × 2
   strategies (4/4 cells positive), 1-GW corr CI better in both `2025/26` (`+0.00048`) and `2024/25` (`+0.00084`),
@@ -68,7 +73,7 @@ this list and the log for the parameter or part; quote the earlier result in the
   (2 Dec, "Less top-end squash"): ~0.35 of the ~0.9 gap is calibration, rest goals and minutes; nothing adopted.
 - **Final calibration `cal_slope` / `cal_int`** (replay, 2 Dec FL-291: V3 `0.95/0.04` passes squared miss but fails the
   one-seed planner replay alone `+17` with Chase 24/25 `−63`, and with thresholds x1.056 `−189`; that bar was replaced
-  3 Dec, ADR 0002, and V3 is re-judged on seeds 5–9 as FL-294): `1.00/0.00`, `0.96/0.00` (24 Nov, "Fit-player xmins"), `0.98/0.00`
+  3 Dec, ADR 0002; on fresh seeds 5–9 V3 passed, no clear harm, and was **adopted as Marginal**, FL-294): `1.00/0.00`, `0.96/0.00` (24 Nov, "Fit-player xmins"), `0.98/0.00`
   with rescaled planner (24 Nov, "Halfway calibration"), `0.95/0.09`, `1.00/0.00`, `0.95/0.04` (2 Dec). A rescale
   keeps the order, so picks can't improve; only the planner replay moves.
 - **Per-part calibration** (multipliers per part and position): top-5 worse both seasons; "don't retry unless the
@@ -149,6 +154,28 @@ seeds 5–9 because it was designed after seeing these results.
 
 **Kept:** `--chip-plan search` stays in `strategy_replay.py` (opt-in, not part of `all`), with
 `tests/test_chip_week_search.py`.
+
+## 3 Dec 2026 — FL-294: V3 re-tested on fresh seeds 5–9 (accuracy-change route) (Adopt as Marginal)
+
+- **Listed before running (docs/model-changes.md step 2):** accuracy change V3, `{"cal_slope": 0.95, "cal_int": 0.04}`, no
+  planner thresholds changed, one variant. Replay: `python3 tools/replay_compare.py --params '{"cal_slope": 0.95,
+  "cal_int": 0.04}' --seeds 5-9`, nothing else running on the machine. Seeds 5–9 have never been run for V3 or base.
+- **Already passed (unchanged, #354/#356):** pooled squared miss `−0.0051 [−0.0090, −0.0013]` better, pooled 5-GW picks
+  `−0.004 [−0.044, +0.037] ~0`, no segment flagged on any season (paired).
+- **Decision rule:** replay shows no clear harm (likely range not wholly below zero) → Adopt as Marginal, re-checked at
+  season end against `{"cal_slope": 0.90, "cal_int": 0.18}`; otherwise Don't adopt.
+- **Replay, seeds 5–9** (V3 minus base; 24/25 Bal, Chase; 25/26 Bal, Chase): seed 5 `−57, +17, −12, −116`; 6 `+17,
+  −33, +17, −63`; 7 `−55, −171, −43, +68`; 8 `−41, −53, +14, +93`; 9 `+12, +56, +53, −6`. Totals `−168, −62, −201, +13,
+  +115`; cell averages `−24.8, −36.8, +5.8, −4.8`; average `−60.6`, likely range `[−160.0, +44.2]`: **no clear harm, pass**.
+  No cell below −50. Solver early stops 50–92 per replay, nothing else running.
+- **Read:** seeds 0–4 leaned the other way (`+13`); all ten seeds together average `−23.8`, range `[−96.8, +46.6]`. So
+  V3 is proven more accurate (squared miss) and neutral on picks, and its effect on the planner's transfers is between
+  slightly negative and slightly positive; the replay can't tell which. About −6 points per strategy-season if the lean
+  is real. Re-check at season end.
+- **Decision row (under the 3 Dec rule, FL-302 / ADR 0003):** accuracy change; squared miss better, picks not wholly
+  below zero, no segment flagged, replay average below zero but no clear harm → **Adopt as Marginal, and open a planner
+  re-set item (FL-301: `MIN_PROFIT` / `HIT_GAIN` on V3's numbers).** `cal_slope 0.95, cal_int 0.04` is the default;
+  planner thresholds unchanged until FL-301.
 
 ## 3 Dec 2026 — FL-292: planner replay noise measured; replay rule replaced (FL-293, ADR 0002)
 

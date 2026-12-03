@@ -11,7 +11,7 @@ usual score. Spans longer than one week are named (xP over 5 GWs).
 _Avoid_: prediction, expected score (unqualified)
 
 **Squash**:
-The final calibration that pulls every **xP** towards the middle (`0.90 × raw + 0.18 × chance of playing`). How hard
+The final calibration that pulls every **xP** towards the middle (`0.95 × raw + 0.04 × chance of playing`, since 3 Dec 2026). How hard
 it pulls is chosen by **squared miss** alone, never to suit the planner.
 _Avoid_: cap, shrinkage (shrinkage is the earlier pull of a player's rates towards his position's average)
 
