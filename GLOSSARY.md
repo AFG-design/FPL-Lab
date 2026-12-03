@@ -102,3 +102,8 @@ _Avoid_: conservative, defensive, safe mode
 The strategy that takes more **risk** than **Balanced** (differentials, players likely to haul), giving up at most a small
 fixed amount of projected points to do it.
 _Avoid_: aggressive, risky, differential mode
+
+**Necessary hit**:
+A −4 taken only because, after free transfers and the bench, your best starting XI would still include a player with no
+chance of playing. At most one a week, for any strategy; no other hit is ever planned.
+_Avoid_: forced transfer, emergency hit
