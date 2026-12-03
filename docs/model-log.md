@@ -93,6 +93,16 @@ What has been tested on the projection model, with results, so ideas aren't re-t
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
 
+## 3 Dec 2026 — FL-294: V3 re-tested on fresh seeds 5–9 (accuracy-change route) — in progress
+
+- **Listed before running (docs/model-changes.md step 2):** accuracy change V3, `{"cal_slope": 0.95, "cal_int": 0.04}`, no
+  planner thresholds changed, one variant. Replay: `python3 tools/replay_compare.py --params '{"cal_slope": 0.95,
+  "cal_int": 0.04}' --seeds 5-9`, nothing else running on the machine. Seeds 5–9 have never been run for V3 or base.
+- **Already passed (unchanged, #354/#356):** pooled squared miss `−0.0051 [−0.0090, −0.0013]` better, pooled 5-GW picks
+  `−0.004 [−0.044, +0.037] ~0`, no segment flagged on any season (paired).
+- **Decision rule:** replay shows no clear harm (likely range not wholly below zero) → Adopt as Marginal, re-checked at
+  season end against `{"cal_slope": 0.90, "cal_int": 0.18}`; otherwise Don't adopt.
+
 ## 3 Dec 2026 — FL-292: planner replay noise measured; replay rule replaced (FL-293, ADR 0002)
 
 - **Same settings twice** (today's model, seed 0): identical in 3 cells, 2 points apart in the fourth. The solver's time
