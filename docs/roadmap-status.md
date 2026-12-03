@@ -15,6 +15,12 @@ sheet and went stale. Git history has them.
   genuine big scorers, over-rates others", so the next model lever to test is player by player.
 - **Understat (FL-288):** down since 1 Nov and still feeding the set-piece input; owner to decide what to do.
 
+## 3 Dec 2026: FL-298 chip-week search not adopted
+Five-seed replay against the current chip rule: −72 a season on average (likely range −140 to +47), below the
+positive-average bar set for it. Triple Captain was spent in GW6–9 instead of waiting for doubles. Kept as an opt-in
+replay option; live planner unchanged. Next: FL-299 (rank-based replay measure), then FL-300. Details in
+`docs/model-log.md`.
+
 ## 3 Dec 2026: planner direction from the research note and grill-with-docs (no code yet)
 Sources: `docs/research-planner-vs-solvers.md` (FPL Lab against open-fpl-solver and AIrsenal) and a 3 Dec interview.
 - **Fix the replay tool first (FL-297):** `replay_compare.py --planner` silently ignored `DECAY`, `BENCH_W`,
