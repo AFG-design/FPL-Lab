@@ -40,6 +40,8 @@ then `validate.py` gates the publish. UK spelling, £, metric. Keep the existing
   for the same move option, to back differentials and likely hauls. Points here are value points over the whole plan:
   projected points minus hits, plus banked free transfers. Play safe gives up none (`SAFE_BUDGET = 0.0`).
   `validate.py` checks the limit; change the number in `optimise.py` and here together.
+- A change to a planner setting in `optimise.py` must pass the five-seed planner replay (`tools/replay_compare.py`;
+  the rule is step 5 of `docs/model-changes.md`).
 
 ## Missing, late or ambiguous data
 - Every change states what it does when its input is missing, late (e.g. odds not out, status log not saved

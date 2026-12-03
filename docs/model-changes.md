@@ -1,8 +1,10 @@
 # Model changes
 
-The only version of the model-change rule. It applies to any change to `fplmodel.py`, its params, priors or odds.
+The only version of the model-change rule. It applies to any change to `fplmodel.py`, its params, priors or odds, and
+its replay test (step 5) also applies to any change to a planner setting in `optimise.py`.
 CLAUDE.md, AGENTS.md and REVIEW.md point here. Terms in *italics* are defined in `GLOSSARY.md`; why the accuracy-change
-route exists is in `docs/adr/0001-accuracy-change-route.md`. Results go in `docs/model-log.md`.
+route exists is in `docs/adr/0001-accuracy-change-route.md`, and why the replay uses five seeds in
+`docs/adr/0002-replay-five-seeds-no-clear-harm.md`. Results go in `docs/model-log.md`.
 
 ## Steps
 
@@ -38,15 +40,19 @@ Do them in order. Each ends when its "Done when" holds.
 4. **Bench** all three seasons: `python3 bench.py '{...}'` (one candidate per run).
    *Done when* the PR table below has every bench row filled.
 
-5. **Planner replay** (accuracy changes, and any change that resizes planner thresholds):
+5. **Planner replay** (accuracy changes, any change that resizes planner thresholds, and planner setting changes):
 
    ```
-   python3 strategy_replay.py 2024-25 2025-26 --modes balanced,chase --chips none --seed 0 --sim 150 --json base_r.json
-   python3 strategy_replay.py 2024-25 2025-26 --modes balanced,chase --chips none --seed 0 --sim 150 --params '{...}' --json new_r.json
+   python3 tools/replay_compare.py --params '{...}'                     # a model change
+   python3 tools/replay_compare.py --planner '{"MIN_PROFIT": 1.2}'      # a planner setting (optimise.py names)
+   python3 tools/replay_compare.py --params '{...}' --planner '{...}'   # a package
    ```
 
-   Planner thresholds live in `optimise.py`, not `--params`: a package that resizes them runs the second line on the
-   branch. *Done when* the four cells (2 seasons x Balanced, Chase) are in the PR table.
+   It runs both sides on the same *seeds* 0–4 (both past seasons, Balanced and Chase) and prints the table, each
+   cell's average, the average of the four cells summed and its likely range, and the verdict. About 40 minutes on
+   4 cores (projections are cached). Run nothing else on the machine meanwhile: the planner's solver works to a time
+   limit, so a busy machine changes its plans (3 Dec: the same settings moved one cell by 74 points under load).
+   *Done when* its table and verdict are in the PR.
 
 6. **Decide.** Find the first row of the decision table below that matches. *Done when* the PR names the row.
 
@@ -65,8 +71,13 @@ Do them in order. Each ends when its "Done when" holds.
   contributions, saves) and decided on that part's pooled score (`bench.py` "part scores", raw, before calibration;
   lower loss is better). Retuning a weight with no named part is a tweak.
 - **Accuracy change:** makes projections truer without having to change who the planner picks. Decided on *squared
-  miss* (`bench.py` pooled "squared miss" line, 1-GW projections, negative = better) plus the planner replay. The
-  replay passes when the four cells sum to zero or more and no cell is below −30 points.
+  miss* (`bench.py` pooled "squared miss" line, 1-GW projections, negative = better) plus the planner replay.
+- **Planner replay: no clear harm.** Fails only when the likely range (95%, over seeds) of the five-seed average of
+  the four cells summed is wholly below zero. A cell averaging worse than −50 is shown in bold for the reviewer; it
+  doesn't decide. One seed is not enough: the same change passed on 2 of 5 seeds under the old one-seed bar (ADR
+  0002). The replay is a safety net against a change that clearly upsets the planner, not a measure of small gains.
+- **Planner setting changes** (`optimise.py`) must also pass the planner replay (no clear harm). This doesn't change
+  what else a planner PR needs.
 - **Segment checks:** `--compare` flags a segment (position, price band, flagged/unflagged, top 30, xP band, GW; on
   past seasons also position x xP band) with n >= 30 where average miss (MAE) worsens by more than 0.05 or bias moves
   by more than 0.2. Segments the projection picks are scored on the base run's players in both runs.
@@ -83,7 +94,7 @@ Do them in order. Each ends when its "Done when" holds.
 | Pooled 5-GW picks interval above zero | Adopt. |
 | Known-error fix, picks interval includes zero | Adopt as Marginal. |
 | Targeted change: the part's pooled interval clear of zero in the right direction, picks interval not wholly below zero | Adopt as Marginal. |
-| Accuracy change: squared-miss interval wholly below zero, picks interval not wholly below zero, replay passes | Adopt as Marginal. |
+| Accuracy change: squared-miss interval wholly below zero, picks interval not wholly below zero, replay shows no clear harm | Adopt as Marginal. |
 | Anything else (a tweak whose picks interval includes zero) | Don't adopt. Log the result. |
 
 Adopt as Marginal means: log it, re-check it at season end against the old value, and revert it if its gain has gone.
@@ -106,6 +117,6 @@ Earlier results (step 1): ...
 | 1-GW picks 2024/25 · 2025/26 · now|    |    |    |
 | No-harm failures                  |    |    |    |
 | --compare flags (now / now+log / past) |  |  |  |
-| Replay Bal/Chase 24/25 · 25/26    |    |    |    |
+| Replay (tools/replay_compare.py): average total and likely range, verdict |  |  |  |
 | Decision row                      |    |    |    |
 ```
