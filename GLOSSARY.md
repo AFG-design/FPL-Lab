@@ -11,7 +11,8 @@ usual score. Spans longer than one week are named (xP over 5 GWs).
 _Avoid_: prediction, expected score (unqualified)
 
 **Squash**:
-The final calibration that pulls every **xP** towards the middle (`0.90 × raw + 0.18 × chance of playing`).
+The final calibration that pulls every **xP** towards the middle (`0.95 × raw + 0.04 × chance of playing`, since 3 Dec 2026). How hard
+it pulls is chosen by **squared miss** alone, never to suit the planner.
 _Avoid_: cap, shrinkage (shrinkage is the earlier pull of a player's rates towards his position's average)
 
 ## Judging a change
@@ -43,7 +44,7 @@ A **model change** aimed at one named scoring part and judged on that part's own
 
 **Accuracy change**:
 A **model change** that makes **xP** truer overall without having to change the **5-GW picks**; judged on **squared
-miss** plus the planner replay.
+miss**. Its **replay** decides whether a **planner re-set** follows, not whether it is adopted.
 
 **Tweak**:
 A **model change** whose only evidence is that something else scores better, such as retuning a weight. Needs the
@@ -63,5 +64,52 @@ _Avoid_: run, trial
 A **replay** result whose likely range, over **seeds**, is not wholly below zero: the change may not help, but it isn't
 shown to hurt.
 
+**Planner re-set**:
+Re-tuning the planner's bars and fitted weights to an **accuracy change**'s numbers, because those settings were tuned
+on the old ones.
+_Avoid_: planner fix, rescale (a rescale is one way to do it)
+
 **Adopt as Marginal**:
 Adopted, but re-checked at season end against the old value and reverted if its gain has gone.
+
+## Chips
+
+**Chip window**:
+The span of gameweeks in which one copy of a chip can be played. From 2025-26 each chip has two: GW1–19 and GW20–38.
+_Avoid_: chip period, half (unqualified)
+
+**Chip week**:
+The gameweek a plan puts a Bench Boost or Triple Captain in.
+_Avoid_: best week (that is the Chips page's no-transfer estimate), target GW
+
+**Hold value**:
+The points you would expect from saving a chip for a better week later in its **chip window**. A plan only gets a
+**chip week** when playing beats the hold value; otherwise not using the chip wins.
+_Avoid_: threshold, bar
+
+## Strategies
+
+**Risk**:
+How far your score can swing away from the field's score. It is what moves your rank, so the strategies are told apart by
+risk, not by how many points they aim for.
+_Avoid_: volatility, variance (in prose), aggression
+
+**Balanced**:
+The default strategy: the most projected points over the plan, ignoring **risk**. The yardstick the other two are
+measured against.
+_Avoid_: normal, standard
+
+**Play safe**:
+The strategy that takes less **risk** than **Balanced**, giving up at most a small fixed amount of projected points to do
+it.
+_Avoid_: conservative, defensive, safe mode
+
+**Chase rank**:
+The strategy that takes more **risk** than **Balanced** (differentials, players likely to haul), giving up at most a small
+fixed amount of projected points to do it.
+_Avoid_: aggressive, risky, differential mode
+
+**Necessary hit**:
+A −4 taken only because, after free transfers and the bench, your best starting XI would still include a player with no
+chance of playing. At most one a week, for any strategy; no other hit is ever planned.
+_Avoid_: forced transfer, emergency hit

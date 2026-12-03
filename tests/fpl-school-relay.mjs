@@ -34,6 +34,13 @@ test('refuses everything else without asking FPL', async () => {
   assert.equal(other.headers.get('Access-Control-Allow-Origin'), 'https://afg-design.github.io');   // browsers block it
 });
 
+test('the Cloudflare Pages standby site is allowed, its preview copies are not', async () => {
+  const pages = await handle(req('/entry/123/', { origin: 'https://fpl-lab-374.pages.dev' }), fakeFetch);
+  assert.equal(pages.headers.get('Access-Control-Allow-Origin'), 'https://fpl-lab-374.pages.dev');
+  const preview = await handle(req('/entry/123/', { origin: 'https://d0a8da1b.fpl-lab-374.pages.dev' }), fakeFetch);
+  assert.equal(preview.headers.get('Access-Control-Allow-Origin'), 'https://afg-design.github.io');   // browsers block it
+});
+
 test('FPL down: says so', async () => {
   const r = await handle(req('/entry/123/'), async () => { throw new Error('down'); });
   assert.equal(r.status, 502);

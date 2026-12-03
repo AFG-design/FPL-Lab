@@ -1,5 +1,8 @@
 # The planner replay compares five seeds and fails only on clear harm
 
+**Scope since 3 Dec 2026 (ADR 0003):** the five-seed rule still judges planner setting changes. For an accuracy change
+its result now decides whether a planner re-set follows, not whether the change is adopted.
+
 The accuracy-change route (ADR 0001) first judged the planner replay on one starting squad (seed 0), failing any change
 with a cell below −30 points. Measured on 2–3 Dec 2026 (FL-292), that bar was a coin toss: today's model moves 93–202
 points per cell between seeds 0–4 on starting-squad luck alone, and V3 passed on 2 of the 5 seeds and failed on the

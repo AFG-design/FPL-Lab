@@ -40,6 +40,7 @@ def _k(k, lam):
 
 
 # Variance of a player's points for one fixture, a * x + b * x^2 for xP x, fitted on GW3-7 backtest residuals.
+# Fitted on an earlier model's errors: re-set after an accuracy change (ADR 0003; FL-300).
 VARIANCE = {"GKP": (2.8, 0.0), "DEF": (3.3, 0.0), "MID": (1.9, 0.23), "FWD": (3.8, 0.0)}
 VARIANCE_OTHER = (3.0, 0.0)   # a position not listed (none in FPL today)
 DECAY = 0.9            # weight of each later gameweek in the objective (plan week w counts DECAY ** w)
@@ -79,7 +80,8 @@ def spread(players, mult, eo, gw):
 # vs_none / vs_balanced too; data.json's plan_rules.ft_value carries it to the Planner (FL-125).
 FT_VALUE = 1.5
 # FL-165: falling per-FT value for 2nd..5th banked FT (adopted 20 Nov 2026; rescaled 24 Nov 2026 with cal_slope 0.90;
-# kept as is when the calibration moved to 0.95/0.04 on 3 Dec 2026, FL-294, which passed the replay with these values).
+# kept as is when the calibration moved to 0.95/0.04 on 3 Dec 2026, FL-294).
+# Tuned on the cal_slope 0.90 / cal_int 0.18 model: re-set after an accuracy change (ADR 0003; FL-301).
 # Set to None to revert to flat FT_VALUE. Must be 4 non-increasing non-negative numbers so the LP fills them in order.
 FT_SCALE = (2.25, 1.8, 1.45, 1.25)
 _UNSET = object()
@@ -485,7 +487,7 @@ SAFE_BUDGET = 0.0
 LAST_FAIL = [None]   # FL-140: why the last solve() returned None ("infeasible" or what went wrong), for the notes
 SKIPPED = []   # week-1 move counts of the solver runs strategy_plans skipped as repeats (FL-118), for the build log
 CHASE_BUDGET = 2.0
-MIN_PROFIT = 1.1
+MIN_PROFIT = 1.1   # with HIT_GAIN: tuned on the cal_slope 0.90 / cal_int 0.18 model; re-set after an accuracy change (FL-301)
 HIT_GAIN = 2.75  # a plan keeps a hit only if it beats the best plan without hits by this much per hit, after the -4
 MAX_HITS = {"balanced": 0, "safe": 0, "chase": 1}   # hits allowed per gameweek: only Chase rank may take a -4
 TIE = 0.1   # rounding room for "the same points" (the solver works to 0.1% gaps)
@@ -493,6 +495,7 @@ EO_WEEKS = None   # weeks the ownership term covers (None = the whole plan, fadi
 STRATEGY = {
     "balanced": {},
     "safe": {"lam": 0.1, "nail_w": 0.5, "hit_margin": 2.0},
+    # Fitted on an earlier model: re-set after an accuracy change (ADR 0003; FL-300).
     # haul_w 5: on 15,000 past player-weeks an extra 0.10 chance of 10+ points was worth +0.56 real points beyond xP
     # (fair weight ~5.6, CI 1.9-9.6). Replayed from 8 starts: 5 cost -18 real pts vs Balanced over 68 GWs (noise) with
     # the most big weeks; 0 cost -102 and 20 cost -79, behind Balanced in all 8 runs. See strategy_replay.py.

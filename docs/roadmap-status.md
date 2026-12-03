@@ -15,6 +15,31 @@ sheet and went stale. Git history has them.
   genuine big scorers, over-rates others", so the next model lever to test is player by player.
 - **Understat (FL-288):** down since 1 Nov and still feeding the set-piece input; owner to decide what to do.
 
+## 3 Dec 2026: xP accuracy comes first (FL-302, ADR 0003)
+The model is judged on how close xP is to real points; the planner is re-set to fit it, never the model bent to suit
+the planner. A replay that leans negative after an accuracy change opens a planner re-set; clear harm waits for one.
+**Order:** FL-302 (rules), FL-294 (adopt V3, PR #359), FL-301 (re-set `MIN_PROFIT` / `HIT_GAIN` for V3), then FL-299
+and FL-300.
+
+## 3 Dec 2026: FL-298 chip-week search not adopted
+Five-seed replay against the current chip rule: −72 a season on average (likely range −140 to +47), below the
+positive-average bar set for it. Triple Captain was spent in GW6–9 instead of waiting for doubles. Kept as an opt-in
+replay option; live planner unchanged. Next: FL-299 (rank-based replay measure), then FL-300. Details in
+`docs/model-log.md`.
+
+## 3 Dec 2026: planner direction from the research note and grill-with-docs (no code yet)
+Sources: `docs/research-planner-vs-solvers.md` (FPL Lab against open-fpl-solver and AIrsenal) and a 3 Dec interview.
+- **Fix the replay tool first (FL-297):** `replay_compare.py --planner` silently ignored `DECAY`, `BENCH_W`,
+  `GK_BENCH_W`, `WC_BENCH_W`, `FT_VALUE`, `HIT` and `MAX_MOVES_WEEK`, and can't change plan length or turn chips on.
+- **Chip-week search for Bench Boost and Triple Captain (FL-298):** re-solve with the chip pinned to each plan week; hold
+  value is a calendar rule (hold for a confirmed double later in the chip window), not fitted numbers, because FL-157's
+  fitted hold values did not transfer across seasons. Replay first, against `--chips solver`; adopt only on no clear harm
+  and a positive five-seed average. Wildcard and Free Hit unchanged.
+- **Strategies differ by risk against the field (FL-299, FL-300):** Balanced stays the default (most xP). Play safe and
+  Chase rank each get a 2-point allowance to trade xP for less or more risk. Chase loses voluntary hits; any strategy may
+  take one necessary hit a week. Safe and Chase are to be judged on a rank-based replay measure, not season points.
+- **Order:** FL-297, FL-298, FL-299, FL-300.
+
 ## 22 Nov 2026: lever priorities from the full-season replay (FL-242, PR #250, analysis only)
 Replaying GW1–38 with causal 5-GW fixtures, causal chips and official transfer rules on 2024-25 and 2025-26 (5 seeds,
 live `FT_SCALE`, 0 rule violations in 60 runs; likely flattering, as these seasons tuned the current settings) puts
