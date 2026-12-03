@@ -5,10 +5,12 @@
 // - Four paths: /entry/{id}/ (the team), /entry/{id}/event/{gw}/picks/ (its picks), /entry/{id}/history/ (past
 //   seasons), and /leagues-classic/{id}/standings/ (classic league members). Anything else: 404.
 // - GET only. Nothing is stored or logged by this code; responses are public FPL data, cached for 60 seconds.
-// - Answers the FPL Lab site's address (and a local copy on port 8000); browsers block other sites from reading it.
+// - Answers the FPL Lab site's address, its Cloudflare Pages standby copy (used while GitHub Pages is down; see
+//   SERVER.md outside the repo) and a local copy on port 8000; browsers block other sites from reading it. Exact
+//   addresses only: Pages preview subdomains (<hash>.fpl-lab-374.pages.dev) are not allowed.
 // Setup: docs/fpl-school-relay.md. Free Cloudflare plan; no keys or secrets.
 const FPL = "https://fantasy.premierleague.com/api";
-const ORIGINS = ["https://afg-design.github.io", "http://localhost:8000"];
+const ORIGINS = ["https://afg-design.github.io", "https://fpl-lab-374.pages.dev", "http://localhost:8000"];
 const PATHS = [
   /^\/entry\/\d{1,10}\/$/,
   /^\/entry\/\d{1,10}\/event\/\d{1,2}\/picks\/$/,

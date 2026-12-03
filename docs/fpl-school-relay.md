@@ -28,4 +28,7 @@ the tab says the relay isn't set up.
 - The tab says "The relay didn't answer": the Worker is down or the address in `fpl_school.json` is wrong. Open the
   check address above; if it fails, redeploy the Worker in Cloudflare.
 - The free plan allows 100,000 requests a day; a review uses two.
-- If the site moves to another address, add it to `ORIGINS` in the Worker code and redeploy.
+- If the site moves to another address, add it to `ORIGINS` in the Worker code and redeploy. It already allows the
+  Cloudflare Pages standby copy (`https://fpl-lab-374.pages.dev`) that serves the site when GitHub Pages is down.
+- After changing the Worker code, redeploy it: Cloudflare → **Workers & Pages** → `fpl-school-relay` → **Edit code**,
+  paste the whole file again, **Deploy**. The repo copy doesn't deploy itself.
