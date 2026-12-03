@@ -5,7 +5,8 @@ that makes projections truer without changing who the planner picks (a lighter f
 pass, although the owner's aim is projections as close to real points as possible. We added a fourth route: an
 **accuracy change** is adopted as Marginal when pooled 2024/25 + 2025/26 **squared miss** is clearly better, the
 pooled 5-GW picks interval is not wholly below zero, no segment is flagged, and the planner replay (2 seasons x
-Balanced, Chase) loses nothing overall with no cell below −30 points. Planner thresholds may be resized in the same
+Balanced, Chase) loses nothing overall with no cell below −30 points. (That replay bar was replaced on 3 Dec 2026:
+see ADR 0002.) Planner thresholds may be resized in the same
 change if the package is named before testing.
 
 ## Considered options

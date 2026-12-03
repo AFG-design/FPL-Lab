@@ -67,7 +67,8 @@ this list and the log for the parameter or part; quote the earlier result in the
   under-projection"): a Haaland effect, not a top-end one; global fixes all hurt captain picks. GW14 forwards
   (2 Dec, "Less top-end squash"): ~0.35 of the ~0.9 gap is calibration, rest goals and minutes; nothing adopted.
 - **Final calibration `cal_slope` / `cal_int`** (replay, 2 Dec FL-291: V3 `0.95/0.04` passes squared miss but fails the
-  planner replay alone `+17` with Chase 24/25 `−63`, and with thresholds x1.056 `−189`): `1.00/0.00`, `0.96/0.00` (24 Nov, "Fit-player xmins"), `0.98/0.00`
+  one-seed planner replay alone `+17` with Chase 24/25 `−63`, and with thresholds x1.056 `−189`; that bar was replaced
+  3 Dec, ADR 0002, and V3 is re-judged on seeds 5–9 as FL-294): `1.00/0.00`, `0.96/0.00` (24 Nov, "Fit-player xmins"), `0.98/0.00`
   with rescaled planner (24 Nov, "Halfway calibration"), `0.95/0.09`, `1.00/0.00`, `0.95/0.04` (2 Dec). A rescale
   keeps the order, so picks can't improve; only the planner replay moves.
 - **Per-part calibration** (multipliers per part and position): top-5 worse both seasons; "don't retry unless the
@@ -91,6 +92,25 @@ this list and the log for the parameter or part; quote the earlier result in the
 What has been tested on the projection model, with results, so ideas aren't re-tried blindly.
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
+
+## 3 Dec 2026 — FL-292: planner replay noise measured; replay rule replaced (FL-293, ADR 0002)
+
+- **Same settings twice** (today's model, seed 0): identical in 3 cells, 2 points apart in the fourth. The solver's time
+  limits are not the noise.
+- **Today's model, seeds 0–4** (real points): 2024/25 Balanced `2,080 · 1,992 · 1,955 · 2,088 · 2,150` (range 195), Chase
+  `2,155 · 1,953 · 2,147 · 2,077 · 2,139` (202); 2025/26 Balanced `1,957 · 2,006 · 1,940 · 1,901 · 1,958` (105), Chase
+  `1,937 · 1,912 · 1,844 · 1,923 · 1,845` (93).
+- **V3 minus today's model, paired by seed** (24/25 Bal, Chase; 25/26 Bal, Chase): seed 0 `−20, −63, +37, +63`; 1 `−8,
+  +158, +8, +14`; 2 `+78, −78, −68, +39`; 3 `+54, −18, −10, +29`; 4 `−90, +4, −44, −20`. Totals `+17, +172, −29, +55,
+  −150`, average `+13`, likely range `[−83, +108]`. Under the old one-seed −30 bar V3 passes on seeds 1 and 3 and fails
+  on 0, 2 and 4.
+- **Load matters:** `tools/replay_compare.py` on seeds 0–1, run while the test suite was also running, gave the
+  same results as the manual runs in 9 of 12 cells (within 5 points) but moved three: today's model seed 1 2025/26
+  Balanced `2,006 → 1,932`, Chase `1,912 → 1,858`; V3 seed 0 2024/25 Balanced `2,060 → 2,032`. The solver's time limit
+  (40–50 early stops per replay) makes plans depend on machine load. Making it stop on a fixed amount of work is FL-296.
+- **Rule change (owner, 3 Dec):** five seeds, fail only on clear harm (whole range below zero), planner settings
+  included; `tools/replay_compare.py`. V3 is re-judged on fresh seeds 5–9 (FL-294); earlier one-seed decisions are
+  re-checked (FL-295).
 
 ## 2 Dec 2026 — FL-291: V3 planner replay (accuracy-change route) (Don't adopt)
 

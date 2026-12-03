@@ -50,5 +50,18 @@ A **model change** whose only evidence is that something else scores better, suc
 **5-GW picks** interval above zero.
 _Avoid_: tune-up, improvement
 
+**Replay**:
+A re-run of a past season in which the planner manages a team week by week on the forecasts available at the time,
+scored on the real points it would have earned. Judged on several **seeds**, never one.
+_Avoid_: simulation, backtest (a backtest scores forecasts, not the planner's decisions)
+
+**Seed**:
+One starting squad for a **replay**: seed 0 is the best squad, each other seed bans four random players from it first.
+_Avoid_: run, trial
+
+**No clear harm**:
+A **replay** result whose likely range, over **seeds**, is not wholly below zero: the change may not help, but it isn't
+shown to hurt.
+
 **Adopt as Marginal**:
 Adopted, but re-checked at season end against the old value and reverted if its gain has gone.
