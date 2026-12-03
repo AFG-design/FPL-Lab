@@ -46,6 +46,9 @@ FL-230 extensions (analysis & replay tooling only; never changes fplmodel.py or 
   - --params JSON: model params for every projection (fplmodel.DEFAULTS keys, e.g. '{"cal_slope": 0.95}'), to replay a
     model variant without editing code. Unknown keys fail. The projection cache is keyed by the params. Planner settings
     (FT_SCALE, MIN_PROFIT, HIT_GAIN) stay in optimise.py.
+  - --chip-plan search (FL-298, with --chips solver): Bench Boost and Triple Captain weeks from re-solving the plan with
+    the chip pinned to each plan week; hold for a confirmed double later in the window (BB: 4+ teams; TC: a top-10
+    player's team); play when the window is closing. Wildcard and Free Hit keep the solver rules. Not with horizon/hold.
   - --plan-gws N (FL-297): plan length in gameweeks, 1-8 (default 5, the live PLAN_GWS). The projection cache is keyed
     by it when it isn't 5, so existing caches stay valid.
 
@@ -110,7 +113,8 @@ HOLD_VALUES = {
     },
 }
 
-CHIP_PLAN_PARTS = frozenset(("horizon", "hold", "conflict"))
+CHIP_PLAN_PARTS = frozenset(("horizon", "hold", "conflict"))   # FL-157; 'all' / 'on' mean these
+CHIP_PLAN_SEARCH = "search"   # FL-298: its own Bench Boost / Triple Captain rule, so never part of 'all'
 
 
 def parse_chip_plan(spec):
@@ -120,9 +124,19 @@ def parse_chip_plan(spec):
     if spec in ("all", "on"):
         return CHIP_PLAN_PARTS
     parts = frozenset(p.strip() for p in spec.replace(",", "+").split("+") if p.strip())
-    unknown = parts - CHIP_PLAN_PARTS
+    unknown = parts - CHIP_PLAN_PARTS - {CHIP_PLAN_SEARCH}
     if unknown:
-        raise ValueError(f"unknown --chip-plan part(s) {sorted(unknown)}; expected off, all, or subset of {sorted(CHIP_PLAN_PARTS)}")
+        raise ValueError(f"unknown --chip-plan part(s) {sorted(unknown)}; expected off, all, search, or subset of "
+                         f"{sorted(CHIP_PLAN_PARTS)}")
+    return parts
+
+
+def check_chip_plan(parts):
+    """FL-298: 'search' decides Bench Boost and Triple Captain on its own, so it can't be combined with the FL-157
+    parts that also decide them (horizon, hold). Raises ValueError."""
+    if "search" in parts and parts & {"horizon", "hold"}:
+        raise ValueError("--chip-plan search can't be combined with horizon or hold (both decide Bench Boost and "
+                         "Triple Captain)")
     return parts
 
 
@@ -309,6 +323,21 @@ def fixture_calendar(fixtures, last_gw=38):
         dgw[g] = sum(1 for t in teams if cnt.get(t, 0) >= 2)
         bgw[g] = sum(1 for t in teams if cnt.get(t, 0) == 0)
     return dgw, bgw
+
+
+def causal_dgw_teams(fixtures, season, k, conf_dates=None, boot=None, last_gw=38):
+    """FL-298: {gw: set of teams playing twice} for the doubles known before GW k's deadline, by the same confirmation
+    rule as causal_fixture_calendar (an unconfirmed double is left out). Gameweeks without a known double are absent."""
+    dgw, _ = causal_fixture_calendar(fixtures, season, k, conf_dates=conf_dates, boot=boot, last_gw=last_gw)
+    by_gw = defaultdict(lambda: defaultdict(int))
+    for f in fixtures:
+        ev = f.get("event")
+        if not ev:
+            continue
+        for side in ("team_h", "team_a"):
+            if f.get(side):
+                by_gw[int(ev)][f[side]] += 1
+    return {g: {t for t, c in by_gw[g].items() if c >= 2} for g in range(1, last_gw + 1) if dgw.get(g, 0) > 0}
 
 
 def causal_fixture_calendar(fixtures, season, k, conf_dates=None, boot=None, last_gw=38):
@@ -590,8 +619,11 @@ def gw_solve_ft(gw, ft):
     return 0 if gw == 1 else min(ft, 5)
 
 
-def solve_mode_plan(m, pl, squad, sell, bank, ft, gws, eo, pick, balanced_hit_margin=None, time_limit=5, safe_opponents=None):
-    """Solve one strategy's regular (non-chip) plan for GW gws[0]."""
+def solve_mode_plan(m, pl, squad, sell, bank, ft, gws, eo, pick, balanced_hit_margin=None, time_limit=5, safe_opponents=None,
+                    pins=None):
+    """Solve one strategy's regular plan for GW gws[0]. pins (FL-298): {"bb_week"/"tc_week": index into gws} to plan
+    around a Bench Boost / Triple Captain week; None or {} for the plan without chips."""
+    pins = pins or {}
     m_base, _, hw = m.partition("@")
     keep_hw = optimise.STRATEGY["chase"].get("haul_w")
     if hw:
@@ -607,7 +639,7 @@ def solve_mode_plan(m, pl, squad, sell, bank, ft, gws, eo, pick, balanced_hit_ma
         else:
             opts = [("best", None)]
         plans, _ = optimise.strategy_plans(pl, squad, sell, bank, ft_solve, gws, opts,
-                                           eo=eo, modes=("balanced", m_base), time_limit=time_limit,
+                                           eo=eo, modes=("balanced", m_base), time_limit=time_limit, **pins,
                                            **({"safe_opponents": safe_opponents} if safe_opponents is not None else {}))
         if is_gw1:
             key = "roll" if m_base == "balanced" else f"{m_base}_roll"
@@ -619,10 +651,10 @@ def solve_mode_plan(m, pl, squad, sell, bank, ft, gws, eo, pick, balanced_hit_ma
             key = "best" if m_base == "balanced" else f"{m_base}_best"
             r = plans.get(key) or plans.get("best")
         if not r:
-            r = optimise.solve(pl, squad, sell, bank, ft_solve, gws, week1_moves=0, freeze_after=0)
+            r = optimise.solve(pl, squad, sell, bank, ft_solve, gws, week1_moves=0, freeze_after=0, **pins)
         # FL-230 Lever 3c: selective 1 hit/GW for Balanced when 5-GW gain > 4 + margin (never in GW1)
         if not is_gw1 and m_base == "balanced" and balanced_hit_margin is not None:
-            r_hit = optimise.solve(pl, squad, sell, bank, min(ft, 5), gws, max_hits=1, time_limit=time_limit)
+            r_hit = optimise.solve(pl, squad, sell, bank, min(ft, 5), gws, max_hits=1, time_limit=time_limit, **pins)
             if r_hit:
                 h_tot = sum(w["hits"] for w in r_hit["weeks"])
                 if h_tot > 0 and r_hit["value"] >= r["value"] + balanced_hit_margin * h_tot:
@@ -635,11 +667,20 @@ def solve_mode_plan(m, pl, squad, sell, bank, ft, gws, eo, pick, balanced_hit_ma
 def choose_chip(chip_mode, k, pl, gws, squad, sell, bank, ft, base_plan,
                 avail_chips, dgw, bgw, simple_sched=None, time_limit=4, wc_cache=None,
                 prev_fh_gw=None, season=None, chip_plan="off", hold_fit="heldout",
-                fh_cache=None, prev_wc_gw=None, meta_out=None, wc_bench_w=optimise.WC_BENCH_W):
+                fh_cache=None, prev_wc_gw=None, meta_out=None, wc_bench_w=optimise.WC_BENCH_W,
+                dgw_teams=None, chip_search=None):
     """Decide whether to play an available chip on GW k using ONLY projections & causal fixture counts
     (zero real points, zero unconfirmed future doubles/blanks, never consecutive Free Hits).
-    Returns (chip_id or None, chip_plan or None).
+    Returns (chip_id or None, chip_plan or None). With chip_plan 'search' (FL-298) a later Bench Boost / Triple
+    Captain week can return (None, plan): no chip this week, but this week's moves come from the plan built for it.
+
+    FL-298 'search' needs chip_search = (quick_solve, strategy_solve), each pins -> plan or None, where pins holds
+    bb_week / tc_week indexes into gws; and dgw_teams from causal_dgw_teams (missing: no Triple Captain double is
+    known, so none is held for).
     """
+    parts = check_chip_plan(parse_chip_plan(chip_plan))
+    if "search" in parts and (chip_mode != "solver" or chip_search is None):
+        raise ValueError("--chip-plan search needs --chips solver and the strategy's solvers (chip_search)")
     if chip_mode == "none" or not avail_chips:
         return None, None
     in_window = {
@@ -649,7 +690,6 @@ def choose_chip(chip_mode, k, pl, gws, squad, sell, bank, ft, base_plan,
     if not in_window:
         return None, None
 
-    parts = parse_chip_plan(chip_plan)
     w0 = base_plan["weeks"][0]
     tot_budget = round(bank + sum(sell[i] for i in squad), 1)
 
@@ -829,6 +869,8 @@ def choose_chip(chip_mode, k, pl, gws, squad, sell, bank, ft, base_plan,
         if cid in horizon_handled:
             continue
         kind = chip_kind(cid)
+        if "search" in parts and kind in ("BB", "TC"):
+            continue
         weeks_left = hi - k
         forced = len(by_hi[hi]) >= (weeks_left + 1)
         # FL-157 Part C (conflict): avoid playing FH immediately after a WC unless forced by expiry
@@ -887,8 +929,6 @@ def choose_chip(chip_mode, k, pl, gws, squad, sell, bank, ft, base_plan,
                     thr = 15.0 + 0.30 * weeks_left
                 candidates.append((forced, gain - thr, cid, wc, gain))
 
-    if not candidates:
-        return None, None
     key_fn = (lambda c: c[4]) if "conflict" in parts else (lambda c: c[1])
     forced_cands = [c for c in candidates if c[0]]
     if forced_cands:
@@ -898,7 +938,63 @@ def choose_chip(chip_mode, k, pl, gws, squad, sell, bank, ft, base_plan,
     if clearing:
         best = max(clearing, key=key_fn)
         return _ret(best[2], best[3])
+    if "search" in parts:
+        return search_chip_weeks(k, pl, gws, avail_chips, dgw, dgw_teams or {}, chip_search, _is_forced, _ret)
     return None, None
+
+
+def search_chip_weeks(k, pl, gws, avail_chips, dgw, dgw_teams, chip_search, is_forced, ret):
+    """FL-298: pick a week in the plan for each available Bench Boost and Triple Captain, then solve the strategy's plan
+    with those weeks pinned. Per chip, in order:
+      forced (its window closes before the other chips that expire with it can be played): this week;
+      held: a confirmed double later in its window but after the plan (Bench Boost: 4+ teams doubling; Triple Captain:
+        a team with one of the top 10 players by projected points over the plan): no week, the normal plan stands;
+      otherwise: the plan week whose pinned plan has the highest value (quick_solve), never a week outside the window.
+    The two chips never share a week: the bigger gain over no chip keeps its week, the other takes its next best.
+    Missing: a pinned solve that finds no plan leaves that week out; if the final strategy solve finds none, the
+    normal plan stands (None, None)."""
+    quick, strategy = chip_search
+    pin_name = {"BB": "bb_week", "TC": "tc_week"}
+    live = {cid: win for cid, win in avail_chips.items() if chip_kind(cid) in pin_name and win[0] <= k <= win[1]}
+    if not live or not gws:
+        return None, None
+    after_plan = lambda hi: range(gws[-1] + 1, hi + 1)   # noqa: E731
+    top = sorted((i for i, p in pl.items() if p.get("ok", True)),
+                 key=lambda i: -sum(pl[i]["xp"].get(g, 0.0) for g in gws))[:10]
+    top_teams = {pl[i]["team"] for i in top}
+    base = quick({})
+    base_v = base["value"] if base else 0.0
+    wanted = []   # (forced, gain, cid, [week indexes, best first])
+    for cid, (lo, hi) in live.items():
+        kind = chip_kind(cid)
+        forced = is_forced(cid)
+        if not forced:
+            if kind == "BB" and any(dgw.get(g, 0) >= 4 for g in after_plan(hi)):
+                continue
+            if kind == "TC" and any(dgw_teams.get(g, set()) & top_teams for g in after_plan(hi)):
+                continue
+        idxs = [0] if forced else [i for i, g in enumerate(gws) if lo <= g <= hi]
+        scored = []
+        for i in idxs:
+            r = quick({pin_name[kind]: i})
+            if r:
+                scored.append((r["value"], i))
+        if scored:
+            scored.sort(key=lambda x: (-x[0], x[1]))
+            wanted.append((forced, scored[0][0] - base_v, cid, [i for _, i in scored]))
+    taken = {}
+    for forced, _, cid, idxs in sorted(wanted, key=lambda w: (not w[0], -w[1])):
+        free = [i for i in idxs if i not in taken.values()]
+        if free:
+            taken[cid] = free[0]
+    if not taken:
+        return None, None
+    plan = strategy({pin_name[chip_kind(c)]: i for c, i in taken.items()})
+    if not plan:
+        return None, None
+    plan = dict(plan, chip_weeks={chip_kind(c): gws[i] for c, i in taken.items()})
+    now = [c for c, i in taken.items() if i == 0]
+    return ret(now[0], plan) if now else (None, plan)
 
 
 def score_week(w0, chip_id, pts, mins, pl, pre_fh_xi_real=None):
@@ -1000,8 +1096,11 @@ def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
            chips="none", switch=False, balanced_hit_margin=None, greedy_hindsight=False,
            field_mode="proxy", cache_dir=None, quiet=False,
            chip_plan="off", hold_fit="heldout", wc_bench_w=optimise.WC_BENCH_W):
-    plan_parts = parse_chip_plan(chip_plan)
+    plan_parts = check_chip_plan(parse_chip_plan(chip_plan))
     chip_plan_active = bool(plan_parts)
+    search = "search" in plan_parts
+    if search and (chips != "solver" or greedy_hindsight or switch):
+        raise ValueError("--chip-plan search runs with --chips solver and fixed strategies only")
     if "hold" in plan_parts:
         hold_values_for(season, hold_fit)
     ctx, team_at = bench._season(season)
@@ -1080,6 +1179,8 @@ def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
         dgw_k, bgw_k = causal_fixture_calendar(
             ctx["fixtures"], season, k, conf_dates=conf_dates, boot=ctx.get("boot"), last_gw=last
         ) if chips != "none" else ({}, {})
+        dgw_teams_k = causal_dgw_teams(ctx["fixtures"], season, k, conf_dates=conf_dates, boot=ctx.get("boot"),
+                                       last_gw=last) if search else None
 
         # Ensure any held player missing from price list still exists in pl/pts/mins
         for t in teams.values():
@@ -1157,11 +1258,29 @@ def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
                                          balanced_hit_margin=balanced_hit_margin,
                                          **({"safe_opponents": opponents} if name == "safe_opposing" else {}))
                 chip_meta = {}
+                chip_search = None
+                if search:
+                    # FL-298: the quick solve compares chip weeks with this strategy's own weights; the chosen weeks
+                    # are then planned with the strategy's full rules (budgets, profit rule) via solve_mode_plan.
+                    m_b = m_cur.partition("@")[0]
+                    w = {kk: v for kk, v in optimise.STRATEGY[m_b].items() if kk != "hit_margin"}
+                    t_sq, t_bank, t_ft = t["squad"], t["bank"], t["ft"]
+
+                    def quick(pins, sq=t_sq, sl=sell, bk=t_bank, ftv=t_ft, w=w):
+                        return optimise.solve(pl, sq, sl, bk, gw_solve_ft(k, ftv), gws, max_hits=0, time_limit=5,
+                                              week1_moves=0 if k == 1 else None,
+                                              **({"eo": eo, "eo_weeks": len(gws)} if w else {}), **w, **pins)
+
+                    def strat(pins, sq=t_sq, sl=sell, bk=t_bank, ftv=t_ft, m=m_cur):
+                        return solve_mode_plan(m, pl, sq, sl, bk, ftv, gws, eo, pick,
+                                               balanced_hit_margin=balanced_hit_margin, pins=pins)
+                    chip_search = (quick, strat)
                 c_id, c_plan = choose_chip(chips, k, pl, gws, t["squad"], sell, t["bank"], t["ft"], base_r,
                                            t["avail_chips"], dgw_k, bgw_k, wc_cache=wc_cache,
                                            prev_fh_gw=t["last_fh_gw"], season=season,
                                            chip_plan=chip_plan, hold_fit=hold_fit, fh_cache=fh_cache,
-                                           prev_wc_gw=t["last_wc_gw"], meta_out=chip_meta, wc_bench_w=wc_bench_w)
+                                           prev_wc_gw=t["last_wc_gw"], meta_out=chip_meta, wc_bench_w=wc_bench_w,
+                                           dgw_teams=dgw_teams_k, chip_search=chip_search)
                 used_r = c_plan if c_plan is not None else base_r
                 w0 = used_r["weeks"][0]
                 pre_fh_real = None
