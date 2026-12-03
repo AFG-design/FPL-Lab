@@ -80,3 +80,25 @@ _Avoid_: best week (that is the Chips page's no-transfer estimate), target GW
 The points you would expect from saving a chip for a better week later in its **chip window**. A plan only gets a
 **chip week** when playing beats the hold value; otherwise not using the chip wins.
 _Avoid_: threshold, bar
+
+## Strategies
+
+**Risk**:
+How far your score can swing away from the field's score. It is what moves your rank, so the strategies are told apart by
+risk, not by how many points they aim for.
+_Avoid_: volatility, variance (in prose), aggression
+
+**Balanced**:
+The default strategy: the most projected points over the plan, ignoring **risk**. The yardstick the other two are
+measured against.
+_Avoid_: normal, standard
+
+**Play safe**:
+The strategy that takes less **risk** than **Balanced**, giving up at most a small fixed amount of projected points to do
+it.
+_Avoid_: conservative, defensive, safe mode
+
+**Chase rank**:
+The strategy that takes more **risk** than **Balanced** (differentials, players likely to haul), giving up at most a small
+fixed amount of projected points to do it.
+_Avoid_: aggressive, risky, differential mode
