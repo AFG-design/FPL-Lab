@@ -378,6 +378,11 @@ def check_sources(D, warnings):
                             "assumed 100,000")
 
 
+def no_chance(p):
+    """FL-300: optimise.no_chance on a data.json player (status, chance), copied so validate.py stays import-free."""
+    return p.get("status") == "u" or (p.get("status") in ("i", "s", "n") and p.get("chance") == 0)
+
+
 def is_bad(x):
     return x is None or type(x) not in (int, float) or math.isnan(x) or math.isinf(x)
 
@@ -1466,6 +1471,7 @@ def main(path):
     # players we list and field a legal XI; a strategy with no plans (build.py drops Play safe and Chase rank when the
     # field ownership file is missing) is a warning, and the tab says so instead of showing the Balanced plan.
     pids = {p["id"] for p in D["players"]}
+    pmap = {p["id"]: p for p in D["players"]}
     plans = D.get("plans") or {}
     if not plans and not D["meta"].get("season_over"):   # season over: check_season_end explains the empty planner
         warnings.append("No optimiser plans: the Planner strategy tabs show a 'no plan' message")
@@ -1512,7 +1518,7 @@ def main(path):
             continue
         # NaN comparisons are false: reject non-finite inputs before enforcing any numeric budget.
         amounts = {f: pl.get(f) for f in ("vs_balanced", "vs_none")}
-        if any(wk.get("hits", 0) for wk in pl.get("weeks", [])) and rules.get("hit_gain") is not None:
+        if any(wk.get("hits", 0) for wk in pl.get("weeks", [])) and "hit_gain" in pl:
             amounts["hit_gain"] = pl.get("hit_gain")
         if any(is_bad(v) for v in amounts.values()):
             errors.append(f"Plan {k}: non-finite or missing budget figures {amounts}")
@@ -1523,11 +1529,21 @@ def main(path):
         if not is_bad(budget) and pl["vs_balanced"] < -(budget + rules.get("tie", 0.1) + 0.01):
             errors.append(f"Plan {k}: {pl['vs_balanced']:+.2f} vs Balanced, over its {budget:g}-point budget")
         nh = sum(wk.get("hits", 0) for wk in pl.get("weeks", []))
-        cap = (rules.get("max_hits") or {}).get(mode)
-        if cap is not None and any(wk.get("hits", 0) > cap for wk in pl.get("weeks", [])):
-            errors.append(f"Plan {k}: takes more than {cap} hit(s) in a week ({mode} allows {cap})")
-        if nh and rules.get("hit_gain") is not None and pl.get("hit_gain", -99) < rules["hit_gain"] * nh - 0.01:
-            errors.append(f"Plan {k}: {nh} hit(s) gaining {pl.get('hit_gain', 'unknown')} vs no hits, short of the hit rule")
+        # FL-300: the only hit is a necessary hit: first plan week only, at most necessary_hits, marked necessary_hit,
+        # with a squad player FPL says has no chance of playing this week (optimise.no_chance), and when a hit-free
+        # plan existed, beating it by min_profit (hit_gain). Missing necessary_hits with a hit in a plan: the rule
+        # can't be checked, so it's an error, not a pass.
+        if nh:
+            cap = rules.get("necessary_hits")
+            later = [wk.get("gw") for wk in pl["weeks"][1:] if wk.get("hits", 0)]
+            if cap is None:
+                errors.append(f"Plan {k}: takes {nh} hit(s) but plan_rules has no necessary_hits, so the hit rule can't be checked")
+            elif later or pl["weeks"][0].get("hits", 0) > cap or not pl.get("necessary_hit"):
+                errors.append(f"Plan {k}: {nh} hit(s) that aren't a necessary hit (first week, at most {cap}, marked necessary_hit)")
+            elif not any(no_chance(pmap.get(i, {})) for i in (s_["id"] for s_ in D.get("squad") or [])):
+                errors.append(f"Plan {k}: takes a necessary hit but no squad player has no chance of playing")
+            if "hit_gain" in pl and not is_bad(pl["hit_gain"]) and pl["hit_gain"] < rules.get("min_profit", 1.0) - 0.01:
+                errors.append(f"Plan {k}: necessary hit gaining {pl['hit_gain']} vs no hit, short of the profit rule")
         moved = any(wk.get("in") for wk in pl.get("weeks", []))
         # FL-073: Roll isn't exempt; a Roll plan whose later moves miss the rule is replaced by the keep-squad plan
         if moved and pl["vs_none"] < rules.get("min_profit", 1.0) - 0.01:

@@ -33,7 +33,9 @@ then `validate.py` gates the publish. UK spelling, £, metric. Keep the existing
 
 ## Tabs and planner
 - AFG suggestion, Model and Data health can be changed, but their tabs stay where they are.
-- Planner strategies: Balanced and Play safe never take a hit; only Chase rank may consider a −4. Every
+- Planner strategies: no strategy takes a hit for points. The only hit is a necessary hit (GLOSSARY), for any
+  strategy: at most one (`NECESSARY_HITS`), this gameweek only, when no hit-free plan can field eleven players with a
+  chance of playing, and only if it still beats not taking it by the profit rule. Every
   strategy must always weigh making no moves (rolling the free transfer) and pick it when it's the best option
   that gameweek. No moves for the sake of it, only for a projected net gain.
 - Chase rank may give up at most 2 projected points (`CHASE_BUDGET = 2.0` in `optimise.py`) against Balanced's plan

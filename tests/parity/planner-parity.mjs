@@ -51,7 +51,7 @@ for (const mode of ["balanced", "chase"]) {
     const st = RULES.strategy[mode] || {};
     const inp = { players, squad: py.squad, sell: {}, bank: 2.0, ft0: 1, gws: py.gws, maxHits: 0,
       ...solver.settingsFrom(RULES),
-      ...(mode === "balanced" ? {} : { eo: py.eo, lam: st.lam, haulW: st.haul_w || 0, nailW: st.nail_w || 0, hitMargin: st.hit_margin || 0 }) };
+      ...(mode === "balanced" ? {} : { eo: py.eo, lam: st.lam, haulW: st.haul_w || 0, nailW: st.nail_w || 0 }) };
     const r = await solver.solve(highs, inp);
     // both solvers stop at a 0.1% gap: allow that much of the plan's value
     assert.ok(Math.abs(r.value - py.value) <= 0.002 * py.value, `browser ${r.value.toFixed(2)} v server ${py.value.toFixed(2)}`);

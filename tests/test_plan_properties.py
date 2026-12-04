@@ -233,7 +233,7 @@ class StrategyRules(unittest.TestCase):
             gws = [11, 12, 13]
             players = league(rng, gws)
             squad = random_squad(rng, players)
-            for i in squad:   # a weak squad with one free transfer, so a -4 would pay: only Chase rank may take it
+            for i in squad:   # a weak squad with one free transfer, so a -4 would pay: FL-300, no strategy takes it
                 players[i]["xp"] = {g: 0.5 for g in gws}
             sell = selling(rng, players, squad)
             bank, ft0 = round(rng.uniform(0, 2), 1), 1
@@ -244,12 +244,10 @@ class StrategyRules(unittest.TestCase):
                 self.assertIn("roll", plans, notes)
                 for k, pl in plans.items():
                     mode = k.split("_")[0] if "_" in k else "balanced"
-                    hits_ok = optimise.MAX_HITS[mode]
-                    self.assertEqual(problems(pl, players, squad, sell, bank, ft0, max_hits=hits_ok), [], f"seed {seed} {k}")
+                    self.assertEqual(problems(pl, players, squad, sell, bank, ft0, max_hits=0), [], f"seed {seed} {k}")
                     if k.endswith("roll"):
                         self.assertEqual(pl["weeks"][0]["in"], [], f"seed {seed} {k}: Roll moves in week 1")
-                    if mode in ("balanced", "safe"):
-                        self.assertEqual(sum(w["hits"] for w in pl["weeks"]), 0, f"seed {seed} {k}: took a hit")
+                    self.assertEqual(sum(w["hits"] for w in pl["weeks"]), 0, f"seed {seed} {k}: took a hit")   # no one 'out'
                     opt = k.split("_", 1)[1] if "_" in k else k
                     if mode != "balanced" and opt in plans and not pl.get("fallback"):
                         budget = optimise.SAFE_BUDGET + optimise.TIE if mode == "safe" else optimise.CHASE_BUDGET

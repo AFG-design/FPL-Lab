@@ -34,7 +34,7 @@ function planner(mode, spare = false, pair = false, horizon = 2) {
 for (const pair of [false, true]) {
   const kind = pair ? "pair" : "single";
   const list = pair ? "pairSuggestions(10)" : "transferSuggestions(10)";
-  for (const mode of ["balanced", "safe"]) {
+  for (const mode of ["balanced", "safe", "chase"]) {   // FL-300: Chase rank no longer takes a hit for points
     test(kind + " in " + mode + " cannot spend GW11's rolled transfer", () => {
       assert.equal(planner(mode, false, pair)(list + ".length"), 0);
       assert.equal(planner(mode, false, pair, 1)(list + ".length"), 0);
@@ -43,10 +43,29 @@ for (const pair of [false, true]) {
       assert.ok(planner(mode, true, pair)(list + ".length") > 0);
     });
   }
-  test(kind + " in Chase shows the GW11 cost on a GW10 suggestion", () => {
-    const run = planner("chase", false, pair);
-    const html = run(pair ? "pairsHTML(10)" : "suggestionsHTML(10)");
-    assert.match(html, /class="pill bad">GW11 · −4 hit/);
-    assert.doesNotMatch(html, /class="pill bad">GW10/);
+}
+
+// FL-300: a necessary hit. GW10's free transfer is already used (2 -> 6), and starter 1 can't play: selling him for
+// the 15-point defender costs a -4 this week, which is the only hit any strategy may suggest.
+function necessaryCase(mode, { status = "i", chance = 0, maxHits = null } = {}) {
+  const run = planner(mode, false, false);
+  run(`players[0].status = ${JSON.stringify(status)}; players[0].chance = ${chance}; players[0].xp = { 10: 0, 11: 0 };
+       D.manager.free_transfers = 1; D.plan_rules = { necessary_hits: 1, min_profit: 1.1 };
+       SB.moves = [{ gw: 10, out: 2, in: 6 }]; SB.rules = { locked: [], banned: [], maxHits: ${maxHits} };`);
+  return run;
+}
+for (const mode of ["balanced", "safe", "chase"]) {
+  test(mode + ": a necessary hit is suggested when a starter has no chance of playing", () => {
+    const run = necessaryCase(mode);
+    assert.ok(run(`transferSuggestions(10).some(s => s.out === 1 && s.in === 5 && s.hitWeeks.length === 1 && s.hitWeeks[0].gw === 10)`));
+    assert.match(run("suggestionsHTML(10)"), /Necessary hit/);
   });
 }
+test("no hit when the flag isn't 'no chance' (doubtful, or a flag with no chance given)", () => {
+  for (const [status, chance] of [["d", 25], ["i", null]]) {
+    assert.ok(necessaryCase("balanced", { status, chance })("transferSuggestions(10).every(s => !s.hitWeeks.length)"));
+  }
+});
+test("'Hits: No hits' turns the necessary hit off", () => {
+  assert.ok(necessaryCase("balanced", { maxHits: 0 })("transferSuggestions(10).every(s => !s.hitWeeks.length)"));
+});

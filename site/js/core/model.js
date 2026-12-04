@@ -64,7 +64,10 @@ const xpFrom = (id, g, n = 99) => GWS.filter(x => x >= g).slice(0, n).reduce((a,
 // optimiser's settings with points budgets (optimise.STRATEGY, data.plan_rules), and Play safe only breaks ties here
 // (see adjXI) so it never gives up projected points.
 const LAM = { balanced: 0, safe: 0.02, chase: -0.03 };
-const STRAT = { balanced: {}, safe: { hitMargin: 2, nailW: 0.5 }, chase: { haulW: 5 } };   // haulW: optimise.STRATEGY
+const STRAT = { balanced: {}, safe: { nailW: 0.5 }, chase: { haulW: 5 } };
+// FL-300: FPL says he has no chance of playing this gameweek (optimise.no_chance, validate.no_chance): unavailable, or
+// injured / suspended / not available with a 0% chance. A flag with no chance given isn't counted (the model assumes 50%).
+const noChance = p => !!p && (p.status === "u" || (["i", "s", "n"].includes(p.status) && p.chance === 0));   // haulW: optimise.STRATEGY
 // data.json keeps near/top10k as named samples with counts, captaincy, EO and a gameweek.
 // Return the source with its numbers: never infer the label from a separately evaluated fallback.
 // Keep the existing near-rank minimum of 100. Missing/empty samples are unavailable, not 0% ownership.

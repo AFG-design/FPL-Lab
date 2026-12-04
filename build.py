@@ -529,7 +529,9 @@ def make_plans():
     sell = {i: selling_price(i) / 10 for i in squad_ids}
     if squad_ids and proj_gws:
         opt_players = {i: {"pos": p["pos"], "team": p["team"], "price": p["price"], "xp": p["xp"], "ok": p["ok"],
-                           "p10": {int(g): d[0] for g, d in (p.get("dist") or {}).items()}, "nailed": p.get("nailed", 100)}
+                           "p10": {int(g): d[0] for g, d in (p.get("dist") or {}).items()}, "nailed": p.get("nailed", 100),
+                           # FL-300: no chance of playing this week (FPL flag), what a necessary hit is judged on
+                           "out": optimise.no_chance(p["status"], p["chance"])}
                        for i, p in players.items()}
         gws = proj_gws[:PLAN_GWS]
         # FL-217: optional weighted fixture scenarios (scenarios.json). Absent or empty list -> single-scenario unchanged.
@@ -2013,7 +2015,8 @@ def assemble_output():
                   for p in (own_picks["picks"] if own_picks else [])],
         "lineup": lineup, "plans": plans, "plan_notes": plan_notes, "recommended": recommended,
         **({"scenarios": scenarios_out} if scenarios_out else {}),
-        "plan_rules": {"ft_value": optimise.FT_VALUE, "safe_budget": optimise.SAFE_BUDGET, "chase_budget": optimise.CHASE_BUDGET, "min_profit": optimise.MIN_PROFIT, "hit_gain": optimise.HIT_GAIN, "max_hits": optimise.MAX_HITS,
+        "plan_rules": {"ft_value": optimise.FT_VALUE, "safe_budget": optimise.SAFE_BUDGET, "chase_budget": optimise.CHASE_BUDGET, "min_profit": optimise.MIN_PROFIT,
+                       "necessary_hits": optimise.NECESSARY_HITS, "out_penalty": optimise.OUT_PENALTY,   # FL-300
                        "recommend_margin": optimise.RECOMMEND_MARGIN,
                        "tie": optimise.TIE, "strategy": optimise.STRATEGY,
                        # FL-075: the browser's planner reads these instead of keeping its own copies

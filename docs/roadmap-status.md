@@ -15,6 +15,11 @@ sheet and went stale. Git history has them.
   genuine big scorers, over-rates others", so the next model lever to test is player by player.
 - **Understat (FL-288):** down since 1 Nov and still feeding the set-piece input; owner to decide what to do.
 
+## 4 Dec 2026: FL-300 part A, hits only when necessary
+No strategy takes a hit for points any more (Chase rank's −4 went; it fired about 0.2 times a season). Every strategy
+may take one necessary hit this gameweek when no hit-free plan can field eleven who can play. Next: part B (Chase rank
+takes real risk; the 4 Dec baseline shows it swings only ~3% more than Balanced), then part C (Play safe allowance).
+
 ## 4 Dec 2026: FL-301 planner re-set for V3, nothing to change
 `MIN_PROFIT` 1.2 against 1.1 looked better on seeds 0–4 (+87) and worse on fresh seeds 10–14 (−40): noise, so 1.1
 stays. `HIT_GAIN` dropped from the item (FL-300 removes Chase's voluntary hits). Next: FL-299, then FL-300. Details in

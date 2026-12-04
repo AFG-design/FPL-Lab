@@ -14,8 +14,16 @@ function suggestionScore(moves, sc, cur, curAdj, before) {
     if (delta > 0) hitWeeks.push({ gw: week.gw, hits: delta });
   }
   const gain = sc.tot - cur.tot - 4 * beyond;
-  if (extra > 0 && (S.mode !== "chase" || extra > (D.plan_rules?.max_hits?.chase ?? 1)
-    || gain < extra * (D.plan_rules?.hit_gain ?? 2))) return null;
+  // FL-300: the only hit is a necessary hit (optimise.strategy_plans): in the first plan week, at most
+  // plan_rules.necessary_hits, only when your XI that week still starts a player with no chance of playing (noChance)
+  // and the move starts fewer of them, and it must clear the profit rule after the -4. "Hits: No hits" turns it off.
+  if (extra > 0) {
+    const R = D.plan_rules || {}, g0 = GWS[0];
+    const outIn = s => (s.weeks.find(w => w.gw === g0)?.team.xi || []).filter(i => noChance(P[i])).length;
+    const ok = R.necessary_hits != null && SB.rules.maxHits !== 0 && extra <= R.necessary_hits && !beyond
+      && hitWeeks.every(w => w.gw === g0) && outIn(sc) < outIn(cur) && gain >= (R.min_profit ?? 1);
+    if (!ok) return null;
+  }
   return { gain, adj: adjTotal(sc) - curAdj - 4 * beyond, hitWeeks };
 }
 function hitPills(weeks) {
@@ -118,8 +126,8 @@ function pairsHTML(g) {
   return `<h3 style="margin-top:14px">Pairs that fund an upgrade</h3>
     <p class="note" style="margin-top:0">Two moves together, where one sale frees the money for a bigger upgrade. Only shown when the pair clearly beats the best single move.</p>
     ${list.map(r => {
-      // only hits that pass the hit rule are listed; the gain is after the hit, and the −4 pill says it took one
-      const v = { ...verdict(r.gain, 3, 1), tag: r.hitWeeks.length ? "Chase rank" : null };
+      // only necessary hits are listed (FL-300); the gain is after the hit, and the −4 pill says it took one
+      const v = { ...verdict(r.gain, 3, 1), tag: r.hitWeeks.length ? "Necessary hit" : null };
       const line = (o, n) => `<div class="move"><span class="out">▼ ${esc(P[o].name)}</span><span class="in">▲ <button data-p="${n}" class="linkish">${esc(P[n].name)}</button></span><span class="muted mono">${money(P[n].price)} · ${T[P[n].team].short}</span></div>`;
       const up = P[r.n1].price - P[r.o1].price > P[r.n2].price - P[r.o2].price ? [r.o1, r.n1, r.o2, r.n2] : [r.o2, r.n2, r.o1, r.n1];
       return `<div class="sugg"><div class="sg-top"><div class="moves" style="margin:0">${line(r.o1, r.n1)}${line(r.o2, r.n2)}</div><span class="sg-gain ${r.gain > 0.05 ? "up" : "down"}">${sgn(r.gain)}</span></div>
@@ -154,7 +162,7 @@ function suggestionsHTML(g) {
   if (!Number.isInteger(D.manager.free_transfers)) return '<p class="muted">Transfer suggestions are unavailable until the free-transfer allowance is known.</p>';
   const list = transferSuggestions(g), w = ftTable().find(r => r.gw === g), freeLeft = Math.max(0, w.ft - w.n);
   const rows = list.map(s2 => {
-    const v = { ...verdict(s2.gain, 3, 1), tag: s2.hitWeeks.length ? "Chase rank" : null };   // only hits that pass the hit rule are listed
+    const v = { ...verdict(s2.gain, 3, 1), tag: s2.hitWeeks.length ? "Necessary hit" : null };   // only necessary hits are listed (FL-300)
     const po = P[s2.out], pi = P[s2.in];
     return `<div class="sugg">
       <div class="sg-top"><div class="move"><span class="out">▼ ${esc(po.name)}</span><span class="in">▲ <button data-p="${pi.id}" class="linkish">${esc(pi.name)}</button></span><span class="muted mono">${money(pi.price)} · <span class="club-dot" style="--club:${clubCol(pi)}" aria-hidden="true"></span>${T[pi.team].short}</span></div>
@@ -886,7 +894,7 @@ function replanPanel(inner) {
       <span class="lbl">Booked transfers</span>${bookedTransfersHTML()}
       <span class="lbl">Captains</span><div>${caps || '<span class="muted">chosen by the optimiser</span>'}</div>
       <span class="lbl">Chips</span><div>${chipPinsHTML()}</div>
-      <span class="lbl">Hits</span><div>${S.mode === "chase" ? `<select id="hitsSel" aria-label="Hits allowed" class="sel">${[["", "At most 1 a week, when it pays"], ["0", "No hits"]].map(([v, l]) => `<option value="${v}" ${String(R.maxHits ?? "") === v ? "selected" : ""}>${l}</option>`).join("")}</select>` : `<span class="muted">None: ${MODES[S.mode]} never takes a hit</span>`}</div>
+      <span class="lbl">Hits</span><div><select id="hitsSel" aria-label="Hits allowed" class="sel">${[["", "Only a necessary hit"], ["0", "No hits"]].map(([v, l]) => `<option value="${v}" ${String(R.maxHits ?? "") === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
     </div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px"><button class="btn primary" data-replan="1" ${SOLVE.busy ? "disabled" : ""}>${SOLVE.busy ? "Planning…" : "Re-plan"}</button><span class="note" id="replanMsg">${esc(SOLVE.msg)}</span></div>
     ${vsCurrentTeam()}${inner ? "" : "</div>"}`;
@@ -987,14 +995,14 @@ async function optimiseMoves(mode, { ov = {}, rules = SB.rules, poolExtra = [], 
   const eo = fieldEO(), eoFrac = eo ? Object.fromEntries(Object.entries(eo).map(([k, v]) => [k, v / 100])) : null;
   const captains = {}; Object.entries(ov).forEach(([g, o]) => { if (o.cap) captains[g] = o.cap; });
   // Same rules as the server plans (optimise.strategy_plans): Balanced first, then Play safe / Chase rank held to their
-  // points budget against it, no transfers unless they beat keeping the squad by the profit rule, and no hits unless
-  // they pay (hit rule).
+  // points budget against it, no transfers unless they beat keeping the squad by the profit rule, and no hit but a
+  // necessary hit (FL-300).
   // Missing input: no field ownership -> Play safe / Chase rank can't be worked out, so it says so and stops.
   // FL-075: every setting comes from the build (data.json plan_rules), the same numbers the server's plans used. A
   // data.json without them (older than FL-075) can't be re-planned the same way, so it says so instead of guessing.
   const R = D.plan_rules;
   const settings = window.FPLSolver.settingsFrom(R);
-  const ruleKeys = ["safe_budget", "chase_budget", "min_profit", "hit_gain", "tie", "strategy"];
+  const ruleKeys = ["safe_budget", "chase_budget", "min_profit", "necessary_hits", "out_penalty", "tie", "strategy"];
   if (!settings || ruleKeys.some(k => R[k] == null)) throw new Error("this data update doesn't carry the planner's settings; try again after the next refresh");
   if (mode !== "balanced" && !eoFrac) throw new Error(`${MODES[mode]} needs the field-ownership data, which isn't in this build`);
   const useGws = gws || PG;
@@ -1005,19 +1013,32 @@ async function optimiseMoves(mode, { ov = {}, rules = SB.rules, poolExtra = [], 
   // FL-005: keeping the squad still plays a pinned Bench Boost or Triple Captain (not transfers); a Wildcard or Free
   // Hit needs moves, so the no-transfers yardstick goes without them, as baseScore does
   const holdChips = Object.fromEntries(Object.entries(chips).filter(([k]) => k === "bboost" || k === "3xc"));
-  // hits: Balanced and Play safe never take one; Chase rank at most plan_rules.max_hits.chase a week, or your own
-  // "Hits" choice if that is stricter
-  const chaseCap = Math.min(R.max_hits?.chase ?? 1, rules.maxHits ?? 99);
   const remake = () => { SOLVE.highs = null; return getHighs(); };
   const solveP = inp => window.FPLSolver.solve(SOLVE.highs || highs, inp, remake);
+  const tryP = async inp => { try { return await solveP(inp); } catch (e) { return null; } };
   const hitsOf = r => r.weeks.reduce((a, w) => a + w.hits, 0);
-  // hit rule (optimise.HIT_GAIN): keep a plan's hits only if it beats the best hit-free plan by hit_gain a hit,
-  // in plain projected points after the -4; with no hit-free plan possible, it must beat keeping the squad by that
-  const hitRule = async (r, inp) => {
-    const h = hitsOf(r); if (!h) return r;
-    let alt = null; try { alt = await solveP({ ...inp, maxHits: 0 }); } catch (e) { alt = null; }
-    const ref = alt ? alt.value : none.value;
-    return r.value >= ref + (R.hit_gain ?? 2) * h ? r : alt;
+  // FL-300, as optimise.strategy_plans: no strategy takes a hit for points. A necessary hit (at most
+  // plan_rules.necessary_hits, first week only) is allowed only when NO hit-free plan can field eleven who can play:
+  // a probe with every ruled-out player's (noChance) first-week xP set to plan_rules.out_penalty still starts one.
+  // The hit plan is solved with the same penalty (then taken back out of its value), kept only if it starts fewer of
+  // them than the probe and beats the hit-free plan (the strategy's, or Balanced's when it has none) by min_profit.
+  // Your "Hits: No hits" choice (rules.maxHits 0) turns even that off; fixture scenarios carry their own xP, so none.
+  const outOf = r => (r?.weeks?.[0]?.xi || []).filter(i => noChance(P[i]));
+  const g0 = useGws[0];
+  const pen = Object.fromEntries(Object.entries(players).map(([i, p]) => [i, noChance(P[i]) ? { ...p, xp: { ...p.xp, [g0]: R.out_penalty } } : p]));
+  const anyOut = rules.maxHits !== 0 && !common.scenarios && common.squad.some(i => noChance(P[i]));
+  const probe = anyOut ? await tryP({ ...common, players: pen, week1Moves: null }) : null;
+  const outNow = outOf(probe);
+  const hitCap = outNow.length ? [R.necessary_hits, ...useGws.slice(1).map(() => 0)] : 0;
+  const necessary = async (freeR, inp, ref = null) => {
+    if (!outNow.length) return freeR;
+    const r = await tryP({ ...inp, players: pen, maxHits: hitCap });
+    if (!r || !hitsOf(r)) return freeR;
+    const fix = outOf(r).reduce((a, i) => a + ((players[i].xp || {})[g0] || 0) - R.out_penalty, 0);
+    const res = { ...r, value: r.value + fix, necessaryHit: true };
+    const base = freeR || ref;
+    if (outOf(r).length >= outNow.length || (base && res.value - base.value < R.min_profit)) return freeR;
+    return res;
   };
   // Your locks and bans can force moves: a ban on a player you own means selling him, a lock on one you don't means
   // buying him. "Keep the squad" is then not an option, so it is scored without them (just the yardstick that every
@@ -1027,14 +1048,16 @@ async function optimiseMoves(mode, { ov = {}, rules = SB.rules, poolExtra = [], 
   // Captain overrides belong to the real plan: a planned signing is absent from this baseline squad.
   // With no override, the baseline chooses its best projected captain each week (also when no captain was set).
   const none = await solveP({ ...common, bookings: [], locked: [], banned: [], captains: {}, maxMovesWeek: 0, chips: holdChips });
-  let bal;
-  try { bal = await solveP(common); } catch (e) {
+  let bal = null, balErr = null;
+  try { bal = await solveP(common); } catch (e) { balErr = e; }
+  const balFree = bal;
+  bal = await necessary(bal, common);
+  if (!bal) {
+    const e = balErr || new Error("No plan found");
     // no plan meets your locks and bans: say which ones force it rather than quietly handing back an unchanged squad
     if (common.bookings.length) {
       if (!/^No plan found/.test(e.message)) throw e;
-      if (mode !== "chase" || !chaseCap) throw new Error(bookingConflict(common));
-      // Chase may pay for a forced move, but it must still clear the hit rule against holding.
-      bal = null;
+      throw new Error(bookingConflict(common));
     } else {
       if (forced.length) throw new Error(`no plan meets your locks and bans (${forced.map(i => P[i]?.name || i).join(", ")} ${forced.length === 1 ? "forces a move" : "force moves"}). Check you have enough free transfers and money, or lift a lock or ban`);
       bal = { ...none, moves: [] };
@@ -1046,10 +1069,8 @@ async function optimiseMoves(mode, { ov = {}, rules = SB.rules, poolExtra = [], 
     const st = R.strategy?.[mode] || {};
     let floor = mode === "safe" ? bal.value - R.safe_budget - R.tie : (bal || none).value - R.chase_budget;
     if (!skipProfitRule && !common.bookings.length && !forced.length && bal.value >= none.value + R.min_profit) floor = Math.max(floor, none.value + R.min_profit);
-    const inp = { ...common, eo: eoFrac, floor, lam: st.lam || 0, haulW: st.haul_w || 0, nailW: st.nail_w || 0, hitMargin: st.hit_margin || 0 };
-    if (mode === "chase" && chaseCap > 0) inp.maxHits = chaseCap;
-    try { res = (await hitRule(await solveP(inp), { ...inp, maxHits: 0 })) || bal; } catch (e) { res = bal; }
-    if (!res) throw new Error(bookingConflict(common) + "; Chase also requires any paid move to cover its hit threshold");
+    const inp = { ...common, eo: eoFrac, floor, lam: st.lam || 0, haulW: st.haul_w || 0, nailW: st.nail_w || 0 };
+    res = (await necessary(await tryP(inp), inp, balFree)) || bal;
     stratInp = inp;
   }
   // no moves for the sake of it (optimise.strategy_plans, FL-110; forced moves always stay): moves this week must beat
@@ -1067,7 +1088,7 @@ async function optimiseMoves(mode, { ov = {}, rules = SB.rules, poolExtra = [], 
     if (roll && stratInp) {
       const floor = mode === "safe" ? roll.value - R.safe_budget - R.tie : roll.value - R.chase_budget;
       const ri = { ...stratInp, week1Moves: 0, floor };
-      try { roll = (await hitRule(await solveP(ri), { ...ri, maxHits: 0 })) || roll; } catch (e) { /* keep Balanced's roll */ }
+      roll = (await tryP(ri)) || roll;   // failed: keep Balanced's roll
     }
     if (roll && res.value < roll.value + R.min_profit) res = roll;
   }

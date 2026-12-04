@@ -3,19 +3,14 @@
   "safe_budget": 0.0,
   "chase_budget": 2.0,
   "min_profit": 1.1,
-  "hit_gain": 2.75,
-  "max_hits": {
-    "balanced": 0,
-    "safe": 0,
-    "chase": 1
-  },
+  "necessary_hits": 1,
+  "out_penalty": -50.0,
   "tie": 0.1,
   "strategy": {
     "balanced": {},
     "safe": {
       "lam": 0.1,
-      "nail_w": 0.5,
-      "hit_margin": 2.0
+      "nail_w": 0.5
     },
     "chase": {
       "lam": -0.15,
