@@ -15,6 +15,11 @@ sheet and went stale. Git history has them.
   genuine big scorers, over-rates others", so the next model lever to test is player by player.
 - **Understat (FL-288):** down since 1 Nov and still feeding the set-piece input; owner to decide what to do.
 
+## 4 Dec 2026: FL-296 planner replays made repeatable
+Replay solves now run to their gap instead of stopping on the clock (a node limit was tested on paper and dropped: the
+clock stopped every slow solve before branching began). The same seed now gives the same answer under load; a full
+five-seed comparison takes about 50 minutes instead of 35. The live planner is unchanged. Next: FL-300 part B.
+
 ## 4 Dec 2026: FL-300 part A, hits only when necessary
 No strategy takes a hit for points any more (Chase rank's −4 went; it fired about 0.2 times a season). Every strategy
 may take one necessary hit this gameweek when no hit-free plan can field eleven who can play. Next: part B (Chase rank

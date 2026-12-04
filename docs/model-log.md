@@ -104,6 +104,22 @@ What has been tested on the projection model, with results, so ideas aren't re-t
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
 
+## 4 Dec 2026 — FL-296: planner replays made repeatable (replay tooling; Adopt)
+
+- **Why a work limit can't do it:** 2024/25 GW5–12, seed 0, 5 s limits: 11 of 59 solves stopped by the clock, every one
+  before branching began (0 nodes, gaps 0.1–0.7%), so a node limit would stop none of them. With no limit all 59 reached
+  the 0.1% gap; the longest took 22.5 s, 157 s in all against 115 s.
+- **Change:** replays set `optimise.SOLVE_TIME_CAP` (`strategy_replay.py --time-cap`, default 300 s): every solve runs
+  to its gap on one thread, which HiGHS makes deterministic. `optimise.TIME_STOPS` counts any solve the cap still stops;
+  `tools/replay_compare.py` reports it per side and warns above zero. The live build is unchanged (each call's own
+  limit, e.g. 40 s).
+- **Shown** (same replay, alone and with 8 busy loops on 4 cores): with the cap, 0 stops both times and the JSON is
+  identical (Balanced 429, Chase 421 both times). The old limits: 9 stops alone, 23 under load; Balanced
+  `429 → 431`, Chase `421 → 425`, one move fewer. Time: 174 s against 119 s alone (+46%), so a full
+  `replay_compare.py` run takes about 50 minutes instead of 35.
+- **Effect on earlier results:** FL-300 part A's spread (Balanced's identical code moving −41 to +107 across seeds) was
+  seed spread plus this load noise; from now on only the seed spread remains.
+
 ## 4 Dec 2026 — FL-300 part A: no hits for points; one necessary hit for any strategy (planner rule; Adopt)
 
 - **Change:** `MAX_HITS` / `HIT_GAIN` removed (Chase rank's voluntary −4). Any strategy may take one hit
