@@ -53,7 +53,7 @@ class Silent(unittest.TestCase):
         _, notes = run(stub(lambda a: "solver found no plan (Not Solved)" if a.get("week1_moves") == 1 and not a.get("lam") else None))
         self.assertIn("balanced one: solver found no plan (Not Solved); option left out", notes)
         _, notes = run(stub(lambda a: "infeasible" if a.get("week1_moves") == 1 and not a.get("lam") else None))
-        self.assertIn("balanced one: needs a hit, and Balanced never takes one: dropped", notes)
+        self.assertIn("balanced one: needs a hit that isn't a necessary hit: dropped", notes)   # FL-300 wording
 
     def test_time_limit_plan_is_said(self):
         plans, notes = run(stub(optimal=False))

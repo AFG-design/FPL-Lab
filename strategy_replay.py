@@ -45,7 +45,7 @@ FL-230 extensions (analysis & replay tooling only; never changes fplmodel.py or 
     share byte-identical projections.
   - --params JSON: model params for every projection (fplmodel.DEFAULTS keys, e.g. '{"cal_slope": 0.95}'), to replay a
     model variant without editing code. Unknown keys fail. The projection cache is keyed by the params. Planner settings
-    (FT_SCALE, MIN_PROFIT, HIT_GAIN) stay in optimise.py.
+    (FT_SCALE, MIN_PROFIT, NECESSARY_HITS) stay in optimise.py.
   - --chip-plan search (FL-298, with --chips solver): Bench Boost and Triple Captain weeks from re-solving the plan with
     the chip pinned to each plan week; hold for a confirmed double later in the window (BB: 4+ teams; TC: a top-10
     player's team); play when the window is closing. Wildcard and Free Hit keep the solver rules. Not with horizon/hold.
@@ -462,7 +462,7 @@ def app_pick(plans, mode):
 
 
 # --params: model params for every projection in the replay (e.g. {"cal_slope": 0.95}). Planner settings
-# (FT_SCALE, MIN_PROFIT, HIT_GAIN...) live in optimise.py and are not covered.
+# (FT_SCALE, MIN_PROFIT, NECESSARY_HITS...) live in optimise.py and are not covered.
 MODEL_PARAMS = {}
 
 

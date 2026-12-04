@@ -184,29 +184,43 @@ class Validator(unittest.TestCase):
         self.D["meta"]["finished_gws"] = []
         self.run_check("not finished")
 
-    def test_plan_budgets_reject_nan_and_missing_hit_gain(self):
+    def test_plan_budgets_reject_nan_and_only_necessary_hits(self):
         self.D["plans"] = {"best": {"weeks": [], "vs_balanced": 0, "vs_none": 0}}
-        self.D["plan_rules"] = {**SETTINGS, "hit_gain": 1, "ft_value": 1.5, "recommend_margin": 0.5}
+        self.D["plan_rules"] = {**SETTINGS, "necessary_hits": 1, "min_profit": 0.0, "ft_value": 1.5, "recommend_margin": 0.5}
         self.D["recommended"] = {"balanced": None, "safe": None, "chase": None}   # "best" is never the recommendation (FL-108)
         self.run_check()
         for field in ("vs_balanced", "vs_none"):
             self.D["plans"]["best"][field] = float("nan")
             self.run_check("budget figures")
             self.D["plans"]["best"][field] = 0
-        self.D["plans"]["best"]["weeks"] = [{"hits": 1, "xi": list(range(1, 12)), "captain": 1}]
-        self.D["plans"]["best"]["hit_gain"] = 1
+        # FL-300: a necessary hit: first week, one hit, marked, with a squad player FPL rules out this week
+        later = {"hits": 0, "xi": list(range(1, 12)), "captain": 1}
+        self.D["plans"]["best"]["weeks"] = [{"hits": 1, "xi": list(range(1, 12)), "captain": 1}, dict(later)]
+        self.D["plans"]["best"].update(necessary_hit=True, hit_gain=1)
+        self.D["players"][14].update(status="i", chance=0, xp={"11": 0.0})
         self.run_check()
         self.D["plans"]["best"]["hit_gain"] = float("nan")
         self.run_check("budget figures")
-        del self.D["plans"]["best"]["hit_gain"]
-        self.run_check("budget figures")
+        del self.D["plans"]["best"]["hit_gain"]          # no hit-free plan existed: nothing to compare with
+        self.run_check()
+        self.D["players"][14].update(chance=None)         # a flag with no chance given isn't 'no chance'
+        self.run_check("no squad player has no chance")
+        self.D["players"][14].update(chance=0)
+        del self.D["plans"]["best"]["necessary_hit"]
+        self.run_check("aren't a necessary hit")
+        self.D["plans"]["best"]["necessary_hit"] = True
+        self.D["plans"]["best"]["weeks"][1]["hits"] = 1    # a hit in a later week is never necessary
+        self.run_check("aren't a necessary hit")
+        self.D["plans"]["best"]["weeks"][1]["hits"] = 0
+        del self.D["plan_rules"]["necessary_hits"]
+        self.run_check("can't be checked")
 
     def test_recommended_plan_is_one_definition(self):
         """FL-108: data.json names one recommended plan per strategy, and it is the one the rule picks."""
         plan = lambda vs: {"weeks": [], "vs_balanced": 0, "vs_none": vs, "vs_roll": vs, "xp_total": 240 + vs, "ft_left": 1,
                            "value": 241.5 + vs}
         self.D["plans"] = {"roll": plan(0.0), "one": plan(-0.9), "two": plan(0.19), "three": plan(0.19)}
-        self.D["plan_rules"] = {**SETTINGS, "hit_gain": 2, "ft_value": 1.5, "recommend_margin": 0.5}
+        self.D["plan_rules"] = {**SETTINGS, "necessary_hits": 1, "ft_value": 1.5, "recommend_margin": 0.5}
         self.D["recommended"] = {"balanced": "roll", "safe": None, "chase": None}
         self.run_check()
         self.D["recommended"]["balanced"] = "three"            # the highest single-week score, not the rule's pick

@@ -153,6 +153,9 @@ def solve(players, squad, sell, bank, ft0, gws, *, decay=DECAY, bench_w=BENCH_W,
     before taking a hit, and nail_w marks down starters who may not play (players[i]["nailed"], 0-100) (safe).
     Reported totals are always plain projected points minus 4 per hit.
 
+    max_hits: hits allowed per gameweek, one number for every week or a list with one per plan week (FL-300: the
+    necessary hit is allowed in the first week only). None: no cap.
+
     floor: the plan's value (see VALUE below) must be at least this. The strategies use it so Play safe never gives
     up points against Balanced and Chase rank gives up at most a fixed amount (strategy_plans).
 
@@ -173,6 +176,8 @@ def solve(players, squad, sell, bank, ft0, gws, *, decay=DECAY, bench_w=BENCH_W,
     are probability-weighted across scenarios. When None, runs the standard single-scenario solve unchanged."""
     gws = list(gws)
     W = range(len(gws))
+    if isinstance(max_hits, (list, tuple)) and len(max_hits) != len(gws):
+        raise ValueError(f"max_hits per week needs one cap per plan week ({len(gws)}), got {len(max_hits)}")
     for wname, wval in (("wc_bench_w", wc_bench_w), ("gk_bench_w", gk_bench_w)):
         if (isinstance(wval, bool) or not isinstance(wval, (int, float))
                 or not math.isfinite(wval) or not 0 <= wval <= 1):
@@ -285,7 +290,7 @@ def solve(players, squad, sell, bank, ft0, gws, *, decay=DECAY, bench_w=BENCH_W,
         m += hits[w] >= n_w - ft[w]
         # hits are exactly the moves beyond your free transfers (FPL): never a -4 taken to bank an extra free transfer.
         # Without this a plan could book a hit in a week with no moves and spend the extra transfer later, getting past
-        # Chase rank's one-hit-a-week cap (MAX_HITS): FPL would charge -8 in that later week. hit_w is 1 in a week with
+        # the necessary hit's one-hit cap (NECESSARY_HITS): FPL would charge -8 in that later week. hit_w is 1 in a week with
         # a hit; then free transfers - moves + hits <= 0, so hits = moves - free transfers.
         hit_w = pulp.LpVariable(f"hit_{w}", cat=B)
         m += hits[w] <= 15 * hit_w
@@ -294,8 +299,9 @@ def solve(players, squad, sell, bank, ft0, gws, *, decay=DECAY, bench_w=BENCH_W,
         m += ft[w + 1] >= 1
         if w == 0 and week1_moves is not None:
             m += n_w == week1_moves
-        if max_hits is not None:
-            m += hits[w] <= max_hits
+        cap_w = max_hits[w] if isinstance(max_hits, (list, tuple)) else max_hits
+        if cap_w is not None:
+            m += hits[w] <= cap_w
         if freeze_after is not None and w >= freeze_after:
             m += n_w == 0          # e.g. a wildcard: rebuild once, then hold the squad
 
@@ -466,7 +472,7 @@ def solve(players, squad, sell, bank, ft0, gws, *, decay=DECAY, bench_w=BENCH_W,
 # Each strategy is Balanced plus a risk preference, held to a points budget against Balanced:
 #   Balanced    the most projected points.
 #   Play safe   never gives up points against Balanced (budget 0); among plans worth the same it picks the one that
-#               tracks what the managers around you own, avoids starters who may not play and avoids marginal hits.
+#               tracks what the managers around you own and avoids starters who may not play.
 #   Chase rank  gives up at most CHASE_BUDGET points to back differentials and players with a high chance of a haul.
 # "No moves for the sake of it" (MIN_PROFIT), measured against the right alternative (FL-110):
 #   - a plan that makes moves THIS week must beat rolling this week (the same strategy's Roll plan: no moves now, free
@@ -477,30 +483,46 @@ def solve(players, squad, sell, bank, ft0, gws, *, decay=DECAY, bench_w=BENCH_W,
 #     it is replaced by the keep-squad plan, with a note (FL-073). Roll is never dropped: it always exists.
 # So every plan with moves beats keeping the squad by at least MIN_PROFIT too.
 # Missing: options without "roll" (strategy_replay's default) -> the yardstick is Balanced's Roll plan, solved here.
-# Hits: Balanced and Play safe never take one (MAX_HITS); a move option that would need a hit is dropped for them.
-# Chase rank may take at most one -4 a week, and keeps it only if the plan beats its own best plan with no hits by
-# HIT_GAIN points per hit in plain projected points over the plan (the -4 already counted): its taste for upside
-# never pays for a hit on its own. A forced option with no hit-free version must clear the same bar against keeping
-# the squad, or it is dropped.
+# Hits (FL-300): no strategy takes a hit for points. The only hit is a NECESSARY HIT (GLOSSARY), for any strategy: at
+# most NECESSARY_HITS (one) in the first week of the plan, and only when no hit-free plan (free transfers and bench
+# used to replace them first) can avoid starting a player with no chance of playing this week (no_chance below). The hit
+# plan is kept only if it starts fewer such players AND beats the strategy's hit-free plan by MIN_PROFIT in plain
+# projected points (the -4 counted): a necessary hit still has to pay, like any move. Later plan weeks take no hits:
+# who can't play then isn't known yet, and the plan is re-made each week. A move option that needs a hit otherwise is
+# dropped.
 # Budgets and profit are in VALUE points (plain projected points over the plan, minus hits, plus banked FTs).
 SAFE_BUDGET = 0.0
 LAST_FAIL = [None]   # FL-140: why the last solve() returned None ("infeasible" or what went wrong), for the notes
 SKIPPED = []   # week-1 move counts of the solver runs strategy_plans skipped as repeats (FL-118), for the build log
 CHASE_BUDGET = 2.0
 MIN_PROFIT = 1.1   # checked on V3 (cal_slope 0.95 / cal_int 0.04) 4 Dec 2026, FL-301: 1.2 was noise; re-check after an accuracy change
-HIT_GAIN = 2.75  # a plan keeps a hit only if it beats the best plan without hits by this much per hit, after the -4
-MAX_HITS = {"balanced": 0, "safe": 0, "chase": 1}   # hits allowed per gameweek: only Chase rank may take a -4
+NECESSARY_HITS = 1   # FL-300: hits a necessary hit may take, first plan week only; no other hit is ever planned
+OUT_PENALTY = -50.0   # FL-300: first-week xP given to ruled-out players in the necessary-hit probe (any large negative)
 TIE = 0.1   # rounding room for "the same points" (the solver works to 0.1% gaps)
 EO_WEEKS = None   # weeks the ownership term covers (None = the whole plan, fading with the plan's decay)
 STRATEGY = {
     "balanced": {},
-    "safe": {"lam": 0.1, "nail_w": 0.5, "hit_margin": 2.0},
+    "safe": {"lam": 0.1, "nail_w": 0.5},
     # Fitted on an earlier model: re-set after an accuracy change (ADR 0003; FL-300).
     # haul_w 5: on 15,000 past player-weeks an extra 0.10 chance of 10+ points was worth +0.56 real points beyond xP
     # (fair weight ~5.6, CI 1.9-9.6). Replayed from 8 starts: 5 cost -18 real pts vs Balanced over 68 GWs (noise) with
     # the most big weeks; 0 cost -102 and 20 cost -79, behind Balanced in all 8 runs. See strategy_replay.py.
     "chase": {"lam": -0.15, "haul_w": 5.0},
 }
+
+
+def no_chance(status, chance):
+    """FL-300: True when FPL says a player has no chance of playing this gameweek: unavailable ('u'), or flagged
+    injured / suspended / not available ('i', 's', 'n') with chance_of_playing_next_round 0. The same test as the
+    site's 0% flag (site/js/views/planner.js noChance). Ambiguous: a flag with no chance given (None) is NOT counted:
+    the model treats it as 50%, assumed (fplmodel.availability_info), so it can't justify a hit."""
+    return status == "u" or (status in ("i", "s", "n") and chance == 0)
+
+
+def no_chance_starters(plan, players, week=0):
+    """Starters in the plan's given week whose players entry says no chance of playing ("out", set by build.py from
+    no_chance). Missing "out" (replays: no past flags): never counted, so no necessary hit is ever found there."""
+    return [i for i in plan["weeks"][week].get("xi", ()) if players.get(i, {}).get("out")]
 
 
 # The recommended plan (FL-108): one definition, worked out once in build.py and shipped as data.json "recommended"
@@ -588,19 +610,55 @@ def strategy_plans(players, squad, sell, bank, ft0, gws, options, eo=None, modes
         notes.append("no field ownership: Play safe and Chase rank skipped")
     plans = {}
 
-    def hit_rule(r, nohit, label):
-        """r if its hits pay (see HIT_GAIN), else the hit-free plan; None if neither can be kept."""
-        h = sum(w["hits"] for w in r["weeks"]) if r else 0
-        if not h:
-            return r
-        alt = nohit()
-        ref = alt["value"] if alt else v0
-        if r["value"] >= ref + HIT_GAIN * h:
-            r["hit_gain"] = round(r["value"] - ref, 2)
-            return r
-        notes.append(f"{label}: {h} hit(s) worth {r['value'] - ref:+.1f} vs no hits, under the {HIT_GAIN:g}-a-hit rule: "
-                     + ("hit-free plan used" if alt else "dropped"))
-        return alt
+    # FL-300: is a necessary hit allowed this week? Only if NO hit-free plan can field eleven who can play: a probe
+    # solve with every ruled-out player's first-week xP set to OUT_PENALTY (so free transfers and the bench go to
+    # replacing them first) still starts one. Balanced's own best plan isn't the test: it may spend the free transfer
+    # on a bigger upgrade and leave a 0-xP starter in, and a hit then would be a hit for points. No squad player
+    # ruled out: no probe (no extra solve). Probe failed: no necessary hit (said in a note).
+    # Fixture scenarios (scenarios.json) carry their own xP, which the penalty can't reach: no necessary hit then, said.
+    out_now, pen = [], None
+    if any(players.get(i, {}).get("out") for i in squad):
+        if kw.get("scenarios"):
+            notes.append("necessary-hit check skipped: fixture scenarios in use")
+        else:
+            pen = {i: (dict(p, xp={**p["xp"], gws[0]: OUT_PENALTY}) if p.get("out") else p) for i, p in players.items()}
+            probe = solve(**{**base, "players": pen}, max_hits=0)
+            out_now = no_chance_starters(probe, players) if probe else []
+            if not probe:
+                notes.append(f"necessary-hit check: {LAST_FAIL[0] or 'no plan'}; no necessary hit considered")
+    hit_cap = [NECESSARY_HITS] + [0] * (len(gws) - 1) if out_now else 0
+    if out_now:
+        notes.append(f"necessary hit allowed this week: no hit-free plan can avoid starting {len(out_now)} player(s) "
+                     f"with no chance of playing ({', '.join(str(i) for i in out_now)})")
+
+    def necessary(free_r, hit_args, label, ref=None):
+        """FL-300: the plan with a necessary hit if it starts fewer no-chance players than any hit-free plan can (the
+        probe) and beats the hit-free plan by MIN_PROFIT; otherwise free_r. The hit-free plan is free_r, or when the
+        strategy has none for this option (its budget can't be met without the hit), ref: Balanced's hit-free plan."""
+        if not out_now:
+            return free_r
+        # solved with the same penalty, so the hit goes on fielding players who can play rather than on points; then
+        # the penalty is taken back out of the figures (any ruled-out starter is scored at his real xP again)
+        r = solve(**{**base, "players": pen}, **hit_args, max_hits=hit_cap)
+        if not r or not sum(w["hits"] for w in r["weeks"]):
+            return free_r
+        fix = round(sum(players[i]["xp"].get(gws[0], 0.0) - OUT_PENALTY for i in no_chance_starters(r, players)), 2)
+        for f in ("value", "xp_total"):
+            r[f] = round(r[f] + fix, 2)
+        r["weeks"][0]["xp"] = round(r["weeks"][0]["xp"] + fix, 2)
+        ref_out = len(out_now)   # the fewest any hit-free plan can start
+        base_r = free_r or ref
+        gain = r["value"] - base_r["value"] if base_r else None
+        if len(no_chance_starters(r, players)) >= ref_out or (base_r and gain < MIN_PROFIT):
+            why = "starts no fewer players who can't play" if len(no_chance_starters(r, players)) >= ref_out else \
+                f"{gain:+.1f} vs no hit, under the {MIN_PROFIT:g} profit rule"
+            notes.append(f"{label}: necessary hit not taken ({why})")
+            return free_r
+        r["necessary_hit"] = True
+        if gain is not None:
+            r["hit_gain"] = round(gain, 2)
+        notes.append(f"{label}: necessary hit taken")
+        return r
 
     def keep_squad(r, label):
         """FL-073: r if it makes no moves or clears the profit rule; otherwise the keep-squad plan, with a note."""
@@ -616,19 +674,18 @@ def strategy_plans(players, squad, sell, bank, ft0, gws, options, eo=None, modes
         return dict(bal, fallback="balanced")
 
     for key, n in options:
-        bal = run(week1_moves=n, max_hits=MAX_HITS["balanced"])
-        chase_only = not bal and bookings and "chase" in modes and LAST_FAIL[0] == "infeasible"
-        if chase_only:
-            notes.append(f"{key}: no hit-free plan satisfies the bookings")
-        elif not bal:
-            if LAST_FAIL[0] == "infeasible":
-                notes.append(f"balanced {key}: needs a hit, and Balanced never takes one: dropped")
+        bal_free = run(week1_moves=n, max_hits=0)
+        why_none = LAST_FAIL[0]
+        bal = necessary(bal_free, dict(week1_moves=n), f"balanced {key}")
+        if not bal:
+            if why_none == "infeasible":
+                notes.append(f"balanced {key}: needs a hit that isn't a necessary hit: dropped")
             else:   # FL-140: a solver failure isn't a rule; said as one (a warning on Health, not a normal drop)
-                notes.append(f"balanced {key}: {LAST_FAIL[0] or 'no plan'}; option left out")
+                notes.append(f"balanced {key}: {why_none or 'no plan'}; option left out")
             continue
         if bal and key == "roll":   # Play safe and Chase rank are then held to their budgets against the plan Balanced shows
             bal = keep_squad(bal, "balanced roll")
-        for mode in (["chase"] if chase_only else modes):
+        for mode in modes:
             if mode == "balanced":
                 r = bal
             else:
@@ -638,13 +695,7 @@ def strategy_plans(players, squad, sell, bank, ft0, gws, options, eo=None, modes
                 st = dict(week1_moves=n, eo=eo, eo_weeks=EO_WEEKS or len(gws), floor=floor, **STRATEGY[mode])
                 if mode == "safe" and safe_opponents is not None:
                     st.update(opposing_fixtures=safe_opponents, opposing_penalty=0.5)
-                if MAX_HITS[mode]:
-                    r = run(**st, max_hits=MAX_HITS[mode])
-                    r = hit_rule(r, lambda: run(**st, max_hits=0), f"{mode} {key}") if r else None
-                else:
-                    r = run(**st, max_hits=0)
-                if not r and chase_only:
-                    continue
+                r = necessary(run(**st, max_hits=0), st, f"{mode} {key}", ref=bal_free)
                 r = r or fallback(mode, key)
             if key == "roll" and mode != "balanced":
                 r = keep_squad(r, f"{mode} roll")

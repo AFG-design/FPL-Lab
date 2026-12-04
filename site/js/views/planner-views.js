@@ -83,9 +83,8 @@ function useModelPlan(key, mode) {
 function pvRule(mode) {
   const R = D.plan_rules || {}, n = x => (x ?? 0).toFixed(x % 1 ? 1 : 0);
   const profit = R.min_profit != null ? ` It only suggests a move this week if it beats rolling the transfer by at least ${n(R.min_profit)} point${R.min_profit === 1 ? "" : "s"} over the plan, and only plans moves later if they beat keeping your squad by as much.` : "";
-  const hitCap = R.max_hits?.[mode];
-  const hits = hitCap === 0 ? " It never takes a hit."
-    : R.hit_gain != null ? ` It takes at most ${hitCap ?? 1} hit a week, and only when the plan beats its best hit-free version by the 4 points plus ${n(R.hit_gain)} more over the plan.` : "";
+  // FL-300: the same necessary-hit rule for every strategy (optimise.strategy_plans); missing setting: not described
+  const hits = R.necessary_hits != null ? ` It never takes a hit for points. The only exception is a necessary hit: at most ${R.necessary_hits} this week, when even after your free transfers and bench your best team would start a player with no chance of playing, and only if it still beats not taking it by ${n(R.min_profit ?? 1)} point${R.min_profit === 1 ? "" : "s"}.` : "";
   if (mode === "safe") return `Never gives up projected points against Balanced. Where two plans are worth the same, it picks players owned by ${fieldSample()?.label || "the field"}, starters sure to play.${fieldSample() ? "" : " Ownership sample unavailable."}${profit}${hits}`;
   // Missing: a build without plan_rules.chase_budget shows "a few" and says the figure is missing, never a guessed number
   // (the optimiser's limit is optimise.CHASE_BUDGET; validate.py stops a publish whose plans lack it)

@@ -5,7 +5,7 @@
     python3 tools/planner_replay.py '{}' --modes balanced,chase            # the settings as optimise.py has them
     python3 tools/planner_replay.py '{"MIN_PROFIT": 2}' --seeds 0,1,2       # three starting squads a season (paired)
 
-Overrides optimise.py's module settings for this run only (BENCH_W, MIN_PROFIT, HIT_GAIN, CHASE_BUDGET, DECAY,
+Overrides optimise.py's module settings for this run only (BENCH_W, MIN_PROFIT, CHASE_BUDGET, DECAY,
 FT_VALUE), then runs strategy_replay.py's replay: every gameweek each team re-plans with the site's own strategy code,
 makes that week's moves and scores real points. optimise.py itself is never changed here. A setting name optimise.py
 doesn't have stops the run (no silent typo). Seasons default to 2025-26 and 2024-25 from GW5.
@@ -15,7 +15,7 @@ import argparse, json, os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import optimise, strategy_replay as sr
 
-ALLOWED = {"BENCH_W", "MIN_PROFIT", "HIT_GAIN", "CHASE_BUDGET", "DECAY", "FT_VALUE"}
+ALLOWED = {"BENCH_W", "MIN_PROFIT", "CHASE_BUDGET", "DECAY", "FT_VALUE"}   # HIT_GAIN went with FL-300
 
 
 def main():
