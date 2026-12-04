@@ -63,6 +63,10 @@ Do them in order. Each ends when its "Done when" holds.
    limit, so a busy machine changes its plans (3 Dec: the same settings moved one cell by 74 points under load).
    *Done when* its table and verdict are in the PR.
 
+   After the verdict it also prints a risk table (FL-299): for each side and strategy, how much its score swings against
+   the field. Information only. A change to Play safe or Chase rank (FL-300) is judged on it as well: add
+   `--modes balanced,safe,chase` and check Safe sits below Balanced's risk and Chase above.
+
 6. **Decide.** Find the first row of the decision table below that matches. *Done when* the PR names the row.
 
 7. **Log it.** Add an entry to `docs/model-log.md` in its existing format. Don't adopt: add a line to its "Tested, not

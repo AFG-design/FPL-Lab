@@ -22,6 +22,11 @@ name. Before FL-297 those defaults were bound when optimise.py loaded, so the ov
 replay judged the unchanged planner. --plan-gws / --base-plan-gws set the plan length (strategy_replay.py's H, default
 5); --chips (both sides, default none) and --chip-plan / --base-chip-plan turn chips on.
 
+FL-299: after the verdict it prints each strategy's risk against the field, averaged over the seeds, per side: weekly
+spread, weeks 15+ below / above its own usual lead over the field, and the worst / best 5-GW run against that lead.
+Information for judging Play safe and Chase rank against Balanced (GLOSSARY: Risk), never part of the verdict.
+--modes balanced,safe,chase adds Play safe (default balanced,chase; the verdict sums every replayed cell).
+
 Missing or failed runs: if any replay exits non-zero or its JSON lacks a cell, the tool stops with the run's log path
 and prints no verdict. It never fills a missing cell.
 """
@@ -30,9 +35,26 @@ from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SEASONS = ("2024-25", "2025-26")
-MODES = ("balanced", "chase")
+MODES = ("balanced", "chase")   # the verdict's default strategies
+ALL_MODES = ("balanced", "safe", "chase")
 CELLS = [(s, m) for s in SEASONS for m in MODES]
 WEAK_CELL = -50.0
+RISK_KEYS = ("spread", "red", "green", "slump", "surge")   # FL-299, from strategy_replay.summary
+
+
+def parse_modes(text):
+    """--modes 'balanced,safe,chase' -> tuple in the order given; None -> MODES. Unknown names fail loudly."""
+    if not text:
+        return MODES
+    modes = tuple(m.strip() for m in text.split(",") if m.strip())
+    bad = [m for m in modes if m not in ALL_MODES]
+    if bad or not modes or len(set(modes)) != len(modes):
+        raise SystemExit(f"--modes: expected names from {', '.join(ALL_MODES)} without repeats, got {text!r}")
+    return modes
+
+
+def cells_for(modes):
+    return [(s, m) for s in SEASONS for m in modes]
 
 
 def parse_seeds(text):
@@ -131,15 +153,15 @@ def check_replay_options(chips, chip_plans, plan_gws):
             raise SystemExit(f"--plan-gws: expected 1 to 8 gameweeks, got {n}")
 
 
-def verdict(base, cand, n=5000, seed=1):
+def verdict(base, cand, n=5000, seed=1, cells=CELLS):
     """base, cand: {seed: {(season, mode): real points}}. Paired by seed. Returns a dict with per-seed totals, cell
     averages, the average total, its bootstrap 95% range over seeds, and pass (False only if the range is wholly < 0)."""
     seeds = sorted(set(base) & set(cand))
     if len(seeds) < 2:
         raise ValueError("need at least 2 paired seeds")
-    diff = {s: {c: cand[s][c] - base[s][c] for c in CELLS} for s in seeds}
+    diff = {s: {c: cand[s][c] - base[s][c] for c in cells} for s in seeds}
     totals = [sum(diff[s].values()) for s in seeds]
-    cells = {c: statistics.mean(diff[s][c] for s in seeds) for c in CELLS}
+    cells = {c: statistics.mean(diff[s][c] for s in seeds) for c in cells}
     rng = random.Random(seed)
     means = sorted(statistics.mean(rng.choice(totals) for _ in totals) for _ in range(n))
     lo, hi = means[int(0.025 * n)], means[int(0.975 * n) - 1]
@@ -158,38 +180,78 @@ def _child(args):
     runpy.run_path(os.path.join(HERE, "strategy_replay.py"), run_name="__main__")
 
 
-def replay_cmd(sd, seed, chips, sim, cache_dir, out):
+def replay_cmd(sd, seed, chips, sim, cache_dir, out, modes=MODES):
     """The child command for one side and seed (sd from side())."""
     return [sys.executable, os.path.abspath(__file__), "--_child", json.dumps(sd["planner"]), "--",
-            *SEASONS, "--modes", ",".join(MODES), "--chips", chips, "--chip-plan", sd["chip_plan"],
+            *SEASONS, "--modes", ",".join(modes), "--chips", chips, "--chip-plan", sd["chip_plan"],
             "--plan-gws", str(sd["plan_gws"]), "--seed", str(seed), "--sim", str(sim), "--quiet",
             "--cache-dir", cache_dir, "--params", json.dumps(sd["params"]), "--json", out + ".json"]
 
 
-def run_side(name, seed, sd, chips, out_dir, cache_dir, sim):
+def read_result(res, cells):
+    """strategy_replay.py's JSON -> ({cell: real points}, {cell: {spread, red, green, slump, surge}}). A missing cell
+    or risk measure raises KeyError: never filled in."""
+    pts = {(s, m): res[s][m]["real"] for s, m in cells}
+    risk = {}
+    for s, m in cells:
+        r = res[s][m]
+        risk[(s, m)] = {"spread": r["spread"], "red": r["red"], "green": r["green"],
+                        "slump": r["risk"]["slump"], "surge": r["risk"]["surge"]}
+    return pts, risk
+
+
+def run_side(name, seed, sd, chips, out_dir, cache_dir, sim, modes=MODES):
     out = os.path.join(out_dir, f"{name}_s{seed}")
-    cmd = replay_cmd(sd, seed, chips, sim, cache_dir, out)
+    cmd = replay_cmd(sd, seed, chips, sim, cache_dir, out, modes)
     with open(out + ".log", "w") as log:
         rc = subprocess.run(cmd, cwd=HERE, stdout=log, stderr=subprocess.STDOUT).returncode
     if rc != 0:
         raise SystemExit(f"replay {name} seed {seed} failed (exit {rc}); see {out}.log. No verdict.")
     res = json.load(open(out + ".json"))
     try:
-        return {(s, m): res[s][m]["real"] for s, m in CELLS}
+        return read_result(res, cells_for(modes))
     except KeyError as e:
         raise SystemExit(f"replay {name} seed {seed}: no result for {e}; see {out}.log. No verdict.")
 
 
-def report(v):
-    lines = ["| Seed | " + " | ".join(f"{s} {m}" for s, m in CELLS) + " | Total |",
-             "|---|" + "---|" * (len(CELLS) + 1)]
+def _signed(x):
+    return "n/a" if x is None else f"{x:+.0f}".replace("-", "\u2212")
+
+
+def risk_table(risk, cells):
+    """risk: {side: {seed: {cell: measures}}}. One row per side, season and strategy, each measure averaged over the
+    seeds. Information for judging Play safe and Chase rank against Balanced; not part of the verdict. A measure that
+    is None on any seed (season shorter than a run) shows n/a."""
+    lines = ["| Side | Season | Strategy | Weekly spread | Weeks 15+ below usual | Weeks 15+ above usual "
+             "| Worst 5-GW run | Best 5-GW run |", "|---|---|---|---|---|---|---|---|"]
+    for name, by_seed in risk.items():
+        for c in cells:
+            rows = [by_seed[s][c] for s in sorted(by_seed)]
+            avg = {}
+            for k in RISK_KEYS:
+                vals = [r[k] for r in rows]
+                avg[k] = None if any(x is None for x in vals) else statistics.mean(vals)
+            lines.append(f"| {name} | {c[0]} | {c[1]} | {avg['spread']:.1f} | {avg['red']:.1f} | {avg['green']:.1f} "
+                         f"| {_signed(avg['slump'])} | {_signed(avg['surge'])} |")
+    lines.append("")
+    lines.append(f"Risk against the field (FL-299), averaged over {len(next(iter(risk.values())))} seeds. Measured "
+                 "around each strategy's own usual weekly lead over the field (the replay teams beat it by ~16 a week): "
+                 "spread is the weekly standard deviation; runs are the worst and best 5-GW stretch, in points. Play "
+                 "safe should sit below Balanced on every column but the best run; Chase rank above. Information only, "
+                 "not part of the verdict.")
+    return "\n".join(lines)
+
+
+def report(v, cells=CELLS):
+    lines = ["| Seed | " + " | ".join(f"{s} {m}" for s, m in cells) + " | Total |",
+             "|---|" + "---|" * (len(cells) + 1)]
     for s, t in zip(v["seeds"], v["totals"]):
-        lines.append(f"| {s} | " + " | ".join(f"{v['diff'][s][c]:+d}" for c in CELLS) + f" | {t:+d} |")
-    cells = []
-    for c in CELLS:
+        lines.append(f"| {s} | " + " | ".join(f"{v['diff'][s][c]:+d}" for c in cells) + f" | {t:+d} |")
+    out_cells = []
+    for c in cells:
         x = f"{v['cells'][c]:+.1f}"
-        cells.append(f"**{x}**" if v["cells"][c] < WEAK_CELL else x)
-    lines.append("| Average | " + " | ".join(cells) + f" | {v['mean']:+.1f} |")
+        out_cells.append(f"**{x}**" if v["cells"][c] < WEAK_CELL else x)
+    lines.append("| Average | " + " | ".join(out_cells) + f" | {v['mean']:+.1f} |")
     lines.append("")
     lines.append(f"Candidate minus base, real points, paired by seed. Likely range of the average total (95%, bootstrap "
                  f"over seeds): [{v['lo']:+.1f}, {v['hi']:+.1f}]. Verdict: "
@@ -214,6 +276,8 @@ def main(argv=None):
     ap.add_argument("--base-chip-plan", default="off")
     ap.add_argument("--plan-gws", type=int, default=5, help="candidate plan length in gameweeks (default 5)")
     ap.add_argument("--base-plan-gws", type=int, default=5)
+    ap.add_argument("--modes", default=None, help="strategies to replay and judge (default balanced,chase); add safe "
+                    "to see Play safe's risk (FL-299)")
     ap.add_argument("--seeds", default="0-4")
     ap.add_argument("--sim", type=int, default=150)
     ap.add_argument("--jobs", type=int, default=4)
@@ -221,6 +285,8 @@ def main(argv=None):
     ap.add_argument("--cache-dir", default=os.path.join(HERE, "replay_cache"))
     a = ap.parse_args(argv)
     seeds = parse_seeds(a.seeds)
+    modes = parse_modes(a.modes)
+    cells = cells_for(modes)
     check_replay_options(a.chips, (a.chip_plan, a.base_chip_plan), (a.plan_gws, a.base_plan_gws))
     sides = {"base": side(json.loads(a.base_params), planner_overrides(a.base_planner), a.base_chip_plan,
                           a.base_plan_gws),
@@ -231,13 +297,21 @@ def main(argv=None):
     jobs = [(name, s) for name in sides for s in seeds]
     print(f"{len(jobs)} replays ({len(seeds)} seeds x base, candidate), {a.jobs} at a time; logs in {a.out}", flush=True)
     with ThreadPoolExecutor(a.jobs) as ex:
-        res = dict(zip(jobs, ex.map(lambda j: run_side(j[0], j[1], sides[j[0]], a.chips, a.out, a.cache_dir, a.sim), jobs)))
-    v = verdict({s: res[("base", s)] for s in seeds}, {s: res[("cand", s)] for s in seeds})
-    print(report(v))
+        res = dict(zip(jobs, ex.map(lambda j: run_side(j[0], j[1], sides[j[0]], a.chips, a.out, a.cache_dir, a.sim,
+                                                       modes), jobs)))
+    v = verdict({s: res[("base", s)][0] for s in seeds}, {s: res[("cand", s)][0] for s in seeds}, cells=cells)
+    risk = {name: {s: res[(name, s)][1] for s in seeds} for name in sides}
+    print(report(v, cells))
+    print()
+    print(risk_table(risk, cells))
     with open(os.path.join(a.out, "verdict.json"), "w") as f:
         json.dump({"seeds": v["seeds"], "totals": v["totals"], "mean": v["mean"], "lo": v["lo"], "hi": v["hi"],
                    "pass": v["pass"], "cells": {f"{s} {m}": x for (s, m), x in v["cells"].items()},
-                   "chips": a.chips, "base": sides["base"], "candidate": sides["cand"]}, f, indent=1)
+                   "chips": a.chips, "modes": list(modes), "base": sides["base"], "candidate": sides["cand"],
+                   "risk": {name: {f"{c[0]} {c[1]}": {k: statistics.mean(risk[name][s][c][k] for s in seeds)
+                                                      if all(risk[name][s][c][k] is not None for s in seeds) else None
+                                                      for k in RISK_KEYS} for c in cells} for name in sides}},
+                  f, indent=1)
     return 0 if v["pass"] else 1
 
 

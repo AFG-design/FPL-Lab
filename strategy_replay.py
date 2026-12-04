@@ -52,6 +52,10 @@ FL-230 extensions (analysis & replay tooling only; never changes fplmodel.py or 
   - --plan-gws N (FL-297): plan length in gameweeks, 1-8 (default 5, the live PLAN_GWS). The projection cache is keyed
     by it when it isn't 5, so existing caches stay valid.
 
+  - Risk against the field (FL-299): each strategy's summary carries vs_field_by_gw and risk {slump, surge}, the worst
+    and best 5-GW run of its weekly lead over the field measured around its own usual lead (None if the season is
+    shorter than 5 GWs). With spread, red and green these are what tells Play safe and Chase rank from Balanced.
+
 Missing or approximate data, said out loud:
   - Past seasons have no "managers around your rank" ownership; overall ownership (merged_gw.csv `selected`) stands in
     for it, without captaincy. Safe/Chase therefore track the whole game, not a rank band.
@@ -1319,10 +1323,26 @@ def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
     return teams
 
 
+RUN_GWS = 5   # FL-299: length of the worst / best run against the field (one plan's length)
+
+
+def risk_runs(d, n=RUN_GWS):
+    """FL-299: (slump, surge) = the worst and best n-GW stretch of the weekly lead over the field, measured against the
+    strategy's own usual lead (its season mean), in points. The replay teams beat the field by ~16 a week, so runs
+    below the field itself would read ~0; the swing around the usual lead is the risk. A season shorter than n weeks
+    has no run: (None, None), never a made-up number."""
+    if len(d) < n:
+        return None, None
+    mu = statistics.mean(d)
+    runs = [sum(d[i:i + n]) - n * mu for i in range(len(d) - n + 1)]
+    return round(min(runs), 1), round(max(runs), 1)
+
+
 def summary(teams, season=None):
     out = {}
     for m, t in teams.items():
         d = [a - b for a, b in zip(t["real"], t["field"])]
+        slump, surge = risk_runs(d)
         gw1_4 = sum(r for g, r in zip(t.get("gws", []), t["real"]) if g <= 4)
         mode_counts = {}
         for x in t.get("mode_log", []):
@@ -1342,6 +1362,8 @@ def summary(teams, season=None):
             "green": sum(1 for x in d if x - statistics.mean(d) >= 15),
             "red": sum(1 for x in d if x - statistics.mean(d) <= -15),
             "worst": round(min(d), 1) if d else None, "best": round(max(d), 1) if d else None,
+            "risk": {"slump": slump, "surge": surge},   # FL-299; spread, red and green above are the weekly measures
+            "vs_field_by_gw": [round(x, 1) for x in d],
             "chips": chips_log,
             "mode_counts": mode_counts,
             "violations": len(t.get("violations", [])),

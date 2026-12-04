@@ -720,7 +720,8 @@ class TestChipRulesAndAudit(unittest.TestCase):
         main_summary_keys = [
             "weeks", "real", "proj", "field", "gw1_4", "approx_rank", "gap_10k",
             "hits", "moves", "rolls", "vs_field", "spread", "green", "red",
-            "worst", "best", "chips", "mode_counts", "violations", "violation_list",
+            "worst", "best", "risk", "vs_field_by_gw",   # FL-299: risk against the field, in every run
+            "chips", "mode_counts", "violations", "violation_list",
         ]
         bal_def = data_def["2025-26"]["balanced"]
         self.assertEqual(list(bal_def.keys()), main_summary_keys)

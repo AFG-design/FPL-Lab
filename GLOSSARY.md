@@ -91,7 +91,9 @@ _Avoid_: threshold, bar
 
 **Risk**:
 How far your score can swing away from the field's score. It is what moves your rank, so the strategies are told apart by
-risk, not by how many points they aim for.
+risk, not by how many points they aim for. The replay measures it around a strategy's own usual lead over the field:
+how much its weekly lead varies, how many weeks fall 15+ points either side of that lead, and its worst and best
+5-gameweek runs (FL-299).
 _Avoid_: volatility, variance (in prose), aggression
 
 **Balanced**:
