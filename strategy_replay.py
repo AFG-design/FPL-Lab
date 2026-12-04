@@ -75,6 +75,9 @@ import optimise
 from fplmodel import project, POS, DEFAULTS
 
 H = 5
+# FL-296: the replay's solve safety cap in seconds (optimise.SOLVE_TIME_CAP). On 4 Dec, GW5-12 2024-25 seed 0 with no
+# limit: all 59 solves reached the 0.1% gap, the longest in 22.5 s, 157 s in all (115 s with the old 5 s limits).
+REPLAY_TIME_CAP = 300.0
 MODES = ("balanced", "safe", "chase")
 
 FIXTURE_DATES_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "replay_fixture_dates.json")
@@ -1411,7 +1414,14 @@ def main():
     ap.add_argument("--quiet", action="store_true", help="suppress per-GW progress output")
     ap.add_argument("--plan-gws", type=int, default=H,
                     help="FL-297: plan length in gameweeks (default 5, the live planner's PLAN_GWS)")
+    ap.add_argument("--time-cap", type=float, default=REPLAY_TIME_CAP,
+                    help=f"FL-296: every solve runs to its 0.1%% gap with this many seconds as a safety cap, so the same "
+                         f"seed gives the same answer on a busy machine (default {REPLAY_TIME_CAP:.0f}); 0 keeps each "
+                         f"call's own short limit (the old, load-dependent replay)")
     a = ap.parse_args()
+    if a.time_cap < 0:
+        sys.exit(f"strategy_replay: --time-cap must be 0 or more, got {a.time_cap}")
+    optimise.SOLVE_TIME_CAP = a.time_cap or None
     if not 1 <= a.plan_gws <= 8:
         sys.exit(f"strategy_replay: --plan-gws must be 1 to 8, got {a.plan_gws}")
     H = a.plan_gws
@@ -1457,8 +1467,14 @@ def main():
                 print(f"  chips: {cstr}")
             if r["mode_counts"]:
                 print(f"  modes: {r['mode_counts']}")
+    stops = optimise.TIME_STOPS[0]
+    print(f"\nSolves stopped by the clock: {stops} (time cap: "
+          + (f"{a.time_cap:.0f} s)" if a.time_cap else "each call's own limit)")
+          + ("" if stops == 0 else ". These answers can change with machine load: not guaranteed repeatable."))
     if a.json:
-        json.dump(dict(res, model_params=MODEL_PARAMS) if MODEL_PARAMS else res, open(a.json, "w"), indent=1)
+        out = dict(res, model_params=MODEL_PARAMS) if MODEL_PARAMS else dict(res)
+        out.update(time_stops=stops, time_cap=a.time_cap or None)
+        json.dump(out, open(a.json, "w"), indent=1)
 
 
 if __name__ == "__main__":

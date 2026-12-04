@@ -13,7 +13,7 @@ Cells whose average is worse than -50 are marked ** (information only, not part 
     python3 tools/replay_compare.py --chips solver --chip-plan horizon                         # chips on both sides
 
 --params are fplmodel.DEFAULTS keys (checked by strategy_replay.py); --planner are names of existing optimise.py
-settings (MIN_PROFIT, HIT_GAIN, FT_SCALE, BENCH_W ...); --base-params / --base-planner set the base side (default: the
+settings (MIN_PROFIT, FT_SCALE, BENCH_W ...); --base-params / --base-planner set the base side (default: the
 code as it stands). Projections are cached per params in --cache-dir, so the planner-only comparison reuses them.
 
 FL-297: a --planner override reaches every optimise.py function that takes that setting as a default (solve's decay,
@@ -26,6 +26,10 @@ FL-299: after the verdict it prints each strategy's risk against the field, aver
 spread, weeks 15+ below / above its own usual lead over the field, and the worst / best 5-GW run against that lead.
 Information for judging Play safe and Chase rank against Balanced (GLOSSARY: Risk), never part of the verdict.
 --modes balanced,safe,chase adds Play safe (default balanced,chase; the verdict sums every replayed cell).
+
+FL-296: every replay solve runs to its 0.1% gap (strategy_replay.py --time-cap, default 300 s as a safety cap), so
+the same seed gives the same answer however busy the machine is. The report counts solves the cap stopped per side;
+any count above zero is printed as a warning, because those runs may not repeat. --time-cap sets it on both sides.
 
 Missing or failed runs: if any replay exits non-zero or its JSON lacks a cell, the tool stops with the run's log path
 and prints no verdict. It never fills a missing cell.
@@ -180,12 +184,29 @@ def _child(args):
     runpy.run_path(os.path.join(HERE, "strategy_replay.py"), run_name="__main__")
 
 
-def replay_cmd(sd, seed, chips, sim, cache_dir, out, modes=MODES):
-    """The child command for one side and seed (sd from side())."""
+def replay_cmd(sd, seed, chips, sim, cache_dir, out, modes=MODES, time_cap=None):
+    """The child command for one side and seed (sd from side()). time_cap None: strategy_replay.py's default."""
+    cap = [] if time_cap is None else ["--time-cap", str(time_cap)]
     return [sys.executable, os.path.abspath(__file__), "--_child", json.dumps(sd["planner"]), "--",
             *SEASONS, "--modes", ",".join(modes), "--chips", chips, "--chip-plan", sd["chip_plan"],
             "--plan-gws", str(sd["plan_gws"]), "--seed", str(seed), "--sim", str(sim), "--quiet",
-            "--cache-dir", cache_dir, "--params", json.dumps(sd["params"]), "--json", out + ".json"]
+            "--cache-dir", cache_dir, "--params", json.dumps(sd["params"]), "--json", out + ".json", *cap]
+
+
+def time_stops(res):
+    """FL-296: solves the clock stopped in one replay. Missing (a JSON from before FL-296) raises KeyError: never
+    assumed to be zero."""
+    return res["time_stops"]
+
+
+def stops_note(stops):
+    """stops: {side: {seed: count}} -> one line for the report."""
+    per = ", ".join(f"{name} {sum(by.values())}" for name, by in stops.items())
+    if not any(sum(by.values()) for by in stops.values()):
+        return f"Solves stopped by the clock: none ({per}). Every solve reached its gap, so these runs repeat exactly."
+    bad = ", ".join(f"{name} seed {s}" for name, by in stops.items() for s, n in sorted(by.items()) if n)
+    return (f"WARNING: solves stopped by the clock: {per} ({bad}). Those runs depend on machine load and may not "
+            "repeat; raise --time-cap and run again before trusting a close verdict.")
 
 
 def read_result(res, cells):
@@ -200,16 +221,16 @@ def read_result(res, cells):
     return pts, risk
 
 
-def run_side(name, seed, sd, chips, out_dir, cache_dir, sim, modes=MODES):
+def run_side(name, seed, sd, chips, out_dir, cache_dir, sim, modes=MODES, time_cap=None):
     out = os.path.join(out_dir, f"{name}_s{seed}")
-    cmd = replay_cmd(sd, seed, chips, sim, cache_dir, out, modes)
+    cmd = replay_cmd(sd, seed, chips, sim, cache_dir, out, modes, time_cap)
     with open(out + ".log", "w") as log:
         rc = subprocess.run(cmd, cwd=HERE, stdout=log, stderr=subprocess.STDOUT).returncode
     if rc != 0:
         raise SystemExit(f"replay {name} seed {seed} failed (exit {rc}); see {out}.log. No verdict.")
     res = json.load(open(out + ".json"))
     try:
-        return read_result(res, cells_for(modes))
+        return (*read_result(res, cells_for(modes)), time_stops(res))
     except KeyError as e:
         raise SystemExit(f"replay {name} seed {seed}: no result for {e}; see {out}.log. No verdict.")
 
@@ -278,6 +299,8 @@ def main(argv=None):
     ap.add_argument("--base-plan-gws", type=int, default=5)
     ap.add_argument("--modes", default=None, help="strategies to replay and judge (default balanced,chase); add safe "
                     "to see Play safe's risk (FL-299)")
+    ap.add_argument("--time-cap", type=float, default=None, help="FL-296: solve safety cap in seconds on both sides "
+                    "(default: strategy_replay.py's REPLAY_TIME_CAP)")
     ap.add_argument("--seeds", default="0-4")
     ap.add_argument("--sim", type=int, default=150)
     ap.add_argument("--jobs", type=int, default=4)
@@ -298,16 +321,19 @@ def main(argv=None):
     print(f"{len(jobs)} replays ({len(seeds)} seeds x base, candidate), {a.jobs} at a time; logs in {a.out}", flush=True)
     with ThreadPoolExecutor(a.jobs) as ex:
         res = dict(zip(jobs, ex.map(lambda j: run_side(j[0], j[1], sides[j[0]], a.chips, a.out, a.cache_dir, a.sim,
-                                                       modes), jobs)))
+                                                       modes, a.time_cap), jobs)))
     v = verdict({s: res[("base", s)][0] for s in seeds}, {s: res[("cand", s)][0] for s in seeds}, cells=cells)
     risk = {name: {s: res[(name, s)][1] for s in seeds} for name in sides}
     print(report(v, cells))
     print()
     print(risk_table(risk, cells))
+    stops = {name: {s: res[(name, s)][2] for s in seeds} for name in sides}
+    print()
+    print(stops_note(stops))
     with open(os.path.join(a.out, "verdict.json"), "w") as f:
         json.dump({"seeds": v["seeds"], "totals": v["totals"], "mean": v["mean"], "lo": v["lo"], "hi": v["hi"],
                    "pass": v["pass"], "cells": {f"{s} {m}": x for (s, m), x in v["cells"].items()},
-                   "chips": a.chips, "modes": list(modes), "base": sides["base"], "candidate": sides["cand"],
+                   "chips": a.chips, "modes": list(modes), "time_stops": stops, "base": sides["base"], "candidate": sides["cand"],
                    "risk": {name: {f"{c[0]} {c[1]}": {k: statistics.mean(risk[name][s][c][k] for s in seeds)
                                                       if all(risk[name][s][c][k] is not None for s in seeds) else None
                                                       for k in RISK_KEYS} for c in cells} for name in sides}},
