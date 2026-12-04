@@ -104,6 +104,21 @@ What has been tested on the projection model, with results, so ideas aren't re-t
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
 
+## 4 Dec 2026 — FL-300 part A: no hits for points; one necessary hit for any strategy (planner rule; Adopt)
+
+- **Change:** `MAX_HITS` / `HIT_GAIN` removed (Chase rank's voluntary −4). Any strategy may take one hit
+  (`NECESSARY_HITS`) in the first plan week, only when no hit-free plan can field eleven with a chance of playing (FPL
+  flag `u`, or `i`/`s`/`n` at 0%), and only if it beats the hit-free plan by `MIN_PROFIT`.
+- **Replay** (`strategy_replay.py`, seeds 0–4, chips off; new code against the FL-301 base runs of the old code, same
+  seeds, cache and settings, nothing else running): seed 0 `0, +8, −28, +2`; 1 `−21, −1, +107, 0`; 2 `−41, +23, 0, 0`;
+  3 `+23, +65, −5, +29`; 4 `+39, +48, +20, +2` (24/25 Bal, Chase; 25/26 Bal, Chase). Average `+54.0`, likely range
+  `[+2.6, +105.4]`: **no clear harm**.
+- **Read:** the old Chase took 1 hit in 10 season-runs, so the rule change itself barely moves points. Balanced runs the
+  same code path either way (no past injury flags, so no necessary hit is ever considered in the replay), yet its cells
+  moved −41 to +107: that is solver time-limit noise (FL-296), and it is most of this table. The necessary hit can't be
+  replayed (no past flags); it is covered by tests (`tests/test_necessary_hit.py`, `tests/replan-necessary-hit.mjs`).
+- **Decision:** planner rule asked for by the owner (3 Dec grill), no clear harm → **Adopt.**
+
 ## 4 Dec 2026 — FL-301: `MIN_PROFIT` 1.2 against 1.1 on V3's numbers (planner re-set; Don't adopt, 1.1 stays)
 
 - **Why:** V3 (FL-294) leaned negative in the replay (ten seeds `−23.8`, no clear harm), so the 3 Dec rule (ADR 0003)
