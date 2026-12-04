@@ -15,6 +15,11 @@ sheet and went stale. Git history has them.
   genuine big scorers, over-rates others", so the next model lever to test is player by player.
 - **Understat (FL-288):** down since 1 Nov and still feeding the set-piece input; owner to decide what to do.
 
+## 4 Dec 2026: FL-301 planner re-set for V3, nothing to change
+`MIN_PROFIT` 1.2 against 1.1 looked better on seeds 0–4 (+87) and worse on fresh seeds 10–14 (−40): noise, so 1.1
+stays. `HIT_GAIN` dropped from the item (FL-300 removes Chase's voluntary hits). Next: FL-299, then FL-300. Details in
+`docs/model-log.md`.
+
 ## 3 Dec 2026: xP accuracy comes first (FL-302, ADR 0003)
 The model is judged on how close xP is to real points; the planner is re-set to fit it, never the model bent to suit
 the planner. A replay that leans negative after an accuracy change opens a planner re-set; clear harm waits for one.

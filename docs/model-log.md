@@ -5,7 +5,8 @@ Re-run each with `bench.py` at the stated time, candidate = the old value agains
 - **cal_slope 0.95 / cal_int 0.04, V3 (FL-294)** (adopted 3 Dec 2026, entry below). Accuracy change. Re-check at season
   end against `{"cal_slope": 0.90, "cal_int": 0.18}`: `bench.py` pooled squared miss (was `−0.0051 [−0.0090, −0.0013]`)
   and `tools/replay_compare.py` (seeds 5–9: average `−60.6`, range `[−160, +44]`). Revert if the squared-miss gain has
-  gone. A replay that leans negative or shows clear harm calls for a planner re-set (FL-301, ADR 0003), not a revert.
+  gone. A replay that leans negative or shows clear harm calls for a planner re-set (ADR 0003), not a revert. The first
+  re-set, FL-301 (`MIN_PROFIT` 1.2), found nothing to change (4 Dec, entry below).
 - **cred_recency 0.9 for xG and DC** (adopted 14 Nov 2026, entry below). Re-check at GW20 (this season then has enough
   5-GW origins to count) and at season end. Old value to test against: `{"cred_recency": null}`. Adopted at pooled 5-GW
   +0.036 [-0.038, +0.114]; goals and DC part scores clearly better.
@@ -96,10 +97,37 @@ this list and the log for the parameter or part; quote the earlier result in the
 - **Chip timing (Bench Boost, Triple Captain)**: FL-157 week chooser and fitted hold values (23 Nov, "FL-157 Stage 2":
   keep opt-in); FL-298 chip-week search with a calendar hold rule (3 Dec: −72 a season, Triple Captain played GW6–9
   instead of on doubles).
+- **Profit bar `MIN_PROFIT`**: 1.2 against 1.1 on V3 (4 Dec, FL-301): `+87` on seeds 0–4, `−40` on fresh seeds 10–14;
+  noise, 1.1 stays. Don't re-test small steps with the five-seed replay.
 
 What has been tested on the projection model, with results, so ideas aren't re-tried blindly.
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
+
+## 4 Dec 2026 — FL-301: `MIN_PROFIT` 1.2 against 1.1 on V3's numbers (planner re-set; Don't adopt, 1.1 stays)
+
+- **Why:** V3 (FL-294) leaned negative in the replay (ten seeds `−23.8`, no clear harm), so the 3 Dec rule (ADR 0003)
+  opened a planner re-set. `MIN_PROFIT` is the bar a move must clear over rolling; V3 widens gaps between players, so a
+  slightly higher bar was the likeliest fix. `HIT_GAIN` dropped from the item: it only affects Chase's voluntary hits
+  (about 0.2 a season), which FL-300 removes.
+- **Listed before running:** planner setting `{"MIN_PROFIT": 1.2}` against today's 1.1, model V3 on both sides, chips off,
+  5-GW plan. Bar: no clear harm **and** a positive average, then the same on fresh seeds 10–14. 1.0 and 1.3 only if
+  1.2 failed seeds 0–4. Command: `python3 tools/replay_compare.py --planner '{"MIN_PROFIT": 1.2}'` (`--seeds 10-14` for
+  the confirmation), nothing else running on the machine.
+- **Replay, seeds 0–4** (1.2 minus 1.1; 24/25 Bal, Chase; 25/26 Bal, Chase): seed 0 `−21, −138, −24, +32`; 1 `+56,
+  +124, +132, +59`; 2 `−31, −20, +67, +76`; 3 `+20, 0, +56, −32`; 4 `+40, +19, +31, −9`. Totals `−151, +371, +92, +44,
+  +81`; average `+87.4`, likely range `[−56.0, +249.8]`: no clear harm, positive average, **pass**.
+- **Confirmation, seeds 10–14:** seed 10 `+67, +17, 0, +66`; 11 `−78, +39, −39, −22`; 12 `−55, −138, 0, +3`; 13 `0, 0,
+  0, 0`; 14 `−36, +5, 0, −31`. Totals `+150, −100, −190, 0, −62`; cell averages `−20.4, −15.4, −7.8, +3.2`; average
+  `−40.4`, likely range `[−134.0, +65.2]`: no clear harm, but **negative average, fail**.
+- **Read:** the sign flipped between seed sets, so seeds 0–4 were luck. All ten seeds together: about `+24` total, about
+  +6 per strategy-season, well inside the noise. 1.1 against 1.2 changes very few decisions (seed 13 made the same moves
+  all season; 2025/26 Balanced identical on four of five fresh seeds), and one changed transfer can swing a season by
+  100+ points. 1.0 and 1.3 not run: steps this small can't be told apart by a five-seed replay (~1 h 50 min for no
+  answer).
+- **Decision:** planner setting; seeds 0–4 passed, fresh-seed confirmation failed the positive-average bar → **Don't
+  adopt. `MIN_PROFIT` stays 1.1, now checked against V3.** V3's replay lean is not a mis-set profit bar; what is real in
+  it goes to FL-300 (strategy redesign, with `VARIANCE` / `haul_w`).
 
 ## 3 Dec 2026 — FL-302: rule change, xP accuracy comes first (ADR 0003)
 
