@@ -104,7 +104,7 @@ What has been tested on the projection model, with results, so ideas aren't re-t
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
 
-## 5 Dec 2026 — FL-300 part C: bigger allowances for Chase rank and Play safe (pre-registered; results to follow)
+## 5 Dec 2026 — FL-300 part C: bigger allowances for Chase rank and Play safe (pre-registered; Don't adopt either)
 
 Agreed with the owner before any run. Candidate: `CHASE_BUDGET = 4.0` (from 2.0) and `SAFE_BUDGET = 2.0` (from 0.0),
 strategy weights unchanged. Replay: `--pick app` (the way the site picks plans), both seasons, seeds 0–9, against
@@ -120,6 +120,22 @@ spread averaged over the two seasons).
   Balanced average no worse than −34 over two seasons (about half a point a week).
 - **Then:** a strategy that passes keeps the new allowance (CLAUDE.md and `optimise.py` changed together, five-seed
   planner replay). One that fails is proposed for removal from the site, not re-tuned on these seeds.
+
+**Results** (ten seeds, 0 solves stopped by the clock; against Balanced, mean [likely range]):
+
+| Strategy | Points (two seasons) | 15+ weeks above | Best 5-GW run | Weekly spread | Worst 5-GW run |
+|---|---|---|---|---|---|
+| Chase today (budget 2) | −60 [−113, −10] | +0.1 [−1.0, +1.5] | −5.8 [−11.8, +1.4] | +0.8 [+0.0, +1.6] | −4.8 [−13.1, +4.1] |
+| Chase, budget 4 | **−109 [−172, −48]** | +2.2 [+0.9, +3.7] | +5.6 [+1.7, +9.7] | +1.6 [+0.9, +2.4] | −9.9 [−17.6, −2.2] |
+| Play safe today (budget 0) | +17 [−20, +58] | −0.1 [−1.3, +1.1] | −4.5 [−9.9, +0.9] | −0.2 [−0.7, +0.3] | −1.5 [−7.0, +4.2] |
+| Play safe, budget 2 | +31 [−37, +91] | +1.0 [−0.7, +2.7] | +8.1 [+1.4, +15.7] | **+0.1 [−0.6, +1.0]** | **−3.2 [−9.9, +3.6]** |
+
+- **Chase rank at 4: fails on cost.** It does take real risk now (both run measures and the 15+ weeks above are wholly
+  above zero, and it has more bad weeks too), but at about 1.6 points a week, past the agreed −68.
+- **Play safe at 2: fails on risk.** It is no steadier than Balanced (spread and worst run both cross zero) and its
+  best runs grow: its weights (`lam 0.1`, `nail_w 0.5`) don't reduce the swing. Today's Play safe is no steadier either.
+- **Decision (pre-registered): neither allowance is adopted;** both strategies are proposed for removal from the site
+  (owner's decision, a separate item). Settings unchanged.
 
 ## 5 Dec 2026 — FL-300 part B: Chase rank's dials (planner; Don't adopt, settings unchanged)
 
