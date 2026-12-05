@@ -1004,6 +1004,24 @@ def search_chip_weeks(k, pl, gws, avail_chips, dgw, dgw_teams, chip_search, is_f
     return ret(now[0], plan) if now else (None, plan)
 
 
+def held_stand_ins(pl, t, k, ctx, price, gws):
+    """The week's projections as one team sees them: a player it holds who is missing from them (left the league, or
+    no projection this week) gets a stand-in entry: 0 xP, not buyable, priced at this week's price or, with none,
+    the team's own purchase price. Each team gets its own copy: before this fix the stand-in went into the list every
+    team shares, priced from whichever team added it first, so one strategy's purchase price set another's selling
+    price and the teams of one run were not independent (2024-25 seed 0: Chase 2,027 beside Balanced and Play safe,
+    2,058 alone; the first difference was a stand-in's sale price at GW29). Returns pl itself when nothing is missing."""
+    missing = [i for i in t["squad"] if i not in pl]
+    if not missing:
+        return pl
+    out = dict(pl)
+    for i in missing:
+        out[i] = {"pos": POS[ctx["elements"][i]["element_type"]], "team": ctx["elements"][i]["team"],
+                  "price": price.get(k, {}).get(i, t["buy"][i]), "xp": {g: 0.0 for g in gws}, "ok": False,
+                  "p10": {}, "nailed": 0, "name": str(i)}
+    return out
+
+
 def score_week(w0, chip_id, pts, mins, pl, pre_fh_xi_real=None):
     """Real points after hits for week 0, plus chip net-points attribution."""
     kind = chip_kind(chip_id) if chip_id else None
@@ -1189,21 +1207,21 @@ def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
         dgw_teams_k = causal_dgw_teams(ctx["fixtures"], season, k, conf_dates=conf_dates, boot=ctx.get("boot"),
                                        last_gw=last) if search else None
 
-        # Ensure any held player missing from price list still exists in pl/pts/mins
+        # A held player missing from this week's projections still needs real points and minutes (the same for every
+        # team); his stand-in projection entry is made per team below (held_stand_ins).
         for t in teams.values():
             for i in t["squad"]:
                 if i not in pl:
-                    pl[i] = {"pos": POS[ctx["elements"][i]["element_type"]], "team": ctx["elements"][i]["team"],
-                             "price": price.get(k, {}).get(i, t["buy"][i]), "xp": {g: 0.0 for g in gws}, "ok": False,
-                             "p10": {}, "nailed": 0, "name": str(i)}
                     pts.setdefault(i, ctx["pts_gw"].get(i, {}).get(k, 0))
                     mins.setdefault(i, 0)
+        pl_gw = pl
 
         if opposing_test:
             known = causal_fixtures(ctx["fixtures"], season, k, conf_dates, ctx["boot"], last)
             opponents = {g: [(f["team_h"], f["team_a"]) for f in known if f["event"] == g] for g in gws}
         for name in run_names:
             t = teams[name]
+            pl = held_stand_ins(pl_gw, t, k, ctx, price, gws)
             t["ft"] = apply_ft_topup(t["ft"], season, k)
             sell = {i: fpl_sell(t["buy"][i], pl[i]["price"]) for i in t["squad"]}
             prev_held_over = optimise.club_over(t["squad"], pl)

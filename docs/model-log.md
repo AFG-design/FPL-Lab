@@ -104,6 +104,30 @@ What has been tested on the projection model, with results, so ideas aren't re-t
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
 
+## 5 Dec 2026 — FL-300 part B: Chase rank's dials (planner; Don't adopt, settings unchanged)
+
+- **The replay hid Chase.** With the default `--pick best`, a strategy whose own plan is dropped plays Balanced's plan
+  (or a plain roll) that week. Seed 0, both seasons: Chase played its own plan in 20 of 68 gameweeks; in 25 it was
+  dropped (its moves 0.5–1.9 short of beating Balanced's roll by `MIN_PROFIT`) and played Balanced's transfers and
+  captain. The site compares each strategy with its own Roll plan; `--pick app` replays that, so every run below uses
+  it (about twice as long; now a `replay_compare.py` option, default unchanged).
+- **Replay bug fixed:** teams in one run shared stand-in entries for held players missing from the projections,
+  priced by whichever team added one first, so one strategy's purchase set another's selling price (seed 0 Chase
+  2,027 beside the others, 2,058 alone; first difference GW29). Each team now has its own (`held_stand_ins`); after the
+  fix the two agree exactly.
+- **Seeds 0–4, two seasons, points against Balanced** (likely range): Play safe `+34 [+3, +59]`; Chase today
+  (`lam −0.15, haul_w 5`) `−64 [−118, −2]`; A (`lam −0.3`) `−48 [−171, +71]`; B (`haul_w 10`) `−96 [−174, −18]`; C
+  (`lam −0.3, haul_w 0`) `−109 [−144, −59]`; D (`lam −0.45`) `−110 [−209, −4]`. Against today's Chase: A `+17 [−65,
+  +98]`, B `−32`, C `−44 [−85, −11]` (clear harm), D `−45`. A swung most (spread 13.8 · 13.8 against 13.3 · 11.9;
+  15+ weeks above its usual lead 9.8 against 7.4 over two seasons).
+- **A on fresh seeds 5–9:** against today's Chase `−33 [−103, +36]`, against Balanced `−89 [−134, −22]`; 15+ weeks
+  above / below 9.2 / 10.2 against 7.8 / 8.6. Over ten seeds A is level with today's Chase on points (about −8) and
+  only slightly riskier: the seeds 0–4 lead was picking the best of four. Not adopted.
+- **What holds on both seed sets:** today's Chase costs about 60 points over two seasons against Balanced (`−64`,
+  `−56`) and is barely riskier. Within `CHASE_BUDGET = 2.0` neither dial buys real risk: more of either costs more
+  points or changes the swing little. Whether Chase gets a bigger allowance or goes is the owner's decision.
+- **Play safe against Balanced:** `+34` on seeds 0–4, `−0 [−60, +80]` on seeds 5–9: no difference.
+
 ## 4 Dec 2026 — FL-296: planner replays made repeatable (replay tooling; Adopt)
 
 - **Why a work limit can't do it:** 2024/25 GW5–12, seed 0, 5 s limits: 11 of 59 solves stopped by the clock, every one

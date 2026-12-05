@@ -62,6 +62,9 @@ Do them in order. Each ends when its "Done when" holds.
    4 cores (projections are cached). Every replay solve runs to its gap (FL-296), so the same seed gives the same
    answer however busy the machine is. The report's last line counts solves the time cap still stopped: above zero
    it is a warning that those runs may not repeat; raise `--time-cap` and run again before trusting a close verdict.
+   A change aimed at Play safe or Chase rank adds `--pick app`: the default replays only the best-move option and plays
+   Balanced's plan in weeks a strategy's own plan is dropped (FL-300 part B: Chase's own plan in 20 of 68 weeks), so it
+   can't tell the strategies apart. About twice as long.
    *Done when* its table and verdict are in the PR.
 
    After the verdict it also prints a risk table (FL-299): for each side and strategy, how much its score swings against
