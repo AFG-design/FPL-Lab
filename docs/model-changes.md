@@ -58,9 +58,10 @@ Do them in order. Each ends when its "Done when" holds.
    FL-297, `DECAY`, `BENCH_W`, `GK_BENCH_W`, `WC_BENCH_W`, `FT_VALUE`, `HIT` and `MAX_MOVES_WEEK` were silently ignored.
 
    It runs both sides on the same *seeds* 0–4 (both past seasons, Balanced and Chase) and prints the table, each
-   cell's average, the average of the four cells summed and its likely range, and the verdict. About 40 minutes on
-   4 cores (projections are cached). Run nothing else on the machine meanwhile: the planner's solver works to a time
-   limit, so a busy machine changes its plans (3 Dec: the same settings moved one cell by 74 points under load).
+   cell's average, the average of the four cells summed and its likely range, and the verdict. About 50 minutes on
+   4 cores (projections are cached). Every replay solve runs to its gap (FL-296), so the same seed gives the same
+   answer however busy the machine is. The report's last line counts solves the time cap still stopped: above zero
+   it is a warning that those runs may not repeat; raise `--time-cap` and run again before trusting a close verdict.
    *Done when* its table and verdict are in the PR.
 
    After the verdict it also prints a risk table (FL-299): for each side and strategy, how much its score swings against

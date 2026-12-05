@@ -371,7 +371,10 @@ def solve(players, squad, sell, bank, ft0, gws, *, decay=DECAY, bench_w=BENCH_W,
     LAST_FAIL[0] = None
     # Match the browser's first-pass gap and keep the server's per-call time budget.
     # A missing HiGHS installation must fail visibly rather than change planners.
-    m.solve(pulp.HiGHS(msg=False, timeLimit=time_limit, gapRel=0.001, threads=1))
+    m.solve(pulp.HiGHS(msg=False, timeLimit=time_limit if SOLVE_TIME_CAP is None else SOLVE_TIME_CAP, gapRel=0.001,
+                       threads=1))
+    if m.solverModel.getModelStatus() == highspy.HighsModelStatus.kTimeLimit:
+        TIME_STOPS[0] += 1
     # A time limit alone does not establish that an integer plan was found.
     if (m.sol_status not in (pulp.LpSolutionOptimal, pulp.LpSolutionIntegerFeasible)
             or m.solverModel.getInfo().primal_solution_status != highspy.kSolutionStatusFeasible
@@ -492,6 +495,14 @@ def solve(players, squad, sell, bank, ft0, gws, *, decay=DECAY, bench_w=BENCH_W,
 # dropped.
 # Budgets and profit are in VALUE points (plain projected points over the plan, minus hits, plus banked FTs).
 SAFE_BUDGET = 0.0
+# FL-296: replays need the same answer twice. With a time limit, a busy machine stops solves at different points
+# (a 4 Dec sample: 11 of 59 replay solves stopped at 5 s, all before branching started, so a node limit can't help).
+# When SOLVE_TIME_CAP is set, every solve runs to its gap (0.1%, one thread: HiGHS is then deterministic) with this
+# many seconds only as a safety cap, in place of each call's own time_limit. None (the live build): each call's own
+# limit, unchanged. TIME_STOPS counts solves the clock stopped (with or without a plan) so a replay can say when its
+# answer may depend on machine load.
+SOLVE_TIME_CAP = None
+TIME_STOPS = [0]
 LAST_FAIL = [None]   # FL-140: why the last solve() returned None ("infeasible" or what went wrong), for the notes
 SKIPPED = []   # week-1 move counts of the solver runs strategy_plans skipped as repeats (FL-118), for the build log
 CHASE_BUDGET = 2.0
