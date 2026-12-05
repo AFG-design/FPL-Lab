@@ -104,6 +104,23 @@ What has been tested on the projection model, with results, so ideas aren't re-t
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
 
+## 5 Dec 2026 — FL-300 part C: bigger allowances for Chase rank and Play safe (pre-registered; results to follow)
+
+Agreed with the owner before any run. Candidate: `CHASE_BUDGET = 4.0` (from 2.0) and `SAFE_BUDGET = 2.0` (from 0.0),
+strategy weights unchanged. Replay: `--pick app` (the way the site picks plans), both seasons, seeds 0–9, against
+Balanced from the same seeds (Balanced doesn't use the budgets, and the teams of a run are independent since part B).
+Likely ranges are 95% bootstrap over the ten seeds of the per-seed difference against Balanced (two seasons summed;
+spread averaged over the two seasons).
+
+- **Chase rank passes** when all three hold: weeks 15+ above its usual lead, minus Balanced's, has a likely range wholly
+  above zero; its best 5-GW run, minus Balanced's, has a likely range wholly above zero; and its points against
+  Balanced average no worse than −68 over two seasons (about 1 point a week).
+- **Play safe passes** when all three hold: its weekly spread, minus Balanced's, has a likely range wholly below zero;
+  its worst 5-GW run, minus Balanced's, has a likely range wholly above zero (a smaller slump); and its points against
+  Balanced average no worse than −34 over two seasons (about half a point a week).
+- **Then:** a strategy that passes keeps the new allowance (CLAUDE.md and `optimise.py` changed together, five-seed
+  planner replay). One that fails is proposed for removal from the site, not re-tuned on these seeds.
+
 ## 5 Dec 2026 — FL-300 part B: Chase rank's dials (planner; Don't adopt, settings unchanged)
 
 - **The replay hid Chase.** With the default `--pick best`, a strategy whose own plan is dropped plays Balanced's plan
