@@ -104,6 +104,27 @@ What has been tested on the projection model, with results, so ideas aren't re-t
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
 
+## 5 Dec 2026 — FL-300 part D: levers that make Play safe and Chase rank work (pre-registered check of Play safe's captain rule; results to follow)
+
+Diagnosis (seeds 0–1, both seasons): Balanced already sits far from the field (captains the most-owned player in 43%
+of weeks, starts 3.3 players under 10% owned); Play safe today barely differs from it (51%, 2.7, gives up 0.0 points
+against Balanced) and Chase moves further away (27%, 4.0). Levers tried on seeds 0–4, against Balanced over two
+seasons:
+
+- **Play safe, captain rule** (captain the most-owned player when he starts and is within 1 xP of the plan's captain):
+  points `+5 [−27, +35]`, spread `−1.0 [−1.8, −0.4]`, weeks 15+ below `−2.4 [−4.4, −1.0]`, worst run `+4.7 [−4.3,
+  +13.8]`. Within 2 xP: no steadier. With `SAFE_BUDGET 2` as well: less steady (spread `−0.7`), `−16` points.
+- **Chase rank:** differential captain within 1 xP `−76`; within 2 xP (under 15% owned, fired ~36 times) `−142`;
+  `CHASE_BUDGET 3` `−132`; haul reward on low-owned players only (`p10 × (1 − eo)²`, `haul_w 10`, budget 3) `−154`;
+  budget 4 `−149` (seeds 0–4). Every lever's extra swing is mostly downside (more weeks 15+ below, worse worst run);
+  no best run clearly above Balanced's.
+
+**Pre-registered (before the run):** Play safe with the 1 xP captain rule, fresh seeds 5–14 (never used to choose it),
+`--pick app`, against Balanced from the same seeds. The part C rules, unchanged: passes when its weekly spread minus
+Balanced's has a likely range wholly below zero, its worst 5-GW run minus Balanced's wholly above zero, and its points
+against Balanced average no worse than −34 over two seasons. Weeks 15+ below are reported, not part of the rule.
+Passes: built into `optimise.py` and the browser planner. Fails: reported as it is.
+
 ## 5 Dec 2026 — FL-300 part C: bigger allowances for Chase rank and Play safe (pre-registered; Don't adopt either)
 
 Agreed with the owner before any run. Candidate: `CHASE_BUDGET = 4.0` (from 2.0) and `SAFE_BUDGET = 2.0` (from 0.0),
