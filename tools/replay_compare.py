@@ -31,6 +31,11 @@ FL-296: every replay solve runs to its 0.1% gap (strategy_replay.py --time-cap, 
 the same seed gives the same answer however busy the machine is. The report counts solves the cap stopped per side;
 any count above zero is printed as a warning, because those runs may not repeat. --time-cap sets it on both sides.
 
+FL-300 part B: --pick app replays each strategy the way the site picks its plan (its own Roll, one-, two-move and
+best options, then optimise.recommended), on both sides. The default, --pick best, replays only the best-move option and
+falls back to Balanced's plan when a strategy's own plan is dropped, so Play safe and Chase rank play as Balanced in
+most weeks (2024-25 and 2025-26 seed 0: Chase's own plan in 20 of 68 gameweeks). --pick app takes about twice as long.
+
 Missing or failed runs: if any replay exits non-zero or its JSON lacks a cell, the tool stops with the run's log path
 and prints no verdict. It never fills a missing cell.
 """
@@ -184,9 +189,9 @@ def _child(args):
     runpy.run_path(os.path.join(HERE, "strategy_replay.py"), run_name="__main__")
 
 
-def replay_cmd(sd, seed, chips, sim, cache_dir, out, modes=MODES, time_cap=None):
+def replay_cmd(sd, seed, chips, sim, cache_dir, out, modes=MODES, time_cap=None, pick="best"):
     """The child command for one side and seed (sd from side()). time_cap None: strategy_replay.py's default."""
-    cap = [] if time_cap is None else ["--time-cap", str(time_cap)]
+    cap = ([] if time_cap is None else ["--time-cap", str(time_cap)]) + ["--pick", pick]
     return [sys.executable, os.path.abspath(__file__), "--_child", json.dumps(sd["planner"]), "--",
             *SEASONS, "--modes", ",".join(modes), "--chips", chips, "--chip-plan", sd["chip_plan"],
             "--plan-gws", str(sd["plan_gws"]), "--seed", str(seed), "--sim", str(sim), "--quiet",
@@ -221,9 +226,9 @@ def read_result(res, cells):
     return pts, risk
 
 
-def run_side(name, seed, sd, chips, out_dir, cache_dir, sim, modes=MODES, time_cap=None):
+def run_side(name, seed, sd, chips, out_dir, cache_dir, sim, modes=MODES, time_cap=None, pick="best"):
     out = os.path.join(out_dir, f"{name}_s{seed}")
-    cmd = replay_cmd(sd, seed, chips, sim, cache_dir, out, modes, time_cap)
+    cmd = replay_cmd(sd, seed, chips, sim, cache_dir, out, modes, time_cap, pick)
     with open(out + ".log", "w") as log:
         rc = subprocess.run(cmd, cwd=HERE, stdout=log, stderr=subprocess.STDOUT).returncode
     if rc != 0:
@@ -301,6 +306,8 @@ def main(argv=None):
                     "to see Play safe's risk (FL-299)")
     ap.add_argument("--time-cap", type=float, default=None, help="FL-296: solve safety cap in seconds on both sides "
                     "(default: strategy_replay.py's REPLAY_TIME_CAP)")
+    ap.add_argument("--pick", choices=("best", "app"), default="best", help="FL-300 part B: app replays each strategy "
+                    "the way the site picks its plan (both sides; about twice as long); best (default): best-move only")
     ap.add_argument("--seeds", default="0-4")
     ap.add_argument("--sim", type=int, default=150)
     ap.add_argument("--jobs", type=int, default=4)
@@ -321,7 +328,7 @@ def main(argv=None):
     print(f"{len(jobs)} replays ({len(seeds)} seeds x base, candidate), {a.jobs} at a time; logs in {a.out}", flush=True)
     with ThreadPoolExecutor(a.jobs) as ex:
         res = dict(zip(jobs, ex.map(lambda j: run_side(j[0], j[1], sides[j[0]], a.chips, a.out, a.cache_dir, a.sim,
-                                                       modes, a.time_cap), jobs)))
+                                                       modes, a.time_cap, a.pick), jobs)))
     v = verdict({s: res[("base", s)][0] for s in seeds}, {s: res[("cand", s)][0] for s in seeds}, cells=cells)
     risk = {name: {s: res[(name, s)][1] for s in seeds} for name in sides}
     print(report(v, cells))
@@ -333,7 +340,7 @@ def main(argv=None):
     with open(os.path.join(a.out, "verdict.json"), "w") as f:
         json.dump({"seeds": v["seeds"], "totals": v["totals"], "mean": v["mean"], "lo": v["lo"], "hi": v["hi"],
                    "pass": v["pass"], "cells": {f"{s} {m}": x for (s, m), x in v["cells"].items()},
-                   "chips": a.chips, "modes": list(modes), "time_stops": stops, "base": sides["base"], "candidate": sides["cand"],
+                   "chips": a.chips, "pick": a.pick, "modes": list(modes), "time_stops": stops, "base": sides["base"], "candidate": sides["cand"],
                    "risk": {name: {f"{c[0]} {c[1]}": {k: statistics.mean(risk[name][s][c][k] for s in seeds)
                                                       if all(risk[name][s][c][k] is not None for s in seeds) else None
                                                       for k in RISK_KEYS} for c in cells} for name in sides}},
