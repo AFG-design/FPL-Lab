@@ -104,7 +104,7 @@ What has been tested on the projection model, with results, so ideas aren't re-t
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
 
-## 5 Dec 2026 — FL-300 part D: levers that make Play safe and Chase rank work (pre-registered check of Play safe's captain rule; results to follow)
+## 5 Dec 2026 — FL-300 part D: levers that make Play safe and Chase rank work (pre-registered check of Play safe's captain rule; Don't adopt)
 
 Diagnosis (seeds 0–1, both seasons): Balanced already sits far from the field (captains the most-owned player in 43%
 of weeks, starts 3.3 players under 10% owned); Play safe today barely differs from it (51%, 2.7, gives up 0.0 points
@@ -124,6 +124,12 @@ seasons:
 Balanced's has a likely range wholly below zero, its worst 5-GW run minus Balanced's wholly above zero, and its points
 against Balanced average no worse than −34 over two seasons. Weeks 15+ below are reported, not part of the rule.
 Passes: built into `optimise.py` and the browser planner. Fails: reported as it is.
+
+**Result (seeds 5–14, 0 solves stopped by the clock): fails.** Points `−55 [−95, −8]` (limit −34); spread `−0.6 [−1.2,
+−0.0]`; worst run `+0.7 [−5.6, +6.7]`; weeks 15+ below `−0.9 [−2.6, +0.9]`. The seeds 0–4 result (level on points,
+clearly steadier) was luck. Not built. Across ten levers the pattern holds: moving away from Balanced costs points and
+doesn't reliably move the swing the intended way. The season-average replay can't value risk that pays only in a
+situation (well behind late on, or protecting a lead); judging the strategies fairly needs a rank test by situation.
 
 ## 5 Dec 2026 — FL-300 part C: bigger allowances for Chase rank and Play safe (pre-registered; Don't adopt either)
 
