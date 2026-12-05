@@ -71,9 +71,10 @@ class StopsInTheCompareReport(unittest.TestCase):
         cmd = rc.replay_cmd(self.SD, 0, "none", 150, "c", "o", time_cap=120.0)
         self.assertEqual(cmd[-4:-2], ["--time-cap", "120.0"])
 
-    def test_pick_reaches_the_replay_default_best(self):
-        self.assertEqual(rc.replay_cmd(self.SD, 0, "none", 150, "c", "o")[-2:], ["--pick", "best"])
-        self.assertEqual(rc.replay_cmd(self.SD, 0, "none", 150, "c", "o", pick="app")[-2:], ["--pick", "app"])
+    def test_pick_reaches_the_replay_default_app(self):
+        """FL-304: the judging replay plays each strategy the way the site picks its plan unless told otherwise."""
+        self.assertEqual(rc.replay_cmd(self.SD, 0, "none", 150, "c", "o")[-2:], ["--pick", "app"])
+        self.assertEqual(rc.replay_cmd(self.SD, 0, "none", 150, "c", "o", pick="best")[-2:], ["--pick", "best"])
 
     def test_missing_stop_count_fails_loudly(self):
         with self.assertRaises(KeyError):          # a JSON from before FL-296 is never read as zero stops

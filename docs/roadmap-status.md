@@ -15,6 +15,12 @@ sheet and went stale. Git history has them.
   genuine big scorers, over-rates others", so the next model lever to test is player by player.
 - **Understat (FL-288):** down since 1 Nov and still feeding the set-piece input; owner to decide what to do.
 
+## 5 Dec 2026: FL-300 part C and FL-304, neither strategy earns a bigger allowance
+Rules agreed before the run. With twice the allowance Chase rank takes real risk but costs about 1.6 points a week
+(limit 1); Play safe with an allowance of 2 is no steadier than Balanced (and today's isn't either). Settings
+unchanged. Owner: keep both and find levers that make them work (captain and template first). The judging replay now plays each strategy the way
+the site picks its plan (FL-304, about 100 minutes a run).
+
 ## 5 Dec 2026: FL-300 part B, Chase rank's dials left as they are
 Replayed the way the site picks plans, today's Chase rank costs about 60 points over two seasons against Balanced and is
 barely riskier. Four stronger settings either cost more or, re-tested on fresh seeds, changed nothing: within its
