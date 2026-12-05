@@ -18,7 +18,7 @@ sheet and went stale. Git history has them.
 ## 5 Dec 2026: FL-300 part C and FL-304, neither strategy earns a bigger allowance
 Rules agreed before the run. With twice the allowance Chase rank takes real risk but costs about 1.6 points a week
 (limit 1); Play safe with an allowance of 2 is no steadier than Balanced (and today's isn't either). Settings
-unchanged; both strategies proposed for removal, owner to decide. The judging replay now plays each strategy the way
+unchanged. Owner: keep both and find levers that make them work (captain and template first). The judging replay now plays each strategy the way
 the site picks its plan (FL-304, about 100 minutes a run).
 
 ## 5 Dec 2026: FL-300 part B, Chase rank's dials left as they are

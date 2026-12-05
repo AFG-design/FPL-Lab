@@ -134,8 +134,9 @@ spread averaged over the two seasons).
   above zero, and it has more bad weeks too), but at about 1.6 points a week, past the agreed −68.
 - **Play safe at 2: fails on risk.** It is no steadier than Balanced (spread and worst run both cross zero) and its
   best runs grow: its weights (`lam 0.1`, `nail_w 0.5`) don't reduce the swing. Today's Play safe is no steadier either.
-- **Decision (pre-registered): neither allowance is adopted;** both strategies are proposed for removal from the site
-  (owner's decision, a separate item). Settings unchanged.
+- **Decision (pre-registered): neither allowance is adopted;** settings unchanged. The rule then proposed removing both
+  strategies; the owner declined (5 Dec): keep both and find levers that make them work (next: measure what drives
+  each strategy's swing against the field, captain and template, before any new setting).
 
 ## 5 Dec 2026 — FL-300 part B: Chase rank's dials (planner; Don't adopt, settings unchanged)
 
