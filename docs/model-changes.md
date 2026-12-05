@@ -62,6 +62,8 @@ Do them in order. Each ends when its "Done when" holds.
    4 cores (projections are cached). Every replay solve runs to its gap (FL-296), so the same seed gives the same
    answer however busy the machine is. The report's last line counts solves the time cap still stopped: above zero
    it is a warning that those runs may not repeat; raise `--time-cap` and run again before trusting a close verdict.
+   A Play safe or Chase rank change is also judged by situation (FL-306): `tools/rank_situations.py` on the replay
+   results (Chase: its top 1-in-20 eight-week lead over the field against Balanced's; Play safe: its bottom 1-in-20).
    Each strategy is played the way the site picks its plan (`--pick app`, the default since FL-304). The older
    `--pick best` is twice as fast but plays Balanced's plan whenever a strategy's own plan is dropped (FL-300 part B:
    Chase's own plan in 20 of 68 weeks), so it can't tell the strategies apart; use it only to repeat an older verdict.

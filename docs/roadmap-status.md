@@ -15,6 +15,12 @@ sheet and went stale. Git history has them.
   genuine big scorers, over-rates others", so the next model lever to test is player by player.
 - **Understat (FL-288):** down since 1 Nov and still feeding the set-piece input; owner to decide what to do.
 
+## 5 Dec 2026: FL-306, strategies judged by situation: none helps
+Over 8-week stretches, Chase rank's best outcomes are worse than Balanced's (when you're behind, it doesn't help you
+catch up) and Play safe's worst are no better (it doesn't protect a lead). Balanced is as good or better in both
+situations. The rank options in the Planner stay the way to take risk knowingly; the owner decides what happens to the
+two strategies. `tools/rank_situations.py` added for future strategy changes.
+
 ## 5 Dec 2026: FL-305 rank options in the Planner; FL-306 queued
 No lever made Play safe or Chase rank pay over a season (FL-300 part D), because risk only pays in a situation the
 site can't see. So the Planner now shows the risk choices with their cost instead: a safe captain, a gamble captain and

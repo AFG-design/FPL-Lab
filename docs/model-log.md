@@ -104,7 +104,7 @@ What has been tested on the projection model, with results, so ideas aren't re-t
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
 
-## 5 Dec 2026 — FL-306: strategies judged by situation, not season average (pre-registered; results to follow)
+## 5 Dec 2026 — FL-306: strategies judged by situation, not season average (pre-registered; none helps)
 
 A strategy's risk can pay in a situation even when it loses on average: well behind with weeks left (needs a big gain on
 the field), or protecting a lead (needs to avoid a big loss). Rank against the field moves with your points minus a
@@ -127,6 +127,28 @@ likely range 95% bootstrap over seeds 0–9.
 
 **Caveat:** the field is the replay's ownership-weighted proxy (one average team, captain = most-owned player), not
 thousands of rivals; a rank threshold also drifts above the average, which shifts every strategy equally.
+
+**Result** (seeds 0–9, both seasons, `--pick app`; lead over the field, points, difference from Balanced with likely
+range):
+
+| Strategy (8-week stretches) | Top 1-in-20 vs Balanced | Bottom 1-in-20 vs Balanced | Verdict |
+|---|---|---|---|
+| Chase today | −17.9 [−29.6, −3.8] | −9.3 [−19.0, +1.0] | doesn't help when behind |
+| Chase, budget 4 | −11.7 [−22.7, −0.5] | −28.4 [−37.3, −19.2] | doesn't help when behind |
+| Play safe today | +4.2 [−6.3, +16.8] | −2.0 [−13.6, +11.2] | doesn't help protect a lead |
+| Play safe, budget 2 | −0.7 [−15.7, +14.3] | −0.1 [−12.1, +12.4] | doesn't help protect a lead |
+| Play safe, captain rule | −14.2 [−22.3, −4.2] | −1.6 [−13.8, +12.4] | doesn't help protect a lead |
+
+Balanced's own spread of 8-week leads: bottom 1-in-20 +64, middle +116, top 1-in-20 +178. Four-week stretches agree
+(Chase today's top `−8.0 [−15.5, +0.6]`, budget 4 `−3.3`; Play safe's bottoms `+1.3` to `+2.2`, all ranges across zero).
+
+- **Chase rank's best stretches are worse than Balanced's**, the opposite of what a manager who is behind needs: its
+  bets are worse bets, and the extra swing they add is smaller than the points they cost. **Play safe's worst
+  stretches are no better than Balanced's.** Balanced is as good or better in both situations.
+- **The many-rival field isn't worth building for this question:** it would change how far a stretch moves you in
+  rank, not which strategy's stretch is better, and every difference above is between strategies on the same field.
+- **Next (owner):** the Planner's rank options (FL-305) stay the way to take risk knowingly. What to do with the Play
+  safe and Chase rank strategies themselves is the owner's decision.
 
 ## 5 Dec 2026 — FL-300 part D: levers that make Play safe and Chase rank work (pre-registered check of Play safe's captain rule; Don't adopt)
 
