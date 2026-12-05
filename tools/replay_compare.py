@@ -31,10 +31,11 @@ FL-296: every replay solve runs to its 0.1% gap (strategy_replay.py --time-cap, 
 the same seed gives the same answer however busy the machine is. The report counts solves the cap stopped per side;
 any count above zero is printed as a warning, because those runs may not repeat. --time-cap sets it on both sides.
 
-FL-300 part B: --pick app replays each strategy the way the site picks its plan (its own Roll, one-, two-move and
-best options, then optimise.recommended), on both sides. The default, --pick best, replays only the best-move option and
-falls back to Balanced's plan when a strategy's own plan is dropped, so Play safe and Chase rank play as Balanced in
-most weeks (2024-25 and 2025-26 seed 0: Chase's own plan in 20 of 68 gameweeks). --pick app takes about twice as long.
+FL-304: every replay plays each strategy the way the site picks its plan (--pick app, the default: its own Roll, one-,
+two-move and best options, then optimise.recommended), on both sides. --pick best, the default before FL-304 and about
+twice as fast, replays only the best-move option and falls back to Balanced's plan when a strategy's own plan is dropped,
+so Play safe and Chase rank play as Balanced in most weeks (FL-300 part B, seed 0: Chase's own plan in 20 of 68
+gameweeks). Use it only to repeat a verdict from before FL-304.
 
 Missing or failed runs: if any replay exits non-zero or its JSON lacks a cell, the tool stops with the run's log path
 and prints no verdict. It never fills a missing cell.
@@ -189,7 +190,7 @@ def _child(args):
     runpy.run_path(os.path.join(HERE, "strategy_replay.py"), run_name="__main__")
 
 
-def replay_cmd(sd, seed, chips, sim, cache_dir, out, modes=MODES, time_cap=None, pick="best"):
+def replay_cmd(sd, seed, chips, sim, cache_dir, out, modes=MODES, time_cap=None, pick="app"):
     """The child command for one side and seed (sd from side()). time_cap None: strategy_replay.py's default."""
     cap = ([] if time_cap is None else ["--time-cap", str(time_cap)]) + ["--pick", pick]
     return [sys.executable, os.path.abspath(__file__), "--_child", json.dumps(sd["planner"]), "--",
@@ -226,7 +227,7 @@ def read_result(res, cells):
     return pts, risk
 
 
-def run_side(name, seed, sd, chips, out_dir, cache_dir, sim, modes=MODES, time_cap=None, pick="best"):
+def run_side(name, seed, sd, chips, out_dir, cache_dir, sim, modes=MODES, time_cap=None, pick="app"):
     out = os.path.join(out_dir, f"{name}_s{seed}")
     cmd = replay_cmd(sd, seed, chips, sim, cache_dir, out, modes, time_cap, pick)
     with open(out + ".log", "w") as log:
@@ -306,8 +307,9 @@ def main(argv=None):
                     "to see Play safe's risk (FL-299)")
     ap.add_argument("--time-cap", type=float, default=None, help="FL-296: solve safety cap in seconds on both sides "
                     "(default: strategy_replay.py's REPLAY_TIME_CAP)")
-    ap.add_argument("--pick", choices=("best", "app"), default="best", help="FL-300 part B: app replays each strategy "
-                    "the way the site picks its plan (both sides; about twice as long); best (default): best-move only")
+    ap.add_argument("--pick", choices=("app", "best"), default="app", help="FL-304: app (default) replays each strategy "
+                    "the way the site picks its plan, both sides; best: best-move only, as before FL-304 (about twice "
+                    "as fast, plays Balanced's plan when a strategy's own is dropped)")
     ap.add_argument("--seeds", default="0-4")
     ap.add_argument("--sim", type=int, default=150)
     ap.add_argument("--jobs", type=int, default=4)

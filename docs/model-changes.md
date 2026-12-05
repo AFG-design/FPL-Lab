@@ -58,13 +58,13 @@ Do them in order. Each ends when its "Done when" holds.
    FL-297, `DECAY`, `BENCH_W`, `GK_BENCH_W`, `WC_BENCH_W`, `FT_VALUE`, `HIT` and `MAX_MOVES_WEEK` were silently ignored.
 
    It runs both sides on the same *seeds* 0–4 (both past seasons, Balanced and Chase) and prints the table, each
-   cell's average, the average of the four cells summed and its likely range, and the verdict. About 50 minutes on
+   cell's average, the average of the four cells summed and its likely range, and the verdict. About 100 minutes on
    4 cores (projections are cached). Every replay solve runs to its gap (FL-296), so the same seed gives the same
    answer however busy the machine is. The report's last line counts solves the time cap still stopped: above zero
    it is a warning that those runs may not repeat; raise `--time-cap` and run again before trusting a close verdict.
-   A change aimed at Play safe or Chase rank adds `--pick app`: the default replays only the best-move option and plays
-   Balanced's plan in weeks a strategy's own plan is dropped (FL-300 part B: Chase's own plan in 20 of 68 weeks), so it
-   can't tell the strategies apart. About twice as long.
+   Each strategy is played the way the site picks its plan (`--pick app`, the default since FL-304). The older
+   `--pick best` is twice as fast but plays Balanced's plan whenever a strategy's own plan is dropped (FL-300 part B:
+   Chase's own plan in 20 of 68 weeks), so it can't tell the strategies apart; use it only to repeat an older verdict.
    *Done when* its table and verdict are in the PR.
 
    After the verdict it also prints a risk table (FL-299): for each side and strategy, how much its score swings against
