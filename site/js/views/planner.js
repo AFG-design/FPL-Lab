@@ -29,7 +29,7 @@ function suggestionScore(moves, sc, cur, curAdj, before) {
 function hitPills(weeks) {
   return weeks.map(w => ` <span class="pill bad">GW${w.gw} · −${4 * w.hits} hit</span>`).join("");
 }
-let _sugg = { key: "", list: [] };
+let _sugg = { key: "", list: [], gamble: null };
 function transferSuggestions(g) {
   const key = `${mvKey(SB.moves)}|${g}|${S.mode}|${S.horizon}|${JSON.stringify(SB.ov)}|${JSON.stringify(SB.rules)}|${D.meta.built}`;
   if (_sugg.key === key) return _sugg.list;
@@ -37,6 +37,7 @@ function transferSuggestions(g) {
   const before = ftTable(SB.moves, GWS);
   const base = new Set(D.squad.map(s => s.id)), boughtInPlan = new Set(SB.moves.filter(m => m.gw <= g).map(m => m.in));
   const out = [];
+  let gamble = null;   // FL-305: the best single move to a player owned by under GAMBLE_MOVE_OWN%, whatever its gain
   sq.forEach(o => {
     const po = P[o]; if (!po || SB.rules.locked.includes(o)) return;
     const budget = bank + (base.has(o) && !boughtInPlan.has(o) ? sellPrice(o) : po.price);
@@ -52,7 +53,9 @@ function transferSuggestions(g) {
       const sc = scoreMoves(mv);
       if (sc.weeks.some(w => w.bank < 0 || w.over.length)) return;
       const score = suggestionScore(mv, sc, cur, curAdj, before);
-      if (score) best.push({ out: o, in: n.id, moves: mv, ...score });
+      if (!score) return;
+      best.push({ out: o, in: n.id, moves: mv, ...score });
+      if (Number.isFinite(n.own) && n.own < GAMBLE_MOVE_OWN && (!gamble || score.gain > gamble.gain)) gamble = { out: o, in: n.id, moves: mv, ...score };
     });
     best.sort((a, b) => b.adj - a.adj);
     out.push(...best.slice(0, 2));
@@ -60,9 +63,10 @@ function transferSuggestions(g) {
   out.sort((a, b) => b.adj - a.adj);
   const seenIn = new Set(), list = [];
   for (const s2 of out) { if (s2.adj <= 0.05 || seenIn.has(s2.in)) continue; seenIn.add(s2.in); list.push(s2); if (list.length >= 3) break; }
-  _sugg = { key, list };
+  _sugg = { key, list, gamble };
   return list;
 }
+function gambleMove(g) { transferSuggestions(g); return _sugg.gamble; }
 let _pairs = { key: "", list: [] };
 function pairSuggestions(g) {
   const key = `${mvKey(SB.moves)}|${g}|${S.mode}|${S.horizon}|${JSON.stringify(SB.ov)}|${JSON.stringify(SB.rules)}|${D.meta.built}`;
@@ -171,10 +175,57 @@ function suggestionsHTML(g) {
       <div class="sg-why"><b>Out:</b> ${whyOut(s2.out, g)}<br><b>In:</b> ${whyIn(s2.in, g)}</div>
       <button class="btn primary sg-add" data-sugg="${s2.out}:${s2.in}">Add to plan</button></div>`;
   }).join("");
+  const gm = gambleMove(g), gInList = gm && list.some(s2 => s2.in === gm.in);
+  const gambleHTML = !gm ? "" : gInList
+    ? `<p class="note">For your rank: ${esc(P[gm.in].name)} above is owned by ${P[gm.in].own.toFixed(1)}%, a gamble move already.</p>`
+    : `<div class="sugg"><div class="sg-top"><div class="move"><span class="out">▼ ${esc(P[gm.out].name)}</span><span class="in">▲ <button data-p="${gm.in}" class="linkish">${esc(P[gm.in].name)}</button></span><span class="muted mono">${money(P[gm.in].price)} · ${P[gm.in].own.toFixed(1)}% owned</span></div>
+        <span class="sg-gain ${gm.gain > 0.05 ? "up" : "down"}">${sgn(gm.gain)}</span></div>
+      <div class="sg-meta"><span class="pill mut">Gamble move</span>${hitPills(gm.hitWeeks)}</div>
+      <div class="sg-why">Owned by under ${GAMBLE_MOVE_OWN}% of managers: if he hauls, you gain on most of them. ${sgn(gm.gain)} projected points over the plan against your current plan${list.length ? `; the top suggestion is ${sgn(list[0].gain)}` : ""}.</div>
+      <button class="btn sg-add" data-sugg="${gm.out}:${gm.in}">Add to plan</button></div>`;
   return `<div class="bar"><h3>Transfer suggestions · GW${g}</h3><span class="tag">${freeLeft} free left</span></div>
     <p class="note" style="margin-top:0">The top 3 single moves on top of your current plan, judged on your whole squad's projected points over the rest of the plan${S.mode !== "balanced" ? ` and your ${MODES[S.mode].toLowerCase()} strategy` : ""}.</p>
     ${rows || `<p class="muted">No single move improves your plan from GW${g}. Try another gameweek or Re-plan with my rules.</p>`}
+    ${gambleHTML}
     ${pairsHTML(g)}`;
+}
+/* ---------- rank options (FL-305) ---------- */
+// Play safe and Chase rank couldn't be shown to help over a season (FL-300 parts B-D: every lever cost points), because
+// risk only pays in a situation the site can't see (well behind late on, or protecting a lead). So the plan stays
+// Balanced-style and the manager chooses the risk knowing its cost:
+//   Safe captain   the most-owned starter (overall FPL ownership, p.own): if he hauls you keep pace with most managers.
+//   Gamble captain the best-projected starter owned by under GAMBLE_CAP_OWN%: if he hauls, you gain on most managers.
+//   Gamble move    the best single transfer whose new player is owned by under GAMBLE_MOVE_OWN% (transferSuggestions).
+// Costs are plain projected points against the plan's own choice (captain cost doubled in a Triple Captain week).
+// Nothing is applied unless the manager taps it. Missing ownership (own not a number): that player is left out and the
+// line says so; no starter under the threshold: the line says so.
+const GAMBLE_CAP_OWN = 15, GAMBLE_MOVE_OWN = 10;
+function capRankOptions(xi, cap, g, mult = 1) {
+  const own = i => P[i]?.own, known = xi.filter(i => Number.isFinite(own(i)));
+  const missing = xi.length - known.length;
+  if (!known.length) return { safe: null, gamble: null, missing };
+  const cost = i => (xpg(cap, g) - xpg(i, g)) * mult;
+  const safe = known.reduce((a, b) => own(b) > own(a) ? b : a);
+  const lows = known.filter(i => own(i) < GAMBLE_CAP_OWN);
+  const gamble = lows.length ? lows.reduce((a, b) => xpg(b, g) > xpg(a, g) ? b : a) : null;
+  return { safe: { id: safe, own: own(safe), cost: cost(safe), isCap: safe === cap },
+           gamble: gamble == null ? null : { id: gamble, own: own(gamble), cost: cost(gamble), isCap: gamble === cap,
+                                             capIsLow: Number.isFinite(own(cap)) && own(cap) < GAMBLE_CAP_OWN },
+           missing };
+}
+function capRankHTML(t, g, chip) {
+  const o = capRankOptions(t.xi, t.cap, g, chip === "3xc" ? 2 : 1);
+  const costTxt = c => c > 0.05 ? `−${f1(c)} xP` : c < -0.05 ? `+${f1(-c)} xP` : "same xP";
+  const row = (kind, opt, why) => `<div class="capalt"><span><b>${kind}: ${esc(P[opt.id].name)}</b><span class="muted"> ${opt.own.toFixed(1)}% owned · ${costTxt(opt.cost)} vs your captain. ${why}</span></span><button class="btn" data-setcap="${g}:${opt.id}" aria-label="Make ${esc(P[opt.id].name)} captain in GW${g} only">Make captain</button></div>`;
+  const line = txt => `<p class="capwk-m">${txt}</p>`;
+  const bits = [];
+  if (o.safe) bits.push(o.safe.isCap ? line(`Safe: your captain is your most-owned starter (${o.safe.own.toFixed(1)}% owned).`)
+    : row("Safe", o.safe, "If he hauls, you keep pace with most managers."));
+  if (o.gamble?.isCap || o.gamble?.capIsLow) bits.push(line(`Gamble: your captain is owned by under ${GAMBLE_CAP_OWN}% already.`));
+  else if (o.gamble) bits.push(row("Gamble", o.gamble, "If he hauls and the popular picks don't, you gain on most managers."));
+  else if (o.safe) bits.push(line(`Gamble: no starter this week is owned by under ${GAMBLE_CAP_OWN}%.`));
+  if (o.missing) bits.push(line(`${o.missing} starter${o.missing === 1 ? " has" : "s have"} no ownership figure and ${o.missing === 1 ? "is" : "are"} left out.`));
+  return bits.length ? `<div class="capwk-alts"><span class="lbl">For your rank</span>${bits.join("")}</div>` : "";
 }
 /* ---------- captain planner ---------- */
 // One card a gameweek (every week of the plan length): the captain, who picked him (you, Re-plan or automatic), how
@@ -201,10 +252,12 @@ function captainsHTML() {
       <p class="capwk-m">${fxText(P[t.cap], g)}${F ? ` · ${(F.cap[t.cap] || 0).toFixed(0)}% field C` : ""} · vice ${esc(P[t.vice]?.name || "–")}</p>
       ${conf.t === "Coin flip" && opts.length > 1 ? `<p class="capwk-m">Too close to call on points. Chance of 10+ (projected): ${opts.slice(0, 3).map(i => `${esc(P[i].name)} ${pctTxt(haulChance(i, g))}`).join(" · ")}</p>` : ""}
       ${alts ? `<div class="capwk-alts"><span class="lbl">Alternatives</span>${alts}</div>` : ""}
+      ${capRankHTML(t, g, w.chip)}
       ${t.capMine ? `<button class="btn" data-setcap="${g}:0" aria-label="Back to the automatic captain in GW${g}">Back to auto</button>` : ""}</section>`;
   }).join("");
   return `<div class="bar"><h3>Captain planner</h3><span class="tag">${MODES[S.mode]}</span></div>
     <p class="note" style="margin-top:0">Your captain for each gameweek of the plan, from the team your plan has that week. A choice applies to that gameweek only; This week and Re-plan follow it. ${sample ? `"Field C" = share of ${sample.label} who captained him in GW${sample.gw}.` : "Captaincy sample unavailable: neither managers near your rank nor the top 10k has a usable sample."} Confidence is how far the captain is ahead of the next best: Strong at 2+ xP, Marginal at 1.5–2 (one-week gaps smaller than that came off barely more than half the time).</p>
+    <p class="note" style="margin-top:0">"For your rank": a safe captain (your most-owned starter) protects your rank if he hauls; a gamble captain (owned by under ${GAMBLE_CAP_OWN}%) can climb it. Each shows what it costs in projected points; ownership is the share of all FPL managers. Over a season neither beats the plan on points, so take one only when your rank calls for it: safe to protect a lead, gamble when you need to catch up.</p>
     <div class="capwks">${cards}</div>
     ${tc ? `<p class="verdict" style="margin-top:12px">${bestTc ? `Best Triple Captain week in view: <b>GW${bestTc.g}</b>, ${esc(P[bestTc.id].name)} (${f1(bestTc.x)} xP, so about +${f1(bestTc.x)} from the chip).` : ""} Your first-half Triple Captain expires after GW${tc.to}. It's worth most in a double gameweek, when the captain plays twice.</p>` : ""}`;
 }

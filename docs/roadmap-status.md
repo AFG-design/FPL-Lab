@@ -15,6 +15,12 @@ sheet and went stale. Git history has them.
   genuine big scorers, over-rates others", so the next model lever to test is player by player.
 - **Understat (FL-288):** down since 1 Nov and still feeding the set-piece input; owner to decide what to do.
 
+## 5 Dec 2026: FL-305 rank options in the Planner; FL-306 queued
+No lever made Play safe or Chase rank pay over a season (FL-300 part D), because risk only pays in a situation the
+site can't see. So the Planner now shows the risk choices with their cost instead: a safe captain, a gamble captain and
+a gamble move, each with its ownership and projected-points cost, applied only if you tap it. Next: FL-306, a replay
+that judges the strategies by rank from a given situation (weeks left, rank gap), the fair test for them.
+
 ## 5 Dec 2026: FL-300 part C and FL-304, neither strategy earns a bigger allowance
 Rules agreed before the run. With twice the allowance Chase rank takes real risk but costs about 1.6 points a week
 (limit 1); Play safe with an allowance of 2 is no steadier than Balanced (and today's isn't either). Settings
