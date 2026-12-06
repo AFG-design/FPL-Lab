@@ -15,8 +15,10 @@ re-set to fit the model, never the model bent to suit the planner.
 Do them in order. Each ends when its "Done when" holds.
 
 1. **Check the log.** Search `docs/model-log.md` ("Tested, not adopted" index first, then the whole log) for every
-   parameter or scoring part the change touches.
-   *Done when* the proposal quotes each earlier result, or says none was found.
+   parameter or scoring part the change touches, and for the idea's own words (for a player track-record nudge:
+   "residual", "prior", "track record"), because results sit inside entries with other titles. A "next test" line is
+   only a lead: search for whether it was run later.
+   *Done when* the proposal lists the search terms used and quotes each earlier result, or says none was found.
 
 2. **Say what kind of change it is and list the variants, before any run.** Pick one kind: *known-error fix*,
    *targeted change* (name the part), *accuracy change*, or *tweak*. A *package* (settings tested together, including
@@ -121,6 +123,12 @@ Do them in order. Each ends when its "Done when" holds.
 | Anything else (a tweak whose picks interval includes zero) | Don't adopt. Log the result. |
 
 Adopt as Marginal means: log it, re-check it at season end against the old value, and revert it if its gain has gone.
+
+## Changing these rules
+
+A new numeric bar (a threshold a change must clear) comes with a measured null run in its PR: the same settings run
+twice, and the base on several seeds or samples, so the bar sits outside the noise. The one-seed −30 replay bar skipped
+this and turned out to be a coin toss (ADR 0002).
 
 ## PR table
 
