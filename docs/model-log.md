@@ -94,6 +94,15 @@ this list and the log for the parameter or part; quote the earlier result in the
 - **Other**: home advantage 1.12/1.20 and four more settings (13 Nov, FL-114); penalty-taker bonus, FPL form blend
   (22 Oct); bonus fixture response (29 Oct); absence-adjusted team strength (29 Oct); double gameweeks (13 Nov,
   FL-053); team-mate returning (13 Nov, FL-094).
+- **Player track record / residual prior** (`resid_w`, `resid_k`, `resid_bonus_only`; 28 Oct, "fixture difficulty and
+  cross-season player prior"): a player's over- or under-performance against his projection barely carries over (0.40
+  then 0.13 season to season; Haaland +2.02, −0.28, +1.55); best variant 2025/26 picks −0.03, captain −0.46. Rejected.
+  Re-proposed 2 Dec as FL-290 before this line existed; on hold.
+- **Fixture difficulty in clean sheets / attack** (`fdr_cs`, `fdr_att`, CS curve; 28 Oct, same entry): research only,
+  live hard-fixture clean sheets already calibrated; revisit only with odds in the archive seasons.
+- **Crowd selling as team news** (`sell_spike`; 29 Oct, "crowd selling as a team-news signal"): research only, archive
+  has no flags; first live candidate `sell_spike > 8% → x0.65`.
+- **OpenFPL-style tree models and stacking** (28 Oct, "OpenFPL paper"): nothing adopted.
 - **Chip timing (Bench Boost, Triple Captain)**: FL-157 week chooser and fitted hold values (23 Nov, "FL-157 Stage 2":
   keep opt-in); FL-298 chip-week search with a calendar hold rule (3 Dec: −72 a season, Triple Captain played GW6–9
   instead of on doubles).
@@ -2691,7 +2700,8 @@ Bench now covers 2026/27 (GW3-8, with odds), 2025/26 and 2024/25 (GW4-38, no odd
 - Decision impact is small: he is already the model's top captain pick most weeks (3 of 5 this season),
   so the under-projection mainly understates his value in the solver, squad rating and EO "swing".
 - Next test if revisited: a player-level residual prior (points vs projection over the previous season,
-  heavily shrunk) — needs the 2024/25 archive to test on 2025/26 without leakage.
+  heavily shrunk) — needs the 2024/25 archive to test on 2025/26 without leakage. **Done 28 Oct, rejected** (entry
+  "fixture difficulty and cross-season player prior"); re-proposed as FL-290 on 2 Dec before that was found.
 
 ## 23 Oct 2026 — adopted: cleared-news absences (`news_absences` in fplmodel.py)
 - Problem: Gibbs-White started GW1-6 (90 mins each), missed GW7 with no flag showing afterwards; FPL's
