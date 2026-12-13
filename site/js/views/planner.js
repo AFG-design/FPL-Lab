@@ -184,7 +184,7 @@ function suggestionsHTML(g) {
       <div class="sg-why">Owned by under ${GAMBLE_MOVE_OWN}% of managers: if he hauls, you gain on most of them. ${sgn(gm.gain)} projected points over the plan against your current plan${list.length ? `; the top suggestion is ${sgn(list[0].gain)}` : ""}.</div>
       <button class="btn sg-add" data-sugg="${gm.out}:${gm.in}">Add to plan</button></div>`;
   return `<div class="bar"><h3>Transfer suggestions · GW${g}</h3><span class="tag">${freeLeft} free left</span></div>
-    <p class="note" style="margin-top:0">The top 3 single moves on top of your current plan, judged on your whole squad's projected points over the rest of the plan${S.mode !== "balanced" ? ` and your ${MODES[S.mode].toLowerCase()} strategy` : ""}.</p>
+    <p class="note" style="margin-top:0">The top 3 single moves on top of your current plan, judged on your whole squad's projected points over the rest of the plan.</p>
     ${rows || `<p class="muted">No single move improves your plan from GW${g}. Try another gameweek or Re-plan with my rules.</p>`}
     ${gambleHTML}
     ${pairsHTML(g)}`;
@@ -300,7 +300,7 @@ function draftsHTML() {
     [term("spread", "Spread vs field"), c => c.spread ?? 0, x => "±" + f1(x), -1],
   ];
   return `<div class="bar"><h3>Drafts</h3><span class="tag">${ds.length}/3 saved</span></div>
-    <p class="note" style="margin-top:0">Save versions of your plan as drafts (say a template one, a differential one and a roll) and compare them over ${PG.length} GWs. Each keeps the strategy it was saved with. <b>Make active</b> makes a draft your active plan and switches to its strategy; This week and Rivals then follow it, and Undo brings the old plan back. Saving never changes your active plan.</p>
+    <p class="note" style="margin-top:0">Save versions of your plan as drafts (say a template one, a differential one and a roll) and compare them over ${PG.length} GWs. <b>Make active</b> makes a draft your active plan; This week and Rivals then follow it, and Undo brings the old plan back. Saving never changes your active plan.</p>
     <div class="filters" style="margin:0 0 10px"><input id="draftName" maxlength="24" placeholder="Name this version, e.g. Differential" aria-label="Draft name" style="flex:1 1 180px;min-width:0">
       <button class="btn primary" data-draftsave="1" ${ds.length >= 3 ? "disabled" : ""}>Save active plan</button></div>
     ${ds.length >= 3 ? '<p class="note">3 drafts saved: delete one to save another.</p>' : ""}
@@ -311,11 +311,11 @@ function draftsHTML() {
         return `<div><dt>${l}</dt><dd class="${top ? "up" : ""}">${fmt(fn(c))}${top ? '<span class="sr"> (best)</span>' : ""}</dd></div>`; }).join("");
       return `<section class="drcard${k ? "" : " cur"}${on && k ? " on" : ""}" aria-labelledby="drh-${k}">
         <div class="drcard-h"><h4 id="drh-${k}">${k ? esc(c.name) : `Active plan: ${esc(planName())}`}</h4>${k ? (on ? '<span class="pill good">Active</span>' : '<span class="pill mut">Saved</span>') : '<span class="pill good">In use</span>'}</div>
-        <p class="drcard-s">${esc(MODES[k ? c.mode : S.mode] || MODES[S.mode])} strategy${d?.from ? ` · from ${esc(d.from)}` : ""}${!k ? " · This week and Rivals use it" : ""}</p>
+        <p class="drcard-s">${d?.from ? `From ${esc(d.from)}` : k ? "Saved draft" : "This week and Rivals use it"}</p>
         <dl class="drcard-m">${metrics}</dl>
         <p class="drcard-mv"><b>GW${PG[0]} captain</b> ${esc(P[c.cap]?.name || "–")}</p>
         <p class="drcard-mv"><b>Moves</b> ${c.moves.length ? c.moves.map(m => `GW${m.gw} ${esc(P[m.out].name)} → ${esc(P[m.in].name)}`).join(" · ") : "None"}</p>
-        ${k ? `<div class="acts"><button class="btn" data-plan-review="${k - 1}">What changed?</button>${on ? '<span class="dr-on">This is your active plan</span>' : `<button class="btn primary" data-draftload="${k - 1}" aria-label="Make ${esc(d.name || "this draft")} your active plan (switches to ${esc(MODES[d.mode] || MODES[S.mode])})">Make active</button>`}<button class="btn" data-draftdel="${k - 1}" aria-label="Delete ${esc(d.name || "draft")}">Delete</button></div>` : SB.prev ? `<div class="acts"><button class="btn sm" data-undoplan="1">Undo last change</button></div>` : ""}
+        ${k ? `<div class="acts"><button class="btn" data-plan-review="${k - 1}">What changed?</button>${on ? '<span class="dr-on">This is your active plan</span>' : `<button class="btn primary" data-draftload="${k - 1}" aria-label="Make ${esc(d.name || "this draft")} your active plan">Make active</button>`}<button class="btn" data-draftdel="${k - 1}" aria-label="Delete ${esc(d.name || "draft")}">Delete</button></div>` : SB.prev ? `<div class="acts"><button class="btn sm" data-undoplan="1">Undo last change</button></div>` : ""}
       </section>`;
     }).join("")}</div>`;
 }
@@ -795,16 +795,14 @@ function ptFold(k, label, html) {
 }
 function activePlanLine() {
   const sc = scoreMoves(SB.moves), e = tpEditInfo();
-  return `<div class="pe-active" role="status"><span><span class="lbl">Active plan</span> <b>${esc(planName())}</b>${e ? ` · from saved plan “${esc(e.d.name)}”` : ""} · ${MODES[S.mode]} · ${f1(sc.tot)} pts over ${PG.length} GWs</span>${SB.prev ? `<button class="btn sm" data-undoplan="1">Undo last change</button>` : ""}</div>`;
+  return `<div class="pe-active" role="status"><span><span class="lbl">Active plan</span> <b>${esc(planName())}</b>${e ? ` · from saved plan “${esc(e.d.name)}”` : ""} · ${f1(sc.tot)} pts over ${PG.length} GWs</span>${SB.prev ? `<button class="btn sm" data-undoplan="1">Undo last change</button>` : ""}</div>`;
 }
 function planSettings(sp, g) {
-  return `<details class="pe-set" data-pefold="set" ${PE.set ? "open" : ""}><summary>Planning settings <span class="pe-cur">${MODES[S.mode]} · ${PG.length} GWs</span></summary>
+  return `<details class="pe-set" data-pefold="set" ${PE.set ? "open" : ""}><summary>Planning settings <span class="pe-cur">${PG.length} GWs</span></summary>
     <div class="pe-set-body">
-      <div class="bar" style="margin:0"><span class="lbl">${term("strategy", "Strategy")}</span>
-        <div class="seg" role="group" aria-label="Strategy">${Object.entries(MODES).map(([k, l]) => `<button data-mode="${k}" aria-pressed="${S.mode === k}">${l}</button>`).join("")}</div></div>
-      <p class="note" style="margin:0">${MODE_HELP[S.mode]} Suggestions, captains and Re-plan follow this strategy.${sp != null ? ` Your GW${g} team: <b>±${f1(sp)}</b> ${term("spread", "vs " + fieldSample().label)}.` : ""}</p>
       <div class="bar" style="margin:0"><span class="lbl">${term("horizon", "Plan length")}</span>
         <div class="seg" role="group" aria-label="Plan length">${[3, 5, 6].filter(h => h <= GWS.length).map(h => `<button data-horizon="${h}" aria-pressed="${S.horizon === h}">${h} GWs</button>`).join("")}</div></div>
+      ${sp != null ? `<p class="note" style="margin:0">Your GW${g} team: <b>±${f1(sp)}</b> ${term("spread", "vs " + fieldSample().label)}.</p>` : ""}
     </div></details>`;
 }
 function plannerEditor() {
@@ -998,16 +996,9 @@ function planTraits(sc) {
   return { haul, eo: eoS / 11, nailed: nail / Math.max(1, n), hits: sc.weeks.reduce((a, w) => a + w.hits, 0) };
 }
 function leanText() {
-  // compare with the Balanced optimiser plan for the same squad, so the message shows what the strategy changed
-  const balK = D.plans?.best ? "best" : null;
-  const a = balK ? planTraits(scoreMoves(planMoves(D.plans[balK]))) : planTraits(baseScore()), b = planTraits(scoreMoves(SB.moves));
-  const vs = balK ? "the Balanced plan" : "your current team", pct = (x, y) => y ? Math.round(100 * (x - y) / y) : 0;
+  const b = planTraits(scoreMoves(SB.moves));
   const hits = b.hits ? ` ${b.hits} hit${b.hits > 1 ? "s" : ""} taken.` : " No hits.";
-  const sample = fieldSample();
-  const hp = pct(b.haul, a.haul), own = sample ? `effective ownership of your XI among ${sample.label} ${Math.round(b.eo * 100)}% vs ${Math.round(a.eo * 100)}%` : "ownership sample unavailable";
-  if (S.mode === "chase") return `Chase rank vs ${vs}: chance of 10+ point hauls ${hp >= 0 ? "+" : "−"}${Math.abs(hp)}%, ${own}.${hits}`;
-  if (S.mode === "safe") return `Play safe vs ${vs}: ${own}, starters averaging ${Math.round(b.nailed)} nailed (vs ${Math.round(a.nailed)}).${hits}`;
-  return `Balanced: purely the most projected points.${hits}`;
+  return `Purely the most projected points.${hits}`;
 }
 const SOLVE = { busy: false, msg: "", highs: null };
 function loadScript(src) { return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => rej(new Error("couldn't load " + src)); document.head.appendChild(s); }); }
@@ -1019,9 +1010,9 @@ async function getHighs() {
   return SOLVE.highs;
 }
 // The browser optimiser, shared by Re-plan (Your plan) and Optimise (Transfer paths). Plans moves, lineups and captains
-// over PG for one strategy from your confirmed squad, with the rules given: locks and bans (rules.locked/banned), a
-// stricter hit limit (rules.maxHits) and any captains you fixed (ov[gw].cap). Returns { moves, solved, none } or throws
-// with a reason you can act on. status(msg) reports progress.
+// over PG from your confirmed squad, with the rules given: locks and bans (rules.locked/banned), a stricter hit limit
+// (rules.maxHits) and any captains you fixed (ov[gw].cap). Returns { moves, solved, none } or throws with a reason you
+// can act on. status(msg) reports progress.
 function bookingConflict(input) {
   const moves = input.bookings.map(m => `GW${m.gw} ${P[m.out]?.name || m.out} → ${P[m.in]?.name || m.in}`).join(", ");
   const first = input.bookings.filter(m => m.gw === input.gws[0]);
@@ -1045,19 +1036,15 @@ async function optimiseMoves(mode, { ov = {}, rules = SB.rules, poolExtra = [], 
   const players = {};
   D.players.forEach(p => players[p.id] = { pos: p.pos, team: p.team, price: p.price, xp: p.xp, ok: p.ok !== false,
     p10: Object.fromEntries(Object.entries(p.dist || {}).map(([g, d]) => [g, d[0]])), nailed: p.nailed ?? 100 });
-  const eo = fieldEO(), eoFrac = eo ? Object.fromEntries(Object.entries(eo).map(([k, v]) => [k, v / 100])) : null;
   const captains = {}; Object.entries(ov).forEach(([g, o]) => { if (o.cap) captains[g] = o.cap; });
-  // Same rules as the server plans (optimise.strategy_plans): Balanced first, then Play safe / Chase rank held to their
-  // points budget against it, no transfers unless they beat keeping the squad by the profit rule, and no hit but a
-  // necessary hit (FL-300).
-  // Missing input: no field ownership -> Play safe / Chase rank can't be worked out, so it says so and stops.
+  // Same rules as the server plans (optimise.strategy_plans): no transfers unless they beat keeping the squad by the
+  // profit rule, and no hit but a necessary hit (FL-300). Play safe and Chase rank retired (FL-307).
   // FL-075: every setting comes from the build (data.json plan_rules), the same numbers the server's plans used. A
   // data.json without them (older than FL-075) can't be re-planned the same way, so it says so instead of guessing.
   const R = D.plan_rules;
   const settings = window.FPLSolver.settingsFrom(R);
-  const ruleKeys = ["safe_budget", "chase_budget", "min_profit", "necessary_hits", "out_penalty", "tie", "strategy"];
+  const ruleKeys = ["min_profit", "necessary_hits", "out_penalty", "tie"];
   if (!settings || ruleKeys.some(k => R[k] == null)) throw new Error("this data update doesn't carry the planner's settings; try again after the next refresh");
-  if (mode !== "balanced" && !eoFrac) throw new Error(`${MODES[mode]} needs the field-ownership data, which isn't in this build`);
   const useGws = gws || PG;
   const common = { players, squad: squad || D.squad.map(s => s.id), sell: sell || Object.fromEntries(D.squad.map(s => [s.id, s.sell])), bank: bank ?? D.manager.bank,
     ft0: ft0 ?? Math.min(5, D.manager.free_transfers), gws: useGws, locked: rules.locked, banned: rules.banned, captains,
@@ -1070,11 +1057,11 @@ async function optimiseMoves(mode, { ov = {}, rules = SB.rules, poolExtra = [], 
   const solveP = inp => window.FPLSolver.solve(SOLVE.highs || highs, inp, remake);
   const tryP = async inp => { try { return await solveP(inp); } catch (e) { return null; } };
   const hitsOf = r => r.weeks.reduce((a, w) => a + w.hits, 0);
-  // FL-300, as optimise.strategy_plans: no strategy takes a hit for points. A necessary hit (at most
+  // FL-300, as optimise.strategy_plans: never takes a hit for points. A necessary hit (at most
   // plan_rules.necessary_hits, first week only) is allowed only when NO hit-free plan can field eleven who can play:
   // a probe with every ruled-out player's (noChance) first-week xP set to plan_rules.out_penalty still starts one.
   // The hit plan is solved with the same penalty (then taken back out of its value), kept only if it starts fewer of
-  // them than the probe and beats the hit-free plan (the strategy's, or Balanced's when it has none) by min_profit.
+  // them than the probe and beats the hit-free plan by min_profit.
   // Your "Hits: No hits" choice (rules.maxHits 0) turns even that off; fixture scenarios carry their own xP, so none.
   const outOf = r => (r?.weeks?.[0]?.xi || []).filter(i => noChance(P[i]));
   const g0 = useGws[0];
@@ -1103,7 +1090,6 @@ async function optimiseMoves(mode, { ov = {}, rules = SB.rules, poolExtra = [], 
   const none = await solveP({ ...common, bookings: [], locked: [], banned: [], captains: {}, maxMovesWeek: 0, chips: holdChips });
   let bal = null, balErr = null;
   try { bal = await solveP(common); } catch (e) { balErr = e; }
-  const balFree = bal;
   bal = await necessary(bal, common);
   if (!bal) {
     const e = balErr || new Error("No plan found");
@@ -1116,33 +1102,17 @@ async function optimiseMoves(mode, { ov = {}, rules = SB.rules, poolExtra = [], 
       bal = { ...none, moves: [] };
     }
   }
-  let res = bal, stratInp = null;
-  if (mode !== "balanced") {
-    status(`Planning ${MODES[mode]}…`); await new Promise(r => setTimeout(r, 30));
-    const st = R.strategy?.[mode] || {};
-    let floor = mode === "safe" ? bal.value - R.safe_budget - R.tie : (bal || none).value - R.chase_budget;
-    if (!skipProfitRule && !common.bookings.length && !forced.length && bal.value >= none.value + R.min_profit) floor = Math.max(floor, none.value + R.min_profit);
-    const inp = { ...common, eo: eoFrac, floor, lam: st.lam || 0, haulW: st.haul_w || 0, nailW: st.nail_w || 0 };
-    res = (await necessary(await tryP(inp), inp, balFree)) || bal;
-    stratInp = inp;
-  }
+  let res = bal;
   // no moves for the sake of it (optimise.strategy_plans, FL-110; forced moves always stay): moves this week must beat
   // rolling this week (the same rules with no moves in the first gameweek) by min_profit, and a plan that only moves
   // later must beat keeping the squad by as much (FL-073). Missing roll plan (the solver found none): measured
   // against keeping the squad, as before.
-  // The roll plan is worked out as the server's is: Balanced with no moves this week, then for Play safe / Chase rank
-  // their own terms held to the same budget against Balanced's roll plan (falling back to it).
   // a Wildcard or Free Hit pinned to this week is a choice to move now, so there's no rolling it to compare against
   const chipNow = chips.wildcard === useGws[0] || chips.freehit === useGws[0];
   if (!skipProfitRule && !forced.length && !chipNow && res.moves.some(m => m.gw === useGws[0])) {
     status("Checking against rolling the transfer…"); await new Promise(r => setTimeout(r, 30));
     let roll = null;
     try { roll = await solveP({ ...common, week1Moves: 0 }); } catch (e) { roll = null; }
-    if (roll && stratInp) {
-      const floor = mode === "safe" ? roll.value - R.safe_budget - R.tie : roll.value - R.chase_budget;
-      const ri = { ...stratInp, week1Moves: 0, floor };
-      roll = (await tryP(ri)) || roll;   // failed: keep Balanced's roll
-    }
     if (roll && res.value < roll.value + R.min_profit) res = roll;
   }
   if (!skipProfitRule && !common.bookings.length && !forced.length && res.moves.length && res.value < none.value + R.min_profit) res = { ...none, moves: [] };

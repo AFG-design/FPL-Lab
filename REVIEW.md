@@ -59,8 +59,8 @@ Tag every finding (the only severity scale; AGENTS.md points here):
 - FPL rules a plan must never break: budget (bank ≥ £0), 15 in 2/5/5/3, 3 a club (FL-074 exception), a valid XI,
   hits only for moves beyond free transfers, one chip a GW. `tests/test_plan_properties.py` and
   `tests/plan-properties.mjs` check these on random inputs; a change to the rules should keep them passing unedited.
-- Balanced and Play safe never take a hit. Only Chase rank may take a −4, within `CHASE_BUDGET`. Every strategy weighs
-  rolling the transfer. Breaking any of these is **Important** (CLAUDE.md, Tabs and planner).
+- The planner never takes a hit for points (only a necessary hit, FL-300) and always weighs rolling the transfer
+  (FL-307: Play safe and Chase rank retired). Breaking either is **Important** (CLAUDE.md, Tabs and planner).
 
 ## 5. Phone layout and both themes
 - Check the screens at ~390px and ~1280px in dark and light mode (CLAUDE.md, Testing). `npm run layout` (which also opens every screen at 1440px) catches JS

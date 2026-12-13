@@ -11,6 +11,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import optimise  # noqa: E402
+import strategy_replay as sr  # noqa: E402
 
 V0 = 100.0
 
@@ -39,7 +40,9 @@ def stub(roll_gain, chase_roll_gain=None, roll_moves_later=1):
 
 def run(solve):
     with mock.patch.object(optimise, "solve", solve):
-        return optimise.strategy_plans({}, [], {}, 0.0, 1, [11, 12], [("roll", 0), ("one", 1)], eo={1: 0.5})
+        return optimise.strategy_plans({}, [], {}, 0.0, 1, [11, 12], [("roll", 0), ("one", 1)],
+                                       eo={1: 0.5}, modes=("balanced", "safe", "chase"),
+                                       strategies=sr.REPLAY_STRATEGY, budgets=sr.REPLAY_BUDGETS)
 
 
 def moves(p):
@@ -58,7 +61,7 @@ class RollProfitRule(unittest.TestCase):
         plans, notes = run(stub(roll_gain=0.4, chase_roll_gain=-0.8))
         self.assertEqual(moves(plans["chase_roll"]), 0)
         self.assertGreaterEqual(plans["chase_roll"]["vs_none"], 0)
-        self.assertGreaterEqual(plans["chase_roll"]["vs_balanced"], -optimise.CHASE_BUDGET)
+        self.assertGreaterEqual(plans["chase_roll"]["vs_balanced"], -sr.REPLAY_BUDGETS["chase"])
 
     def test_roll_that_clears_the_rule_is_kept(self):
         plans, notes = run(stub(roll_gain=1.5))

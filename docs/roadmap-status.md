@@ -8,6 +8,12 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 13 Dec 2026: FL-307, Play safe and Chase rank retired
+Following FL-300 (parts B–D) and FL-306, the strategy picker and the Play safe / Chase rank plans, settings and budgets
+(`SAFE_BUDGET`, `CHASE_BUDGET`, `STRATEGY`) are removed from `optimise.py`, `build.py`, `data.json`, `validate.py` and
+the Planner UI. Balanced becomes "your plan", alongside the "For your rank" safe/gamble captain and gamble move options
+(FL-305). The retired settings stay in `strategy_replay.py` so replays can still retest them after a big model change.
+
 ## 2 Dec 2026
 - **Rules refresh (FL-289).** Model changes gain an accuracy-change route judged on squared miss plus the planner
   replay (`docs/adr/0001-accuracy-change-route.md`); the model-change rule moved to `docs/model-changes.md`.

@@ -238,8 +238,12 @@ class StrategyRules(unittest.TestCase):
             sell = selling(rng, players, squad)
             bank, ft0 = round(rng.uniform(0, 2), 1), 1
             eo = {i: round(rng.uniform(0, 0.7), 3) for i in players}
+            import strategy_replay as sr
             plans, notes = optimise.strategy_plans(players, squad, sell, bank, ft0, gws,
-                                                   [("roll", 0), ("one", 1), ("two", 2)], eo=eo, time_limit=20)
+                                                   [("roll", 0), ("one", 1), ("two", 2)], eo=eo,
+                                                   modes=("balanced", "safe", "chase"),
+                                                   strategies=sr.REPLAY_STRATEGY, budgets=sr.REPLAY_BUDGETS,
+                                                   time_limit=20)
             with self.subTest(seed=seed):
                 self.assertIn("roll", plans, notes)
                 for k, pl in plans.items():
@@ -250,7 +254,7 @@ class StrategyRules(unittest.TestCase):
                     self.assertEqual(sum(w["hits"] for w in pl["weeks"]), 0, f"seed {seed} {k}: took a hit")   # no one 'out'
                     opt = k.split("_", 1)[1] if "_" in k else k
                     if mode != "balanced" and opt in plans and not pl.get("fallback"):
-                        budget = optimise.SAFE_BUDGET + optimise.TIE if mode == "safe" else optimise.CHASE_BUDGET
+                        budget = sr.REPLAY_BUDGETS["safe"] + optimise.TIE if mode == "safe" else sr.REPLAY_BUDGETS["chase"]
                         self.assertGreaterEqual(pl["value"], plans[opt]["value"] - budget - 0.011,
                                                 f"seed {seed} {k}: gives up more than {budget} against Balanced")
 

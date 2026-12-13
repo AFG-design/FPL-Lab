@@ -557,7 +557,7 @@ def make_plans():
         options = [("best", None), ("roll", 0), ("one", 1), ("two", 2)]
         if ft >= 3:
             options.append(("three", 3))
-        # rank-aware modes use the effective ownership of the managers around your rank
+        # field ownership is still used to show your team's weekly spread vs the field
         eo_field = {}
         try:
             cr = json.load(open(os.path.join(HERE, "crowd", "latest.json")))
@@ -565,10 +565,9 @@ def make_plans():
             eo_field = {int(k): v / 100 for k, v in src["eo"].items()}
         except (OSError, ValueError, KeyError, TypeError) as ex:
             record_build_warning("Strategy ownership", ex)
-        # strategies: Balanced, then Play safe and Chase rank held to points budgets against it (optimise.strategy_plans).
-        # Without field ownership only Balanced is built; the note goes to the Health page via plan_notes.
+        # FL-307: one plan (Balanced); Play safe and Chase rank retired (kept in strategy_replay.py for retesting).
         plans, plan_notes = optimise.strategy_plans(opt_players, squad_ids, sell, bank, min(ft, 5), gws, options,
-                                                    eo=eo_field or None, scenarios=solver_scenarios)
+                                                    scenarios=solver_scenarios)
         for n in plan_notes:
             print("plans:", n)
         if optimise.SKIPPED:   # FL-118: runs that would only have repeated a plan already found
@@ -579,12 +578,10 @@ def make_plans():
                 mult[wk["captain"]] = 2
                 wk["spread"] = round(optimise.spread(opt_players, mult, eo_field, wk["gw"]), 1) if eo_field else None
         for k, pl in plans.items():
-            rk = "roll" if "_" not in k else k.split("_")[0] + "_roll"
-            if rk in plans:
-                pl["vs_roll"] = round(pl["value"] - plans[rk]["value"], 2)
-    # the recommended plan per strategy (FL-108): worked out once here, from vs_roll above, and used by every screen
-    # (data.json "recommended") and saved in the deadline snapshot for the journal and You vs the model. No plans -> every
-    # strategy None (validate.py checks each named plan exists and that the rule gives the same answer).
+            if "roll" in plans:
+                pl["vs_roll"] = round(pl["value"] - plans["roll"]["value"], 2)
+    # the recommended plan (FL-108): worked out once here, from vs_roll above, and used by every screen
+    # (data.json "recommended") and saved in the deadline snapshot for the journal and You vs the model.
     recommended = optimise.recommended(plans)
 
     # lineup for the current squad (no transfers)
@@ -2015,10 +2012,10 @@ def assemble_output():
                   for p in (own_picks["picks"] if own_picks else [])],
         "lineup": lineup, "plans": plans, "plan_notes": plan_notes, "recommended": recommended,
         **({"scenarios": scenarios_out} if scenarios_out else {}),
-        "plan_rules": {"ft_value": optimise.FT_VALUE, "safe_budget": optimise.SAFE_BUDGET, "chase_budget": optimise.CHASE_BUDGET, "min_profit": optimise.MIN_PROFIT,
+        "plan_rules": {"ft_value": optimise.FT_VALUE, "min_profit": optimise.MIN_PROFIT,
                        "necessary_hits": optimise.NECESSARY_HITS, "out_penalty": optimise.OUT_PENALTY,   # FL-300
                        "recommend_margin": optimise.RECOMMEND_MARGIN,
-                       "tie": optimise.TIE, "strategy": optimise.STRATEGY,
+                       "tie": optimise.TIE,
                        # FL-075: the browser's planner reads these instead of keeping its own copies
                        **optimise.planner_settings(len(proj_gws[:PLAN_GWS]))},
         "accuracy": accuracy,

@@ -28,9 +28,9 @@ class PlannerSettings(unittest.TestCase):
         # tests/fixtures/plan_rules.json feeds the browser-solver tests; it must stay what build.py would write
         with open(os.path.join(HERE, "fixtures", "plan_rules.json")) as f:
             fx = json.load(f)
-        want = dict(ft_value=optimise.FT_VALUE, safe_budget=optimise.SAFE_BUDGET, chase_budget=optimise.CHASE_BUDGET,
+        want = dict(ft_value=optimise.FT_VALUE,
                     min_profit=optimise.MIN_PROFIT, necessary_hits=optimise.NECESSARY_HITS, out_penalty=optimise.OUT_PENALTY,
-                    tie=optimise.TIE, strategy=optimise.STRATEGY, recommend_margin=optimise.RECOMMEND_MARGIN,
+                    tie=optimise.TIE, recommend_margin=optimise.RECOMMEND_MARGIN,
                     **optimise.planner_settings(5))
         self.assertEqual(fx, json.loads(json.dumps(want)))
 

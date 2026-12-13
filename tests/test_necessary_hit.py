@@ -9,6 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 import optimise  # noqa: E402
+import strategy_replay as sr  # noqa: E402
 from test_plan_properties import league, random_squad, selling, problems  # noqa: E402
 
 GWS = [11, 12, 13]
@@ -36,7 +37,8 @@ def plans_for(n_out, modes=("balanced", "safe", "chase")):
     players, squad, sell, bank = setup(n_out)
     eo = {i: 0.2 for i in players}
     plans, notes = optimise.strategy_plans(players, squad, sell, bank, 1, GWS, [("best", None), ("roll", 0)],
-                                           eo=eo, modes=modes, time_limit=20)
+                                           eo=eo, modes=modes, strategies=sr.REPLAY_STRATEGY,
+                                           budgets=sr.REPLAY_BUDGETS, time_limit=20)
     return plans, notes, players, squad, sell, bank
 
 
