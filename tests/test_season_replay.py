@@ -422,7 +422,8 @@ class TestChipRulesAndAudit(unittest.TestCase):
 
         # 2. Greedy-hindsight path (strategy_plans with gw_solve_ft(1, 1) and opts=[("roll", 0)])
         all_plans, _ = optimise.strategy_plans(pl, squad, sell, 0.5, sr.gw_solve_ft(1, 1), gws,
-                                               [("roll", 0)], eo=eo, modes=sr.MODES, time_limit=5)
+                                               [("roll", 0)], eo=eo, modes=sr.MODES,
+                                               strategies=sr.REPLAY_STRATEGY, budgets=sr.REPLAY_BUDGETS, time_limit=5)
         for mode in sr.MODES:
             key = "roll" if mode == "balanced" else f"{mode}_roll"
             plan = all_plans.get(key) or all_plans.get("roll")

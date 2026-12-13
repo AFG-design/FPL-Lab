@@ -15,6 +15,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import optimise  # noqa: E402
+import strategy_replay as sr  # noqa: E402
 
 OPTS = [("roll", 0), ("one", 1)]
 ARGS = ({}, [], {}, 0.0, 1, [11, 12])
@@ -36,9 +37,10 @@ def stub(fail=lambda a: None, optimal=True):
     return solve
 
 
-def run(solve):
+def run(solve, modes=("balanced", "safe", "chase")):
     with mock.patch.object(optimise, "solve", solve):
-        return optimise.strategy_plans(*ARGS, OPTS, eo={1: 0.5})
+        return optimise.strategy_plans(*ARGS, OPTS, eo={1: 0.5}, modes=modes,
+                                       strategies=sr.REPLAY_STRATEGY, budgets=sr.REPLAY_BUDGETS)
 
 
 class Silent(unittest.TestCase):
@@ -63,7 +65,6 @@ class Silent(unittest.TestCase):
     def test_planner_says_it(self):
         src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                                 "site", "js", "views", "planner-views.js")).read()
-        self.assertIn('pl.fallback === "balanced"', src)
         self.assertIn("pl.optimal === false", src)
 
 

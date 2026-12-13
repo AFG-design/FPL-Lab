@@ -121,8 +121,8 @@ def check_replan(page):
     elif not any(m["in"] == info["lock"] for m in r["moves"]):
         fails.append(f"Re-plan locking non-owned {info['lockName']}: he isn't bought ({r['moves']})")
 
-    # Re-plan's own lineups and captains are what's shown, in Balanced and in a strategy mode (needs field ownership)
-    for mode in ("balanced", "chase", "safe"):
+    # Re-plan's own lineups and captains are what's shown (FL-307: Balanced only)
+    for mode in ("balanced",):
         r = page.evaluate("""async (mode) => {
           if (mode !== "balanced" && !fieldEO()) return { skip: true };
           SB.rules.banned = []; SB.rules.locked = []; SB.moves = []; SB.ov = {}; S.mode = mode;
@@ -421,7 +421,7 @@ TPATHS = r"""async () => {
   document.querySelector('[data-tpuse="d:broke"]').click();
   if (JSON.stringify(SB.moves) !== planBefore) out.push("an over-budget path became the active plan");
   // Use plan: Your plan shows the same total, and the row is marked active
-  for (const k of ["m:balanced", "d:paid", "m:chase", "d:free", "hold"]) {
+  for (const k of ["m:balanced", "d:paid", "d:free", "hold"]) {
     const r = tpRows().find(x => x.key === k); if (!r || !r.sc) continue;
     const b = document.querySelector(`[data-tpuse="${k}"]`); if (!b) { out.push(`${k}: no Use plan button`); continue; }
     b.click();
@@ -463,11 +463,11 @@ TPATHS = r"""async () => {
   const rec = getDrafts().find(d => d.name === "Old");
   if (!rec) out.push("recalculating an older path didn't add it"); else if (rec.moves.length !== 1) out.push(`recalculated path kept ${rec.moves.length} moves, expected 1 (the past-GW move dropped)`);
   if ((store.get(oldKey) || []).length) out.push("the older path wasn't removed after recalculating");
-  // missing strategy: no numbers in its place
-  const keep = {}; Object.keys(D.plans).filter(k => k.startsWith("chase_")).forEach(k => { keep[k] = D.plans[k]; delete D.plans[k]; });
+  // missing model plan: no numbers in its place
+  const keep = { ...D.plans }; Object.keys(D.plans).forEach(k => delete D.plans[k]);
   _pv = { key: "", res: {} };
-  const ch = tpRows().find(r => r.key === "m:chase");
-  if (!ch || ch.sc || !ch.missing) out.push("a strategy with no plan still shows numbers");
+  const mb = tpRows().find(r => r.key === "m:balanced");
+  if (!mb || mb.sc || !mb.missing) out.push("missing model plan still shows numbers");
   Object.assign(D.plans, keep); _pv = { key: "", res: {} };
   // Optimise: a new path, others untouched; an impossible one fails and changes nothing
   setDrafts(getDrafts().slice(0, 1)); TP.sel = "hold"; TP.mode = "balanced";
@@ -497,7 +497,7 @@ COMPLETE_PLAN = r"""async () => {
     xp: { 10: [12,12,10,10,10,10,10,10,10,10,10,0,0,0,0][i] } }));
   P = Object.fromEntries(players.map(p => [p.id,p]));
   T = Object.fromEntries(players.map(p => [p.team, { short: "T", fx: {} }]));
-  GWS = PG = [10]; S.mode = "safe";
+  GWS = PG = [10]; S.mode = "balanced";
   D = { players, meta: { team_id: "regression", next_gw: 10, built: "fixture" }, plans: {},
     squad: players.map(p => ({ id: p.id, sell: 5 })), manager: { bank: 0, free_transfers: 1 } };
   loadSandbox();
@@ -508,12 +508,12 @@ COMPLETE_PLAN = r"""async () => {
   const previous = JSON.stringify(completePlan());
   const score = () => scoreMoves(SB.moves);
   check(score().tot === 124 && score().weeks[0].team.cap === 3, "fixture should start on 124 with captain 3");
-  const draft = { id: "path", name: "Path", moves: [], solved, mode: "chase", ov: {} };
+  const draft = { id: "path", name: "Path", moves: [], solved, mode: "balanced", ov: {} };
   setDrafts([draft]);
-  tpActivate({ ...draft, kind: "model", pk: "chase_best" });
+  tpActivate({ ...draft, kind: "model", pk: "best" });
   const team = score().weeks[0].team;
-  check(score().tot === 126 && team.cap === 1 && team.vice === 4 && S.mode === "chase"
-    && !Object.keys(SB.ov).length, "Use plan did not apply 126, captain 1 and the path's vice and strategy");
+  check(score().tot === 126 && team.cap === 1 && team.vice === 4 && S.mode === "balanced"
+    && !Object.keys(SB.ov).length, "Use plan did not apply 126, captain 1 and the path's vice");
   undoPlan();
   check(JSON.stringify(completePlan()) === previous && tpEditing() === "previous"
     && score().tot === 124 && score().weeks[0].team.cap === 3, "Undo did not restore the complete 124-point plan");
@@ -538,7 +538,7 @@ COMPLETE_PLAN = r"""async () => {
     && getDrafts()[0]?.id === "old", "legacy synced plan or draft did not load");
   legacy.mode = "balanced"; legacy.updated++;
   await syncPull();
-  check(S.mode === "balanced" && store.get(sbKey()).mode === "balanced", "synced strategy did not persist locally");
+  check(S.mode === "balanced" && store.get(sbKey()).mode === "balanced", "synced plan mode did not persist locally");
   return errors;
 }"""
 
@@ -1084,17 +1084,17 @@ PLANNER_FLOWS = r"""async () => {
   const nasty = '<img src=x onerror="window.__xss=1">';
   const o = sq.find(i => P[i].pos === "MID"), cc = clubCounts(sq.filter(i => i !== o));
   const n = D.players.filter(p => p.pos === "MID" && !sq.includes(p.id) && p.ok !== false && p.price <= bankAt(g) + sellPrice(o) && (cc[p.team] || 0) < 3).sort((a, b) => xpFrom(b.id, g, 5) - xpFrom(a.id, g, 5))[0];
-  makeTransfer(g, o, n.id); S.mode = "safe"; saveSandbox();
+  makeTransfer(g, o, n.id); saveSandbox();
   S.ptab = "drafts"; render();
   document.querySelector("#draftName").value = nasty;
   document.querySelector("[data-draftsave]").click();
   if (window.__xss) out.push("a draft name ran as HTML");
   if (!document.querySelector(".dr-on")) out.push("the saved draft matching the active plan isn't marked Active");
-  setPlan([], "custom"); S.mode = "balanced"; saveSandbox(); SB.prev = null; render();
+  setPlan([], "custom"); saveSandbox(); SB.prev = null; render();
   const mk = document.querySelector('[data-draftload="0"]');
   if (!mk || mk.textContent !== "Make active") out.push(`draft action reads "${mk?.textContent}", expected Make active`);
   mk.click();
-  if (!SB.moves.some(x => x.in === n.id) || S.mode !== "safe") out.push("Make active didn't apply the draft and its strategy");
+  if (!SB.moves.some(x => x.in === n.id)) out.push("Make active didn't apply the draft");
   if (!myTeam().xi.concat(myTeam().bench).includes(n.id)) out.push("This week doesn't follow the activated draft");
   if (typeof recTeam === "function" && !(n.id in recTeam().mult) && myTeam().xi.includes(n.id)) out.push("Rivals doesn't follow the activated draft");
   // FL-240: during a live matchday Home opens on Current GW; switch to Next GW to verify the draft signing.
@@ -1102,14 +1102,13 @@ PLANNER_FLOWS = r"""async () => {
   setView("planner");
   if (!document.querySelector(".pe-active [data-undoplan]")) out.push("no Undo next to the active plan after Make active");
   document.querySelector(".pe-active [data-undoplan]").click();
-  if (SB.moves.length || S.mode !== "balanced") out.push("Undo after Make active didn't restore the previous plan and strategy");
+  if (SB.moves.length) out.push("Undo after Make active didn't restore the previous plan");
   if (myTeam().xi.concat(myTeam().bench).includes(n.id)) out.push("This week still shows the draft after Undo");
   if (typeof recTeam === "function" && n.id in recTeam().mult) out.push("Rivals still uses the draft after Undo");
   // 4. Suggested says it's a preview; browsing changes nothing
   const keep = JSON.stringify(completePlan());
   S.pview = "suggest"; render();
   document.querySelectorAll("[data-pvgw]").forEach(b => b.click());
-  document.querySelectorAll("[data-pstrat]").forEach(b => b.click());
   if (JSON.stringify(completePlan()) !== keep) out.push("browsing Suggested changed the plan");
   if (!/Previewing|active plan/.test(document.querySelector("#pvpanel").innerText)) out.push("Suggested doesn't say whether it's a preview or the active plan");
   if (!document.querySelector("[data-pvuse]")?.textContent.includes("active")) out.push("Suggested's action doesn't say it makes the plan active");

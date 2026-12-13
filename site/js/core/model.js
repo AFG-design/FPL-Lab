@@ -59,15 +59,9 @@ const isAsm = (id, g) => !!P[id]?.assumed?.includes(+g);
 const xpCell = (id, g) => isAsm(id, g) ? `<span class="asm" title="${ASM_TIP}">${f1(xpg(id, g))}</span>` : f1(xpg(id, g));
 const xpFrom = (id, g, n = 99) => GWS.filter(x => x >= g).slice(0, n).reduce((a, x) => a + xpg(id, x), 0);
 
-// strategy-aware values (same maths as the optimiser): Safe leans to what the field owns, Chase away from it
-// Lineup and captain choice in the editor. These stay mild on purpose: the strategy plans and Re-plan use the
-// optimiser's settings with points budgets (optimise.STRATEGY, data.plan_rules), and Play safe only breaks ties here
-// (see adjXI) so it never gives up projected points.
-const LAM = { balanced: 0, safe: 0.02, chase: -0.03 };
-const STRAT = { balanced: {}, safe: { nailW: 0.5 }, chase: { haulW: 5 } };
 // FL-300: FPL says he has no chance of playing this gameweek (optimise.no_chance, validate.no_chance): unavailable, or
 // injured / suspended / not available with a 0% chance. A flag with no chance given isn't counted (the model assumes 50%).
-const noChance = p => !!p && (p.status === "u" || (["i", "s", "n"].includes(p.status) && p.chance === 0));   // haulW: optimise.STRATEGY
+const noChance = p => !!p && (p.status === "u" || (["i", "s", "n"].includes(p.status) && p.chance === 0));
 // data.json keeps near/top10k as named samples with counts, captaincy, EO and a gameweek.
 // Return the source with its numbers: never infer the label from a separately evaluated fallback.
 // Keep the existing near-rank minimum of 100. Missing/empty samples are unavailable, not 0% ownership.
@@ -77,9 +71,6 @@ function fieldSample(C = D.crowd) {
   return key ? { data: C[key], key, label: key === "near" ? "managers near your rank" : "the top 10k", gw: C.gw } : null;
 }
 function fieldEO() { return fieldSample()?.data.eo || null; }
-// Strategy extras as the optimiser has them, in every week: Chase rewards the chance of 10+ points (double for the
-// captain), Play safe marks down starters who may not play (starters only). pts stays plain projected points.
-const haulP = (i, g) => P[i]?.dist?.[g]?.[0] || 0;
 // FL-164: what still differs when the captain call is a Coin flip (the projections are too close to call).
 // haulChance: the model's chance of 10+ points in GW g (dist[g][0], simulated), a projection. Missing distribution:
 // null, shown as "no projection", never 0%.
@@ -97,32 +88,9 @@ function leagueCaptains(lg, ids) {
   return { n: caps.length, of: ids.map(id => ({ id, k: tally[id] || 0 })), top: top ? { id: +top[0], k: top[1] } : null };
 }
 const pctTxt = v => v == null ? "no projection" : `${Math.round(v * 100)}%`;
-function adjXI(i, g) {
-  // Play safe: projected points decide, the safety terms only break ties (no points given up)
-  if (S.mode === "safe") return xpg(i, g) + 1e-3 * adjXIraw(i, g);
-  return adjXIraw(i, g);
-}
-function adjXIraw(i, g) {
-  const lam = LAM[S.mode] || 0, eo = fieldEO(), x = xpg(i, g), st = STRAT[S.mode] || {};
-  let v = x;
-  if (st.haulW) v += st.haulW * haulP(i, g);
-  if (st.nailW) v -= st.nailW * (1 - Math.min(100, P[i]?.nailed ?? 100) / 100) * x;
-  if (!lam || !eo || PG.indexOf(g) > 1) return v;
-  const k = 1 - 2 * (eo[i] || 0) / 100;
-  // Chase only rewards differentials; it never pushes you to drop players the field owns
-  return v - lam * variance(P[i].pos, x) * (lam < 0 ? Math.max(0, k) : k);
-}
-function adjCap(i, g) {  // value of the captain's extra multiplier (no nailed term, as in the optimiser)
-  if (S.mode === "safe") return xpg(i, g) + 1e-3 * adjCapRaw(i, g);   // ties only, as in adjXI
-  return adjCapRaw(i, g);
-}
-function adjCapRaw(i, g) {
-  const lam = LAM[S.mode] || 0, eo = fieldEO(), x = xpg(i, g), st = STRAT[S.mode] || {};
-  const v = x + (st.haulW ? st.haulW * haulP(i, g) : 0);
-  if (!lam || !eo || PG.indexOf(g) > 1) return v;
-  const k = 3 - 2 * (eo[i] || 0) / 100;
-  return v - lam * variance(P[i].pos, x) * (lam < 0 ? Math.max(0, k) : k);  // matches the optimiser's captain term
-}
+// FL-307: Play safe and Chase rank retired; lineup and captain selection follow projected points.
+function adjXI(i, g) { return xpg(i, g); }
+function adjCap(i, g) { return xpg(i, g); }
 // one captain rule everywhere, the optimiser's: the best value in the XI
 function capPick(xi, g) {
   const order = xi.slice().sort((a, b) => adjCap(b, g) - adjCap(a, g));

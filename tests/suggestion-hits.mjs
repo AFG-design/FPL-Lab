@@ -54,13 +54,11 @@ function necessaryCase(mode, { status = "i", chance = 0, maxHits = null } = {}) 
        SB.moves = [{ gw: 10, out: 2, in: 6 }]; SB.rules = { locked: [], banned: [], maxHits: ${maxHits} };`);
   return run;
 }
-for (const mode of ["balanced", "safe", "chase"]) {
-  test(mode + ": a necessary hit is suggested when a starter has no chance of playing", () => {
-    const run = necessaryCase(mode);
-    assert.ok(run(`transferSuggestions(10).some(s => s.out === 1 && s.in === 5 && s.hitWeeks.length === 1 && s.hitWeeks[0].gw === 10)`));
-    assert.match(run("suggestionsHTML(10)"), /Necessary hit/);
-  });
-}
+test("balanced: a necessary hit is suggested when a starter has no chance of playing", () => {
+  const run = necessaryCase("balanced");
+  assert.ok(run(`transferSuggestions(10).some(s => s.out === 1 && s.in === 5 && s.hitWeeks.length === 1 && s.hitWeeks[0].gw === 10)`));
+  assert.match(run("suggestionsHTML(10)"), /Necessary hit/);
+});
 test("no hit when the flag isn't 'no chance' (doubtful, or a flag with no chance given)", () => {
   for (const [status, chance] of [["d", 25], ["i", null]]) {
     assert.ok(necessaryCase("balanced", { status, chance })("transferSuggestions(10).every(s => !s.hitWeeks.length)"));

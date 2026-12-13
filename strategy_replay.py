@@ -79,6 +79,14 @@ H = 5
 # limit: all 59 solves reached the 0.1% gap, the longest in 22.5 s, 157 s in all (115 s with the old 5 s limits).
 REPLAY_TIME_CAP = 300.0
 MODES = ("balanced", "safe", "chase")
+# FL-307 (13 Dec 2026): Play safe and Chase rank retired from the live planner (optimise.py). Kept here so replays
+# can still retest them after a big model change.
+REPLAY_STRATEGY = {
+    "balanced": {},
+    "safe": {"lam": 0.1, "nail_w": 0.5},
+    "chase": {"lam": -0.15, "haul_w": 5.0},
+}
+REPLAY_BUDGETS = {"safe": 0.0, "chase": 2.0}
 
 FIXTURE_DATES_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "replay_fixture_dates.json")
 
@@ -458,7 +466,7 @@ def app_pick(plans, mode):
             ft_diff = optimise.ft_bonus(p["ft_left"]) - optimise.ft_bonus(roll["ft_left"])
             sub[pre + k] = dict(p, vs_roll=p["xp_total"] + ft_diff - roll["xp_total"])
     if hasattr(optimise, "recommended"):
-        return optimise.recommended(sub)[mode]
+        return optimise.recommended(sub, modes=(mode,))[mode]
     keys = list(sub)
     top = max(sub[k]["vs_roll"] for k in keys)
     return next(k for k in keys if sub[k]["vs_roll"] >= top - optimise.MIN_PROFIT)
@@ -632,9 +640,9 @@ def solve_mode_plan(m, pl, squad, sell, bank, ft, gws, eo, pick, balanced_hit_ma
     around a Bench Boost / Triple Captain week; None or {} for the plan without chips."""
     pins = pins or {}
     m_base, _, hw = m.partition("@")
-    keep_hw = optimise.STRATEGY["chase"].get("haul_w")
+    keep_hw = REPLAY_STRATEGY["chase"].get("haul_w")
     if hw:
-        optimise.STRATEGY["chase"]["haul_w"] = float(hw)
+        REPLAY_STRATEGY["chase"]["haul_w"] = float(hw)
     try:
         is_gw1 = bool(gws) and gws[0] == 1
         ft_solve = gw_solve_ft(gws[0], ft) if gws else min(ft, 5)
@@ -646,7 +654,9 @@ def solve_mode_plan(m, pl, squad, sell, bank, ft, gws, eo, pick, balanced_hit_ma
         else:
             opts = [("best", None)]
         plans, _ = optimise.strategy_plans(pl, squad, sell, bank, ft_solve, gws, opts,
-                                           eo=eo, modes=("balanced", m_base), time_limit=time_limit, **pins,
+                                           eo=eo, modes=("balanced", m_base),
+                                           strategies=REPLAY_STRATEGY, budgets=REPLAY_BUDGETS,
+                                           time_limit=time_limit, **pins,
                                            **({"safe_opponents": safe_opponents} if safe_opponents is not None else {}))
         if is_gw1:
             key = "roll" if m_base == "balanced" else f"{m_base}_roll"
@@ -668,7 +678,7 @@ def solve_mode_plan(m, pl, squad, sell, bank, ft, gws, eo, pick, balanced_hit_ma
                     r = r_hit
         return r
     finally:
-        optimise.STRATEGY["chase"]["haul_w"] = keep_hw
+        REPLAY_STRATEGY["chase"]["haul_w"] = keep_hw
 
 
 def choose_chip(chip_mode, k, pl, gws, squad, sell, bank, ft, base_plan,
@@ -1236,7 +1246,8 @@ def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
                     opts = ([("best", None), ("roll", 0), ("one", 1), ("two", 2)] + ([("three", 3)] if t["ft"] >= 3 else [])
                             if pick == "app" else [("best", None)])
                 all_plans, _ = optimise.strategy_plans(pl, t["squad"], sell, t["bank"], ft_solve, gws, opts,
-                                                       eo=eo, modes=MODES, time_limit=5)
+                                                       eo=eo, modes=MODES,
+                                                       strategies=REPLAY_STRATEGY, budgets=REPLAY_BUDGETS, time_limit=5)
                 fallback_r = None
                 best_choice = None
                 for m_cand in MODES:
@@ -1288,7 +1299,7 @@ def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
                     # FL-298: the quick solve compares chip weeks with this strategy's own weights; the chosen weeks
                     # are then planned with the strategy's full rules (budgets, profit rule) via solve_mode_plan.
                     m_b = m_cur.partition("@")[0]
-                    w = {kk: v for kk, v in optimise.STRATEGY[m_b].items() if kk != "hit_margin"}
+                    w = {kk: v for kk, v in REPLAY_STRATEGY[m_b].items() if kk != "hit_margin"}
                     t_sq, t_bank, t_ft = t["squad"], t["bank"], t["ft"]
 
                     def quick(pins, sq=t_sq, sl=sell, bk=t_bank, ftv=t_ft, w=w):
@@ -1449,8 +1460,9 @@ def main():
     if not os.path.exists(os.path.join(bench.HERE, "raw", "bootstrap.json")):
         sys.exit("strategy_replay: needs raw/bootstrap.json (the scoring rules); save bootstrap-static there first")
     if a.old:
-        optimise.STRATEGY = {"balanced": {}, "safe": {"lam": 0.02, "hit_margin": 2.0, "nail_w": 0.5}, "chase": {"lam": -0.03, "haul_w": 10.0}}
-        optimise.SAFE_BUDGET = optimise.CHASE_BUDGET = 1e9
+        REPLAY_STRATEGY.clear()
+        REPLAY_STRATEGY.update({"balanced": {}, "safe": {"lam": 0.02, "hit_margin": 2.0, "nail_w": 0.5}, "chase": {"lam": -0.03, "haul_w": 10.0}})
+        REPLAY_BUDGETS.update({"safe": 1e9, "chase": 1e9})
         optimise.MIN_PROFIT, optimise.EO_WEEKS = -1e9, 2
     res = {}
     for s in a.seasons:

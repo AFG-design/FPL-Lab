@@ -5,7 +5,7 @@ const decisionScore = d => withDraft(d, () => scoreMoves(d.moves, d.solved, d.ch
 function decisionValid(d) {
   if (d.moves.some(m => !P[m.in] || !P[m.out]) || cleanMoves(d.moves, d.chips).length !== d.moves.length) return false;
   const sc = decisionScore(d);
-  return sc.weeks.length && sc.weeks.every(w => w.bank >= 0 && !w.over.length && w.sq.length === 15 && new Set(w.sq).size === 15 && w.team.xi.length === 11 && (d.mode === "chase" || !w.hits));
+  return sc.weeks.length && sc.weeks.every(w => w.bank >= 0 && !w.over.length && w.sq.length === 15 && new Set(w.sq).size === 15 && w.team.xi.length === 11 && !w.hits);
 }
 function decisionAlternative() {
   return pvKeys(S.mode).map(k => {

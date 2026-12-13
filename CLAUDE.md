@@ -33,15 +33,15 @@ then `validate.py` gates the publish. UK spelling, £, metric. Keep the existing
 
 ## Tabs and planner
 - AFG suggestion, Model and Data health can be changed, but their tabs stay where they are.
-- Planner strategies: no strategy takes a hit for points. The only hit is a necessary hit (GLOSSARY), for any
-  strategy: at most one (`NECESSARY_HITS`), this gameweek only, when no hit-free plan can field eleven players with a
-  chance of playing, and only if it still beats not taking it by the profit rule. Every
-  strategy must always weigh making no moves (rolling the free transfer) and pick it when it's the best option
-  that gameweek. No moves for the sake of it, only for a projected net gain.
-- Chase rank may give up at most 2 projected points (`CHASE_BUDGET = 2.0` in `optimise.py`) against Balanced's plan
-  for the same move option, to back differentials and likely hauls. Points here are value points over the whole plan:
-  projected points minus hits, plus banked free transfers. Play safe gives up none (`SAFE_BUDGET = 0.0`).
-  `validate.py` checks the limit; change the number in `optimise.py` and here together.
+- Planner rules: one plan (Balanced, maximising value points: projected points minus hits, plus banked free transfers),
+  plus the Planner's opt-in "For your rank" choices (safe/gamble captain and gamble move, each with its projected-points
+  cost). Play safe and Chase rank were retired on 13 Dec 2026 (FL-307); their settings live only in `strategy_replay.py`
+  so replays can still retest them after a big model change.
+- Hits and rolling: the planner never takes a hit for points. The only hit is a necessary hit (GLOSSARY): at most one
+  (`NECESSARY_HITS`), this gameweek only, when no hit-free plan can field eleven players with a chance of playing, and
+  only if it still beats not taking it by the profit rule. The planner must always weigh making no moves (rolling the
+  free transfer) and pick it when it's the best option that gameweek. No moves for the sake of it, only for a projected
+  net gain.
 - A change to a planner setting in `optimise.py` must pass the five-seed planner replay (`tools/replay_compare.py`;
   the rule is step 5 of `docs/model-changes.md`).
 

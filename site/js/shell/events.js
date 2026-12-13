@@ -41,12 +41,6 @@ function bind() {
   on("[data-twin]", b => { S.teamWin = b.dataset.twin === "season" ? "season" : "last5"; store.set("fpl.teamWin", S.teamWin); render(); $(`[data-twin="${S.teamWin}"]`)?.focus({ preventScroll: true }); });
   on("[data-tslot]", b => { S.teamSlot = b.dataset.tslot; S.teamRole = null; render(); $(`[data-tslot="${CSS.escape(S.teamSlot)}"]`)?.focus({ preventScroll: true }); });
   on("[data-field]", b => { S.field = b.dataset.field; render(); });
-  on("[data-mode]", b => {
-    const mode = b.dataset.mode, k = SB.source.startsWith("plan:") && recommendedPlan(mode);
-    if (k) useModelPlan(k, mode);
-    else { rememberPlan(); S.mode = mode; store.set("fpl.mode", mode); saveSandbox(); }
-    render();
-  });
   on("[data-sync]", () => openSync());
   on("[data-bbweek]", b => { BB_COMPARE[b.dataset.bbweek] = +b.value; render(); document.querySelector(`[data-bbweek="${b.dataset.bbweek}"]`)?.focus(); }, "onchange");
   bindBookedTransfers();
@@ -75,7 +69,7 @@ function bind() {
     const d = getDrafts()[+b.dataset.draftload]; if (!d) return;
     activatePlan(d, "custom", d.id || "i" + b.dataset.draftload); render(); openPlanReview(+b.dataset.draftload);
     // the toast reads the name as text (textContent), so a saved name can't inject markup
-    toast(`“${d.name || "Saved plan"}” is now your active plan, with its ${MODES[S.mode]} strategy. Undo is next to Active plan.`);
+    toast(`“${d.name || "Saved plan"}” is now your active plan. Undo is next to Active plan.`);
   });
   on("[data-draftdel]", b => { const ds = getDrafts(); ds.splice(+b.dataset.draftdel, 1); setDrafts(ds); render(); });
   on("[data-sugg]", b => {
