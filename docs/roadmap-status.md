@@ -8,6 +8,11 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 13 Dec 2026: FL-131, `xmins_sell` not adopted; shadow switched off
+Scored GWs 11–14 via `tools/score_shadow.py` (`n = 2,698`): start-chance Brier `0.0884 → 0.0886` (`+0.0002 [−0.0034, +0.0033]`),
+failing the pre-registered rule; on the 36 heavily-sold likely starters (`≥60%` start, `≥8%` sold), xMin MAE worsened
+`23.61 → 26.33` and xP MAE `2.392 → 2.487`. `xmins_sell` stays off and the ~670-call shadow fetch is switched off in `build.py`.
+
 ## 13 Dec 2026: FL-307, Play safe and Chase rank retired
 Following FL-300 (parts B–D) and FL-306, the strategy picker and the Play safe / Chase rank plans, settings and budgets
 (`SAFE_BUDGET`, `CHASE_BUDGET`, `STRATEGY`) are removed from `optimise.py`, `build.py`, `data.json`, `validate.py` and
