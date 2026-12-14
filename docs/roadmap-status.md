@@ -8,6 +8,11 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 14 Dec 2026: FL-134, blending FPL's real `ep_next` not adopted
+Tested on seven finished GWs of saved pre-deadline snapshots (GW8–14, `n = 3,372`): FPL's `ep_next` alone is far weaker
+than our model (MSE `7.02` vs `5.66`, corr `0.400` vs `0.491`), and blending 5–20% crosses zero on squared miss while
+cutting captain picks by `~2.0` pts/GW (`7.29 → 5.14–5.29`). `fplmodel.py` unchanged.
+
 ## 13 Dec 2026: FL-131, `xmins_sell` not adopted; shadow switched off
 Scored GWs 11–14 via `tools/score_shadow.py` (`n = 2,698`): start-chance Brier `0.0884 → 0.0886` (`+0.0002 [−0.0034, +0.0033]`),
 failing the pre-registered rule; on the 36 heavily-sold likely starters (`≥60%` start, `≥8%` sold), xMin MAE worsened
