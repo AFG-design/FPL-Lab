@@ -103,10 +103,38 @@ this list and the log for the parameter or part; quote the earlier result in the
 - **Late-selling minutes model (`xmins_sell`, FL-131)** (13 Dec 2026): GW11–14 shadow (`n = 2,698`) Brier `0.0884 → 0.0886`
   (`+0.0002 [−0.0034, +0.0033]`), fails the pre-registered rule; worsened xMin MAE (`+2.72`) and xP MAE (`+0.095`) on
   heavily-sold likely starters (`n = 36`). `xmins_sell` stays off and shadow retired from `build.py`.
+- **Blending FPL's real `ep_next` (FL-134)** (14 Dec 2026): pre-deadline snapshots GW8–14 (`n = 3,372`). `ep_next` alone
+  is far worse (MSE `7.0223` vs `5.6627`, corr `0.400` vs `0.491`); blends `w = 0.05 / 0.10 / 0.20` all cross zero on
+  squared miss (`−0.0071 [−0.0218, +0.0110]` at `0.05`) and cut captain picks from `7.29` to `5.14–5.29` (`−2.0` pts/GW).
 
 What has been tested on the projection model, with results, so ideas aren't re-tried blindly.
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
+
+## 14 Dec 2026 — FL-134: re-test blending FPL's real `ep_next` (Don't adopt)
+
+- **Earlier result (step 1):** 22 Oct 2026 ("Blending FPL-style form", `tune_ep.py`, GW3–7) used a 4-GW points-per-GW
+  proxy because real `ep_next` wasn't snapshotted yet; worse at every weight (`w = 0.05` corr `0.4165` vs `0.4169`,
+  form alone `0.308`).
+- **Kind:** accuracy / tweak (next-GW xP blend `(1 − w) * xP + w * ep_next`). **Variants:** `w = 0.05`, `0.10`, `0.20`
+  (plus `w = 1.00`, `ep_next` alone, as reference).
+- **Data:** seven finished GWs with real pre-deadline snapshots in `history/proj_gw8.json`–`proj_gw14.json`
+  (`n = 3,372` players with a fixture; `n = 1,931` in the active pool `xP >= 1.5` or `ep_next >= 1.5`), scored against
+  `/event/{g}/live/` actuals. Paired bootstrap 95% CIs over the 7 GWs.
+
+  | Variant | MSE (dMSE [95% CI]) | MAE | Corr | Top-5 picks | Captain |
+  |---|---|---|---|---:|---:|
+  | `w = 0.00` (live) | `5.6627` | `1.4680` | `0.4907` | `5.77` | `7.29` |
+  | `w = 0.05` | `5.6556` (`−0.0071 [−0.0218, +0.0110]`) | `1.4668` | `0.4917` | `6.00` | `5.14` (`−2.14`) |
+  | `w = 0.10` | `5.6564` (`−0.0063 [−0.0364, +0.0320]`) | `1.4663` | `0.4917` | `5.89` | `5.29` (`−2.00`) |
+  | `w = 0.20` | `5.6817` (`+0.0190 [−0.0423, +0.1072]`) | `1.4675` | `0.4889` | `5.89` | `5.29` (`−2.00`) |
+  | `w = 1.00` (`ep_next` alone) | `7.0223` (`+1.3596 [+0.9120, +2.1174]`) | `1.5983` | `0.4003` | `4.94` | `4.57` (`−2.71`) |
+
+  Active pool (`n = 1,931`): live MSE `8.3160`, corr `0.2809`; `w = 0.05` `dMSE −0.0159 [−0.0404, +0.0142]`; `w = 0.10`
+  `dMSE −0.0184 [−0.0682, +0.0379]`; `ep_next` alone MSE `10.5396` (`+2.2236`), corr `0.1746`.
+- **Decision (`docs/model-changes.md`, final row: anything else → Don't adopt):** no weight has a squared-miss CI
+  clear of zero, `ep_next` alone is substantially weaker than our model, and blending even 5% drags captain picks down
+  by `−2.14` pts/GW by chasing recent hot-streak form. `fplmodel.py` unchanged.
 
 ## 13 Dec 2026 — FL-131: late-selling minutes model (`xmins_sell`) shadow decision (Don't adopt; shadow retired)
 
