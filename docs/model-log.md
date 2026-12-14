@@ -100,9 +100,35 @@ this list and the log for the parameter or part; quote the earlier result in the
 - **Profit bar `MIN_PROFIT`**: 1.2 against 1.1 on V3 (4 Dec, FL-301): `+87` on seeds 0–4, `−40` on fresh seeds 10–14;
   noise, 1.1 stays. Don't re-test small steps with the five-seed replay.
 
+- **Late-selling minutes model (`xmins_sell`, FL-131)** (13 Dec 2026): GW11–14 shadow (`n = 2,698`) Brier `0.0884 → 0.0886`
+  (`+0.0002 [−0.0034, +0.0033]`), fails the pre-registered rule; worsened xMin MAE (`+2.72`) and xP MAE (`+0.095`) on
+  heavily-sold likely starters (`n = 36`). `xmins_sell` stays off and shadow retired from `build.py`.
+
 What has been tested on the projection model, with results, so ideas aren't re-tried blindly.
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
+
+## 13 Dec 2026 — FL-131: late-selling minutes model (`xmins_sell`) shadow decision (Don't adopt; shadow retired)
+
+- **Pre-registered rule (`tools/score_shadow.py`, agreed 31 Oct 2026):** switch `xmins_sell` on only if pooled
+  start-chance Brier and xP MAE are lower for the shadow, with the paired bootstrap 95% CI over gameweeks of the Brier
+  difference wholly below 0.
+- **Measured (`python3 tools/score_shadow.py`, finished GWs 11–14, `n = 2,698` one-fixture rows):**
+
+  | Slice | n | Start Brier (live → shadow) | xMin MAE (live → shadow) | xP MAE (live → shadow) |
+  |---|---:|---|---|---|
+  | All (GWs 11–14) | 2,698 | `0.0884 → 0.0886` (`+0.0002`) | `12.74 → 12.53` | `1.077 → 1.061` |
+  | Live start chance ≥ 60% | 773 | `0.1193 → 0.1165` | `18.23 → 18.63` | `2.316 → 2.311` |
+  | … and 8%+ of owners sold | 36 | `0.2464 → 0.2335` | `23.61 → 26.33` (`+2.72`) | `2.392 → 2.487` (`+0.095`) |
+  | GW11 / GW12 / GW13 / GW14 | 672–677 | `0.0921→0.0920`, `0.0825→0.0846`, `0.0920→0.0957`, `0.0873→0.0821` | — | — |
+
+  Paired bootstrap over 4 GWs: **Start Brier `shadow − live` = `+0.0002 [−0.0034, +0.0033]`**.
+- **Caveat:** live `xmins/` moved to v2 (35 features) before GW13 while `xmins_sell/` stayed on 24 features. Even in
+  GW11–12 (same 21 base features on both sides), shadow did not beat live on Brier (`0.0920 vs 0.0921`, `0.0846 vs 0.0825`),
+  and on the 36 heavily-sold likely starters it was built for, it hurt both xMin MAE and xP MAE.
+- **Decision:** **Don't adopt.** `DEFAULTS["xmins_sell"]` stays `False`. Live shadow fetching (~670 `element-summary`
+  calls per refresh) switched off in `build.py`; `tools/score_shadow.py`, `selling.py`, and `xmins_sell/` kept intact
+  for historical reproducibility.
 
 ## 5 Dec 2026 — FL-306: strategies judged by situation, not season average (pre-registered; none helps)
 
