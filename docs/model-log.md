@@ -106,10 +106,97 @@ this list and the log for the parameter or part; quote the earlier result in the
 - **Blending FPL's real `ep_next` (FL-134)** (14 Dec 2026): pre-deadline snapshots GW8–14 (`n = 3,372`). `ep_next` alone
   is far worse (MSE `7.0223` vs `5.6627`, corr `0.400` vs `0.491`); blends `w = 0.05 / 0.10 / 0.20` all cross zero on
   squared miss (`−0.0071 [−0.0218, +0.0110]` at `0.05`) and cut captain picks from `7.29` to `5.14–5.29` (`−2.0` pts/GW).
+- **Line-up information: crowd selling and player odds as start signals (FL-310)** (15 Dec 2026): no-flag likely starters,
+  GW9–14 / GW8–14. Selling `xP × 0.65` rules all lower corr with CIs below zero (`−0.006` to `−0.019`); odds ratio
+  `r` shows no start-rate gap. Neither adopted; keep logging selling for a season-end re-check.
 
 What has been tested on the projection model, with results, so ideas aren't re-tried blindly.
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
+
+## 15 Dec 2026 — FL-310: line-up information, crowd selling and player odds as start signals (live test; Don't adopt)
+
+Scheduled test agreed 29 Oct 2026. Question: does the crowd (selling) or the bookmakers (scorer odds) know a likely
+starter won't start before FPL flags him? Research only, `fplmodel.py` unchanged. Scripts (not in repo): scratchpad
+`lineup_tests/` (`common.py`, `baseline.py`, `test_a.py`, `test_b.py`).
+
+- **Setup:** `project(ctx, k, 1, {"use_flags": False})` plus at-deadline flags from `history/status.json`, as `bench.py`
+  does. Population: no flag at the deadline (absent from `status.json` for that GW; agrees with the last pre-deadline
+  transfers snapshot for all 1,699 player-weeks) and model `p_start >= 0.8`; 0.5–0.8 reported separately. Started =
+  `starts > 0`. GW15 not finished on 15 Dec, so excluded.
+- **Baseline (current season GW3–14):** corr `0.422`, rank `0.538`, picks `4.33`, cap `7.08`, top-5 `5.67` (`n = 4,541`).
+  Paired windows: GW9–14 corr `0.403`, picks `4.40`, cap `7.17`, top-5 `5.90`; GW8–14 corr `0.405`, picks `4.39`.
+
+### Test A: crowd selling (`history/transfers_gw9–14.json`, 6 GWs)
+- `in`/`out` are cumulative since the previous deadline. Last pre-deadline snapshot 0.0–0.9 h before the deadline,
+  except GW13 (3.4 h, so its late-selling numbers are stale). Denominator: ownership × today's `total_players`
+  (11.42M), floor 20,000.
+- **sell_share, no flag, `p_start >= 0.8` (n 653, start rate 0.943 vs mean `p_start` 0.907):**
+
+  | sell_share | n | Started | Mean `p_start` |
+  |---|---:|---:|---:|
+  | net in | 306 | 0.954 | 0.905 |
+  | 0–1% | 60 | 0.983 | 0.912 |
+  | 1–3% | 131 | 0.947 | 0.915 |
+  | 3–8% | 126 | 0.913 | 0.908 |
+  | 8%+ | 30 | 0.867 | 0.879 |
+
+  The archive test found 0.62–0.64 for 8%+ against 0.89 with no selling. With flagged players removed the gap mostly
+  goes, so most of the archive signal was public injury news the live model already sees through flags. Cross-check
+  with the live at-deadline `p_start` (`history/proj_gw*.json` `xmins_sell` block, fewer players): 8%+ is n 16,
+  started 0.75 against 0.91. Same direction, bigger gap, but only 4 non-starters.
+- Late selling, last 24 h, 5%+: n 14, started 0.786 against 0.875. Last 3 h: no pattern (3 players in the top bucket).
+  sell_spike 8%+: n 77, started 0.909 against 0.894 (no signal).
+- `p_start` 0.5–0.8 (n 308): sell_share 8%+ n 36 started 0.583 against 0.625; net in n 112 started 0.812 against
+  0.690. Mixed, small cells.
+- **Did the crowd know first?** The 4 heavily sold no-flag non-starters were never flagged afterwards, and neither
+  were 5 of the 7 sell_spike ones (2 flagged later). They were benched, not injured.
+- **Candidate rules (`xP × 0.65`, no-flag players only), GW9–14:**
+
+  | Rule | Changed | Corr | Picks | Cap | Top-5 |
+  |---|---:|---|---|---|---|
+  | sell_spike > 8% | 143 | `−0.015 [−0.025, −0.005]` | `−0.20 [−0.46, +0.01]` | `0` | `−0.13 [−0.40, 0.00]` |
+  | sell_share > 8% | 100 | `−0.006 [−0.010, −0.003]` | `+0.01 [−0.05, +0.08]` | `0` | `0` |
+  | either | 216 | `−0.019 [−0.031, −0.007]` | `−0.20 [−0.49, +0.04]` | `0` | `−0.13 [−0.40, 0.00]` |
+
+  Squared miss worse in all three (`+0.05` to `+0.14`). Factors 0.5 and 0.8 are also worse (corr `0.368`, `0.396`).
+  Agrees with FL-131 (13 Dec): `xmins_sell` also hurt the 36 heavily sold likely starters.
+
+### Test B: player odds as a minutes signal (`history/player_odds_gw8–14.json`, 7 GWs)
+- Snapshots: GW8–9 legacy single snapshot; GW10–12 and 14 the 3 h checkpoint; GW13 the 24 h one. Priced outfield
+  players 407–448 per GW; unmatched names 0–11 per snapshot.
+- `g_odds = −ln(1 − p_score)`, scaled per team to the model's fixture expected goals. `g_model` is derived because
+  the model doesn't expose a per-90 goal rate: `detail[k]["goals"]` ÷ points per goal, rescaled by `m_start / xmin`.
+  `r = g_odds / g_model`. Median `r` 0.58, because only priced players are scaled, so only the ranking of `r` means
+  anything.
+- **No flag, `p_start >= 0.8`:**
+
+  | Group | r | n | Started | Mean `p_start` |
+  |---|---|---:|---:|---:|
+  | MID/FWD | < 0.4 | 48 | 0.938 | 0.891 |
+  | MID/FWD | 0.4–0.7 | 238 | 0.908 | 0.892 |
+  | MID/FWD | 0.7–1.0 | 82 | 0.963 | 0.888 |
+  | MID/FWD | > 1.0 | 13 | 0.923 | 0.863 |
+  | DEF | all buckets | 385 | 0.91–0.93 | 0.88–0.90 |
+
+  Correlation of log `r` with starting (MID/FWD): `0.039`. `p_start` 0.5–0.8, MID/FWD `r < 0.4`: n 36, started 0.528
+  against 0.667. That is the only hint, and it is not repeated above 0.8.
+- Not priced although the club's fixture is priced: `p_start >= 0.8` n 20, all started; 0.5–0.8 n 18, started 0.667
+  against 0.643. No extra signal.
+- Candidate rule `r < 0.4 → xP × factor` (factor fitted on odd GWs and tested on even GWs, then the other way round;
+  applied to xP, not `p_start`, so it approximates the rule). Fitted factors 0.879 and 1.000. MID/FWD: corr
+  `+0.0002 [−0.0009, +0.0012]`, picks `+0.05 [+0.01, +0.11]`, top-5 `+0.06 [0.00, +0.17]`, captain unchanged. The
+  picks result rests on one fitted half and several looks, so it is noise. Fixed factors of 0.5 and 0.75 are worse
+  (corr `0.393`, `0.402` against `0.405`).
+
+### Verdicts
+- **Test A, crowd selling:** Don't adopt the `× 0.65` rule (Strong: corr CIs below zero in every variant). Keep
+  logging, since it is free: the 8%+ and late-24 h cells lean the right way but have only 4 and 3 non-starters.
+  Re-check at season end with the live at-deadline `p_start` (Coin flip whether anything shows).
+- **Test B, odds as minutes:** Drop as a start signal (Marginal: 7 GWs, US books, 2–3 books per player). Keep
+  collecting the odds for other uses.
+- **Overlap:** not run, since neither test showed signal.
+- **Power:** only about 6% of no-flag likely starters fail to start, so these samples rule out large effects only.
 
 ## 14 Dec 2026 — FL-134: re-test blending FPL's real `ep_next` (Don't adopt)
 
