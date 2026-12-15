@@ -106,7 +106,7 @@ this list and the log for the parameter or part; quote the earlier result in the
 - **Blending FPL's real `ep_next` (FL-134)** (14 Dec 2026): pre-deadline snapshots GW8–14 (`n = 3,372`). `ep_next` alone
   is far worse (MSE `7.0223` vs `5.6627`, corr `0.400` vs `0.491`); blends `w = 0.05 / 0.10 / 0.20` all cross zero on
   squared miss (`−0.0071 [−0.0218, +0.0110]` at `0.05`) and cut captain picks from `7.29` to `5.14–5.29` (`−2.0` pts/GW).
-- **Line-up information: crowd selling and player odds as start signals** (15 Dec 2026): no-flag likely starters,
+- **Line-up information: crowd selling and player odds as start signals (FL-310)** (15 Dec 2026): no-flag likely starters,
   GW9–14 / GW8–14. Selling `xP × 0.65` rules all lower corr with CIs below zero (`−0.006` to `−0.019`); odds ratio
   `r` shows no start-rate gap. Neither adopted; keep logging selling for a season-end re-check.
 
@@ -114,7 +114,7 @@ What has been tested on the projection model, with results, so ideas aren't re-t
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
 
-## 15 Dec 2026 — Line-up information: crowd selling and player odds as start signals (live test; Don't adopt)
+## 15 Dec 2026 — FL-310: line-up information, crowd selling and player odds as start signals (live test; Don't adopt)
 
 Scheduled test agreed 29 Oct 2026. Question: does the crowd (selling) or the bookmakers (scorer odds) know a likely
 starter won't start before FPL flags him? Research only, `fplmodel.py` unchanged. Scripts (not in repo): scratchpad
