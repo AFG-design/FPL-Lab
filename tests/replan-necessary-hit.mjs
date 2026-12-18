@@ -51,3 +51,20 @@ test("'Hits: No hits' turns the necessary hit off", async () => {
   const r = await run(`optimiseMoves("balanced", { rules: SB.rules, poolExtra: [16, 17] })`);
   assert.ok(gw10(r).length <= 1, JSON.stringify(r.moves));
 });
+
+// FL-312: two moves on one free transfer has no hit-free plan of its own, so its hit is judged against the best
+// hit-free plan (week 1 left free). Market defenders at 2.25 xP a GW: the second signing adds 4.5 over the two GWs
+// for a -4, +0.5 on the hit-free plan, under min_profit (1.1): no hit. At 5 xP a GW it clears the rule: the hit stays.
+const market = (run, xp) => run(`for (const p of D.players.slice(15)) p.xp = { 10: ${xp}, 11: ${xp} }`);
+test("two moves asked for: a necessary hit that doesn't beat the best hit-free plan by min_profit isn't taken", async () => {
+  const run = planner(4);
+  market(run, 2.25);
+  const r = await run(`optimiseMoves("balanced", { poolExtra: [16, 17], week1Moves: 2 })`);
+  assert.ok(gw10(r).length <= 1, JSON.stringify(r.moves));
+});
+test("two moves asked for: a necessary hit that clears min_profit is still taken", async () => {
+  const run = planner(4);
+  market(run, 5);
+  const r = await run(`optimiseMoves("balanced", { poolExtra: [16, 17], week1Moves: 2 })`);
+  assert.equal(gw10(r).length, 2, JSON.stringify(r.moves));
+});

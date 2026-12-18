@@ -638,7 +638,9 @@ def strategy_plans(players, squad, sell, bank, ft0, gws, options, eo=None, modes
     def necessary(free_r, hit_args, label, ref=None):
         """FL-300: the plan with a necessary hit if it starts fewer no-chance players than any hit-free plan can (the
         probe) and beats the hit-free plan by MIN_PROFIT; otherwise free_r. The hit-free plan is free_r, or when the
-        strategy has none for this option (its budget can't be met without the hit), ref: Balanced's hit-free plan."""
+        option has none (its move count or a strategy's budget can't be met without the hit), ref: for Balanced its
+        best hit-free plan (best_free, FL-312), for a replay strategy Balanced's hit-free plan for the option. No
+        hit-free plan to compare with at all (ref None too): the hit isn't judged on profit, said in a note."""
         if not out_now:
             return free_r
         # solved with the same penalty, so the hit goes on fielding players who can play rather than on points; then
@@ -653,6 +655,8 @@ def strategy_plans(players, squad, sell, bank, ft0, gws, options, eo=None, modes
         ref_out = len(out_now)   # the fewest any hit-free plan can start
         base_r = free_r or ref
         gain = r["value"] - base_r["value"] if base_r else None
+        if base_r is None:
+            notes.append(f"{label}: no hit-free plan to compare the necessary hit with; profit rule not applied")
         if len(no_chance_starters(r, players)) >= ref_out or (base_r and gain < MIN_PROFIT):
             why = "starts no fewer players who can't play" if len(no_chance_starters(r, players)) >= ref_out else \
                 f"{gain:+.1f} vs no hit, under the {MIN_PROFIT:g} profit rule"
@@ -677,10 +681,21 @@ def strategy_plans(players, squad, sell, bank, ft0, gws, options, eo=None, modes
         notes.append(f"{mode} {key}: {LAST_FAIL[0] or 'no plan'}; Balanced's plan shown instead")
         return dict(bal, fallback="balanced")
 
+    free_best = []   # FL-312: Balanced's best hit-free plan, solved once when an option needs it as the yardstick
+
+    def best_free():
+        """FL-312: the plan "not taking the hit" means for an option with no hit-free plan of its own (two moves on one
+        free transfer can't be made without a hit): the best hit-free plan with week 1 left free (the "best" option's
+        own solve, reused through run()). Missing (that solve failed): the keep-squad plan, which is always hit-free,
+        so a necessary hit is never kept without the profit rule."""
+        if not free_best:
+            free_best.append(run(week1_moves=None, max_hits=0) or none)
+        return free_best[0]
+
     for key, n in options:
         bal_free = run(week1_moves=n, max_hits=0)
         why_none = LAST_FAIL[0]
-        bal = necessary(bal_free, dict(week1_moves=n), f"balanced {key}")
+        bal = necessary(bal_free, dict(week1_moves=n), f"balanced {key}", ref=best_free() if out_now and not bal_free else None)
         if not bal:
             if why_none == "infeasible":
                 notes.append(f"balanced {key}: needs a hit that isn't a necessary hit: dropped")
@@ -700,7 +715,8 @@ def strategy_plans(players, squad, sell, bank, ft0, gws, options, eo=None, modes
                 st = dict(week1_moves=n, eo=eo, eo_weeks=EO_WEEKS or len(gws), floor=floor, **strategies[mode])
                 if mode == "safe" and safe_opponents is not None:
                     st.update(opposing_fixtures=safe_opponents, opposing_penalty=0.5)
-                r = necessary(run(**st, max_hits=0), st, f"{mode} {key}", ref=bal_free)
+                r = necessary(run(**st, max_hits=0), st, f"{mode} {key}",
+                              ref=bal_free or (best_free() if out_now else None))
                 r = r or fallback(mode, key)
             if key == "roll" and mode != "balanced":
                 r = keep_squad(r, f"{mode} roll")

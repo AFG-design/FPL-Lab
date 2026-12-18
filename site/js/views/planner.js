@@ -1087,10 +1087,17 @@ async function optimiseMoves(mode, { ov = {}, rules = SB.rules, poolExtra = [], 
   const forced = [...common.banned.filter(i => owned.has(i)), ...common.locked.filter(i => !owned.has(i))];
   // Captain overrides belong to the real plan: a planned signing is absent from this baseline squad.
   // With no override, the baseline chooses its best projected captain each week (also when no captain was set).
-  const none = await solveP({ ...common, bookings: [], locked: [], banned: [], captains: {}, maxMovesWeek: 0, chips: holdChips });
+  // FL-313: no moves at all, so a fixed week-1 move count (Rebuild's "Use k FT") is dropped; kept, it made this
+  // baseline infeasible and every such Re-plan stopped with "No plan found"
+  const none = await solveP({ ...common, bookings: [], locked: [], banned: [], captains: {}, maxMovesWeek: 0, week1Moves: null, chips: holdChips });
   let bal = null, balErr = null;
   try { bal = await solveP(common); } catch (e) { balErr = e; }
-  bal = await necessary(bal, common);
+  // FL-312, as optimise.strategy_plans: a fixed move count with no hit-free plan of its own (two moves on one free
+  // transfer) judges its hit against the best hit-free plan with week 1 left free, else keeping the squad (always
+  // hit-free), so a necessary hit is never kept without the profit rule. Moves forced by your locks and bans are
+  // your choice and keep the old rule (judged only if a hit-free plan exists).
+  const ref = !bal && outNow.length && week1Moves != null ? (await tryP({ ...common, week1Moves: null })) || none : null;
+  bal = await necessary(bal, common, ref);
   if (!bal) {
     const e = balErr || new Error("No plan found");
     // no plan meets your locks and bans: say which ones force it rather than quietly handing back an unchanged squad
