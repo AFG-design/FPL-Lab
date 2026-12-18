@@ -21,7 +21,9 @@ Tag every finding (the only severity scale; AGENTS.md points here):
   - a fixture counted twice in a data file (model log, GW10 double-counted match).
 - A model change (`fplmodel.py`, params, priors, odds) needs the backtest and bench evidence and a decision-table row
   in the PR (`docs/model-changes.md`, which also has the PR table to check against). No evidence, or no row named:
-  **Important**.
+  **Important**. Rerun one of the proposal's log search terms; an earlier result it missed is **Important**.
+- A PR that adds or changes a numeric bar in `docs/model-changes.md` without a measured null run (same settings twice,
+  several seeds): **Important**.
 - A backtest `--compare` segment whose members the projection picks (top N, an xP band, a position × xP band) must be
   in `backtest.PROJECTED_GROUPS`, or a rescale trips it on membership alone. Missing: **Important**.
 - `history/` files are write-once. Anything that could lose or overwrite them is **Important**. A PR
