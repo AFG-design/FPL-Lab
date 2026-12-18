@@ -27,8 +27,9 @@ a section in the PR description with that heading and some text under it.
   rules 2 and 3: "## Why the check changed"
 
 Missing or ambiguous input: no description (empty $PR_BODY, no --body-file) counts as no sections, so a flagged change
-fails and says which heading to add. A heading with nothing under it doesn't count. A base git can't find, or any
-git error, raises: the check fails loudly rather than passing on an empty diff.
+fails and says which heading to add. A heading with nothing under it, or only an HTML comment (the PR template's
+placeholder), doesn't count. A base git can't find, or any git error, raises: the check fails loudly rather than
+passing on an empty diff.
 Exit code 0 when nothing is flagged or every flag has its section, 1 otherwise.
 """
 import argparse
@@ -92,8 +93,9 @@ def changes(base, head):
 
 def section(body, title):
     """The text under a Markdown heading called title (any level, case ignored) up to the next heading, stripped;
-    None when there is no such heading or nothing under it."""
-    lines = (body or "").splitlines()
+    None when there is no such heading or nothing under it. HTML comments are dropped first (FL-317): the PR
+    template keeps both reason sections inside a comment, so an untouched template gives no reason."""
+    lines = re.sub(r"<!--.*?(-->|$)", "", body or "", flags=re.S).splitlines()
     for i, line in enumerate(lines):
         m = re.match(r"^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$", line)
         if m and m.group(1).strip().lower() == title.lower():
