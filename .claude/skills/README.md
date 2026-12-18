@@ -18,15 +18,21 @@ The project rules in `CLAUDE.md` still win (keep the existing design, UK spellin
 
 ## Matt Pocock's engineering skills
 
-The engineering and productivity skills (`ask-matt`, `wayfinder`, `triage`, `to-spec`, `to-tickets`,
-`implement`, `tdd`, `diagnosing-bugs`, `grill-me`, `handoff`, `retro` and the rest) are copied unchanged
+The engineering and productivity skills (`implement`, `tdd`, `diagnosing-bugs`, `grill-me`, `handoff`, `retro`
+and the rest) are copied unchanged
 from [mattpocock/skills](https://github.com/mattpocock/skills) at commit
 `bbadaa631c37af594e5a05c9cefacd9956136b18` (27 Nov 2026), under the MIT licence in
 `LICENSE-mattpocock-skills`. Only `skills/engineering/` and `skills/productivity/` are installed;
 `in-progress`, `deprecated` and `misc` (TypeScript and pre-commit tooling) are left out.
 
 Where they disagree with `CLAUDE.md` (for example on tickets, PRs or merging), `CLAUDE.md` wins: the
-backlog sheet stays the source of truth, and nothing merges without the owner's say-so. Their
+backlog sheet stays the source of truth, and nothing merges without the owner's say-so.
+
+Changed here (FL-318, 18 Dec 2026): the seven skills built on a GitHub Issues tracker with triage labels
+(`ask-matt`, `setup-matt-pocock-skills`, `to-spec`, `to-tickets`, `triage`, `implement-spec`, `wayfinder`) were
+deleted, because the backlog sheet is the tracker and `implement-spec` merged branches itself. `implement` and
+`code-review` read an FL ID's row in the sheet instead of an issue tracker. `pr` fills in
+`.github/pull_request_template.md` instead of its own layout. Their
 `code-review` shares a name with the built-in `/code-review`.
 
 To update them, copy those two folders from a newer commit over the matching folders here and change
