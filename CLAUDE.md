@@ -98,3 +98,5 @@ then `validate.py` gates the publish. UK spelling, £, metric. Keep the existing
 - Never merge without the owner's say-so.
 - When the session can push to only one branch, put each item in its own commit, list every FL ID in the PR title,
   and say in the PR body that it bundles items.
+- Start each item from the remote branch with main merged in (`git checkout -B BRANCH origin/BRANCH && git merge
+  origin/main`); after a squash merge the local branch still holds the old commits. Never force-push.

@@ -75,7 +75,7 @@ this list and the log for the parameter or part; quote the earlier result in the
 - **Final calibration `cal_slope` / `cal_int`** (replay, 2 Dec FL-291: V3 `0.95/0.04` passes squared miss but fails the
   one-seed planner replay alone `+17` with Chase 24/25 `−63`, and with thresholds x1.056 `−189`; that bar was replaced
   3 Dec, ADR 0002; on fresh seeds 5–9 V3 passed, no clear harm, and was **adopted as Marginal**, FL-294): `1.00/0.00`, `0.96/0.00` (24 Nov, "Fit-player xmins"), `0.98/0.00`
-  with rescaled planner (24 Nov, "Halfway calibration"), `0.95/0.09`, `1.00/0.00`, `0.95/0.04` (2 Dec). A rescale
+  with rescaled planner (24 Nov, "Halfway calibration"), `0.95/0.09`, `1.00/0.00`, `0.95/0.04` (2 Dec, re-run after FL-248). A rescale
   keeps the order, so picks can't improve; only the planner replay moves.
 - **Per-part calibration** (multipliers per part and position): top-5 worse both seasons; "don't retry unless the
   structure of the model changes" (22 Oct, "tested, not adopted"). Top-end hinge `+0.14 × max(0, raw − 2.4)`:
@@ -118,6 +118,10 @@ this list and the log for the parameter or part; quote the earlier result in the
 - **Line-up information: crowd selling and player odds as start signals (FL-310)** (15 Dec 2026): no-flag likely starters,
   GW9–14 / GW8–14. Selling `xP × 0.65` rules all lower corr with CIs below zero (`−0.006` to `−0.019`); odds ratio
   `r` shows no start-rate gap. Neither adopted; keep logging selling for a season-end re-check.
+- **Play safe and Chase rank settings (FL-300 parts B, C and D)** (5 Dec 2026): Chase rank's dials, bigger
+  allowances for both, and levers including Play safe's captain rule; all pre-registered, none adopted. Both strategies
+  were retired on 13 Dec (FL-307); their settings live in `strategy_replay.py`.
+- **Judging strategies by situation, not season average (FL-306)** (5 Dec 2026): pre-registered; none helps.
 
 What has been tested on the projection model, with results, so ideas aren't re-tried blindly.
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
