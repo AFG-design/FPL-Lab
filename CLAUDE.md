@@ -88,6 +88,9 @@ then `validate.py` gates the publish. UK spelling, £, metric. Keep the existing
   (open the PR as a draft with the write-up).
 - A change must not edit the check that judges it (tests, `validate.py`, `.github/workflows/check.yml`) unless the PR
   explains why the check was wrong.
+- The PR rules workflow (`scripts/pr_rules_check.py`) enforces three of these on every PR: no `history/` edits, no
+  skipped, slept or retried tests, and no removed checks, unless the description has a `## Why history/ changes` or
+  `## Why the check changed` section saying why.
 
 ## GitHub
 - `gh pr create` fails in these sessions (GraphQL blocked). Open PRs with the REST API:
