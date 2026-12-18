@@ -95,6 +95,7 @@ then `validate.py` gates the publish. UK spelling, £, metric. Keep the existing
 ## GitHub
 - `gh pr create` fails in these sessions (GraphQL blocked). Open PRs with the REST API:
   `gh api repos/AFG-design/fpl-lab/pulls -f title=... -f head=BRANCH -f base=main -f body=...`
+  The API doesn't apply `.github/pull_request_template.md`, so start the body from it.
 - Never merge without the owner's say-so.
 - When the session can push to only one branch, put each item in its own commit, list every FL ID in the PR title,
   and say in the PR body that it bundles items.
