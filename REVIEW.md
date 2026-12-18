@@ -74,6 +74,9 @@ Tag every finding (the only severity scale; AGENTS.md points here):
 
 ## 6. Checks and the PR itself
 - A new data field or join comes with a `validate.py` check where it's cheap. A check that can't fail is **Important**.
+- A setting override (a tool flag such as `--planner`, or `--params`) has a test showing the override changes the
+  result, not only that its name exists: FL-297's replay overrides passed a name check and were silently ignored.
+  Missing: **Important**.
 - Editing the check that judges the PR without saying why it was wrong, or a skipped, retried, slept or loosened
   test: **Important** (CLAUDE.md, Verification).
 - The PR says what was wrong, what changed, what it's worth, and has the verify skill's PASS/FAIL summary (or "docs
