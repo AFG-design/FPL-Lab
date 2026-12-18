@@ -1,6 +1,6 @@
 ---
 name: pr
-description: "Use when writing a PR body."
+description: "Use when writing a PR body: fills in .github/pull_request_template.md, with a small visual of the change and before/after evidence."
 metadata:
   credits:
     skill: show-me
@@ -9,35 +9,16 @@ metadata:
     url: "https://github.com/humanlayer/skills/blob/main/plugins/show-me/skills/show-me/SKILL.md"
 ---
 
-Use this template for writing the PR body:
+FL LAB's PR body is `.github/pull_request_template.md`: start from it and fill in every section (CLAUDE.md, GitHub:
+PRs opened through the REST API don't get it applied, so copy it in yourself). Delete its HTML comments once
+answered. Its two "Why …" sections stay inside the comment unless the PR rules check flags the PR
+(`scripts/pr_rules_check.py`); then move the one you need out and say why under it.
 
-```markdown
-## Summary
+Write plainly for the owner, in UK spelling, using the words in `GLOSSARY.md`. Skip preambles.
 
-<diagram, diff-sketch, or tree>
+## What changed: show it
 
-## Evidence
-
-- **Before:** <screenshot/output/failing test run>
-  **After:** <screenshot/output/passing test run>
-
-## Merge Danger
-
-**Door:** <one-way or two-way>
-
-<optional: description>
-
-**Blast Radius:** <one-word description>
-
-<optional: potential ramifications of merge>
-```
-
-## Sections
-
-Skip all preambles and keep prose brief. Use the user's domain language from `GLOSSARY.md`.
-
-### Summary
-
+Under **What changed**, add a visual of the change, next to the sentence it supports.
 Pick the smallest view that makes the key point clear.
 
 - Show logic or an algorithm as pseudocode:
@@ -155,16 +136,16 @@ Place each visual next to the short text it supports. Keep only the calls, files
 
 You may use one of these, you may use several, it is unlikely you will use all of them. Use your judgement and don't overwhelm the user.
 
-### Evidence
+## Evidence
 
-Concrete evidence that the change works. Show a before and after.
+Under **What changed** or **Verify**, show that the change works with a before and after:
 
-Screenshots are S-tier - when the environment is set up for it and the change is visual.
+- A screenshot, when the change is visual (the Check site workflow keeps screenshots for every PR).
+- Otherwise a test that failed before and passes now, or the command output that changed.
 
-Execution-based evidence is A-tier. Test results, console output. Show the exact test that now fails and passes, using pseudocode.
+**Verify** holds the verify skill's PASS/FAIL summary, or "docs only, verify not run".
 
-### Merge Danger
+## Risk
 
-Describe whether it's a one-way or two-way door. You can walk back through two-way doors, but not one-way doors. A PR that is cheap to roll back is lower risk. Changes that involve destructive actions or hard-to-reverse decisions are one-way doors.
-
-The blast radius is the potential impact or scope of the changes introduced by this PR. Consider all possibilities. Examples are layout shift, breakages for consumers, mobile responsiveness, etc.
+If the change is hard to undo (a one-way door: deleted data, a `history/` change, a schema change), or reaches
+further than its files suggest (the planner, the model, every screen), say so in **What it's worth**.
