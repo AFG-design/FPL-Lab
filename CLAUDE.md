@@ -55,8 +55,8 @@ then `validate.py` gates the publish. UK spelling, £, metric. Keep the existing
 ## Checks
 - New data field or join: add a `validate.py` check where it is cheap (range, sums, one-to-one ids, snapshot used).
   Errors stop the publish; warnings go to the Health page.
-- Run `python3 validate.py site/data.json` after a local build, `npm test` for site JS/CSS, and `ruff check .` for Python
-  (pyflakes rules only; config in `pyproject.toml`).
+- `npm run verify` runs `validate.py`, `npm test` (site JS/CSS), `ruff check .` (pyflakes rules only; config in
+  `pyproject.toml`) and the Python unit tests in one go; each can also be run on its own.
 
 ## Model changes (`fplmodel.py`, params, priors, odds)
 - Changing any of these? Read `docs/model-changes.md` first and follow its steps exactly: it is the only version of the
