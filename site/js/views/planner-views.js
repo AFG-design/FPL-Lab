@@ -19,14 +19,13 @@
 //   - No field ownership (crowd data): the Compare "field ownership" row shows "–" rather than 0%.
 
 const PVIEWS = [["plan", "Plan"], ["edit", "Edit"], ["rebuild", "Rebuild"], ["compare", "Compare"]];
-const PV_MODES = ["balanced", "safe", "chase"];
+const PV_MODES = ["balanced"];
 const PV_VARIANTS = ["roll", "one", "two", "three", "best"];
 const PV_VAR_LABEL = { roll: "Roll", one: "1 move", two: "2 moves", three: "3 moves", best: "Optimal" };
-const PV = { gw: null, variant: {} };   // gameweek on the pitch and the variant picked per strategy (this visit only)
+const PV = { gw: null, variant: {} };   // gameweek on the pitch and the variant picked (this visit only)
 
-// plan keys for a strategy, without the Balanced fallback `mk` applies
-// (variants with identical moves, e.g. "2 moves" and "Optimal" when the best plan makes two, are shown once)
-function pvKeys(mode) {
+// plan keys for Balanced (variants with identical moves, e.g. "2 moves" and "Optimal", are shown once)
+function pvKeys(mode = "balanced") {
   const pl = D.plans || {}, seen = new Set();
   return PV_VARIANTS.map(k => mode === "balanced" ? k : `${mode}_${k}`).filter(k => {
     if (!pl[k]) return false;
@@ -35,20 +34,18 @@ function pvKeys(mode) {
     seen.add(sig); return true;
   });
 }
-// the variant the tab opens on: the build's recommended plan (D.recommended, FL-108), only when the
-// strategy's own plans exist
-function pvKey(mode) {
+// the variant the tab opens on: the build's recommended plan (D.recommended, FL-108)
+function pvKey(mode = "balanced") {
   const keys = pvKeys(mode); if (!keys.length) return null;
   const want = PV.variant[mode];
   if (want && keys.includes(want)) return want;
-  const rec = recommendedPlan(mode);
+  const rec = recommendedPlan();
   return rec && keys.includes(rec) ? rec : keys[0];
 }
-// run fn with a strategy's lineup and captain rule and no hand-picked captain/bench choices, so these tabs show the
-// optimiser's view rather than your edits (the same trick draftSummary uses)
+// run fn with no hand-picked captain/bench choices, so these tabs show the optimiser's view rather than your edits
 function withMode(mode, fn) {
   const keep = { mode: S.mode, ov: SB.ov };
-  S.mode = mode; SB.ov = {};
+  S.mode = "balanced"; SB.ov = {};
   try { return fn(); } finally { S.mode = keep.mode; SB.ov = keep.ov; }
 }
 let _pv = { key: "", res: {} };
@@ -58,9 +55,9 @@ function pvBase() {
   if (_pv.key !== key) _pv = { key, res: {} };
   return _pv.res.base || (_pv.res.base = withMode("balanced", () => scoreMoves([])));
 }
-// A strategy plan as the server optimiser made it: its own XI and captain each week (so the points budgets checked in
-// validate.py are what you see). A week the server plan doesn't cover (the 6-GW view of a 5-GW plan) or whose squad
-// no longer matches (a dropped move) gets no transfers and the best XI by projected points, and is marked `filled`.
+// The server optimiser's plan: its own XI and captain each week. A week the server plan doesn't cover (the 6-GW view
+// of a 5-GW plan) or whose squad no longer matches (a dropped move) gets no transfers and the best XI by projected
+// points, and is marked `filled`.
 function planScore(pl, moves) {
   const byGw = Object.fromEntries(pl.weeks.map(w => [w.gw, w]));
   let tot = 0;
@@ -75,34 +72,26 @@ function planScore(pl, moves) {
   });
   return { weeks, tot, ftLeft: weeks.length ? weeks[weeks.length - 1].next : 0 };
 }
-// the rule each strategy plays by, with the numbers from this build (data.plan_rules, set in optimise.py)
-function useModelPlan(key, mode) {
+function useModelPlan(key) {
   const plan = D.plans[key], moves = cleanMoves(planMoves(plan));
-  activatePlan({ moves, mode, solved: solvedFrom(planScore(plan, moves)) }, "plan:" + key);
+  activatePlan({ moves, mode: "balanced", solved: solvedFrom(planScore(plan, moves)) }, "plan:" + key);
 }
-function pvRule(mode) {
+function pvRule() {
   const R = D.plan_rules || {}, n = x => (x ?? 0).toFixed(x % 1 ? 1 : 0);
   const profit = R.min_profit != null ? ` It only suggests a move this week if it beats rolling the transfer by at least ${n(R.min_profit)} point${R.min_profit === 1 ? "" : "s"} over the plan, and only plans moves later if they beat keeping your squad by as much.` : "";
-  const hitCap = R.max_hits?.[mode];
-  const hits = hitCap === 0 ? " It never takes a hit."
-    : R.hit_gain != null ? ` It takes at most ${hitCap ?? 1} hit a week, and only when the plan beats its best hit-free version by the 4 points plus ${n(R.hit_gain)} more over the plan.` : "";
-  if (mode === "safe") return `Never gives up projected points against Balanced. Where two plans are worth the same, it picks players owned by ${fieldSample()?.label || "the field"}, starters sure to play.${fieldSample() ? "" : " Ownership sample unavailable."}${profit}${hits}`;
-  // Missing: a build without plan_rules.chase_budget shows "a few" and says the figure is missing, never a guessed number
-  // (the optimiser's limit is optimise.CHASE_BUDGET; validate.py stops a publish whose plans lack it)
-  if (mode === "chase") return `Gives up ${R.chase_budget != null ? `at most ${n(R.chase_budget)}` : "a few"} projected points against Balanced over the plan, to back differentials and players with a high chance of a big haul.${R.chase_budget != null ? "" : " This update doesn't say the exact limit."}${profit}${hits}`;
+  // FL-300: necessary-hit rule (optimise.strategy_plans); missing setting: not described
+  const hits = R.necessary_hits != null ? ` It never takes a hit for points. The only exception is a necessary hit: at most ${R.necessary_hits} this week, when even after your free transfers and bench your best team would start a player with no chance of playing, and only if it still beats not taking it by ${n(R.min_profit ?? 1)} point${R.min_profit === 1 ? "" : "s"}.` : "";
   return `Goes for the most projected points.${profit}${hits}`;
 }
-// FL-140: say when the optimiser's plan isn't what it looks like: the strategy found no plan of its own (Balanced's
-// stands in), or the solve stopped at its time limit (the best plan found, not proven best)
+// FL-140: say when the solve stopped at its time limit (the best plan found, not proven best)
 function pvSolveNote(pl) {
   if (!pl) return "";
   const t = [];
-  if (pl.fallback === "balanced") t.push(`This strategy's optimiser run found no plan of its own, so Balanced's plan is shown in its place.`);
   if (pl.optimal === false) t.push("The optimiser stopped at its time limit: this is the best plan it found, not proven the best.");
   return t.length ? `<p class="note">${t.join(" ")}</p>` : "";
 }
-// one strategy's plan, against the My team baseline
-function pvStrat(mode) {
+// the optimiser's plan, against the My team baseline
+function pvStrat(mode = "balanced") {
   pvBase();
   if (_pv.res[mode]) return _pv.res[mode];
   const key = pvKey(mode);
@@ -114,21 +103,10 @@ function pvStrat(mode) {
   const sc = planScore(pl, moves);
   const base = pvBase();
   const gain = gainVsNone(sc, base);
-  const traits = withMode(mode, () => planTraits(sc));
+  const traits = withMode("balanced", () => planTraits(sc));
   const res = { mode, key, moves, sc, gain, conf: verdict(gain, 3, 1), dropped: wanted - moves.length, traits,
     hits: sc.weeks.reduce((a, w) => a + w.hits, 0), filled: sc.weeks.filter(w => w.filled).map(w => w.gw) };
   _pv.res[mode] = res;
-  // cost against Balanced with the same number of moves this week (the budget is per option, see strategy_plans);
-  // a gap within the solver's rounding room (plan_rules.tie) is shown as level, not as a loss
-  if (mode !== "balanced") {
-    const bk = key.replace(/^(safe|chase)_/, ""), bp = D.plans[bk];
-    if (bp) {
-      const bm = cleanMoves(planMoves(bp).filter(m => PG.includes(m.gw) && P[m.in] && P[m.out]));
-      const bs = planScore(bp, bm), v = sc.tot - bs.tot;
-      res.vsBal = Math.abs(v) <= (D.plan_rules?.tie ?? 0.1) + 0.01 ? 0 : v;
-      res.ftVsBal = sc.ftLeft - bs.ftLeft;   // the budget also counts free transfers banked at the end (1.5 each)
-    } else res.vsBal = null;
-  }
   return res;
 }
 const pvGw = () => (PV.gw && PG.includes(PV.gw) ? PV.gw : PG[0]);
@@ -140,7 +118,7 @@ function pvTabs() {
   const pv = pvView();
   return `<div class="seg pviews" role="tablist" aria-label="Planner views">${PVIEWS.map(([k, l]) => {
     let tag = "";
-    if (k === "plan") { const r = pvStrat(S.pstrat); tag = r.key ? `<small class="${r.gain > 0.05 ? "up" : r.gain < -0.05 ? "down" : ""}" title="vs no transfers over ${PG.length} GWs, ${GAIN_NOTE()}">${MODES[S.pstrat]} ${sgn(r.gain)}</small>` : `<small>${MODES[S.pstrat]} –</small>`; }
+    if (k === "plan") { const r = pvStrat("balanced"); tag = r.key ? `<small class="${r.gain > 0.05 ? "up" : r.gain < -0.05 ? "down" : ""}" title="vs no transfers over ${PG.length} GWs, ${GAIN_NOTE()}">${sgn(r.gain)}</small>` : "<small>–</small>"; }
     if (k === "edit" && SB.moves.length) tag = `<small>${SB.moves.length} move${SB.moves.length === 1 ? "" : "s"}</small>`;
     if (k === "rebuild" && typeof RB !== "undefined" && RB.active && RB.gw === SB.gw) { const mc = rbDiff().movesCount; if (mc) tag = `<small>${mc} draft</small>`; }
     // FL-124: tabs say which is selected with aria-selected only (aria-pressed is for toggle buttons), as Home's do
@@ -151,27 +129,8 @@ function pvGwSel(weeks, g) {
   return `<div class="gwsel" role="group" aria-label="Gameweek">${weeks.map(w => `<button data-pvgw="${w.gw}" aria-pressed="${w.gw === g}">GW${w.gw}<small>${w.n ? `${w.n} move${w.n === 1 ? "" : "s"}${w.hits ? ` · −${4 * w.hits}` : ""} · ` : ""}${f1(w.team.pts)} xP</small></button>`).join("")}</div>`;
 }
 
-// which other strategies make exactly the same transfers over the plan (lineups and captains can still differ)
-function pvSameAs(mode) {
-  const r = pvStrat(mode); if (!r.key) return [];
-  return PV_MODES.filter(m => m !== mode).filter(m => { const o = pvStrat(m); return o.key && sameMoves(o.moves, r.moves); });
-}
-function pvSameText(mode) {
-  const same = pvSameAs(mode); if (!same.length) return "";
-  const why = mode === "safe" ? " Play safe can't give up points, so it only differs when a safer plan is worth the same." : mode === "chase" ? " No differential was worth its cost within the budget." : "";
-  return `Same transfers as ${same.map(m => MODES[m]).join(" and ")}${same.length === PV_MODES.length - 1 ? " this time: the strategies agree" : ""}.${same.includes("balanced") ? why : ""} Lineups and captains can still differ.`;
-}
-// the strategy switch, each button with its gain vs no transfers (FL-090: this row never fades)
-function pvStratSeg() {
-  return `<div class="seg pvstratseg" role="group" aria-label="Strategy">${PV_MODES.map(m => {
-    const r = pvStrat(m);
-    const sub = r.key ? `<small class="${r.gain > 0.05 ? "up" : r.gain < -0.05 ? "down" : ""}" title="vs no transfers over ${PG.length} GWs">${sgn(r.gain)}</small>` : "<small>no plan</small>";
-    return `<button data-pstrat="${m}" aria-pressed="${m === S.pstrat}">${MODES[m]}${sub}</button>`;
-  }).join("")}</div>`;
-}
-function pvMissing(mode) {
-  const why = mode === "balanced" ? "The optimiser didn't produce any plans in this build." : `No ${MODES[mode]} plans in this build: they need the field-ownership data (managers near your rank or the top 10k), which wasn't available.`;
-  return `<p class="verdict" style="margin:0">${why} Nothing is shown in its place. Pick another strategy, try again after the next refresh, or plan it yourself.</p>
+function pvMissing() {
+  return `<p class="verdict" style="margin:0">The optimiser didn't produce any plans in this build. Nothing is shown in its place. Try again after the next refresh, or plan it yourself.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-pvgo="edit">Plan it yourself</button></div>`;
 }
 // one plan variant scored the way pvStrat scores the open one (planScore, vs no transfers with banked FTs counted)
@@ -185,25 +144,14 @@ function pvKeyScore(key) {
 const pvIsRoll = k => k.split("_").pop() === "roll";
 
 /* ---------- Plan: one recommendation ---------- */
-// The question this tab answers: what should I do this gameweek? One card for the strategy picked in its switch
-// (S.pstrat): the moves it makes in the first gameweek of the plan (or a roll), its gain over keeping your team (the
-// same vs-no-transfers figure as everywhere, banked free transfers counted), how sure (vPill), and next to it the other
-// side of the choice: the roll when the pick makes moves, the most-points option when the pick is a roll. Every
-// strategy weighs rolling (CLAUDE.md), so the roll line is always there when the build has a roll plan.
-// Picking a strategy or option here only previews it: your active plan, its strategy, This week and Rivals change only
-// on "Make this my active plan" (Undo next to it brings the old one back). The other move options, the strategy's rule,
-// the full plan table and Save as a draft sit under More options; the pitch below shows the team the plan leaves you.
-// Missing or ambiguous: a strategy with no plan in this build says so (pvMissing) and shows nothing in its place; no
-// roll plan (or the roll is the same moves as the pick) -> no alternative line rather than a made-up figure; plan moves
-// naming a player no longer in the data are dropped and counted; weeks past the optimiser's plan are marked.
+// FL-307: one plan (Balanced) plus the "For your rank" options in Edit (FL-305).
 function pvPlan() {
-  const mode = S.pstrat, r = pvStrat(mode), g0 = PG[0];
-  const sw = `<div class="bar" style="margin:0"><span class="lbl">${term("strategy", "Strategy")}</span>${pvStratSeg()}</div>`;
+  const mode = "balanced", r = pvStrat(mode), g0 = PG[0];
   const fh = D.meta.fh_restored ? `<p class="note" style="margin:0">Free Hit active in GW${D.meta.picks_gw}: plans start from the squad and bank FPL gives back for GW${g0} (your GW${D.meta.squad_gw} team).</p>` : "";
-  if (!r.key) return `<section class="panel pvrec" aria-labelledby="pvRecH"><h3 id="pvRecH">${MODES[mode]}</h3>${sw}${pvMissing(mode)}</section>${fh}`;
+  if (!r.key) return `<section class="panel pvrec" aria-labelledby="pvRecH"><h3 id="pvRecH">Your plan</h3>${pvMissing()}</section>${fh}`;
   const g = pvGw(), wk = r.sc.weeks.find(w => w.gw === g), t = wk.team, base = pvBase(), bw = base.weeks.find(w => w.gw === g);
   const w0 = r.sc.weeks[0], now = r.moves.filter(m => m.gw === g0);
-  const keys = pvKeys(mode), rec = recommendedPlan(mode);
+  const keys = pvKeys(mode), rec = recommendedPlan();
   const cls = x => x > 0.05 ? "up" : x < -0.05 ? "down" : "";
   const xin = m => xpFrom(m.in, g0, planLeft(g0)) - xpFrom(m.out, g0, planLeft(g0));
   const movesHTML = now.length ? now.map(m => `<div class="sugg">
@@ -223,20 +171,18 @@ function pvPlan() {
     alt = `<button class="pvalt" data-pvvar="${mode}:${altKey}"><span>${what}</span><b class="${cls(a.gain)}">${sgn(a.gain)}</b></button>`;
   }
   const drafts = getDrafts();
-  const active = sameMoves(SB.moves, r.moves) && S.mode === mode;
+  const active = sameMoves(SB.moves, r.moves);
   const status = active ? `<span>This is your <b>active plan</b>. This week and Rivals use it.</span>`
-    : `<span><span class="lbl">Previewing</span> picking here changes nothing until you make it your plan. Your active plan is <b>${esc(planName())}</b> (${MODES[S.mode]}).</span>`;
-  const sameTxt = pvSameText(mode);
+    : `<span><span class="lbl">Previewing</span> picking here changes nothing until you make it your plan. Your active plan is <b>${esc(planName())}</b>.</span>`;
   const varSeg = keys.length > 1 ? `<div class="bar" style="margin:0"><span class="lbl">GW${g0} moves</span><div class="seg" role="group" aria-label="Moves this week">${keys.map(k => {
     const v = k.split("_").pop();
     return `<button data-pvvar="${mode}:${k}" aria-pressed="${k === r.key}">${PV_VAR_LABEL[v]}${k === rec ? " ★" : ""}</button>`;
-  }).join("")}</div></div><p class="note" style="margin:0">★ the pick: ${D.plan_rules?.recommend_margin != null ? `the fewest moves within ${D.plan_rules.recommend_margin} point${D.plan_rules.recommend_margin === 1 ? "" : "s"} of the best` : "the build’s recommended plan"}. Each option is ${MODES[mode]}'s best plan with that many moves this week.</p>` : "";
+  }).join("")}</div></div><p class="note" style="margin:0">★ the pick: ${D.plan_rules?.recommend_margin != null ? `the fewest moves within ${D.plan_rules.recommend_margin} point${D.plan_rules.recommend_margin === 1 ? "" : "s"} of the best` : "the build’s recommended plan"}. Each option is the best plan with that many moves this week.</p>` : "";
   const timeline = r.sc.weeks.map(w => {
     const mv = r.moves.filter(m => m.gw === w.gw);
     const b = base.weeks.find(x => x.gw === w.gw).team.pts, v = w.team.pts - 4 * w.hits;
     return `<tr><td>GW${w.gw}${w.filled ? "*" : ""}</td><td style="white-space:normal;min-width:150px">${mv.length ? mv.map(m => `${esc(P[m.out].name)} → <b>${esc(P[m.in].name)}</b>`).join("<br>") : `<span class="muted">${w.next > w.ft ? "Roll" : "No transfer"}</span>`}</td><td class="n">${w.ft}</td><td class="n ${w.hits ? "down" : ""}">${w.hits ? "−" + 4 * w.hits : "0"}</td><td class="n">${money(w.bank)}</td><td>${esc(P[w.team.cap]?.name)}</td><td class="n">${f1(w.team.pts)}</td><td class="n ${cls(v - b)}">${sgn(v - b)}</td></tr>`;
   }).join("");
-  const vsBal = mode === "balanced" ? "" : `<p class="note" style="margin:0">vs Balanced with the same moves this week: <b class="${r.vsBal < -0.05 ? "down" : ""}">${r.vsBal == null ? "–" : sgn(r.vsBal)}</b> value points${r.ftVsBal ? ` (${Math.abs(r.ftVsBal)} ${r.ftVsBal < 0 ? "fewer" : "more"} ${term("ft", "FT")} banked)` : ""}. ${mode === "safe" ? "Play safe never goes below Balanced." : D.plan_rules?.chase_budget != null ? `Chase rank may go at most ${f1(D.plan_rules.chase_budget)} below.` : "Chase rank's budget isn't in this build's plan rules."}</p>`;
   const asm = D.squad.map(s => s.id).filter(i => isAsm(i, g)).length;
   const flagged = D.squad.map(s => s.id).filter(i => P[i] && P[i].status !== "a");
   const vsMine = t.pts - 4 * wk.hits - bw.team.pts;
@@ -252,21 +198,19 @@ function pvPlan() {
     </div>
     <div style="display:grid;gap:14px;min-width:0;align-content:start">
       <section class="panel pvrec" aria-labelledby="pvRecH">
-        <div class="bar" style="margin:0"><h3 id="pvRecH">GW${g0} · ${MODES[mode]} ${PV_VAR_LABEL[r.key.split("_").pop()]}${r.key === rec ? " ★" : ""}</h3>${vPill(r.conf)}</div>
-        ${sw}
+        <div class="bar" style="margin:0"><h3 id="pvRecH">GW${g0} · ${PV_VAR_LABEL[r.key.split("_").pop()]}${r.key === rec ? " ★" : ""}</h3>${vPill(r.conf)}</div>
         <div class="pvrec-moves">${movesHTML}</div>
         ${cost}
         <p class="pvrec-g"><b class="pvc-gain ${cls(r.gain)}">${sgn(r.gain)}</b><small>xP vs no transfers over ${PG.length} GWs, ${GAIN_NOTE()}</small></p>
-        <p class="note" style="margin:0">${esc(MODE_HELP[mode])}${sameTxt ? ` <b>${sameTxt}</b>` : ""}</p>
+        <p class="note" style="margin:0">${esc(MODE_HELP.balanced)} Need a safe captain, gamble captain or gamble move? Open <b>Edit</b> for the “For your rank” options.</p>
         ${alt}
         <p class="pe-active" role="status">${status}${SB.prev ? `<button class="btn sm" data-undoplan="1">Undo last change</button>` : ""}</p>
         <div class="pv-acts">${active ? `<button class="btn primary" data-pvgo="edit">Change it</button>` : `<button class="btn primary" data-pvuse="${mode}:${r.key}" aria-describedby="pvActNote">Make this my active plan</button><button class="btn" data-pvedit="${mode}:${r.key}">Change it</button>`}</div>
-        ${active ? "" : `<p class="note" id="pvActNote" style="margin:0"><b>Make this my active plan</b> replaces your plan with the whole ${PG.length}-GW ${MODES[mode]} plan and switches to its strategy; Undo brings the old one back. <b>Change it</b> does the same, then opens Edit.</p>`}
+        ${active ? "" : `<p class="note" id="pvActNote" style="margin:0"><b>Make this my active plan</b> replaces your plan with the whole ${PG.length}-GW plan; Undo brings the old one back. <b>Change it</b> does the same, then opens Edit.</p>`}
         <details class="pe-fold pvmore" data-pefold="more" ${PE.more ? "open" : ""}><summary>More options <span class="pe-cur">other move counts, the rule, the full plan</span></summary>
           <div class="pvmore-body">
             ${varSeg}
-            <p class="note" style="margin:0">${pvRule(mode)}</p>
-            ${vsBal}
+            <p class="note" style="margin:0">${pvRule()}</p>
             ${r.filled.length ? `<p class="note" style="margin:0">*${r.filled.map(x => "GW" + x).join(", ")} ${r.filled.length === 1 ? "is" : "are"} beyond the optimiser's ${D.plans[r.key].weeks.length}-GW plan: shown with no transfers and the best XI.</p>` : ""}
             ${pvSolveNote(D.plans[r.key])}
             <div class="tablebox"><table><thead><tr><th>GW</th><th>Moves</th><th class="n">FT</th><th class="n">Hits</th><th class="n">Bank</th><th>Captain</th><th class="n">xP</th><th class="n">vs My team</th></tr></thead><tbody>${timeline}</tbody></table></div>
@@ -344,23 +288,22 @@ function bindPlannerViews() {
     if (j < 0) return;
     e.preventDefault(); tabs[j].click(); document.getElementById(tabs[j].id)?.focus();
   });
-  on("[data-pstrat]", b => { S.pstrat = b.dataset.pstrat; store.set("fpl.pstrat", S.pstrat); render(); });
   on("[data-pvgw]", b => { PV.gw = +b.dataset.pvgw; render(); });
   on("[data-pvvar]", b => { const [m, k] = b.dataset.pvvar.split(":"); PV.variant[m] = k; render(); });
   // Make this my active plan: stays on Plan, which then says it's the active plan and offers Undo.
   // Change it: the same, then opens Edit on that plan.
   const use = (b, edit) => {
     const [m] = b.split(":"), r = pvStrat(m); if (!r.key) return;
-    activatePlan({ moves: r.moves, mode: m, solved: solvedFrom(r.sc) }, "plan:" + r.key);
+    activatePlan({ moves: r.moves, mode: "balanced", solved: solvedFrom(r.sc) }, "plan:" + r.key);
     if (edit) { S.pview = "edit"; store.set("fpl.pview", "edit"); }
     render(); window.scrollTo({ top: 0 });
-    toast(`${MODES[m]} plan is now your active plan: ${sgn(r.gain)} vs no transfers over ${PG.length} GWs. Undo is next to it.`);
+    toast(`Your plan is now active: ${sgn(r.gain)} vs no transfers over ${PG.length} GWs. Undo is next to it.`);
   };
   on("[data-pvuse]", b => use(b.dataset.pvuse, false));
   on("[data-pvedit]", b => use(b.dataset.pvedit, true));
   on("[data-pvdraft]", b => {
     const [m] = b.dataset.pvdraft.split(":"), r = pvStrat(m), ds = getDrafts(); if (!r.key || ds.length >= 3) return;
-    ds.push(tpStamp({ id: tpId(), name: `${MODES[m]} · ${PV_VAR_LABEL[r.key.split("_").pop()]}`, moves: r.moves.map(x => ({ ...x })), ov: {}, mode: m, solved: solvedFrom(r.sc), saved: Date.now(), from: `${MODES[m]} suggestion` }));
+    ds.push(tpStamp({ id: tpId(), name: `Model · ${PV_VAR_LABEL[r.key.split("_").pop()]}`, moves: r.moves.map(x => ({ ...x })), ov: {}, mode: "balanced", solved: solvedFrom(r.sc), saved: Date.now(), from: "Model suggestion" }));
     setDrafts(ds); render(); toast(`Saved as a draft. Compare drafts in Edit → Drafts or in Compare.`);
   });
 }

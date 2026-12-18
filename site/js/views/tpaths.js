@@ -30,12 +30,11 @@
 //     before a future gameweek aren't forecast, and the strip says so.
 
 const TP = { sel: store.get("fpl.tpsel") || "hold", gw: null, form: false, settings: false, busy: false, msg: "", undo: null, del: null };
-const tpMode = () => (["balanced", "safe", "chase"].includes(TP.mode) ? TP.mode : S.mode);
+const tpMode = () => "balanced";
 const tpId = () => "p" + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
-const capsOf = sc => sc.weeks.map(w => w.team.cap).join(",");
 function withDraft(d, fn) {
   const keep = { ov: SB.ov, mode: S.mode };
-  SB.ov = d.ov || {}; S.mode = MODES[d.mode] ? d.mode : S.mode;
+  SB.ov = d.ov || {}; S.mode = "balanced";
   try { return fn(); } finally { SB.ov = keep.ov; S.mode = keep.mode; }
 }
 // the server optimiser's own lineups as a "solved" record, so the plan scores the same once it's yours
@@ -91,26 +90,18 @@ const tpProblems = sc => sc.weeks.filter(w => w.bank < 0 || w.over.length).map(w
 /* ---------- rows ---------- */
 function tpRows() {
   const rows = [{ key: "hold", name: "Hold / no transfers", sub: "Baseline", kind: "hold", sc: pvBase(), moves: [], ov: {}, mode: "balanced" }];
-  const bal = pvStrat("balanced"), also = [];
-  PV_MODES.forEach(m => {
-    const r = pvStrat(m), name = `${MODES[m]} suggestion`;
-    // a strategy that lands on exactly Balanced's plan (same moves, captains and total) is folded into its row
-    if (m !== "balanced" && r.key && bal.key && sameMoves(r.moves, bal.moves) && Math.abs(r.sc.tot - bal.sc.tot) < 0.05 && capsOf(r.sc) === capsOf(bal.sc)) { also.push(m); return; }
-    if (!r.key) { rows.push({ key: "m:" + m, name, kind: "model", mode: m, missing: m === "balanced" ? "The optimiser made no plans in this build." : "Needs field-ownership data, which isn't in this build." }); return; }
-    const same = m !== "balanced" && sameMoves(r.moves, bal.moves || []);
-    rows.push({ key: "m:" + m, name, sub: `Model · ${PV_VAR_LABEL[r.key.split("_").pop()]}${same ? " · Balanced's moves, different lineups" : ""}`, kind: "model", mode: m, pk: r.key,
-      sc: r.sc, moves: r.moves, ov: {}, filled: r.filled, dropped: r.dropped, solved: solvedFrom(r.sc) });
-  });
-  const b = rows.find(r => r.key === "m:balanced");
-  if (b && b.sc && also.length) { b.name = `Balanced${also.map(m => " · " + MODES[m]).join("")}`; b.sub += ` · ${also.map(m => MODES[m]).join(" and ")} make${also.length === 1 ? "s" : ""} the same plan`; b.also = also; }
+  const r = pvStrat("balanced");
+  if (!r.key) rows.push({ key: "m:balanced", name: "Model suggestion", kind: "model", mode: "balanced", missing: "The optimiser made no plans in this build." });
+  else rows.push({ key: "m:balanced", name: "Model suggestion", sub: `Model · ${PV_VAR_LABEL[r.key.split("_").pop()]}`, kind: "model", mode: "balanced", pk: r.key,
+    sc: r.sc, moves: r.moves, ov: {}, filled: r.filled, dropped: r.dropped, solved: solvedFrom(r.sc) });
   getDrafts().forEach((d, k) => {
     const valid = d.moves.filter(m => P[m.in] && P[m.out] && GWS.includes(m.gw));
     const moves = cleanMoves(valid), dropped = d.moves.length - moves.length;
     const sc = withDraft(d, () => scoreMoves(moves, d.solved || null));
     const hasOverrides = Object.values(d.ov || {}).some(o => o && (o.cap || o.vice || o.start?.length || o.bench?.length || o.order?.length));
     const overrideNote = hasOverrides ? ` · Saved overrides: ${sgn(sc.tot - withDraft({ ...d, ov: {} }, () => scoreMoves(moves, d.solved || null)).tot)} xP` : "";
-    rows.push({ key: "d:" + (d.id || "i" + k), idx: k, name: d.name || `Path ${k + 1}`, kind: "draft", d, mode: MODES[d.mode] ? d.mode : S.mode,
-      sub: `Saved · ${MODES[d.mode] || MODES[S.mode]}${d.from ? ` · from ${d.from}` : ""}${overrideNote}`, sc, moves, ov: d.ov || {}, dropped, solved: d.solved || null,
+    rows.push({ key: "d:" + (d.id || "i" + k), idx: k, name: d.name || `Path ${k + 1}`, kind: "draft", d, mode: "balanced",
+      sub: `Saved${d.from ? ` · from ${d.from}` : ""}${overrideNote}`, sc, moves, ov: d.ov || {}, dropped, solved: d.solved || null,
       moved: d.net != null && d.h === PG.length && Math.abs(r1(sc.tot) - d.net) >= MOVED ? d : null, problems: tpProblems(sc),
       changes: tpChanges(d) });
   });
@@ -120,8 +111,8 @@ function tpRows() {
   const matches = live.filter(r => samePath(completePlan(r), current));
   const hit = matches.find(r => r.kind === "draft" && r.key === "d:" + tpEditing()) || matches[0];
   if (hit) hit.active = true;
-  else rows.push({ key: "active", name: "Your plan", sub: `Active · not saved as a path · ${MODES[S.mode]}`, kind: "active", active: true, sc: act, moves: SB.moves.slice(),
-    ov: SB.ov, mode: S.mode, solved: SB.solved, problems: tpProblems(act) });
+  else rows.push({ key: "active", name: "Your plan", sub: "Active · not saved as a path", kind: "active", active: true, sc: act, moves: SB.moves.slice(),
+    ov: SB.ov, mode: "balanced", solved: SB.solved, problems: tpProblems(act) });
   tpOldDrafts().forEach((o, n) => rows.push({ key: "old:" + n, kind: "old", o, name: o.d.name || "Saved path", sub: `Made for your squad at the GW${o.gw} deadline` }));
   return rows;
 }
@@ -170,10 +161,9 @@ function vTpaths() {
 
   const settings = TP.settings ? `<div class="tp-panel" id="tpSettings">
       <div class="rules">
-        <span class="lbl">Optimise as</span><div class="seg" role="group" aria-label="Strategy for Optimise">${Object.entries(MODES).map(([k, l]) => `<button data-tpmode="${k}" aria-pressed="${tpMode() === k}">${l}</button>`).join("")}</div>
         <span class="lbl">Keep</span><div>${SB.rules.locked.length ? SB.rules.locked.map(i => `<button class="btn sm" data-unrule="locked:${i}" aria-label="Remove ${esc(P[i]?.name)}">${esc(P[i]?.name || "?")} ✕</button>`).join(" ") : '<span class="muted">none: lock a player from the pitch in Your plan</span>'}</div>
         <span class="lbl">Never pick</span><div>${SB.rules.banned.length ? SB.rules.banned.map(i => `<button class="btn sm" data-unrule="banned:${i}" aria-label="Remove ${esc(P[i]?.name)}">${esc(P[i]?.name || "?")} ✕</button>`).join(" ") : '<span class="muted">none: ban a player from his info panel</span>'}</div>
-        <span class="lbl">Hits</span><div>${tpMode() === "chase" ? `<select id="hitsSel" aria-label="Hits allowed" class="sel">${[["", "At most 1 a week, when it pays"], ["0", "No hits"]].map(([v, l]) => `<option value="${v}" ${String(SB.rules.maxHits ?? "") === v ? "selected" : ""}>${l}</option>`).join("")}</select>` : `<span class="muted">${MODES[tpMode()]} never takes a hit</span>`}</div>
+        <span class="lbl">Hits</span><div><select id="hitsSel" aria-label="Hits allowed" class="sel">${[["", "Only a necessary hit"], ["0", "No hits"]].map(([v, l]) => `<option value="${v}" ${String(SB.rules.maxHits ?? "") === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
       </div>
       <p class="note">Locks, bans and the hit limit are the same ones Re-plan with my rules uses in Edit. Captains you fixed in a path are kept when it's optimised.</p></div>` : "";
 
@@ -181,7 +171,7 @@ function vTpaths() {
       <label>Name <input id="tpName" maxlength="24" required value="${esc(`Path ${nDrafts + 1}`)}"></label>
       <label>Start from <select id="tpFrom">${rows.filter(r => r.sc).map(r => `<option value="${esc(r.key)}" ${r.key === sel.key && sel.sc ? "selected" : ""}>${esc(r.name)}</option>`).join("")}</select></label>
       <button class="btn primary sm" type="submit">Create</button><button class="btn sm" type="button" data-tpnew="0">Cancel</button>
-      <p class="note">Copies that path's moves, strategy and captain choices into a new saved path. Change it in Edit.</p></form>` : "";
+      <p class="note">Copies that path's moves and captain choices into a new saved path. Change it in Edit.</p></form>` : "";
 
   const cell = (r, w) => {
     const on = r.key === sel.key && w.gw === g, filled = r.filled?.includes(w.gw);
@@ -293,9 +283,9 @@ async function tpOptimise() {
       const k = now.findIndex(d => d.id === r.key.slice(2)), prev = now[k];
       now[k] = tpStamp({ ...prev, moves: res.moves, solved: res.solved, mode, saved: Date.now() });
       setDrafts(now); TP.undo = { list: ds };
-      TP.msg = `“${prev.name}” optimised as ${MODES[mode]} in ${secs}s: ${res.moves.length} move${res.moves.length === 1 ? "" : "s"}. Other paths and Hold are unchanged.`;
+      TP.msg = `“${prev.name}” optimised in ${secs}s: ${res.moves.length} move${res.moves.length === 1 ? "" : "s"}. Other paths and Hold are unchanged.`;
     } else {
-      const d = tpNewDraft({ ...r, moves: res.moves, solved: res.solved, mode }, `Optimised · ${MODES[mode]}`);
+      const d = tpNewDraft({ ...r, moves: res.moves, solved: res.solved, mode }, "Optimised");
       d.from = `${r.name}, optimised`;
       setDrafts([...now, d]); TP.sel = "d:" + d.id; store.set("fpl.tpsel", TP.sel); TP.undo = { list: ds };
       TP.msg = `New path “${d.name}” in ${secs}s: ${res.moves.length} move${res.moves.length === 1 ? "" : "s"}. ${r.name} is unchanged.`;
@@ -317,7 +307,6 @@ function bindTpaths() {
   on("[data-tpopt]", () => tpOptimise());
   on("[data-tpnew]", b => { TP.form = b.dataset.tpnew === "1" && !TP.form; render(); if (TP.form) $("#tpName")?.select(); });
   on("[data-tpset]", () => { TP.settings = !TP.settings; render(); });
-  on("[data-tpmode]", b => { TP.mode = b.dataset.tpmode; render(); });
   const f = $("#tpForm");
   if (f) f.onsubmit = e => {
     e.preventDefault();

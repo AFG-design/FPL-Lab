@@ -12,14 +12,10 @@ function planMoves(pl) {
   });
   return mv;
 }
-const MODES = { balanced: "Balanced", safe: "Play safe", chase: "Chase rank" };
-const MODE_HELP = {
-  balanced: "Goes for the most projected points.",
-  get safe() { const f = fieldSample(); return `Never gives up projected points against Balanced; where plans are worth the same it sticks close to what ${f ? f.label : "the field"} own.${f ? "" : " Ownership sample unavailable."}`; },
-  get chase() { const f = fieldSample(); return `Gives up a few projected points at most to back differentials ${f ? f.label : "the field"} don't own. Good when you need to climb.${f ? "" : " Ownership sample unavailable."}`; },
-};
-const mk = (k, mode = S.mode) => mode === "balanced" || !D.plans[`${mode}_${k}`] ? k : `${mode}_${k}`;
-const planLabel = key => { const [m, k] = key.includes("_") ? key.split("_") : ["balanced", key]; return (m === "balanced" ? "" : MODES[m] + ": ") + PLAN_LABEL[k]; };
+const MODES = { balanced: "Balanced" };
+const MODE_HELP = { balanced: "Goes for the most projected points." };
+const mk = k => k;
+const planLabel = key => PLAN_LABEL[key.split("_").pop()] || key;
 // Cut-offs tested against outcomes on 2024/25 and 2025/26 (FL-127, tools/verdict_check.py, docs/model-log.md 14 Nov).
 // One-week calls (captain, lineup): a projected gap under 1.5 points came off 54% of the time, barely better than a
 // coin flip; 1.5 to 2 about 60%; 2 or more about 77%. Before FL-127 they were Strong at 1 and Marginal at 0.4, which
@@ -43,10 +39,10 @@ function spreadVsField(mult, g) {
   return Math.sqrt(v);
 }
 // The recommended plan (FL-108) is worked out once in the build (optimise.recommended) and shipped as D.recommended
-// ({mode: plan key}), so Home, the Planner, the journal and You vs the model all name the same plan. Missing (a
-// strategy with no plans, or a data.json from before FL-108): null, and the tabs show no recommendation, never a guess.
-function recommendedPlan(mode = S.mode) {
-  const k = D.recommended?.[mode];
+// ({"balanced": plan key}), so Home, the Planner, the journal and You vs the model all name the same plan. Missing
+// (no plans, or a data.json from before FL-108): null, and the tabs show no recommendation, never a guess.
+function recommendedPlan() {
+  const k = D.recommended?.balanced;
   return k && D.plans?.[k] ? k : null;
 }
 const mvKey = mv => mv.map(m => `${m.gw}:${m.out}>${m.in}`).sort().join(",");
@@ -77,10 +73,10 @@ function loadSandbox() {
   sanitize();
 }
 // Legacy local/synced plans use the same flat fields. Missing lineup means automatic
-// selection, missing overrides mean none, and a missing strategy keeps the device's choice.
+// selection, missing overrides mean none, and mode is always balanced (FL-307).
 function completePlan(src = SB) {
   return JSON.parse(JSON.stringify({ moves: src.moves || [], ov: src.ov || {},
-    solved: src.solved || null, mode: MODES[src.mode] ? src.mode : S.mode, chips: src.chips || {} }));
+    solved: src.solved || null, mode: "balanced", chips: src.chips || {} }));
 }
 function applyPlan(src, source) {
   const plan = completePlan(src);
@@ -88,7 +84,7 @@ function applyPlan(src, source) {
   SB.moves = cleanMoves(plan.moves.filter(m => P[m.in] && P[m.out] && GWS.includes(m.gw)));
   SB.ov = Object.fromEntries(Object.entries(plan.ov).filter(([g]) => GWS.includes(+g)));
   SB.solved = plan.solved; SB.source = source || "custom"; SB.sel = null;
-  S.mode = plan.mode; store.set("fpl.mode", S.mode);
+  S.mode = "balanced";
 }
 function rememberPlan() {
   SB.prev = { ...completePlan(), source: SB.source, scope: sbKey(), editing: tpEditing() };
@@ -146,7 +142,7 @@ function setPlan(moves, source, solved = null) {
 }
 function editPlan(fn) { rememberPlan(); fn(); SB.source = "custom"; SB.solved = null; sanitize(); saveSandbox(); }
 function planName() {
-  if (SB.source.startsWith("replan:")) return "Re-planned" + (SB.source.endsWith("balanced") ? "" : ` (${MODES[SB.source.split(":")[1]]})`);
+  if (SB.source.startsWith("replan:")) return "Re-planned";
   if (SB.source.startsWith("plan:")) { const k = SB.source.slice(5); if (D.plans[k] && sameMoves(planMoves(D.plans[k]), SB.moves)) return planLabel(k) + " plan"; }
   return SB.moves.length ? "Your plan" : "No transfers";
 }

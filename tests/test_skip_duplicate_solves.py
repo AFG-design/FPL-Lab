@@ -6,6 +6,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import optimise  # noqa: E402
+import strategy_replay as sr  # noqa: E402
 
 
 def stub(best_moves=2, optimal=True):
@@ -31,7 +32,8 @@ ARGS = ({}, [], {}, 0.0, 3, [11, 12])
 
 def run(solve):
     with mock.patch.object(optimise, "solve", solve):
-        return optimise.strategy_plans(*ARGS, OPTS, eo={1: 0.5})
+        return optimise.strategy_plans(*ARGS, OPTS, eo={1: 0.5}, modes=("balanced", "safe", "chase"),
+                                       strategies=sr.REPLAY_STRATEGY, budgets=sr.REPLAY_BUDGETS)
 
 
 class SkipDuplicateSolves(unittest.TestCase):

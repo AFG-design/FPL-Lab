@@ -378,6 +378,11 @@ def check_sources(D, warnings):
                             "assumed 100,000")
 
 
+def no_chance(p):
+    """FL-300: optimise.no_chance on a data.json player (status, chance), copied so validate.py stays import-free."""
+    return p.get("status") == "u" or (p.get("status") in ("i", "s", "n") and p.get("chance") == 0)
+
+
 def is_bad(x):
     return x is None or type(x) not in (int, float) or math.isnan(x) or math.isinf(x)
 
@@ -913,9 +918,8 @@ def check_recommended(D, errors, warnings):
     if margin is None:
         errors.append("plan_rules.recommend_margin missing: the recommended plan can't be checked")
         return
-    for mode in ("balanced", "safe", "chase"):
-        keys = [k if mode == "balanced" else f"{mode}_{k}" for k in ("roll", "one", "two", "three")]
-        keys = [k for k in keys if k in plans and plans[k].get("vs_roll") is not None]
+    for mode in ("balanced",):
+        keys = [k for k in ("roll", "one", "two", "three") if k in plans and plans[k].get("vs_roll") is not None]
         want = None
         if keys:
             top = max(plans[k]["vs_roll"] for k in keys)
@@ -1466,6 +1470,7 @@ def main(path):
     # players we list and field a legal XI; a strategy with no plans (build.py drops Play safe and Chase rank when the
     # field ownership file is missing) is a warning, and the tab says so instead of showing the Balanced plan.
     pids = {p["id"] for p in D["players"]}
+    pmap = {p["id"]: p for p in D["players"]}
     plans = D.get("plans") or {}
     if not plans and not D["meta"].get("season_over"):   # season over: check_season_end explains the empty planner
         warnings.append("No optimiser plans: the Planner strategy tabs show a 'no plan' message")
@@ -1481,17 +1486,11 @@ def main(path):
     check_recommended(D, errors, warnings)
     check_club_limit(D, errors, warnings)
     check_scenarios(D, errors)
-    # strategy budgets (optimise.strategy_plans): Play safe never below Balanced, Chase rank at most chase_budget below,
-    # and no plan with transfers short of the profit rule. A breach means the solver ignored its floor: stop the publish.
+    # planner rules (optimise.strategy_plans): no plan with transfers short of the profit rule, and every hit is a
+    # necessary hit. A breach stops the publish. (FL-307: Play safe and Chase rank retired, along with their budgets.)
     rules = D.get("plan_rules") or {}
     if plans and not rules:
-        warnings.append("plan_rules missing: the strategy budgets can't be checked")
-    # The Planner shows these limits and Re-plan solves with them: a build whose plans lack either (or carry a
-    # non-number) would show a guess or refuse to plan, so stop the publish. No default is assumed below.
-    if plans and rules:
-        bad_b = {k: rules.get(k) for k in ("safe_budget", "chase_budget") if is_bad(rules.get(k)) or rules.get(k) < 0}
-        if bad_b:
-            errors.append(f"plan_rules strategy budgets missing or invalid: {bad_b}")
+        warnings.append("plan_rules missing: the planner rules can't be checked")
     # FL-075 / FL-253: the browser planner (Re-plan, Transfer paths' Optimise) solves with these and refuses without them
     need_ = ("pool", "decay", "bench_w", "wc_bench_w", "hit", "max_moves_week", "eo_weeks", "ft_value", "variance", "variance_other")
     if plans and rules:
@@ -1506,33 +1505,38 @@ def main(path):
             errors.append(f"plan_rules planner settings out of range: pool {rules['pool']}, decay {rules['decay']}, "
                           f"bench_w {rules['bench_w']}, wc_bench_w {rules['wc_bench_w']}, eo_weeks {rules['eo_weeks']}")
     for k, pl in plans.items():
-        if "vs_balanced" not in pl or "vs_none" not in pl:
+        if "vs_none" not in pl:
             if rules:
-                errors.append(f"Plan {k}: no vs_balanced / vs_none figures")
+                errors.append(f"Plan {k}: no vs_none figure")
             continue
-        # NaN comparisons are false: reject non-finite inputs before enforcing any numeric budget.
-        amounts = {f: pl.get(f) for f in ("vs_balanced", "vs_none")}
-        if any(wk.get("hits", 0) for wk in pl.get("weeks", [])) and rules.get("hit_gain") is not None:
+        # NaN comparisons are false: reject non-finite inputs before enforcing any numeric rule.
+        amounts = {"vs_none": pl.get("vs_none")}
+        if any(wk.get("hits", 0) for wk in pl.get("weeks", [])) and "hit_gain" in pl:
             amounts["hit_gain"] = pl.get("hit_gain")
         if any(is_bad(v) for v in amounts.values()):
-            errors.append(f"Plan {k}: non-finite or missing budget figures {amounts}")
+            errors.append(f"Plan {k}: non-finite or missing profit figures {amounts}")
             continue
-        mode = k.split("_")[0] if "_" in k else "balanced"
-        budget = {"balanced": 0.0, "safe": rules.get("safe_budget"), "chase": rules.get("chase_budget")}[mode]
-        # a missing budget is already an error above (or plan_rules missing, warned): it isn't assumed, so it's skipped
-        if not is_bad(budget) and pl["vs_balanced"] < -(budget + rules.get("tie", 0.1) + 0.01):
-            errors.append(f"Plan {k}: {pl['vs_balanced']:+.2f} vs Balanced, over its {budget:g}-point budget")
         nh = sum(wk.get("hits", 0) for wk in pl.get("weeks", []))
-        cap = (rules.get("max_hits") or {}).get(mode)
-        if cap is not None and any(wk.get("hits", 0) > cap for wk in pl.get("weeks", [])):
-            errors.append(f"Plan {k}: takes more than {cap} hit(s) in a week ({mode} allows {cap})")
-        if nh and rules.get("hit_gain") is not None and pl.get("hit_gain", -99) < rules["hit_gain"] * nh - 0.01:
-            errors.append(f"Plan {k}: {nh} hit(s) gaining {pl.get('hit_gain', 'unknown')} vs no hits, short of the hit rule")
+        # FL-300: the only hit is a necessary hit: first plan week only, at most necessary_hits, marked necessary_hit,
+        # with a squad player FPL says has no chance of playing this week (optimise.no_chance), and when a hit-free
+        # plan existed, beating it by min_profit (hit_gain). Missing necessary_hits with a hit in a plan: the rule
+        # can't be checked, so it's an error, not a pass.
+        if nh:
+            cap = rules.get("necessary_hits")
+            later = [wk.get("gw") for wk in pl["weeks"][1:] if wk.get("hits", 0)]
+            if cap is None:
+                errors.append(f"Plan {k}: takes {nh} hit(s) but plan_rules has no necessary_hits, so the hit rule can't be checked")
+            elif later or pl["weeks"][0].get("hits", 0) > cap or not pl.get("necessary_hit"):
+                errors.append(f"Plan {k}: {nh} hit(s) that aren't a necessary hit (first week, at most {cap}, marked necessary_hit)")
+            elif not any(no_chance(pmap.get(i, {})) for i in (s_["id"] for s_ in D.get("squad") or [])):
+                errors.append(f"Plan {k}: takes a necessary hit but no squad player has no chance of playing")
+            if "hit_gain" in pl and not is_bad(pl["hit_gain"]) and pl["hit_gain"] < rules.get("min_profit", 1.0) - 0.01:
+                errors.append(f"Plan {k}: necessary hit gaining {pl['hit_gain']} vs no hit, short of the profit rule")
         moved = any(wk.get("in") for wk in pl.get("weeks", []))
         # FL-073: Roll isn't exempt; a Roll plan whose later moves miss the rule is replaced by the keep-squad plan
         if moved and pl["vs_none"] < rules.get("min_profit", 1.0) - 0.01:
             errors.append(f"Plan {k}: {pl['vs_none']:+.2f} vs no transfers, short of the profit rule")
-        # FL-110: moves this week must beat rolling this week (the same strategy's Roll plan, vs_roll) by min_profit
+        # FL-110: moves this week must beat rolling this week (Roll plan, vs_roll) by min_profit
         if pl.get("weeks") and pl["weeks"][0].get("in"):
             if pl.get("vs_roll") is None:
                 errors.append(f"Plan {k}: makes moves this week but has no vs_roll, so the profit rule can't be checked")
@@ -1562,10 +1566,6 @@ def main(path):
     for n in D.get("plan_notes") or []:
         if not n.endswith("dropped"):   # a move-count option dropped by the profit rule is normal, not a fault
             warnings.append(f"Plans: {n}")
-    if plans:
-        for mode, label in (("safe", "Play safe"), ("chase", "Chase rank")):
-            if not any(k.startswith(mode + "_") for k in plans):
-                warnings.append(f"No {label} plans this build (field ownership missing?): its Planner tab shows a 'no plan' message")
     D["health"] = {"checked": D["meta"].get("built"), "ok": not errors, "errors": errors[:50], "warnings": warnings}
     with open(path, "w") as f:
         json.dump(D, f, separators=(",", ":"))

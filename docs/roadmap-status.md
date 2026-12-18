@@ -8,12 +8,67 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 14 Dec 2026: FL-134, blending FPL's real `ep_next` not adopted
+Tested on seven finished GWs of saved pre-deadline snapshots (GW8–14, `n = 3,372`): FPL's `ep_next` alone is far weaker
+than our model (MSE `7.02` vs `5.66`, corr `0.400` vs `0.491`), and blending 5–20% crosses zero on squared miss while
+cutting captain picks by `~2.0` pts/GW (`7.29 → 5.14–5.29`). `fplmodel.py` unchanged.
+
+## 13 Dec 2026: FL-131, `xmins_sell` not adopted; shadow switched off
+Scored GWs 11–14 via `tools/score_shadow.py` (`n = 2,698`): start-chance Brier `0.0884 → 0.0886` (`+0.0002 [−0.0034, +0.0033]`),
+failing the pre-registered rule; on the 36 heavily-sold likely starters (`≥60%` start, `≥8%` sold), xMin MAE worsened
+`23.61 → 26.33` and xP MAE `2.392 → 2.487`. `xmins_sell` stays off and the ~670-call shadow fetch is switched off in `build.py`.
+
+## 13 Dec 2026: FL-307, Play safe and Chase rank retired
+Following FL-300 (parts B–D) and FL-306, the strategy picker and the Play safe / Chase rank plans, settings and budgets
+(`SAFE_BUDGET`, `CHASE_BUDGET`, `STRATEGY`) are removed from `optimise.py`, `build.py`, `data.json`, `validate.py` and
+the Planner UI. Balanced becomes "your plan", alongside the "For your rank" safe/gamble captain and gamble move options
+(FL-305). The retired settings stay in `strategy_replay.py` so replays can still retest them after a big model change.
+
 ## 2 Dec 2026
 - **Rules refresh (FL-289).** Model changes gain an accuracy-change route judged on squared miss plus the planner
   replay (`docs/adr/0001-accuracy-change-route.md`); the model-change rule moved to `docs/model-changes.md`.
 - **Player track-record test queued (FL-290)**, to run after FL-289: the global squash can't fix "under-rates the
   genuine big scorers, over-rates others", so the next model lever to test is player by player.
 - **Understat (FL-288):** down since 1 Nov and still feeding the set-piece input; owner to decide what to do.
+
+## 5 Dec 2026: FL-306, strategies judged by situation: none helps
+Over 8-week stretches, Chase rank's best outcomes are worse than Balanced's (when you're behind, it doesn't help you
+catch up) and Play safe's worst are no better (it doesn't protect a lead). Balanced is as good or better in both
+situations. The rank options in the Planner stay the way to take risk knowingly; the owner decides what happens to the
+two strategies. `tools/rank_situations.py` added for future strategy changes.
+
+## 5 Dec 2026: FL-305 rank options in the Planner; FL-306 queued
+No lever made Play safe or Chase rank pay over a season (FL-300 part D), because risk only pays in a situation the
+site can't see. So the Planner now shows the risk choices with their cost instead: a safe captain, a gamble captain and
+a gamble move, each with its ownership and projected-points cost, applied only if you tap it. Next: FL-306, a replay
+that judges the strategies by rank from a given situation (weeks left, rank gap), the fair test for them.
+
+## 5 Dec 2026: FL-300 part C and FL-304, neither strategy earns a bigger allowance
+Rules agreed before the run. With twice the allowance Chase rank takes real risk but costs about 1.6 points a week
+(limit 1); Play safe with an allowance of 2 is no steadier than Balanced (and today's isn't either). Settings
+unchanged. Owner: keep both and find levers that make them work (captain and template first). The judging replay now plays each strategy the way
+the site picks its plan (FL-304, about 100 minutes a run).
+
+## 5 Dec 2026: FL-300 part B, Chase rank's dials left as they are
+Replayed the way the site picks plans, today's Chase rank costs about 60 points over two seasons against Balanced and is
+barely riskier. Four stronger settings either cost more or, re-tested on fresh seeds, changed nothing: within its
+2-point allowance Chase can't buy real risk. Settings unchanged. Owner to decide: a bigger allowance for Chase, or drop
+it. Fixed on the way: replay strategies leaked into each other through shared stand-in prices; `--pick app` added.
+
+## 4 Dec 2026: FL-296 planner replays made repeatable
+Replay solves now run to their gap instead of stopping on the clock (a node limit was tested on paper and dropped: the
+clock stopped every slow solve before branching began). The same seed now gives the same answer under load; a full
+five-seed comparison takes about 50 minutes instead of 35. The live planner is unchanged. Next: FL-300 part B.
+
+## 4 Dec 2026: FL-300 part A, hits only when necessary
+No strategy takes a hit for points any more (Chase rank's −4 went; it fired about 0.2 times a season). Every strategy
+may take one necessary hit this gameweek when no hit-free plan can field eleven who can play. Next: part B (Chase rank
+takes real risk; the 4 Dec baseline shows it swings only ~3% more than Balanced), then part C (Play safe allowance).
+
+## 4 Dec 2026: FL-301 planner re-set for V3, nothing to change
+`MIN_PROFIT` 1.2 against 1.1 looked better on seeds 0–4 (+87) and worse on fresh seeds 10–14 (−40): noise, so 1.1
+stays. `HIT_GAIN` dropped from the item (FL-300 removes Chase's voluntary hits). Next: FL-299, then FL-300. Details in
+`docs/model-log.md`.
 
 ## 3 Dec 2026: xP accuracy comes first (FL-302, ADR 0003)
 The model is judged on how close xP is to real points; the planner is re-set to fit it, never the model bent to suit

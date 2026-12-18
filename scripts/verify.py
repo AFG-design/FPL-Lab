@@ -4,15 +4,21 @@
     python3 scripts/verify.py --no-build     # reuse site/data.json (quick re-run after a site-only change)
     python3 scripts/verify.py --team 123456  # another team
 
-Steps, in order (independent ones run side by side so the whole run stays under about 2 minutes):
-  1. build     python3 build.py TEAM site/data.json  }  together
-  2. npm test  lint, whole-app check, node tests     }
-  3. validate  python3 validate.py site/data.json (errors fail; warnings are printed, as on the Health page)
-  4. screens   scripts/layout_check.py: every view at 390px, 1280px and 1440px, no JS errors, no error cards, no sideways
-               scroll, no missing site files                                            }  together
-  5. squad     the homepage (both its Current GW and Next GW views, at 390px and 1280px) shows 15 players on the
-               pitch and bench, and sensible team value and bank (below)                }
+Steps, in order (independent ones run side by side; the whole run takes about 6 minutes, most of it unit tests):
+  1. build       python3 build.py TEAM site/data.json  }  together
+  2. npm test    lint, whole-app check, node tests     }
+  3. ruff        ruff check . (pyflakes rules, pyproject.toml), as CI runs it }
+  4. unit tests  python3 -m unittest discover tests, as CI runs it. Started only once the build has finished and its
+                 history/ changes are put back: tests/build_harness.py copies history/ and would catch half-written
+                 files. Runs whether or not the build passed (the tests build their own data from fixtures)
+                 }  beside steps 5-7
+  5. validate    python3 validate.py site/data.json (errors fail; warnings are printed, as on the Health page)
+  6. screens     scripts/layout_check.py: every view at 390px, 1280px and 1440px, no JS errors, no error cards, no
+                 sideways scroll, no missing site files                                 }  together
+  7. squad       the homepage (both its Current GW and Next GW views, at 390px and 1280px) shows 15 players on the
+                 pitch and bench, and sensible team value and bank (below)              }
 Reuses the existing checks rather than copying them: only the squad step is new, and it uses layout_check's server.
+Steps 3 and 4 are what CLAUDE.md asks for before a PR besides verify (FL-314), so one command covers them all.
 
 "Sensible" in step 5, all tested against the same data the page uses:
   - Team value is a £m figure between 80.0 and 120.0 (FPL squads start at 100.0 and drift a few £m either way);
@@ -24,8 +30,9 @@ Reuses the existing checks rather than copying them: only the squad step is new,
     Missing manager.value: that cross-check is skipped and the other checks still run.
   - Missing figure ("Unavailable" otherwise, or no money row at all) fails, never passes quietly.
 
-Missing input fails loudly: no network for the build, no site/data.json with --no-build, or no Playwright, each fails
-the step that needs it and the summary names it. Later steps that need a step that failed are marked "not run".
+Missing input fails loudly: no network for the build, no site/data.json with --no-build, no Playwright, or ruff not
+installed (pip install ruff, the version in .github/workflows/check.yml), each fails the step that needs it and the
+summary names it. Later steps that need a step that failed are marked "not run".
 
 build.py writes to history/ as a side effect (the hourly Refresh commits those files; a local check must not). Files
 under history/ that were clean before the run are put back afterwards and files the run created there are removed,
@@ -44,6 +51,9 @@ VALUE_RANGE, BANK_RANGE = (80.0, 120.0), (0.0, 30.0)
 # how far today's value + bank may sit from FPL's deadline figure (manager.value): 15 players can each move about
 # £0.1m a night, and in practice a week's moves come to well under £1m (18 Nov: £0.5m)
 FPL_GAP = 1.5
+# unittest's header for each failing test, "FAIL: test_x (tests.test_mod.Class.test_x)", not log lines that
+# happen to start with ERROR: (validate.py's messages, printed by tests that run it)
+UNIT_HEADER = re.compile(r"^(FAIL|ERROR): \w+ \([\w.]+\)")
 
 
 def run(name, cmd, timeout=300):
@@ -55,7 +65,9 @@ def run(name, cmd, timeout=300):
     except subprocess.TimeoutExpired:
         out, ok = f"timed out after {timeout}s", False
     except FileNotFoundError as e:
-        out, ok = str(e), False
+        hint = {"ruff": " (pip install ruff, the version .github/workflows/check.yml installs)",
+                "npm": " (install Node.js, then npm ci)"}.get(cmd[0], "")
+        out, ok = f"{cmd[0]} is not installed{hint}: {e}", False
     return name, ok, time.time() - t, out
 
 
@@ -178,29 +190,35 @@ def main():
     a = ap.parse_args()
     t0 = time.time()
     results, hist_note = [], None
-    with ThreadPoolExecutor(2) as ex:
+    with ThreadPoolExecutor(3) as ex:
         before = None if a.no_build else history_state()
-        jobs = [ex.submit(run, "npm test", ["npm", "test"])]
+        jobs = [ex.submit(run, "npm test", ["npm", "test"]), ex.submit(run, "ruff", ["ruff", "check", "."])]
         if not a.no_build:
             jobs.append(ex.submit(run, "build", [sys.executable, "build.py", a.team, "site/data.json"], 400))
         results += [j.result() for j in jobs]
         if not a.no_build:
             hist_note = restore_history(before)
     built = a.no_build or next(r for r in results if r[0] == "build")[1]
-    if built:
-        results.append(run("validate", [sys.executable, "validate.py", "site/data.json"]))
-        shots = tempfile.mkdtemp(prefix="verify-shots-")
-        with ThreadPoolExecutor(2) as ex:
-            jobs = [ex.submit(run, "screens", [sys.executable, "scripts/layout_check.py", "--out", shots]), ex.submit(squad_check)]
-            results += [j.result() for j in jobs]
-    else:
-        results += [(s, None, 0, "not run: the build failed") for s in ("validate", "screens", "squad")]
+    # after the build and its history/ restore (see the docstring), beside the site checks
+    with ThreadPoolExecutor(1) as unit_ex:
+        unit = unit_ex.submit(run, "unit tests", [sys.executable, "-m", "unittest", "discover", "tests"], 1200)
+        if built:
+            results.append(run("validate", [sys.executable, "validate.py", "site/data.json"]))
+            shots = tempfile.mkdtemp(prefix="verify-shots-")
+            with ThreadPoolExecutor(2) as ex:
+                jobs = [ex.submit(run, "screens", [sys.executable, "scripts/layout_check.py", "--out", shots]), ex.submit(squad_check)]
+                results += [j.result() for j in jobs]
+        else:
+            results += [(s, None, 0, "not run: the build failed") for s in ("validate", "screens", "squad")]
+        results.append(unit.result())
 
-    order = ["build", "npm test", "validate", "screens", "squad"]
+    order = ["build", "npm test", "ruff", "unit tests", "validate", "screens", "squad"]
     results.sort(key=lambda r: order.index(r[0]))
     failed = [r for r in results if r[1] is not True]
     for name, ok, secs, out in failed:
         print(f"\n===== {name}: {'FAIL' if ok is False else 'NOT RUN'} =====")
+        if name == "unit tests":   # the failing tests by name first: their tracebacks can push them out of the tail
+            print("\n".join(x for x in out.splitlines() if UNIT_HEADER.match(x)))
         print("\n".join(out.splitlines()[-40:]))
     print("\n===== verify summary =====")
     for name, ok, secs, out in results:
@@ -218,6 +236,9 @@ def last_line(name, out):
     lines = out.splitlines()
     hit = [x for x in lines if keep.get(name) and keep[name] in x]
     s = (hit[-1] if hit else lines[-1] if lines else "").strip()
+    if name == "unit tests":   # "Ran 717 tests in 320.9s" and its verdict ("OK (skipped=1)", "FAILED (failures=1)")
+        ran = [x for x in lines if x.startswith("Ran ")]
+        s = f"{ran[-1]}: {s}" if ran else s
     return s[:110]
 
 

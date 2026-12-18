@@ -95,7 +95,7 @@ function vNext() {
   if (!c) return `<header class="page-title"><h1>Next deadline</h1></header>${stateView({ title: "No gameweek to plan", body: "The next deadline appears here once FPL publishes it." })}`;
   const { g, me, w0, moves0 } = c, k = planKind(), n = moves0.length;
   const intro = !WEEK_INTRO_DONE; WEEK_INTRO_DONE = true;   // entrance motion on the first draw only
-  const why = k.kind === "model" ? `Straight from the optimiser's ${MODES[S.mode]} strategy (${esc(k.plan)}). Change anything and it becomes your draft.`
+  const why = k.kind === "model" ? `Straight from the optimiser's recommendation (${esc(k.plan)}). Change anything and it becomes your draft.`
     : k.kind === "replan" ? "The optimiser re-planned around your locks and rules. Change anything and it becomes your draft."
     : "Your draft is separate from the model's recommendation. Compare them before you commit.";
   // the verdict on one band: what you're doing this week on the left, the two ways on to the Planner on the right

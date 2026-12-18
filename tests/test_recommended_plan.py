@@ -31,18 +31,20 @@ class Rule(unittest.TestCase):
         # the GW11 shape from the audit: three moves score the most next week (+0.19 over 5 GWs), rolling is within 0.5
         plans = {"roll": plan(0.0, 0, 47.72), "one": plan(-0.9, 1, 47.78), "two": plan(0.19, 2, 47.91),
                  "three": plan(0.19, 3, 47.91), "best": plan(0.19, 3, 47.91)}
-        self.assertEqual(optimise.recommended(plans), {"balanced": "roll", "safe": None, "chase": None})
+        self.assertEqual(optimise.recommended(plans), {"balanced": "roll"})
         s = recommended_suggestion({"plans": plans}, 11)
         self.assertEqual((s["plan"], s["in"], s["derived"]), ("roll", [], True))
 
     def test_clear_gain_takes_the_moves(self):
         plans = {"roll": plan(0.0, 0), "one": plan(1.6, 1), "two": plan(2.0, 2),
                  "safe_roll": plan(0.0, 0), "safe_one": plan(0.3, 1)}
-        self.assertEqual(optimise.recommended(plans), {"balanced": "one", "safe": "safe_roll", "chase": None})
+        self.assertEqual(optimise.recommended(plans), {"balanced": "one"})
+        self.assertEqual(optimise.recommended(plans, modes=("balanced", "safe", "chase")),
+                         {"balanced": "one", "safe": "safe_roll", "chase": None})
 
     def test_missing_inputs(self):
-        self.assertEqual(optimise.recommended({}), {"balanced": None, "safe": None, "chase": None})
-        self.assertEqual(optimise.recommended(None), {"balanced": None, "safe": None, "chase": None})
+        self.assertEqual(optimise.recommended({}), {"balanced": None})
+        self.assertEqual(optimise.recommended(None), {"balanced": None})
         # a plan without vs_roll can't be compared and is left out; "best" is never the recommendation
         self.assertEqual(optimise.recommended({"roll": {"weeks": []}, "best": plan(3, 2)})["balanced"], None)
         self.assertIsNone(recommended_suggestion(None, 10))
@@ -67,7 +69,7 @@ class SavedGW10(unittest.TestCase):
 
     def test_one_plan_on_every_screen(self):
         rec = optimise.recommended(self.dl["plans"])
-        self.assertEqual(rec, {"balanced": "two", "safe": "safe_two", "chase": "chase_two"})
+        self.assertEqual(rec, {"balanced": "two"})
         # You vs the model's target and the journal's model side are the same plan Home and the Planner open on
         tgt = recommended_suggestion(self.dl, 10)
         self.assertEqual((tgt["plan"], tgt["exp"], tgt["hits"], tgt["derived"]), ("two", 50.48, 0, True))

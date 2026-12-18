@@ -28,7 +28,7 @@
   }
 
   /* input: { players:{id:{pos,team,price,xp:{gw:x},ok}}, squad:[ids], sell:{id:£m}, bank, ft0, gws:[..],
-              locked:[ids], banned:[ids], captains:{gw:id}, maxHits: 0|1|2|null(any), eo:{id:frac}|null, lam,
+              locked:[ids], banned:[ids], captains:{gw:id}, maxHits: 0|1|2|null(any) or one per week [..] (FL-300: a necessary hit in week 1 only), eo:{id:frac}|null, lam,
               haulW, hitMargin, nailW (strategy extras), decay, benchW, wcBenchW (FL-253: bench weight on the week
               after a pinned Wildcard), ftValue, maxMovesWeek, week1Moves (fixes the
               number of moves in the first gameweek, as optimise.py's week1_moves), poolExtra:[ids],
@@ -268,7 +268,8 @@
         con(` f_${w} + h_${w}` + ids.map(i => ` - ${ti(i, w)}`).join("") + ` + 5 y_${w}`, "<=", 5);
         con(` f_${w + 1} - f_${w} + ${ids.map(i => ti(i, w)).join(" + ")} - h_${w}`, "<=", 1);
       }
-      if (inp.maxHits != null) con(` h_${w}`, "<=", inp.maxHits);
+      const capW = Array.isArray(inp.maxHits) ? inp.maxHits[w] : inp.maxHits;   // as optimise.py max_hits
+      if (capW != null) con(` h_${w}`, "<=", capW);
       obj.push(term(-d * (hit + (inp.hitMargin || 0)), `h_${w}`));
       gen.push(`h_${w}`);
     }

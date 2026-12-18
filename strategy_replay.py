@@ -45,12 +45,16 @@ FL-230 extensions (analysis & replay tooling only; never changes fplmodel.py or 
     share byte-identical projections.
   - --params JSON: model params for every projection (fplmodel.DEFAULTS keys, e.g. '{"cal_slope": 0.95}'), to replay a
     model variant without editing code. Unknown keys fail. The projection cache is keyed by the params. Planner settings
-    (FT_SCALE, MIN_PROFIT, HIT_GAIN) stay in optimise.py.
+    (FT_SCALE, MIN_PROFIT, NECESSARY_HITS) stay in optimise.py.
   - --chip-plan search (FL-298, with --chips solver): Bench Boost and Triple Captain weeks from re-solving the plan with
     the chip pinned to each plan week; hold for a confirmed double later in the window (BB: 4+ teams; TC: a top-10
     player's team); play when the window is closing. Wildcard and Free Hit keep the solver rules. Not with horizon/hold.
   - --plan-gws N (FL-297): plan length in gameweeks, 1-8 (default 5, the live PLAN_GWS). The projection cache is keyed
     by it when it isn't 5, so existing caches stay valid.
+
+  - Risk against the field (FL-299): each strategy's summary carries vs_field_by_gw and risk {slump, surge}, the worst
+    and best 5-GW run of its weekly lead over the field measured around its own usual lead (None if the season is
+    shorter than 5 GWs). With spread, red and green these are what tells Play safe and Chase rank from Balanced.
 
 Missing or approximate data, said out loud:
   - Past seasons have no "managers around your rank" ownership; overall ownership (merged_gw.csv `selected`) stands in
@@ -71,7 +75,18 @@ import optimise
 from fplmodel import project, POS, DEFAULTS
 
 H = 5
+# FL-296: the replay's solve safety cap in seconds (optimise.SOLVE_TIME_CAP). On 4 Dec, GW5-12 2024-25 seed 0 with no
+# limit: all 59 solves reached the 0.1% gap, the longest in 22.5 s, 157 s in all (115 s with the old 5 s limits).
+REPLAY_TIME_CAP = 300.0
 MODES = ("balanced", "safe", "chase")
+# FL-307 (13 Dec 2026): Play safe and Chase rank retired from the live planner (optimise.py). Kept here so replays
+# can still retest them after a big model change.
+REPLAY_STRATEGY = {
+    "balanced": {},
+    "safe": {"lam": 0.1, "nail_w": 0.5},
+    "chase": {"lam": -0.15, "haul_w": 5.0},
+}
+REPLAY_BUDGETS = {"safe": 0.0, "chase": 2.0}
 
 FIXTURE_DATES_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "replay_fixture_dates.json")
 
@@ -451,14 +466,14 @@ def app_pick(plans, mode):
             ft_diff = optimise.ft_bonus(p["ft_left"]) - optimise.ft_bonus(roll["ft_left"])
             sub[pre + k] = dict(p, vs_roll=p["xp_total"] + ft_diff - roll["xp_total"])
     if hasattr(optimise, "recommended"):
-        return optimise.recommended(sub)[mode]
+        return optimise.recommended(sub, modes=(mode,))[mode]
     keys = list(sub)
     top = max(sub[k]["vs_roll"] for k in keys)
     return next(k for k in keys if sub[k]["vs_roll"] >= top - optimise.MIN_PROFIT)
 
 
 # --params: model params for every projection in the replay (e.g. {"cal_slope": 0.95}). Planner settings
-# (FT_SCALE, MIN_PROFIT, HIT_GAIN...) live in optimise.py and are not covered.
+# (FT_SCALE, MIN_PROFIT, NECESSARY_HITS...) live in optimise.py and are not covered.
 MODEL_PARAMS = {}
 
 
@@ -625,9 +640,9 @@ def solve_mode_plan(m, pl, squad, sell, bank, ft, gws, eo, pick, balanced_hit_ma
     around a Bench Boost / Triple Captain week; None or {} for the plan without chips."""
     pins = pins or {}
     m_base, _, hw = m.partition("@")
-    keep_hw = optimise.STRATEGY["chase"].get("haul_w")
+    keep_hw = REPLAY_STRATEGY["chase"].get("haul_w")
     if hw:
-        optimise.STRATEGY["chase"]["haul_w"] = float(hw)
+        REPLAY_STRATEGY["chase"]["haul_w"] = float(hw)
     try:
         is_gw1 = bool(gws) and gws[0] == 1
         ft_solve = gw_solve_ft(gws[0], ft) if gws else min(ft, 5)
@@ -639,7 +654,9 @@ def solve_mode_plan(m, pl, squad, sell, bank, ft, gws, eo, pick, balanced_hit_ma
         else:
             opts = [("best", None)]
         plans, _ = optimise.strategy_plans(pl, squad, sell, bank, ft_solve, gws, opts,
-                                           eo=eo, modes=("balanced", m_base), time_limit=time_limit, **pins,
+                                           eo=eo, modes=("balanced", m_base),
+                                           strategies=REPLAY_STRATEGY, budgets=REPLAY_BUDGETS,
+                                           time_limit=time_limit, **pins,
                                            **({"safe_opponents": safe_opponents} if safe_opponents is not None else {}))
         if is_gw1:
             key = "roll" if m_base == "balanced" else f"{m_base}_roll"
@@ -661,7 +678,7 @@ def solve_mode_plan(m, pl, squad, sell, bank, ft, gws, eo, pick, balanced_hit_ma
                     r = r_hit
         return r
     finally:
-        optimise.STRATEGY["chase"]["haul_w"] = keep_hw
+        REPLAY_STRATEGY["chase"]["haul_w"] = keep_hw
 
 
 def choose_chip(chip_mode, k, pl, gws, squad, sell, bank, ft, base_plan,
@@ -997,6 +1014,24 @@ def search_chip_weeks(k, pl, gws, avail_chips, dgw, dgw_teams, chip_search, is_f
     return ret(now[0], plan) if now else (None, plan)
 
 
+def held_stand_ins(pl, t, k, ctx, price, gws):
+    """The week's projections as one team sees them: a player it holds who is missing from them (left the league, or
+    no projection this week) gets a stand-in entry: 0 xP, not buyable, priced at this week's price or, with none,
+    the team's own purchase price. Each team gets its own copy: before this fix the stand-in went into the list every
+    team shares, priced from whichever team added it first, so one strategy's purchase price set another's selling
+    price and the teams of one run were not independent (2024-25 seed 0: Chase 2,027 beside Balanced and Play safe,
+    2,058 alone; the first difference was a stand-in's sale price at GW29). Returns pl itself when nothing is missing."""
+    missing = [i for i in t["squad"] if i not in pl]
+    if not missing:
+        return pl
+    out = dict(pl)
+    for i in missing:
+        out[i] = {"pos": POS[ctx["elements"][i]["element_type"]], "team": ctx["elements"][i]["team"],
+                  "price": price.get(k, {}).get(i, t["buy"][i]), "xp": {g: 0.0 for g in gws}, "ok": False,
+                  "p10": {}, "nailed": 0, "name": str(i)}
+    return out
+
+
 def score_week(w0, chip_id, pts, mins, pl, pre_fh_xi_real=None):
     """Real points after hits for week 0, plus chip net-points attribution."""
     kind = chip_kind(chip_id) if chip_id else None
@@ -1182,21 +1217,21 @@ def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
         dgw_teams_k = causal_dgw_teams(ctx["fixtures"], season, k, conf_dates=conf_dates, boot=ctx.get("boot"),
                                        last_gw=last) if search else None
 
-        # Ensure any held player missing from price list still exists in pl/pts/mins
+        # A held player missing from this week's projections still needs real points and minutes (the same for every
+        # team); his stand-in projection entry is made per team below (held_stand_ins).
         for t in teams.values():
             for i in t["squad"]:
                 if i not in pl:
-                    pl[i] = {"pos": POS[ctx["elements"][i]["element_type"]], "team": ctx["elements"][i]["team"],
-                             "price": price.get(k, {}).get(i, t["buy"][i]), "xp": {g: 0.0 for g in gws}, "ok": False,
-                             "p10": {}, "nailed": 0, "name": str(i)}
                     pts.setdefault(i, ctx["pts_gw"].get(i, {}).get(k, 0))
                     mins.setdefault(i, 0)
+        pl_gw = pl
 
         if opposing_test:
             known = causal_fixtures(ctx["fixtures"], season, k, conf_dates, ctx["boot"], last)
             opponents = {g: [(f["team_h"], f["team_a"]) for f in known if f["event"] == g] for g in gws}
         for name in run_names:
             t = teams[name]
+            pl = held_stand_ins(pl_gw, t, k, ctx, price, gws)
             t["ft"] = apply_ft_topup(t["ft"], season, k)
             sell = {i: fpl_sell(t["buy"][i], pl[i]["price"]) for i in t["squad"]}
             prev_held_over = optimise.club_over(t["squad"], pl)
@@ -1211,7 +1246,8 @@ def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
                     opts = ([("best", None), ("roll", 0), ("one", 1), ("two", 2)] + ([("three", 3)] if t["ft"] >= 3 else [])
                             if pick == "app" else [("best", None)])
                 all_plans, _ = optimise.strategy_plans(pl, t["squad"], sell, t["bank"], ft_solve, gws, opts,
-                                                       eo=eo, modes=MODES, time_limit=5)
+                                                       eo=eo, modes=MODES,
+                                                       strategies=REPLAY_STRATEGY, budgets=REPLAY_BUDGETS, time_limit=5)
                 fallback_r = None
                 best_choice = None
                 for m_cand in MODES:
@@ -1263,7 +1299,7 @@ def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
                     # FL-298: the quick solve compares chip weeks with this strategy's own weights; the chosen weeks
                     # are then planned with the strategy's full rules (budgets, profit rule) via solve_mode_plan.
                     m_b = m_cur.partition("@")[0]
-                    w = {kk: v for kk, v in optimise.STRATEGY[m_b].items() if kk != "hit_margin"}
+                    w = {kk: v for kk, v in REPLAY_STRATEGY[m_b].items() if kk != "hit_margin"}
                     t_sq, t_bank, t_ft = t["squad"], t["bank"], t["ft"]
 
                     def quick(pins, sq=t_sq, sl=sell, bk=t_bank, ftv=t_ft, w=w):
@@ -1319,10 +1355,26 @@ def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
     return teams
 
 
+RUN_GWS = 5   # FL-299: length of the worst / best run against the field (one plan's length)
+
+
+def risk_runs(d, n=RUN_GWS):
+    """FL-299: (slump, surge) = the worst and best n-GW stretch of the weekly lead over the field, measured against the
+    strategy's own usual lead (its season mean), in points. The replay teams beat the field by ~16 a week, so runs
+    below the field itself would read ~0; the swing around the usual lead is the risk. A season shorter than n weeks
+    has no run: (None, None), never a made-up number."""
+    if len(d) < n:
+        return None, None
+    mu = statistics.mean(d)
+    runs = [sum(d[i:i + n]) - n * mu for i in range(len(d) - n + 1)]
+    return round(min(runs), 1), round(max(runs), 1)
+
+
 def summary(teams, season=None):
     out = {}
     for m, t in teams.items():
         d = [a - b for a, b in zip(t["real"], t["field"])]
+        slump, surge = risk_runs(d)
         gw1_4 = sum(r for g, r in zip(t.get("gws", []), t["real"]) if g <= 4)
         mode_counts = {}
         for x in t.get("mode_log", []):
@@ -1342,6 +1394,8 @@ def summary(teams, season=None):
             "green": sum(1 for x in d if x - statistics.mean(d) >= 15),
             "red": sum(1 for x in d if x - statistics.mean(d) <= -15),
             "worst": round(min(d), 1) if d else None, "best": round(max(d), 1) if d else None,
+            "risk": {"slump": slump, "surge": surge},   # FL-299; spread, red and green above are the weekly measures
+            "vs_field_by_gw": [round(x, 1) for x in d],
             "chips": chips_log,
             "mode_counts": mode_counts,
             "violations": len(t.get("violations", [])),
@@ -1389,7 +1443,14 @@ def main():
     ap.add_argument("--quiet", action="store_true", help="suppress per-GW progress output")
     ap.add_argument("--plan-gws", type=int, default=H,
                     help="FL-297: plan length in gameweeks (default 5, the live planner's PLAN_GWS)")
+    ap.add_argument("--time-cap", type=float, default=REPLAY_TIME_CAP,
+                    help=f"FL-296: every solve runs to its 0.1%% gap with this many seconds as a safety cap, so the same "
+                         f"seed gives the same answer on a busy machine (default {REPLAY_TIME_CAP:.0f}); 0 keeps each "
+                         f"call's own short limit (the old, load-dependent replay)")
     a = ap.parse_args()
+    if a.time_cap < 0:
+        sys.exit(f"strategy_replay: --time-cap must be 0 or more, got {a.time_cap}")
+    optimise.SOLVE_TIME_CAP = a.time_cap or None
     if not 1 <= a.plan_gws <= 8:
         sys.exit(f"strategy_replay: --plan-gws must be 1 to 8, got {a.plan_gws}")
     H = a.plan_gws
@@ -1399,8 +1460,9 @@ def main():
     if not os.path.exists(os.path.join(bench.HERE, "raw", "bootstrap.json")):
         sys.exit("strategy_replay: needs raw/bootstrap.json (the scoring rules); save bootstrap-static there first")
     if a.old:
-        optimise.STRATEGY = {"balanced": {}, "safe": {"lam": 0.02, "hit_margin": 2.0, "nail_w": 0.5}, "chase": {"lam": -0.03, "haul_w": 10.0}}
-        optimise.SAFE_BUDGET = optimise.CHASE_BUDGET = 1e9
+        REPLAY_STRATEGY.clear()
+        REPLAY_STRATEGY.update({"balanced": {}, "safe": {"lam": 0.02, "hit_margin": 2.0, "nail_w": 0.5}, "chase": {"lam": -0.03, "haul_w": 10.0}})
+        REPLAY_BUDGETS.update({"safe": 1e9, "chase": 1e9})
         optimise.MIN_PROFIT, optimise.EO_WEEKS = -1e9, 2
     res = {}
     for s in a.seasons:
@@ -1435,8 +1497,14 @@ def main():
                 print(f"  chips: {cstr}")
             if r["mode_counts"]:
                 print(f"  modes: {r['mode_counts']}")
+    stops = optimise.TIME_STOPS[0]
+    print(f"\nSolves stopped by the clock: {stops} (time cap: "
+          + (f"{a.time_cap:.0f} s)" if a.time_cap else "each call's own limit)")
+          + ("" if stops == 0 else ". These answers can change with machine load: not guaranteed repeatable."))
     if a.json:
-        json.dump(dict(res, model_params=MODEL_PARAMS) if MODEL_PARAMS else res, open(a.json, "w"), indent=1)
+        out = dict(res, model_params=MODEL_PARAMS) if MODEL_PARAMS else dict(res)
+        out.update(time_stops=stops, time_cap=a.time_cap or None)
+        json.dump(out, open(a.json, "w"), indent=1)
 
 
 if __name__ == "__main__":

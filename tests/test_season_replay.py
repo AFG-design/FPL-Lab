@@ -422,7 +422,8 @@ class TestChipRulesAndAudit(unittest.TestCase):
 
         # 2. Greedy-hindsight path (strategy_plans with gw_solve_ft(1, 1) and opts=[("roll", 0)])
         all_plans, _ = optimise.strategy_plans(pl, squad, sell, 0.5, sr.gw_solve_ft(1, 1), gws,
-                                               [("roll", 0)], eo=eo, modes=sr.MODES, time_limit=5)
+                                               [("roll", 0)], eo=eo, modes=sr.MODES,
+                                               strategies=sr.REPLAY_STRATEGY, budgets=sr.REPLAY_BUDGETS, time_limit=5)
         for mode in sr.MODES:
             key = "roll" if mode == "balanced" else f"{mode}_roll"
             plan = all_plans.get(key) or all_plans.get("roll")
@@ -720,7 +721,8 @@ class TestChipRulesAndAudit(unittest.TestCase):
         main_summary_keys = [
             "weeks", "real", "proj", "field", "gw1_4", "approx_rank", "gap_10k",
             "hits", "moves", "rolls", "vs_field", "spread", "green", "red",
-            "worst", "best", "chips", "mode_counts", "violations", "violation_list",
+            "worst", "best", "risk", "vs_field_by_gw",   # FL-299: risk against the field, in every run
+            "chips", "mode_counts", "violations", "violation_list",
         ]
         bal_def = data_def["2025-26"]["balanced"]
         self.assertEqual(list(bal_def.keys()), main_summary_keys)

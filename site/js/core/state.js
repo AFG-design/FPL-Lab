@@ -15,12 +15,12 @@ const clubCol = p => CLUB_COL[T[p.team]?.short] || "var(--line-strong)";
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
 const VIEWS = ["week", "afg", "planner", "rivals", "deadlines", "review", "fixtures", "team", "players", "stats", "xptable", "chips", "model", "health", "vsmodel", "school", "quiz"];
 { const v = store.get("fpl.view"); if (VIEWS.includes(v)) S.view = v; }
-S.mode = ["balanced", "safe", "chase"].includes(store.get("fpl.mode")) ? store.get("fpl.mode") : "balanced";
+S.mode = "balanced";
 S.ptab = ["suggest", "captains", "rules", "drafts"].includes(store.get("fpl.ptab")) ? store.get("fpl.ptab") : "suggest";
 // Planner tabs: Plan (one recommendation), Edit (the editor) and Compare (every path side by side)
 { const v = store.get("fpl.pview");   // older builds stored "mine", "suggest" or a strategy name here: all open Plan now
   S.pview = ["plan", "compare", "edit"].includes(v) ? v : "plan";
-  S.pstrat = ["balanced", "safe", "chase"].includes(store.get("fpl.pstrat")) ? store.get("fpl.pstrat") : ["balanced", "safe", "chase"].includes(v) ? v : "balanced"; }
+  S.pstrat = "balanced"; }
 S.stab = ["form", "ga", "leaders", "shots", "sp", "defence", "bonus", "value", "prices", "teams"].includes(store.get("fpl.stab")) ? store.get("fpl.stab") : "form";
 S.teamWin = store.get("fpl.teamWin") === "season" ? "season" : "last5";
 S.fxMode = ["fdr", "overall", "att", "def"].includes(store.get("fpl.fxMode")) ? store.get("fpl.fxMode") : "fdr";

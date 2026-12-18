@@ -91,7 +91,9 @@ _Avoid_: threshold, bar
 
 **Risk**:
 How far your score can swing away from the field's score. It is what moves your rank, so the strategies are told apart by
-risk, not by how many points they aim for.
+risk, not by how many points they aim for. The replay measures it around a strategy's own usual lead over the field:
+how much its weekly lead varies, how many weeks fall 15+ points either side of that lead, and its worst and best
+5-gameweek runs (FL-299).
 _Avoid_: volatility, variance (in prose), aggression
 
 **Balanced**:
@@ -110,6 +112,7 @@ fixed amount of projected points to do it.
 _Avoid_: aggressive, risky, differential mode
 
 **Necessary hit**:
-A −4 taken only because, after free transfers and the bench, your best starting XI would still include a player with no
-chance of playing. At most one a week, for any strategy; no other hit is ever planned.
+A −4 taken only because, however your free transfers and bench are used, your starting XI would still include a player
+with no chance of playing (FPL: unavailable, or injured, suspended or not available at 0%). At most one, this gameweek
+only, for any strategy, and only if it still beats not taking it by the profit rule; no other hit is ever planned.
 _Avoid_: forced transfer, emergency hit

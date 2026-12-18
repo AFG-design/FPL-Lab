@@ -163,22 +163,22 @@ def prepare_context():
     global c, ctx, elements, euro_err, euro_flags, euro_n, euro_skipped, euro_state, ex, f, sell_info, selling, t
     global teams, tid, x
     ctx = prepare(boot, fixtures, model_live, priors, market, sp_data, status_log)
-    # Selling counts for the selling-informed xMins model (selling.py; param xmins_sell, off = shadow only).
-    # history/sell_hist.json: element-summary rows, refetched once per transfer window (~one call per player), plus the
-    # open window from bootstrap-static (no extra call). No cache (fetch failed, first run offline) -> no ctx["sell"]:
-    # the shadow is skipped and says why; with xmins_sell on, project() raises instead of running without it.
-    sell_info = {"calls": 0}
-    try:
-        import selling
-        _sc, sell_info["calls"] = selling.refresh(boot, next_ev, os.path.join(HERE, "history", "sell_hist.json"), get)
-        if _sc:
-            ctx["sell"] = selling.from_rounds(_sc["rounds"])
-            sell_info.update(fetched=_sc["fetched"], failed=_sc.get("failed", 0), players=len(_sc["rounds"]))
-            if next_ev and dt.datetime.now(dt.timezone.utc) < dt.datetime.fromisoformat(next_ev["deadline_time"].replace("Z", "+00:00")):
-                sell_info["live_window"] = selling.add_live_window(ctx["sell"], boot, _sc["rounds"], next_gw)
-    except (OSError, HTTPException, ValueError) as ex:
-        print("selling counts skipped:", ex)
-        sell_info["error"] = str(ex)
+    # FL-131 (13 Dec 2026): xmins_sell shadow scored on GW11-14 and not adopted (Brier +0.0002 [-0.0034, +0.0033]);
+    # shadow retired so builds no longer make ~670 element-summary calls per refresh. Only fetched if xmins_sell is on.
+    sell_info = None
+    if DEFAULTS["xmins_sell"]:
+        sell_info = {"calls": 0}
+        try:
+            import selling
+            _sc, sell_info["calls"] = selling.refresh(boot, next_ev, os.path.join(HERE, "history", "sell_hist.json"), get)
+            if _sc:
+                ctx["sell"] = selling.from_rounds(_sc["rounds"])
+                sell_info.update(fetched=_sc["fetched"], failed=_sc.get("failed", 0), players=len(_sc["rounds"]))
+                if next_ev and dt.datetime.now(dt.timezone.utc) < dt.datetime.fromisoformat(next_ev["deadline_time"].replace("Z", "+00:00")):
+                    sell_info["live_window"] = selling.add_live_window(ctx["sell"], boot, _sc["rounds"], next_gw)
+        except (OSError, HTTPException, ValueError) as ex:
+            print("selling counts skipped:", ex)
+            sell_info["error"] = str(ex)
 
     # European midweek congestion: small rotation risk for league games within ~3 days of a European match.
     # A competition marked "confirmed": false in europe.json (dates or teams guessed) is skipped: no rotation
@@ -218,7 +218,7 @@ def prepare_context():
 
 
 def project_players():
-    """Project every player over the horizon, plus the xmins_sell shadow; handles the season's end."""
+    """Project every player over the horizon; handles the season's end."""
     global e, ex, finished_gws, lv, pid, proj, proj_gws, r, rating, res, rows_, season_over, shadow, upcoming
     # Season end (FL-060): after GW38's deadline FPL lists no next gameweek. There is nothing left to forecast, but the
     # site still needs every player's row (live scores, Review, season stats) and the team ratings, so project as of the
@@ -229,30 +229,8 @@ def project_players():
         print(f"season over: FPL lists no next gameweek after GW{cur_gw}; no forecasts or plans, season stats only")
     res = project(ctx, next_gw or cur_gw + 1, 0 if season_over else HORIZON, {"sim": 4000})
     proj = res["players"] if res else {}
-    # Shadow: the selling-informed next-GW start chance / minutes / xP (xmins_sell on), saved beside the live numbers in
-    # data-extra.json and the pre-deadline snapshot, for tools/score_shadow.py to score against real results.
-    # Per player: [live start chance, shadow start chance, live xMin, shadow xMin, live xP, shadow xP, sell_share or null].
-    # Only players whose club plays next GW; null sell_share = no selling data (the model ran with NaN inputs).
+    # FL-131 (13 Dec 2026): xmins_sell shadow test concluded (Don't adopt); no longer run on every build.
     shadow = None
-    if next_gw and res and not DEFAULTS["xmins_sell"]:
-        try:
-            if "sell" not in ctx:
-                raise ValueError("no selling counts (history/sell_hist.json missing and not fetched)")
-            _sh = project(ctx, next_gw, 1, {"xmins_sell": True})["players"]
-            rows_, nan_ = {}, 0
-            for pid, r in _sh.items():
-                if r.get("min_src_next") != "xmins_sell":
-                    continue
-                ss = selling.features(ctx["sell"], pid, next_gw)[0]
-                nan_ += ss != ss
-                lv = proj[pid]
-                rows_[str(pid)] = [round(min(1.0, lv["ps_next"]), 3), round(min(1.0, r["ps_next"]), 3), round(lv["xmin"], 1),
-                                   round(r["xmin"], 1), round(lv["xp"].get(next_gw, 0), 2), round(r["xp"].get(next_gw, 0), 2),
-                                   None if ss != ss else round(ss, 4)]
-            shadow = {"gw": next_gw, "players": rows_, "n": len(rows_), "sell_nan": nan_}
-        except (OSError, ValueError) as ex:
-            print("xmins_sell shadow skipped:", ex)
-            shadow = {"gw": next_gw, "error": str(ex)}
     proj_gws = res["gws"] if res else []
     upcoming = res["upcoming"] if res else {}
     rating = res["rating"] if res else {}
@@ -529,7 +507,9 @@ def make_plans():
     sell = {i: selling_price(i) / 10 for i in squad_ids}
     if squad_ids and proj_gws:
         opt_players = {i: {"pos": p["pos"], "team": p["team"], "price": p["price"], "xp": p["xp"], "ok": p["ok"],
-                           "p10": {int(g): d[0] for g, d in (p.get("dist") or {}).items()}, "nailed": p.get("nailed", 100)}
+                           "p10": {int(g): d[0] for g, d in (p.get("dist") or {}).items()}, "nailed": p.get("nailed", 100),
+                           # FL-300: no chance of playing this week (FPL flag), what a necessary hit is judged on
+                           "out": optimise.no_chance(p["status"], p["chance"])}
                        for i, p in players.items()}
         gws = proj_gws[:PLAN_GWS]
         # FL-217: optional weighted fixture scenarios (scenarios.json). Absent or empty list -> single-scenario unchanged.
@@ -555,7 +535,7 @@ def make_plans():
         options = [("best", None), ("roll", 0), ("one", 1), ("two", 2)]
         if ft >= 3:
             options.append(("three", 3))
-        # rank-aware modes use the effective ownership of the managers around your rank
+        # field ownership is still used to show your team's weekly spread vs the field
         eo_field = {}
         try:
             cr = json.load(open(os.path.join(HERE, "crowd", "latest.json")))
@@ -563,10 +543,9 @@ def make_plans():
             eo_field = {int(k): v / 100 for k, v in src["eo"].items()}
         except (OSError, ValueError, KeyError, TypeError) as ex:
             record_build_warning("Strategy ownership", ex)
-        # strategies: Balanced, then Play safe and Chase rank held to points budgets against it (optimise.strategy_plans).
-        # Without field ownership only Balanced is built; the note goes to the Health page via plan_notes.
+        # FL-307: one plan (Balanced); Play safe and Chase rank retired (kept in strategy_replay.py for retesting).
         plans, plan_notes = optimise.strategy_plans(opt_players, squad_ids, sell, bank, min(ft, 5), gws, options,
-                                                    eo=eo_field or None, scenarios=solver_scenarios)
+                                                    scenarios=solver_scenarios)
         for n in plan_notes:
             print("plans:", n)
         if optimise.SKIPPED:   # FL-118: runs that would only have repeated a plan already found
@@ -577,12 +556,10 @@ def make_plans():
                 mult[wk["captain"]] = 2
                 wk["spread"] = round(optimise.spread(opt_players, mult, eo_field, wk["gw"]), 1) if eo_field else None
         for k, pl in plans.items():
-            rk = "roll" if "_" not in k else k.split("_")[0] + "_roll"
-            if rk in plans:
-                pl["vs_roll"] = round(pl["value"] - plans[rk]["value"], 2)
-    # the recommended plan per strategy (FL-108): worked out once here, from vs_roll above, and used by every screen
-    # (data.json "recommended") and saved in the deadline snapshot for the journal and You vs the model. No plans -> every
-    # strategy None (validate.py checks each named plan exists and that the rule gives the same answer).
+            if "roll" in plans:
+                pl["vs_roll"] = round(pl["value"] - plans["roll"]["value"], 2)
+    # the recommended plan (FL-108): worked out once here, from vs_roll above, and used by every screen
+    # (data.json "recommended") and saved in the deadline snapshot for the journal and You vs the model.
     recommended = optimise.recommended(plans)
 
     # lineup for the current squad (no transfers)
@@ -1962,8 +1939,8 @@ def assemble_output():
                                    "no_history": _msrc.get("no_history", 0),
                                    "counts": _msrc.get("counts", 0), "xmins_sell_on": bool(DEFAULTS["xmins_sell"]),
                                    "fixture_players": sum(_msrc.values()),
-                                   "sell": dict(sell_info, **({k: shadow[k] for k in ("n", "sell_nan", "error") if k in shadow}
-                                                               if shadow else {}))},
+                                   **({"sell": dict(sell_info, **({k: shadow[k] for k in ("n", "sell_nan", "error") if k in shadow}
+                                                                  if shadow else {}))} if sell_info is not None else {})},
                  "understat": US.get("meta"),
                  # finished Premier League matches so far, so the site and validate.py can say how many of them the
                  # Understat file covers (it keeps its last good copy when Understat is down)
@@ -2013,9 +1990,10 @@ def assemble_output():
                   for p in (own_picks["picks"] if own_picks else [])],
         "lineup": lineup, "plans": plans, "plan_notes": plan_notes, "recommended": recommended,
         **({"scenarios": scenarios_out} if scenarios_out else {}),
-        "plan_rules": {"ft_value": optimise.FT_VALUE, "safe_budget": optimise.SAFE_BUDGET, "chase_budget": optimise.CHASE_BUDGET, "min_profit": optimise.MIN_PROFIT, "hit_gain": optimise.HIT_GAIN, "max_hits": optimise.MAX_HITS,
+        "plan_rules": {"ft_value": optimise.FT_VALUE, "min_profit": optimise.MIN_PROFIT,
+                       "necessary_hits": optimise.NECESSARY_HITS, "out_penalty": optimise.OUT_PENALTY,   # FL-300
                        "recommend_margin": optimise.RECOMMEND_MARGIN,
-                       "tie": optimise.TIE, "strategy": optimise.STRATEGY,
+                       "tie": optimise.TIE,
                        # FL-075: the browser's planner reads these instead of keeping its own copies
                        **optimise.planner_settings(len(proj_gws[:PLAN_GWS]))},
         "accuracy": accuracy,

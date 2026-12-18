@@ -5,7 +5,8 @@ Re-run each with `bench.py` at the stated time, candidate = the old value agains
 - **cal_slope 0.95 / cal_int 0.04, V3 (FL-294)** (adopted 3 Dec 2026, entry below). Accuracy change. Re-check at season
   end against `{"cal_slope": 0.90, "cal_int": 0.18}`: `bench.py` pooled squared miss (was `−0.0051 [−0.0090, −0.0013]`)
   and `tools/replay_compare.py` (seeds 5–9: average `−60.6`, range `[−160, +44]`). Revert if the squared-miss gain has
-  gone. A replay that leans negative or shows clear harm calls for a planner re-set (FL-301, ADR 0003), not a revert.
+  gone. A replay that leans negative or shows clear harm calls for a planner re-set (ADR 0003), not a revert. The first
+  re-set, FL-301 (`MIN_PROFIT` 1.2), found nothing to change (4 Dec, entry below).
 - **cred_recency 0.9 for xG and DC** (adopted 14 Nov 2026, entry below). Re-check at GW20 (this season then has enough
   5-GW origins to count) and at season end. Old value to test against: `{"cred_recency": null}`. Adopted at pooled 5-GW
   +0.036 [-0.038, +0.114]; goals and DC part scores clearly better.
@@ -105,10 +106,340 @@ this list and the log for the parameter or part; quote the earlier result in the
 - **Chip timing (Bench Boost, Triple Captain)**: FL-157 week chooser and fitted hold values (23 Nov, "FL-157 Stage 2":
   keep opt-in); FL-298 chip-week search with a calendar hold rule (3 Dec: −72 a season, Triple Captain played GW6–9
   instead of on doubles).
+- **Profit bar `MIN_PROFIT`**: 1.2 against 1.1 on V3 (4 Dec, FL-301): `+87` on seeds 0–4, `−40` on fresh seeds 10–14;
+  noise, 1.1 stays. Don't re-test small steps with the five-seed replay.
+
+- **Late-selling minutes model (`xmins_sell`, FL-131)** (13 Dec 2026): GW11–14 shadow (`n = 2,698`) Brier `0.0884 → 0.0886`
+  (`+0.0002 [−0.0034, +0.0033]`), fails the pre-registered rule; worsened xMin MAE (`+2.72`) and xP MAE (`+0.095`) on
+  heavily-sold likely starters (`n = 36`). `xmins_sell` stays off and shadow retired from `build.py`.
+- **Blending FPL's real `ep_next` (FL-134)** (14 Dec 2026): pre-deadline snapshots GW8–14 (`n = 3,372`). `ep_next` alone
+  is far worse (MSE `7.0223` vs `5.6627`, corr `0.400` vs `0.491`); blends `w = 0.05 / 0.10 / 0.20` all cross zero on
+  squared miss (`−0.0071 [−0.0218, +0.0110]` at `0.05`) and cut captain picks from `7.29` to `5.14–5.29` (`−2.0` pts/GW).
+- **Line-up information: crowd selling and player odds as start signals (FL-310)** (15 Dec 2026): no-flag likely starters,
+  GW9–14 / GW8–14. Selling `xP × 0.65` rules all lower corr with CIs below zero (`−0.006` to `−0.019`); odds ratio
+  `r` shows no start-rate gap. Neither adopted; keep logging selling for a season-end re-check.
 
 What has been tested on the projection model, with results, so ideas aren't re-tried blindly.
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
+
+## 15 Dec 2026 — FL-310: line-up information, crowd selling and player odds as start signals (live test; Don't adopt)
+
+Scheduled test agreed 29 Oct 2026. Question: does the crowd (selling) or the bookmakers (scorer odds) know a likely
+starter won't start before FPL flags him? Research only, `fplmodel.py` unchanged. Scripts (not in repo): scratchpad
+`lineup_tests/` (`common.py`, `baseline.py`, `test_a.py`, `test_b.py`).
+
+- **Setup:** `project(ctx, k, 1, {"use_flags": False})` plus at-deadline flags from `history/status.json`, as `bench.py`
+  does. Population: no flag at the deadline (absent from `status.json` for that GW; agrees with the last pre-deadline
+  transfers snapshot for all 1,699 player-weeks) and model `p_start >= 0.8`; 0.5–0.8 reported separately. Started =
+  `starts > 0`. GW15 not finished on 15 Dec, so excluded.
+- **Baseline (current season GW3–14):** corr `0.422`, rank `0.538`, picks `4.33`, cap `7.08`, top-5 `5.67` (`n = 4,541`).
+  Paired windows: GW9–14 corr `0.403`, picks `4.40`, cap `7.17`, top-5 `5.90`; GW8–14 corr `0.405`, picks `4.39`.
+
+### Test A: crowd selling (`history/transfers_gw9–14.json`, 6 GWs)
+- `in`/`out` are cumulative since the previous deadline. Last pre-deadline snapshot 0.0–0.9 h before the deadline,
+  except GW13 (3.4 h, so its late-selling numbers are stale). Denominator: ownership × today's `total_players`
+  (11.42M), floor 20,000.
+- **sell_share, no flag, `p_start >= 0.8` (n 653, start rate 0.943 vs mean `p_start` 0.907):**
+
+  | sell_share | n | Started | Mean `p_start` |
+  |---|---:|---:|---:|
+  | net in | 306 | 0.954 | 0.905 |
+  | 0–1% | 60 | 0.983 | 0.912 |
+  | 1–3% | 131 | 0.947 | 0.915 |
+  | 3–8% | 126 | 0.913 | 0.908 |
+  | 8%+ | 30 | 0.867 | 0.879 |
+
+  The archive test found 0.62–0.64 for 8%+ against 0.89 with no selling. With flagged players removed the gap mostly
+  goes, so most of the archive signal was public injury news the live model already sees through flags. Cross-check
+  with the live at-deadline `p_start` (`history/proj_gw*.json` `xmins_sell` block, fewer players): 8%+ is n 16,
+  started 0.75 against 0.91. Same direction, bigger gap, but only 4 non-starters.
+- Late selling, last 24 h, 5%+: n 14, started 0.786 against 0.875. Last 3 h: no pattern (3 players in the top bucket).
+  sell_spike 8%+: n 77, started 0.909 against 0.894 (no signal).
+- `p_start` 0.5–0.8 (n 308): sell_share 8%+ n 36 started 0.583 against 0.625; net in n 112 started 0.812 against
+  0.690. Mixed, small cells.
+- **Did the crowd know first?** The 4 heavily sold no-flag non-starters were never flagged afterwards, and neither
+  were 5 of the 7 sell_spike ones (2 flagged later). They were benched, not injured.
+- **Candidate rules (`xP × 0.65`, no-flag players only), GW9–14:**
+
+  | Rule | Changed | Corr | Picks | Cap | Top-5 |
+  |---|---:|---|---|---|---|
+  | sell_spike > 8% | 143 | `−0.015 [−0.025, −0.005]` | `−0.20 [−0.46, +0.01]` | `0` | `−0.13 [−0.40, 0.00]` |
+  | sell_share > 8% | 100 | `−0.006 [−0.010, −0.003]` | `+0.01 [−0.05, +0.08]` | `0` | `0` |
+  | either | 216 | `−0.019 [−0.031, −0.007]` | `−0.20 [−0.49, +0.04]` | `0` | `−0.13 [−0.40, 0.00]` |
+
+  Squared miss worse in all three (`+0.05` to `+0.14`). Factors 0.5 and 0.8 are also worse (corr `0.368`, `0.396`).
+  Agrees with FL-131 (13 Dec): `xmins_sell` also hurt the 36 heavily sold likely starters.
+
+### Test B: player odds as a minutes signal (`history/player_odds_gw8–14.json`, 7 GWs)
+- Snapshots: GW8–9 legacy single snapshot; GW10–12 and 14 the 3 h checkpoint; GW13 the 24 h one. Priced outfield
+  players 407–448 per GW; unmatched names 0–11 per snapshot.
+- `g_odds = −ln(1 − p_score)`, scaled per team to the model's fixture expected goals. `g_model` is derived because
+  the model doesn't expose a per-90 goal rate: `detail[k]["goals"]` ÷ points per goal, rescaled by `m_start / xmin`.
+  `r = g_odds / g_model`. Median `r` 0.58, because only priced players are scaled, so only the ranking of `r` means
+  anything.
+- **No flag, `p_start >= 0.8`:**
+
+  | Group | r | n | Started | Mean `p_start` |
+  |---|---|---:|---:|---:|
+  | MID/FWD | < 0.4 | 48 | 0.938 | 0.891 |
+  | MID/FWD | 0.4–0.7 | 238 | 0.908 | 0.892 |
+  | MID/FWD | 0.7–1.0 | 82 | 0.963 | 0.888 |
+  | MID/FWD | > 1.0 | 13 | 0.923 | 0.863 |
+  | DEF | all buckets | 385 | 0.91–0.93 | 0.88–0.90 |
+
+  Correlation of log `r` with starting (MID/FWD): `0.039`. `p_start` 0.5–0.8, MID/FWD `r < 0.4`: n 36, started 0.528
+  against 0.667. That is the only hint, and it is not repeated above 0.8.
+- Not priced although the club's fixture is priced: `p_start >= 0.8` n 20, all started; 0.5–0.8 n 18, started 0.667
+  against 0.643. No extra signal.
+- Candidate rule `r < 0.4 → xP × factor` (factor fitted on odd GWs and tested on even GWs, then the other way round;
+  applied to xP, not `p_start`, so it approximates the rule). Fitted factors 0.879 and 1.000. MID/FWD: corr
+  `+0.0002 [−0.0009, +0.0012]`, picks `+0.05 [+0.01, +0.11]`, top-5 `+0.06 [0.00, +0.17]`, captain unchanged. The
+  picks result rests on one fitted half and several looks, so it is noise. Fixed factors of 0.5 and 0.75 are worse
+  (corr `0.393`, `0.402` against `0.405`).
+
+### Verdicts
+- **Test A, crowd selling:** Don't adopt the `× 0.65` rule (Strong: corr CIs below zero in every variant). Keep
+  logging, since it is free: the 8%+ and late-24 h cells lean the right way but have only 4 and 3 non-starters.
+  Re-check at season end with the live at-deadline `p_start` (Coin flip whether anything shows).
+- **Test B, odds as minutes:** Drop as a start signal (Marginal: 7 GWs, US books, 2–3 books per player). Keep
+  collecting the odds for other uses.
+- **Overlap:** not run, since neither test showed signal.
+- **Power:** only about 6% of no-flag likely starters fail to start, so these samples rule out large effects only.
+
+## 14 Dec 2026 — FL-134: re-test blending FPL's real `ep_next` (Don't adopt)
+
+- **Earlier result (step 1):** 22 Oct 2026 ("Blending FPL-style form", `tune_ep.py`, GW3–7) used a 4-GW points-per-GW
+  proxy because real `ep_next` wasn't snapshotted yet; worse at every weight (`w = 0.05` corr `0.4165` vs `0.4169`,
+  form alone `0.308`).
+- **Kind:** accuracy / tweak (next-GW xP blend `(1 − w) * xP + w * ep_next`). **Variants:** `w = 0.05`, `0.10`, `0.20`
+  (plus `w = 1.00`, `ep_next` alone, as reference).
+- **Data:** seven finished GWs with real pre-deadline snapshots in `history/proj_gw8.json`–`proj_gw14.json`
+  (`n = 3,372` players with a fixture; `n = 1,931` in the active pool `xP >= 1.5` or `ep_next >= 1.5`), scored against
+  `/event/{g}/live/` actuals. Paired bootstrap 95% CIs over the 7 GWs.
+
+  | Variant | MSE (dMSE [95% CI]) | MAE | Corr | Top-5 picks | Captain |
+  |---|---|---|---|---:|---:|
+  | `w = 0.00` (live) | `5.6627` | `1.4680` | `0.4907` | `5.77` | `7.29` |
+  | `w = 0.05` | `5.6556` (`−0.0071 [−0.0218, +0.0110]`) | `1.4668` | `0.4917` | `6.00` | `5.14` (`−2.14`) |
+  | `w = 0.10` | `5.6564` (`−0.0063 [−0.0364, +0.0320]`) | `1.4663` | `0.4917` | `5.89` | `5.29` (`−2.00`) |
+  | `w = 0.20` | `5.6817` (`+0.0190 [−0.0423, +0.1072]`) | `1.4675` | `0.4889` | `5.89` | `5.29` (`−2.00`) |
+  | `w = 1.00` (`ep_next` alone) | `7.0223` (`+1.3596 [+0.9120, +2.1174]`) | `1.5983` | `0.4003` | `4.94` | `4.57` (`−2.71`) |
+
+  Active pool (`n = 1,931`): live MSE `8.3160`, corr `0.2809`; `w = 0.05` `dMSE −0.0159 [−0.0404, +0.0142]`; `w = 0.10`
+  `dMSE −0.0184 [−0.0682, +0.0379]`; `ep_next` alone MSE `10.5396` (`+2.2236`), corr `0.1746`.
+- **Decision (`docs/model-changes.md`, final row: anything else → Don't adopt):** no weight has a squared-miss CI
+  clear of zero, `ep_next` alone is substantially weaker than our model, and blending even 5% drags captain picks down
+  by `−2.14` pts/GW by chasing recent hot-streak form. `fplmodel.py` unchanged.
+
+## 13 Dec 2026 — FL-131: late-selling minutes model (`xmins_sell`) shadow decision (Don't adopt; shadow retired)
+
+- **Pre-registered rule (`tools/score_shadow.py`, agreed 31 Oct 2026):** switch `xmins_sell` on only if pooled
+  start-chance Brier and xP MAE are lower for the shadow, with the paired bootstrap 95% CI over gameweeks of the Brier
+  difference wholly below 0.
+- **Measured (`python3 tools/score_shadow.py`, finished GWs 11–14, `n = 2,698` one-fixture rows):**
+
+  | Slice | n | Start Brier (live → shadow) | xMin MAE (live → shadow) | xP MAE (live → shadow) |
+  |---|---:|---|---|---|
+  | All (GWs 11–14) | 2,698 | `0.0884 → 0.0886` (`+0.0002`) | `12.74 → 12.53` | `1.077 → 1.061` |
+  | Live start chance ≥ 60% | 773 | `0.1193 → 0.1165` | `18.23 → 18.63` | `2.316 → 2.311` |
+  | … and 8%+ of owners sold | 36 | `0.2464 → 0.2335` | `23.61 → 26.33` (`+2.72`) | `2.392 → 2.487` (`+0.095`) |
+  | GW11 / GW12 / GW13 / GW14 | 672–677 | `0.0921→0.0920`, `0.0825→0.0846`, `0.0920→0.0957`, `0.0873→0.0821` | — | — |
+
+  Paired bootstrap over 4 GWs: **Start Brier `shadow − live` = `+0.0002 [−0.0034, +0.0033]`**.
+- **Caveat:** live `xmins/` moved to v2 (35 features) before GW13 while `xmins_sell/` stayed on 24 features. Even in
+  GW11–12 (same 21 base features on both sides), shadow did not beat live on Brier (`0.0920 vs 0.0921`, `0.0846 vs 0.0825`),
+  and on the 36 heavily-sold likely starters it was built for, it hurt both xMin MAE and xP MAE.
+- **Decision:** **Don't adopt.** `DEFAULTS["xmins_sell"]` stays `False`. Live shadow fetching (~670 `element-summary`
+  calls per refresh) switched off in `build.py`; `tools/score_shadow.py`, `selling.py`, and `xmins_sell/` kept intact
+  for historical reproducibility.
+
+## 5 Dec 2026 — FL-306: strategies judged by situation, not season average (pre-registered; none helps)
+
+A strategy's risk can pay in a situation even when it loses on average: well behind with weeks left (needs a big gain on
+the field), or protecting a lead (needs to avoid a big loss). Rank against the field moves with your points minus a
+rank threshold that moves like the field, so the situation question is about the tails of your lead over the field
+across a stretch of weeks.
+
+**Measure (written before any of it was computed):** `tools/rank_situations.py` reads existing `--pick app` replay
+results (weekly lead over the field, `vs_field_by_gw`). For every stretch of H weeks (H = 8 deciding, H = 4 reported)
+starting at each replay gameweek that fits, both seasons pooled, per seed: the lead over the stretch. Per strategy and
+seed: the 95th percentile (a top 1-in-20 stretch) and the 5th (a bottom 1-in-20); minus Balanced's from the same seed;
+likely range 95% bootstrap over seeds 0–9.
+
+- **Chase rank helps a manager who is behind** when its 95th-percentile 8-week lead minus Balanced's has a likely range
+  wholly above zero. Tested: today's Chase and `CHASE_BUDGET 4` (FL-300 part C).
+- **Play safe helps a manager protecting a lead** when its 5th-percentile 8-week lead minus Balanced's has a likely
+  range wholly above zero. Tested: today's Play safe, `SAFE_BUDGET 2` and the captain rule (FL-300 part D).
+- **Then:** one that helps in its situation is offered for that situation (owner's decision on how). None helps: the
+  Planner's rank options (FL-305) stay the way to take risk, and the many-rival simulation is only built if the owner
+  wants a finer check.
+
+**Caveat:** the field is the replay's ownership-weighted proxy (one average team, captain = most-owned player), not
+thousands of rivals; a rank threshold also drifts above the average, which shifts every strategy equally.
+
+**Result** (seeds 0–9, both seasons, `--pick app`; lead over the field, points, difference from Balanced with likely
+range):
+
+| Strategy (8-week stretches) | Top 1-in-20 vs Balanced | Bottom 1-in-20 vs Balanced | Verdict |
+|---|---|---|---|
+| Chase today | −17.9 [−29.6, −3.8] | −9.3 [−19.0, +1.0] | doesn't help when behind |
+| Chase, budget 4 | −11.7 [−22.7, −0.5] | −28.4 [−37.3, −19.2] | doesn't help when behind |
+| Play safe today | +4.2 [−6.3, +16.8] | −2.0 [−13.6, +11.2] | doesn't help protect a lead |
+| Play safe, budget 2 | −0.7 [−15.7, +14.3] | −0.1 [−12.1, +12.4] | doesn't help protect a lead |
+| Play safe, captain rule | −14.2 [−22.3, −4.2] | −1.6 [−13.8, +12.4] | doesn't help protect a lead |
+
+Balanced's own spread of 8-week leads: bottom 1-in-20 +64, middle +116, top 1-in-20 +178. Four-week stretches agree
+(Chase today's top `−8.0 [−15.5, +0.6]`, budget 4 `−3.3`; Play safe's bottoms `+1.3` to `+2.2`, all ranges across zero).
+
+- **Chase rank's best stretches are worse than Balanced's**, the opposite of what a manager who is behind needs: its
+  bets are worse bets, and the extra swing they add is smaller than the points they cost. **Play safe's worst
+  stretches are no better than Balanced's.** Balanced is as good or better in both situations.
+- **The many-rival field isn't worth building for this question:** it would change how far a stretch moves you in
+  rank, not which strategy's stretch is better, and every difference above is between strategies on the same field.
+- **Next (owner):** the Planner's rank options (FL-305) stay the way to take risk knowingly. What to do with the Play
+  safe and Chase rank strategies themselves is the owner's decision.
+
+## 5 Dec 2026 — FL-300 part D: levers that make Play safe and Chase rank work (pre-registered check of Play safe's captain rule; Don't adopt)
+
+Diagnosis (seeds 0–1, both seasons): Balanced already sits far from the field (captains the most-owned player in 43%
+of weeks, starts 3.3 players under 10% owned); Play safe today barely differs from it (51%, 2.7, gives up 0.0 points
+against Balanced) and Chase moves further away (27%, 4.0). Levers tried on seeds 0–4, against Balanced over two
+seasons:
+
+- **Play safe, captain rule** (captain the most-owned player when he starts and is within 1 xP of the plan's captain):
+  points `+5 [−27, +35]`, spread `−1.0 [−1.8, −0.4]`, weeks 15+ below `−2.4 [−4.4, −1.0]`, worst run `+4.7 [−4.3,
+  +13.8]`. Within 2 xP: no steadier. With `SAFE_BUDGET 2` as well: less steady (spread `−0.7`), `−16` points.
+- **Chase rank:** differential captain within 1 xP `−76`; within 2 xP (under 15% owned, fired ~36 times) `−142`;
+  `CHASE_BUDGET 3` `−132`; haul reward on low-owned players only (`p10 × (1 − eo)²`, `haul_w 10`, budget 3) `−154`;
+  budget 4 `−149` (seeds 0–4). Every lever's extra swing is mostly downside (more weeks 15+ below, worse worst run);
+  no best run clearly above Balanced's.
+
+**Pre-registered (before the run):** Play safe with the 1 xP captain rule, fresh seeds 5–14 (never used to choose it),
+`--pick app`, against Balanced from the same seeds. The part C rules, unchanged: passes when its weekly spread minus
+Balanced's has a likely range wholly below zero, its worst 5-GW run minus Balanced's wholly above zero, and its points
+against Balanced average no worse than −34 over two seasons. Weeks 15+ below are reported, not part of the rule.
+Passes: built into `optimise.py` and the browser planner. Fails: reported as it is.
+
+**Result (seeds 5–14, 0 solves stopped by the clock): fails.** Points `−55 [−95, −8]` (limit −34); spread `−0.6 [−1.2,
+−0.0]`; worst run `+0.7 [−5.6, +6.7]`; weeks 15+ below `−0.9 [−2.6, +0.9]`. The seeds 0–4 result (level on points,
+clearly steadier) was luck. Not built. Across ten levers the pattern holds: moving away from Balanced costs points and
+doesn't reliably move the swing the intended way. The season-average replay can't value risk that pays only in a
+situation (well behind late on, or protecting a lead); judging the strategies fairly needs a rank test by situation.
+
+## 5 Dec 2026 — FL-300 part C: bigger allowances for Chase rank and Play safe (pre-registered; Don't adopt either)
+
+Agreed with the owner before any run. Candidate: `CHASE_BUDGET = 4.0` (from 2.0) and `SAFE_BUDGET = 2.0` (from 0.0),
+strategy weights unchanged. Replay: `--pick app` (the way the site picks plans), both seasons, seeds 0–9, against
+Balanced from the same seeds (Balanced doesn't use the budgets, and the teams of a run are independent since part B).
+Likely ranges are 95% bootstrap over the ten seeds of the per-seed difference against Balanced (two seasons summed;
+spread averaged over the two seasons).
+
+- **Chase rank passes** when all three hold: weeks 15+ above its usual lead, minus Balanced's, has a likely range wholly
+  above zero; its best 5-GW run, minus Balanced's, has a likely range wholly above zero; and its points against
+  Balanced average no worse than −68 over two seasons (about 1 point a week).
+- **Play safe passes** when all three hold: its weekly spread, minus Balanced's, has a likely range wholly below zero;
+  its worst 5-GW run, minus Balanced's, has a likely range wholly above zero (a smaller slump); and its points against
+  Balanced average no worse than −34 over two seasons (about half a point a week).
+- **Then:** a strategy that passes keeps the new allowance (CLAUDE.md and `optimise.py` changed together, five-seed
+  planner replay). One that fails is proposed for removal from the site, not re-tuned on these seeds.
+
+**Results** (ten seeds, 0 solves stopped by the clock; against Balanced, mean [likely range]):
+
+| Strategy | Points (two seasons) | 15+ weeks above | Best 5-GW run | Weekly spread | Worst 5-GW run |
+|---|---|---|---|---|---|
+| Chase today (budget 2) | −60 [−113, −10] | +0.1 [−1.0, +1.5] | −5.8 [−11.8, +1.4] | +0.8 [+0.0, +1.6] | −4.8 [−13.1, +4.1] |
+| Chase, budget 4 | **−109 [−172, −48]** | +2.2 [+0.9, +3.7] | +5.6 [+1.7, +9.7] | +1.6 [+0.9, +2.4] | −9.9 [−17.6, −2.2] |
+| Play safe today (budget 0) | +17 [−20, +58] | −0.1 [−1.3, +1.1] | −4.5 [−9.9, +0.9] | −0.2 [−0.7, +0.3] | −1.5 [−7.0, +4.2] |
+| Play safe, budget 2 | +31 [−37, +91] | +1.0 [−0.7, +2.7] | +8.1 [+1.4, +15.7] | **+0.1 [−0.6, +1.0]** | **−3.2 [−9.9, +3.6]** |
+
+- **Chase rank at 4: fails on cost.** It does take real risk now (both run measures and the 15+ weeks above are wholly
+  above zero, and it has more bad weeks too), but at about 1.6 points a week, past the agreed −68.
+- **Play safe at 2: fails on risk.** It is no steadier than Balanced (spread and worst run both cross zero) and its
+  best runs grow: its weights (`lam 0.1`, `nail_w 0.5`) don't reduce the swing. Today's Play safe is no steadier either.
+- **Decision (pre-registered): neither allowance is adopted;** settings unchanged. The rule then proposed removing both
+  strategies; the owner declined (5 Dec): keep both and find levers that make them work (next: measure what drives
+  each strategy's swing against the field, captain and template, before any new setting).
+
+## 5 Dec 2026 — FL-300 part B: Chase rank's dials (planner; Don't adopt, settings unchanged)
+
+- **The replay hid Chase.** With the default `--pick best`, a strategy whose own plan is dropped plays Balanced's plan
+  (or a plain roll) that week. Seed 0, both seasons: Chase played its own plan in 20 of 68 gameweeks; in 25 it was
+  dropped (its moves 0.5–1.9 short of beating Balanced's roll by `MIN_PROFIT`) and played Balanced's transfers and
+  captain. The site compares each strategy with its own Roll plan; `--pick app` replays that, so every run below uses
+  it (about twice as long; now a `replay_compare.py` option, default unchanged).
+- **Replay bug fixed:** teams in one run shared stand-in entries for held players missing from the projections,
+  priced by whichever team added one first, so one strategy's purchase set another's selling price (seed 0 Chase
+  2,027 beside the others, 2,058 alone; first difference GW29). Each team now has its own (`held_stand_ins`); after the
+  fix the two agree exactly.
+- **Seeds 0–4, two seasons, points against Balanced** (likely range): Play safe `+34 [+3, +59]`; Chase today
+  (`lam −0.15, haul_w 5`) `−64 [−118, −2]`; A (`lam −0.3`) `−48 [−171, +71]`; B (`haul_w 10`) `−96 [−174, −18]`; C
+  (`lam −0.3, haul_w 0`) `−109 [−144, −59]`; D (`lam −0.45`) `−110 [−209, −4]`. Against today's Chase: A `+17 [−65,
+  +98]`, B `−32`, C `−44 [−85, −11]` (clear harm), D `−45`. A swung most (spread 13.8 · 13.8 against 13.3 · 11.9;
+  15+ weeks above its usual lead 9.8 against 7.4 over two seasons).
+- **A on fresh seeds 5–9:** against today's Chase `−33 [−103, +36]`, against Balanced `−89 [−134, −22]`; 15+ weeks
+  above / below 9.2 / 10.2 against 7.8 / 8.6. Over ten seeds A is level with today's Chase on points (about −8) and
+  only slightly riskier: the seeds 0–4 lead was picking the best of four. Not adopted.
+- **What holds on both seed sets:** today's Chase costs about 60 points over two seasons against Balanced (`−64`,
+  `−56`) and is barely riskier. Within `CHASE_BUDGET = 2.0` neither dial buys real risk: more of either costs more
+  points or changes the swing little. Whether Chase gets a bigger allowance or goes is the owner's decision.
+- **Play safe against Balanced:** `+34` on seeds 0–4, `−0 [−60, +80]` on seeds 5–9: no difference.
+
+## 4 Dec 2026 — FL-296: planner replays made repeatable (replay tooling; Adopt)
+
+- **Why a work limit can't do it:** 2024/25 GW5–12, seed 0, 5 s limits: 11 of 59 solves stopped by the clock, every one
+  before branching began (0 nodes, gaps 0.1–0.7%), so a node limit would stop none of them. With no limit all 59 reached
+  the 0.1% gap; the longest took 22.5 s, 157 s in all against 115 s.
+- **Change:** replays set `optimise.SOLVE_TIME_CAP` (`strategy_replay.py --time-cap`, default 300 s): every solve runs
+  to its gap on one thread, which HiGHS makes deterministic. `optimise.TIME_STOPS` counts any solve the cap still stops;
+  `tools/replay_compare.py` reports it per side and warns above zero. The live build is unchanged (each call's own
+  limit, e.g. 40 s).
+- **Shown** (same replay, alone and with 8 busy loops on 4 cores): with the cap, 0 stops both times and the JSON is
+  identical (Balanced 429, Chase 421 both times). The old limits: 9 stops alone, 23 under load; Balanced
+  `429 → 431`, Chase `421 → 425`, one move fewer. Time: 174 s against 119 s alone (+46%), so a full
+  `replay_compare.py` run takes about 50 minutes instead of 35.
+- **Effect on earlier results:** FL-300 part A's spread (Balanced's identical code moving −41 to +107 across seeds) was
+  seed spread plus this load noise; from now on only the seed spread remains.
+
+## 4 Dec 2026 — FL-300 part A: no hits for points; one necessary hit for any strategy (planner rule; Adopt)
+
+- **Change:** `MAX_HITS` / `HIT_GAIN` removed (Chase rank's voluntary −4). Any strategy may take one hit
+  (`NECESSARY_HITS`) in the first plan week, only when no hit-free plan can field eleven with a chance of playing (FPL
+  flag `u`, or `i`/`s`/`n` at 0%), and only if it beats the hit-free plan by `MIN_PROFIT`.
+- **Replay** (`strategy_replay.py`, seeds 0–4, chips off; new code against the FL-301 base runs of the old code, same
+  seeds, cache and settings, nothing else running): seed 0 `0, +8, −28, +2`; 1 `−21, −1, +107, 0`; 2 `−41, +23, 0, 0`;
+  3 `+23, +65, −5, +29`; 4 `+39, +48, +20, +2` (24/25 Bal, Chase; 25/26 Bal, Chase). Average `+54.0`, likely range
+  `[+2.6, +105.4]`: **no clear harm**.
+- **Read:** the old Chase took 1 hit in 10 season-runs, so the rule change itself barely moves points. Balanced runs the
+  same code path either way (no past injury flags, so no necessary hit is ever considered in the replay), yet its cells
+  moved −41 to +107: that is solver time-limit noise (FL-296), and it is most of this table. The necessary hit can't be
+  replayed (no past flags); it is covered by tests (`tests/test_necessary_hit.py`, `tests/replan-necessary-hit.mjs`).
+- **Decision:** planner rule asked for by the owner (3 Dec grill), no clear harm → **Adopt.**
+
+## 4 Dec 2026 — FL-301: `MIN_PROFIT` 1.2 against 1.1 on V3's numbers (planner re-set; Don't adopt, 1.1 stays)
+
+- **Why:** V3 (FL-294) leaned negative in the replay (ten seeds `−23.8`, no clear harm), so the 3 Dec rule (ADR 0003)
+  opened a planner re-set. `MIN_PROFIT` is the bar a move must clear over rolling; V3 widens gaps between players, so a
+  slightly higher bar was the likeliest fix. `HIT_GAIN` dropped from the item: it only affects Chase's voluntary hits
+  (about 0.2 a season), which FL-300 removes.
+- **Listed before running:** planner setting `{"MIN_PROFIT": 1.2}` against today's 1.1, model V3 on both sides, chips off,
+  5-GW plan. Bar: no clear harm **and** a positive average, then the same on fresh seeds 10–14. 1.0 and 1.3 only if
+  1.2 failed seeds 0–4. Command: `python3 tools/replay_compare.py --planner '{"MIN_PROFIT": 1.2}'` (`--seeds 10-14` for
+  the confirmation), nothing else running on the machine.
+- **Replay, seeds 0–4** (1.2 minus 1.1; 24/25 Bal, Chase; 25/26 Bal, Chase): seed 0 `−21, −138, −24, +32`; 1 `+56,
+  +124, +132, +59`; 2 `−31, −20, +67, +76`; 3 `+20, 0, +56, −32`; 4 `+40, +19, +31, −9`. Totals `−151, +371, +92, +44,
+  +81`; average `+87.4`, likely range `[−56.0, +249.8]`: no clear harm, positive average, **pass**.
+- **Confirmation, seeds 10–14:** seed 10 `+67, +17, 0, +66`; 11 `−78, +39, −39, −22`; 12 `−55, −138, 0, +3`; 13 `0, 0,
+  0, 0`; 14 `−36, +5, 0, −31`. Totals `+150, −100, −190, 0, −62`; cell averages `−20.4, −15.4, −7.8, +3.2`; average
+  `−40.4`, likely range `[−134.0, +65.2]`: no clear harm, but **negative average, fail**.
+- **Read:** the sign flipped between seed sets, so seeds 0–4 were luck. All ten seeds together: about `+24` total, about
+  +6 per strategy-season, well inside the noise. 1.1 against 1.2 changes very few decisions (seed 13 made the same moves
+  all season; 2025/26 Balanced identical on four of five fresh seeds), and one changed transfer can swing a season by
+  100+ points. 1.0 and 1.3 not run: steps this small can't be told apart by a five-seed replay (~1 h 50 min for no
+  answer).
+- **Decision:** planner setting; seeds 0–4 passed, fresh-seed confirmation failed the positive-average bar → **Don't
+  adopt. `MIN_PROFIT` stays 1.1, now checked against V3.** V3's replay lean is not a mis-set profit bar; what is real in
+  it goes to FL-300 (strategy redesign, with `VARIANCE` / `haul_w`).
 
 ## 3 Dec 2026 — FL-302: rule change, xP accuracy comes first (ADR 0003)
 

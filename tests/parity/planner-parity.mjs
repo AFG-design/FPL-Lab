@@ -37,26 +37,20 @@ for i in squad:
     players[i]["xp"] = {g: 1.0 for g in gws}
     players[i]["price"] = 4.5
 eo = {i: round(rng.uniform(0, 0.6), 3) for i in players}
-mode = sys.argv[1]
-st = {} if mode == "balanced" else dict(optimise.STRATEGY[mode], eo=eo, eo_weeks=optimise.EO_WEEKS or len(gws))
-r = optimise.solve(players, squad, {}, 2.0, 1, gws, max_hits=0, time_limit=60, **st)
+r = optimise.solve(players, squad, {}, 2.0, 1, gws, max_hits=0, time_limit=60)
 print(json.dumps({"players": {str(k): v for k, v in players.items()}, "squad": squad, "gws": gws, "eo": eo,
                   "value": r["value"], "moves": sum(len(w["in"]) for w in r["weeks"])}))
 `;
 
-for (const mode of ["balanced", "chase"]) {
-  test(`${mode}: the browser solver reaches the server's plan value with the shipped settings`, async () => {
-    const py = JSON.parse(execFileSync("python3", ["-c", PY, mode], { encoding: "utf8", cwd: new URL("../..", import.meta.url).pathname }));
-    const players = Object.fromEntries(Object.entries(py.players).map(([k, v]) => [+k, v]));
-    const st = RULES.strategy[mode] || {};
-    const inp = { players, squad: py.squad, sell: {}, bank: 2.0, ft0: 1, gws: py.gws, maxHits: 0,
-      ...solver.settingsFrom(RULES),
-      ...(mode === "balanced" ? {} : { eo: py.eo, lam: st.lam, haulW: st.haul_w || 0, nailW: st.nail_w || 0, hitMargin: st.hit_margin || 0 }) };
-    const r = await solver.solve(highs, inp);
-    // both solvers stop at a 0.1% gap: allow that much of the plan's value
-    assert.ok(Math.abs(r.value - py.value) <= 0.002 * py.value, `browser ${r.value.toFixed(2)} v server ${py.value.toFixed(2)}`);
-  });
-}
+test("balanced: the browser solver reaches the server's plan value with the shipped settings", async () => {
+  const py = JSON.parse(execFileSync("python3", ["-c", PY], { encoding: "utf8", cwd: new URL("../..", import.meta.url).pathname }));
+  const players = Object.fromEntries(Object.entries(py.players).map(([k, v]) => [+k, v]));
+  const inp = { players, squad: py.squad, sell: {}, bank: 2.0, ft0: 1, gws: py.gws, maxHits: 0,
+    ...solver.settingsFrom(RULES) };
+  const r = await solver.solve(highs, inp);
+  // both solvers stop at a 0.1% gap: allow that much of the plan's value
+  assert.ok(Math.abs(r.value - py.value) <= 0.002 * py.value, `browser ${r.value.toFixed(2)} v server ${py.value.toFixed(2)}`);
+});
 
 // FL-253: Wildcard parity — both solvers apply plan_rules.wc_bench_w (1.0) on week wc_week + 1 for Wildcard
 // squad selection only, reaching the same objective and plan value without affecting non-Wildcard solves.
@@ -138,7 +132,7 @@ for (const scenario of ["seeded", "tradeoff"]) test(`FL-253 wildcard: browser an
 
 
 
-test("both solvers and all three server strategies honour the same low-return GW11 booking", async () => {
+test("both solvers honour the same low-return GW11 booking", async () => {
   const py = JSON.parse(execFileSync("python3", ["-c", `
 import json, optimise
 pos = ["GKP"]*2 + ["DEF"]*5 + ["MID"]*5 + ["FWD"]*3 + ["MID"]
@@ -147,10 +141,9 @@ players = {i: dict(pos=p, team=i, price=5, xp={10:4, 11:4 if i != 16 else 0}, ok
 squad = list(range(1,16))
 booking = {"gw":11,"out":9,"in":16}
 plans, notes = optimise.strategy_plans(players, squad, {}, 0, 1, [10,11], [("best",None),("roll",0)],
-                                       eo={i:0.5 for i in players}, bookings=[booking])
-for key in ("best","safe_best","chase_best"):
-    weeks = plans[key]["weeks"]
-    assert 16 not in weeks[0]["in"] and 9 in weeks[1]["out"] and 16 in weeks[1]["in"], key
+                                       bookings=[booking])
+weeks = plans["best"]["weeks"]
+assert 16 not in weeks[0]["in"] and 9 in weeks[1]["out"] and 16 in weeks[1]["in"]
 print(json.dumps(dict(players=players, squad=squad, booking=booking, value=plans["best"]["value"])))
 `], { encoding: "utf8" }));
   const r = await solver.solve(highs, { ...solver.settingsFrom(RULES), players: py.players,
