@@ -26,6 +26,9 @@ DEFAULTS = {
                            # measured) not adopted: 5-GW picks CI includes 0 in both past seasons; 1.20 also cut this
                            # season's 1-GW picks (CI below 0). Better this season at 4 origins: re-check about GW20.
     "w_pos": 450.0,        # pseudo-minutes of positional average
+    "pos_last": True,      # FL-283: before this season has POS_MIN_REG regulars (180+ minutes) in a position, its
+                           # positional average comes from last season's rates (priors.json), not 0. False = the old
+                           # behaviour (every positional rate 0 in GW1-2), kept only so bench.py can pair the fix.
     "w_last": 600.0,       # pseudo-minutes of last-season rate
     "dc_prior_mins": True, # FL-176: DefCon's last-season weight from the minutes that recorded DefCon (prior "dc_mins"),
                            # not all minutes. False = the old behaviour (seasons without DefCon counted as 0 DefCon at
@@ -196,6 +199,48 @@ def euro_weeks(fixtures, team_dates):
             if team_dates.get(t) and euro_window(kd, team_dates[t]):
                 out.add((t, f["event"]))
     return out
+
+POS_MIN_REG = 5          # FL-283: regulars (180+ minutes this season) a position needs before its own average is used
+POS_LAST_MIN_MINS = 900  # FL-283: prior minutes a player needs to count towards last season's positional rate
+
+
+def pos_prior_last(ctx):
+    """FL-283: last season's positional rates per 90, from priors.json, for GW1-2 (before anyone has 180 minutes).
+
+    Minutes-weighted average of each player's prior per-90 rates, by his position now, over players with at least
+    POS_LAST_MIN_MINS prior minutes (same seasons and 2:1 weights as make_priors.py). DefCon is weighted by "dc_mins",
+    the minutes of seasons that recorded DefCon (FL-176); a prior without dc_mins uses mins. A position with no
+    qualifying player is left out: project() then keeps this season's rate or marks it "none". dchit isn't in the priors: 0, as before
+    (nothing reads it). Cached in ctx.
+    """
+    if "_pos_last" in ctx:
+        return ctx["_pos_last"]
+    key = {"xg": "xg90", "xa": "xa90", "bonus": "bonus90", "saves": "saves90", "yc": "yc90", "dc": "dc90"}
+    num, den, dnum, dden = defaultdict(float), defaultdict(float), defaultdict(float), defaultdict(float)
+    for pid, pr in (ctx.get("priors") or {}).items():
+        e = ctx["elements"].get(int(pid)) if str(pid).isdigit() else None
+        m = pr.get("mins") or 0
+        if e is None or m < POS_LAST_MIN_MINS:
+            continue
+        pos = POS[e["element_type"]] if e["element_type"] in POS else None
+        if pos is None:
+            continue
+        den[pos] += m
+        for k, f in key.items():
+            if k != "dc":
+                num[(pos, k)] += pr.get(f, 0.0) * m
+        dm = pr.get("dc_mins", m)
+        if dm:
+            dnum[pos] += pr.get("dc90", 0.0) * dm
+            dden[pos] += dm
+    out = {}
+    for pos in den:
+        out[pos] = {k: num[(pos, k)] / den[pos] for k in key if k != "dc"}
+        out[pos]["dc"] = dnum[pos] / dden[pos] if dden[pos] else 0.0
+        out[pos]["dchit"] = 0
+    ctx["_pos_last"] = out
+    return out
+
 
 def poisson(k, mu):
     return math.exp(-mu) * mu ** k / math.factorial(k)
@@ -810,10 +855,18 @@ def project(ctx, as_of, horizon=6, params=None):
 
     hist_gws = [g for g in range(1, as_of)]
     # positional priors per 90 from this season's regulars (data before as_of)
-    pos_prior = {}
+    # FL-283: before GW3 nobody has 180 minutes, so these rates were all 0 and every player's rates were pulled ~43%
+    # toward 0. Now a position with fewer than POS_MIN_REG regulars uses last season's positional rates
+    # (pos_prior_last, from priors.json) when there are any. Missing: 1 to POS_MIN_REG-1 regulars and no last-season
+    # rate -> this season's few, as before; no regulars and no last-season rate (priors.json didn't load) -> 0, as
+    # before, but marked "none" so validate.py warns on the Health page rather than stopping the publish. The source per
+    # position is returned as "pos_prior_src" ("this season" / "last season" / "none") for build.py and validate.py.
+    pos_last = pos_prior_last(ctx) if P["pos_last"] else None
+    pos_prior, pos_src = {}, {}
     for et, pos in POS.items():
         num = defaultdict(float)
         mins = 0
+        n_reg = 0
         hits = n60 = 0
         for pid, e in elements.items():
             if e["element_type"] != et:
@@ -823,6 +876,7 @@ def project(ctx, as_of, horizon=6, params=None):
             if m < 180:
                 continue
             mins += m
+            n_reg += 1
             for g in hist_gws:
                 if g in gs:
                     s = gs[g]
@@ -835,8 +889,14 @@ def project(ctx, as_of, horizon=6, params=None):
                     if s["minutes"] >= 60:
                         n60 += 1
                         hits += ctx["dc_hit"][pid].get(g, False)
-        mins = mins or 1
-        pos_prior[pos] = {k: num[k] / mins * 90 for k in ("xg", "xa", "bonus", "saves", "yc", "dc")}
+        keys = ("xg", "xa", "bonus", "saves", "yc", "dc")
+        if pos_last is not None and n_reg < POS_MIN_REG and pos in pos_last:
+            pos_prior[pos] = dict(pos_last[pos])
+            pos_src[pos] = "last season"
+        else:
+            pos_src[pos] = "this season" if n_reg else "none"   # "none": no regulars, no last-season rate -> 0, as before
+            mins = mins or 1
+            pos_prior[pos] = {k: num[k] / mins * 90 for k in keys}
         pos_prior[pos]["dchit"] = hits / n60 if n60 else 0
 
     opp_of = ctx["opp_of"]
@@ -1243,7 +1303,8 @@ def project(ctx, as_of, horizon=6, params=None):
                 if sim_pts is not None:
                     out[pid]["dist"][g] = _dist(sim_pts, sim_app > 0, out[pid]["xp"][g] if P["sim_match"] else None,
                                                 np.random.default_rng(pid * 7 + g))
-    return {"players": out, "rating": rating, "league": league, "gws": gws, "upcoming": upcoming}
+    return {"players": out, "rating": rating, "league": league, "gws": gws, "upcoming": upcoming,
+            "pos_prior_src": pos_src}
 
 
 MONTHS = {m: i for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"), 1)}

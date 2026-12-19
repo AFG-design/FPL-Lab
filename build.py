@@ -1975,6 +1975,9 @@ def assemble_output():
                  "status_log": {"state": status_state, "gws": status_loaded_gws, "error": status_err},
                  "europe": {"state": euro_state, "competitions": euro_n, "unconfirmed": euro_skipped, "error": euro_err},
                  "priors_season": next(iter((priors or {}).get("players", {}).values()), {}).get("season"),
+                 # FL-283: each position's positional average, "this season" or "last season" (fewer than 5 regulars
+                 # this season, e.g. GW1-2); validate.py shows the fallback on the Health page. None: season over.
+                 "pos_prior_src": res.get("pos_prior_src") if res else None,
                  "prev_built": prev_built,   # the refresh before this one (None: unknown), for validate.py's gap warning
                  "build_secs": None},
         "manager": {"name": f'{entry["player_first_name"]} {entry["player_last_name"]}', "team": entry["name"],

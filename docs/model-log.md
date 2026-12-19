@@ -2,6 +2,9 @@
 
 ## On probation (Adopt as Marginal): re-check list
 Re-run each with `bench.py` at the stated time, candidate = the old value against main. Revert if the gain has gone.
+- **pos_last (FL-283)** (adopted 19 Dec 2026, entry below). Re-check after GW3 of 2027/28 with
+  `tools/season_start_compare.py` (base `{"pos_last": false}`): revert only if GW1-2 squared miss is no longer lower.
+  It fixes a known error (positional rates 0 before GW3), so the bench's zero change from GW3 on is expected.
 - **cal_slope 0.95 / cal_int 0.04, V3 (FL-294)** (adopted 3 Dec 2026, entry below). Accuracy change. Re-check at season
   end against `{"cal_slope": 0.90, "cal_int": 0.18}`: `bench.py` pooled squared miss (was `−0.0051 [−0.0090, −0.0013]`)
   and `tools/replay_compare.py` (seeds 5–9: average `−60.6`, range `[−160, +44]`). Revert if the squared-miss gain has
@@ -126,6 +129,56 @@ this list and the log for the parameter or part; quote the earlier result in the
 What has been tested on the projection model, with results, so ideas aren't re-tried blindly.
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
+
+## 19 Dec 2026 — FL-283: GW1–2 positional prior from last season (known-error fix; Adopt as Marginal)
+
+**The error** (model review, 27 Nov; backlog FL-283): `fplmodel.project` builds each position's average rates (xG, xA,
+bonus, saves, cards, DefCon per 90) only from this season's players with 180+ minutes. Before GW3 nobody qualifies, so
+`mins = mins or 1` made every positional rate 0, and the `w_pos` 450 pseudo-minutes pulled every player's rates about
+43% towards 0 in GW1–2. At GW3 a position can still be thin: forwards had fewer than 5 regulars at GW3 in 2024/25 and
+2025/26, so their average came from a handful of players.
+
+**Fix** (`pos_last`, on): a position with fewer than `POS_MIN_REG` (5) regulars uses last season's positional rates,
+`pos_prior_last(ctx)`: the minutes-weighted average of priors.json rates by current position, over players with
+`POS_LAST_MIN_MINS` (900)+ prior minutes; DefCon weighted by `dc_mins` (FL-176). `project()` returns `pos_prior_src`
+per position ("this season" / "last season" / "none"); `build.py` writes it to `meta.pos_prior_src` and `validate.py`
+warns on the Health page when the fallback is in use, louder when it is "none" (no regulars and priors.json didn't
+load: the old 0, kept so the publish still runs), and errors on any other value.
+
+- **Search (step 1):** "positional", "w_pos", "pos_prior", "GW1", "GW2", "season start". Earlier results are all on
+  the *weight* of the positional average, never its *source* in GW1–2: `w_pos` 250/200/150/100 worse, and minute-fading
+  `w_pos` mixed ("Goal rate shrinkage" in the index; "Positional-prior shrinkage (`w_pos`)": `w_pos` 200
+  `−0.183 [−0.295, −0.076]`, 100 `−0.226 [−0.352, −0.101]`). This fix leaves `w_pos` at 450. Related: FL-222
+  (pre-season minutes for GW1–3 start chances, on hold) is about minutes, not rates.
+- **Kind:** known-error fix. Package: none. Variants listed before running: A, fallback only (adopted); B, also blend
+  2,700 pseudo-minutes of last season's rate at every GW. B equalled A in GW1–2 and was mixed at GW3 (2025/26 squared
+  miss `8.284` vs A `8.292`, 2024/25 `5.746` vs `5.740`); it is a tweak to every GW, so not taken further and removed.
+- **Standard evidence (steps 3–4), base `{"pos_last": false}`:** `backtest.py --compare` this season with and without
+  the status log and the past seasons (bucketed): every number `+0.000`, "No segment past the limits". `bench.py`
+  pooled 5-GW picks `+0.000 [+0.000, +0.000]`, squared miss `+0.0000`, every part score `+0.00000`; this season
+  identical. Expected: the bench starts at GW3 (this season, where all four positions already had 5+ regulars) and GW4
+  (archive), so the fix never applies there.
+- **GW1–3 evidence** (`tools/season_start_compare.py`, every player who played that week, 1-GW projection, no flags):
+
+  | Season | GW | n | Squared miss old → fix | Bias old → fix | Top-20 real pts old → fix |
+  |---|---:|---:|---|---|---|
+  | 2024/25 | 1 | 307 | 7.662 → **7.117** | −1.33 → −1.11 | 5.20 → 4.75 |
+  | 2024/25 | 2 | 312 | 8.635 → **8.324** | −0.63 → −0.34 | 6.35 → 6.35 |
+  | 2024/25 | 3 | 302 | 5.791 → **5.740** | −0.08 → −0.07 | 5.90 → 6.45 |
+  | 2025/26 | 1 | 299 | 12.819 → **11.923** | −2.00 → −1.72 | 3.85 → 3.45 |
+  | 2025/26 | 2 | 312 | 10.345 → **9.946** | −0.83 → −0.38 | 4.15 → 4.10 |
+  | 2025/26 | 3 | 302 | 8.326 → **8.292** | −0.63 → −0.60 | 4.10 → 4.10 |
+  | 2026/27 | 1 | 310 | 13.741 → **12.978** | −1.82 → −1.55 | 4.15 → 4.30 |
+  | 2026/27 | 2 | 312 | 8.184 → **7.742** | −0.76 → −0.33 | 6.65 → 6.15 |
+  | 2026/27 | 3 | 307 | 7.023 → 7.023 | −0.28 → −0.28 | 4.20 → 4.20 |
+
+  Squared miss lower in all 6 GW1–2 cells (by 0.3–0.9) and the under-projection roughly halves in GW2. Top-20 real
+  points: worse in 3 cells, better in 2, level in 4; 20 players over one week is too few to read (no interval).
+- **Decision (step 6):** known-error fix, picks interval includes zero → **Adopt as Marginal**.
+- **Still open:** GW1 is still under-projected by 1.1–1.7 points a player after the fix, so something else holds GW1
+  down (minutes or start chances before any game are the likely suspects; FL-222 is the closest item). Not chased here.
+- **Missing / late:** priors.json missing → "none" and the old 0, with a Health warning (above). A position with no
+  qualifying prior player is left out of `pos_prior_last`, never averaged as 0.
 
 ## 15 Dec 2026 — FL-310: line-up information, crowd selling and player odds as start signals (live test; Don't adopt)
 
