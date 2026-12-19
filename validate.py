@@ -26,6 +26,7 @@ Hard failures (exit 1, so the Refresh workflow stops before uploading and the la
   - model settings exported for the site (meta.model) that aren't finite numbers in a sane range: home 1.0-1.5,
     cs_k 0.5-1.5 (data built before the field existed has no meta.model and is not checked)
   - xmins_sell switched on and its next-GW numbers (data-extra.json "xmins_sell") out of range (see below)
+  - meta.pos_prior_src (FL-283) missing a position or holding a value other than "this season" / "last season" / "none"
 Warnings (printed, and saved in data.json "health" for the Health page; never fail the build):
   - before a deadline: history/deadline_gw{g}.json missing, stale, for other weeks or without your players
   - legacy data without squad_source evidence outside a required Free Hit restore
@@ -56,6 +57,8 @@ Warnings (printed, and saved in data.json "health" for the Health page; never fa
     before they existed) is not checked.
   - an input that didn't load or is past its schedule: last-season priors (missing, or over 15 days old), match odds
     (missing, or over 48 hours old) and the ownership sample (missing, or for an earlier gameweek); see check_sources
+  - positional averages from last season's rates (FL-283: fewer than 5 regulars in a position, normal in GW1-2), or
+    at 0 (no regulars and priors.json didn't load)
   - selling-informed xMins (shadow while xmins_sell is off): skipped, players with a next-GW fixture it didn't
     cover, players with no selling data (NaN inputs), failed element-summary fetches, and any start chance outside
     0-1 / xMin outside 0-180 / bad xP (an error instead once xmins_sell is on)
@@ -318,6 +321,35 @@ def check_overall(D, errors):
     for k, v in (oc or {}).items():
         if not (isinstance(v, (int, float)) and 0 <= v <= 100):
             errors.append(f"crowd.overall_chips[{k}] should be a % from 0 to 100, got {v!r}")
+
+
+def check_pos_prior_src(D, errors, warnings):
+    """FL-283: where each position's positional average came from (meta.pos_prior_src, written by build.py).
+
+    "last season": this season had fewer than fplmodel.POS_MIN_REG regulars (180+ minutes) in that position, as in
+    GW1-2, so the average comes from priors.json: a warning for the Health page (it is the intended fallback).
+    "none": no regulars and no last-season rate (priors.json didn't load), so the positional average is 0 and that
+    position's rates are pulled towards 0 (the pre-FL-283 GW1-2 collapse): a louder warning, not an error, because the
+    projections still run and stopping the publish would freeze prices and flags too. Error: a position missing or any
+    other value (the model never writes one). Missing / late: key absent (an older build) or None (season over): not
+    checked.
+    """
+    src = D["meta"].get("pos_prior_src")
+    if src is None:
+        return
+    bad = [p for p in ("GKP", "DEF", "MID", "FWD") if src.get(p) not in ("this season", "last season", "none")]
+    if bad:
+        errors.append(f"meta.pos_prior_src (FL-283): {', '.join(bad)} missing or not 'this season' / 'last season' / "
+                      f"'none' ({src!r})")
+        return
+    none = [p for p in ("GKP", "DEF", "MID", "FWD") if src[p] == "none"]
+    if none:
+        warnings.append(f"Positional averages for {', '.join(none)} are 0: no player there has 180+ minutes this season "
+                        f"and last season's rates didn't load (priors.json), so those players' xP is too low")
+    last = [p for p in ("GKP", "DEF", "MID", "FWD") if src[p] == "last season"]
+    if last:
+        warnings.append(f"Positional averages for {', '.join(last)} use last season's rates (priors.json): fewer than 5 "
+                        f"players in that position have 180+ minutes this season (normal in GW1-2)")
 
 
 def check_sources(D, warnings):
@@ -1456,6 +1488,7 @@ def main(path):
             errors.append(f"priors.json holds priors from season(s) {', '.join(map(str, bad))}, outside "
                           f"{', '.join(sorted(allowed))}: rates from old seasons (and 0 xG before 2022/23) would be used")
     check_sources(D, warnings)
+    check_pos_prior_src(D, errors, warnings)
     check_overall(D, errors)
     check_logs(D, warnings)
     check_model_inputs(D["meta"], errors, warnings)
