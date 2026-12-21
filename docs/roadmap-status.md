@@ -8,6 +8,14 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 21 Dec 2026: FL-323, metric-specific shrinkage `w_pos_map = {"saves": 2000.0}` adopted as Marginal
+Split-half reliability on `2024/25` and `2025/26` showed goalkeeper saves (`1,289–6,031` mins to stabilise) were
+3–10× noisier than our shared `w_pos = 450`. Adopting `w_pos_map = {"saves": 2000.0}` (targeted change: Saves part)
+improved pooled Saves sq. error by `−0.00697 [−0.01078, −0.00298]`, pooled 1-GW squared miss by
+`−0.0014 [−0.0021, −0.0007]`, and GKP correlation in all 3 seasons (`0.348→0.352`, `0.393→0.396`, `0.311→0.314`)
+with 0 captain changes and 0 flagged segments. `bonus=2000`, `yc=2000` and `dc=250` were not adopted (correlation /
+1-GW picks no-harm flags).
+
 ## 21 Dec 2026: FL-322, separate npxG + penalty-taker xG not adopted
 Tested subtracting causal PitchAPI penalty xG from FPL xG and replacing flat `pen_xg = 0.05` with `0.10 / 0.12 / 0.14`
 on `2026/27` (GW4–15, `n = 4,547`) and `2025/26` (GW4–38, `n = 13,035`, 380/380 PitchAPI matches). Helped `2026/27`

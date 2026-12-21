@@ -2,6 +2,9 @@
 
 ## On probation (Adopt as Marginal): re-check list
 Re-run each with `bench.py` at the stated time, candidate = the old value against main. Revert if the gain has gone.
+- **w_pos_map `{"saves": 2000.0}` (FL-323)** (adopted 21 Dec 2026, entry below). Targeted change (Saves part). Re-check
+  at season end against `{"w_pos_map": null}`: pooled Saves sq. error `−0.00697 [−0.01078, −0.00298]` better and pooled
+  squared miss `−0.0014 [−0.0021, −0.0007]` better. Revert if the Saves part gain has gone.
 - **pos_last (FL-283)** (adopted 19 Dec 2026, entry below). Re-check after GW3 of 2027/28 with
   `tools/season_start_compare.py` (base `{"pos_last": false}`): revert only if GW1-2 squared miss is no longer lower.
   It fixes a known error (positional rates 0 before GW3), so the bench's zero change from GW3 on is expected.
@@ -131,6 +134,24 @@ this list and the log for the parameter or part; quote the earlier result in the
 What has been tested on the projection model, with results, so ideas aren't re-tried blindly.
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
+
+## 21 Dec 2026 — FL-323: Metric-specific shrinkage `w_pos_map = {"saves": 2000.0}` (targeted change: Saves part; Adopt as Marginal)
+
+- **Log check:** Searched `docs/model-log.md` for `w_pos`, `saves`, `bonus`, `dc`, `shrink`. Earlier `w_pos` tests (23 Oct, 24 Nov) only lowered global `w_pos` on goals (`250/200/150/100`). Per-metric shrinkage based on split-half reliability had not been tested.
+- **Diagnostic (split-half odd vs even GWs on `2024/25` and `2025/26`):**
+  - `saves` (GKP): `r = 0.489` (`1,289` mins) in `2024/25`, `r = 0.179` (`6,031` mins) in `2025/26` — 3–10× noisier than `w_pos = 450`.
+  - `bonus`: `1,110–3,873` mins; `yc`: `1,503–13,093` mins; `dc`: `225–338` mins (faster-stabilising); MID/FWD `xg`: `322–543` mins (already near `450`).
+- **Pre-registered variants tested (`python3 bench.py` across `2026/27`, `2025/26`, `2024/25`):**
+  - `{"bonus": 2000}`: hurt correlation in `2024/25` (`−0.00103 [−0.00192, −0.00006]`) and `2026/27` (`−0.00082`); pooled squared miss `+0.0036`. **Not adopted.**
+  - `{"bonus": 2000, "yc": 2000, "saves": 2000}` and `{"bonus": 2000, "yc": 2000, "saves": 2000, "dc": 250}`: `saves=2000` and `dc=250` both won their parts, but `bonus=2000` dragged correlation/MSE down.
+  - `{"saves": 2000, "dc": 250}`: pooled squared miss `−0.0014 [−0.0023, −0.0005]`, Saves `−0.00697`, DefCon `−0.00008`, but `dc=250` tripped a no-harm flag on `2025/26` 1-GW picks (`−0.02 [−0.05, −0.00]`) and `2026/27` 5-GW picks (`−0.12 [−0.20, −0.04]`). **Not adopted.**
+  - **`{"saves": 2000.0}` alone (adopted):**
+    - **Pooled `2025/26 + 2024/25`:** Saves sq. error **`−0.00697 [−0.01078, −0.00298]` better** (`n = 1,594`), squared miss **`−0.0014 [−0.0021, −0.0007]` better** (`n = 25,850`), 5-GW picks `+0.010 [−0.031, +0.053] ~0` (`60` origins).
+    - **`2026/27` (`n = 4,911`):** Saves `−0.00425 [−0.01012, +0.00176]`, corr `+0.00009`, GKP corr `0.311 → 0.314`, 5-GW picks `−0.02 [−0.07, +0.01]`, 0 captain changes.
+    - **`2025/26` (`n = 12,847`):** Saves `−0.00363 [−0.00978, +0.00243]`, corr **`+0.00014 [+0.00001, +0.00027]`**, GKP corr `0.393 → 0.396`, 5-GW picks `+0.05 [−0.02, +0.13]`, 0 captain changes.
+    - **`2024/25` (`n = 13,003`):** Saves **`−0.01015 [−0.01481, −0.00538]` better**, corr **`+0.00024 [+0.00008, +0.00038]`**, GKP corr `0.348 → 0.352`, 5-GW picks `−0.03 [−0.08, +0.01]`, 0 captain changes.
+    - **`--compare` segment checks:** 0 segments flagged across all three comparisons (`GKP ΔMAE −0.002` in `2024/25`, `−0.010` in `2025/26`).
+- **Decision-table row:** Targeted change (Saves part) with pooled target-part interval clearly below zero, pooled squared miss clearly below zero, 5-GW picks CI includes zero (`+0.010`), 0 flagged segments, 0 no-harm failures → **Adopt as Marginal** (re-check at season end against `{"w_pos_map": null}`).
 
 ## 21 Dec 2026 — FL-322: Separate non-penalty xG + penalty-taker xG using PitchAPI shots (Don't adopt)
 
