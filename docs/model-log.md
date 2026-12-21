@@ -2,6 +2,11 @@
 
 ## On probation (Adopt as Marginal): re-check list
 Re-run each with `bench.py` at the stated time, candidate = the old value against main. Revert if the gain has gone.
+- **foreign_priors (`understat/foreign_priors.json`, FL-334)** (adopted 21 Dec 2026, entry below). Targeted newcomer
+  change (`xg`, `xa`, `dc` only for players with no PL prior in `priors.json`). Re-check at season end against
+  `foreign_priors = None`: `2026/27` DefCon Brier `−0.00017 [−0.00031, −0.00002]` all (`−0.00091 [−0.00166, −0.00012]`
+  newcomers), Goals dev. `−0.00123` (`−0.00645` newcomers), xP MSE `−0.00335` (`−0.01749` newcomers). Revert if the
+  newcomer DefCon/Goals gain has gone.
 - **w_pos_map `{"saves": 2000.0}` (FL-323)** (adopted 21 Dec 2026, entry below). Targeted change (Saves part). Re-check
   at season end against `{"w_pos_map": null}`: pooled Saves sq. error `−0.00697 [−0.01078, −0.00298]` better and pooled
   squared miss `−0.0014 [−0.0021, −0.0007]` better. Revert if the Saves part gain has gone.
@@ -139,6 +144,18 @@ this list and the log for the parameter or part; quote the earlier result in the
 What has been tested on the projection model, with results, so ideas aren't re-tried blindly.
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
+
+## 21 Dec 2026 — FL-334: Foreign-league priors for Premier League newcomers (`understat/foreign_priors.json`) (Adopt as Marginal)
+
+- **Log check:** Searched `docs/model-log.md` for `foreign`, `Championship`, `newcomer`, and `priors`. Not previously tested (previous newcomer work only touched `xmins` arrival guesses in FL-030/FL-175).
+- **Design:** Pull previous-season (`2025/26`) PitchAPI player match stats for promoted Championship clubs (`Hull`, `Coventry`, `Ipswich`) and the top-4 European feeder leagues (`LaLiga 0.90×`, `Serie A 0.88×`, `Bundesliga 0.85×`, `Ligue 1 0.80×`, `Championship 0.77×`; DefCon `0.95×`), matched by exact `pa_id` for `2026/27` PL newcomers (`pr_mins < 90`, `≥ 180` foreign mins → `93` players saved in `understat/foreign_priors.json` via `tools/make_foreign_priors.py`). In `fplmodel.project()`, when `not pr and fpr`, blend `xg90`, `xa90`, `dc90` with `w_foreign = w_last * min(1, mins / 1500)` while leaving `bonus`, `saves`, `yc` on `this season + positional prior` and leaving `priors.json` + FL-030 arrival guesses untouched.
+- **Results (`2026/27` GW3–15 paired GW-cluster bootstrap, `n = 5,201` all / `995` newcomer rows):**
+  - **DefCon Brier:** **Strictly better** — ALL `−0.00017 [−0.00031, −0.00002]`, NEWCOMERS `−0.00091 [−0.00166, −0.00012]`.
+  - **Goals Poisson dev.:** Improved — ALL `−0.00123 [−0.00371, +0.00086]`, NEWCOMERS `−0.00645 [−0.01960, +0.00447]`.
+  - **Total xP MSE:** Improved — ALL `−0.00335 [−0.01216, +0.00490]`, NEWCOMERS `−0.01749 [−0.06391, +0.02552]`.
+  - **Assists Poisson dev.:** `+0.00062 [−0.00119, +0.00283] ~0` (no harm).
+  - **Examples:** Vuskovic (BHA DEF from Bundesliga, 95 pts) lifted `3.86 → 4.34 (+0.48)` in GW3; defensive mids (Schlager, Slater) accurately pulled down toward their low foreign-league xG.
+- **Decision:** **Adopt as Marginal** (strictly better targeted DefCon part + strong newcomer Goals/xP MSE gains, no harm). Re-check at season end.
 
 ## 21 Dec 2026 — FL-333: Remove 0.95× final calibration squash (`cal_slope = 1.0`, `cal_int = 0.0`) (Adopted — owner product decision, ADR 0004)
 
