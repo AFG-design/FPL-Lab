@@ -8,6 +8,13 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 21 Dec 2026: FL-325, daily fixture odds refresh and retirement of player odds from refresh
+Following FL-320 (Don't adopt), retired `odds_players.py` (~60 credits/GW) from `scripts/refresh.py` and added a
+24-hour daily refresh to `odds.py` alongside the existing 72/24/3 h pre-deadline checkpoints (2 credits/call,
+~60 credits/month total). Early-week planners (Monday/Tuesday) now pick up updated next-GW lines and newly opened
+subsequent-GW odds as soon as bookmakers post them, while `history/fixture_odds_gw*.json` keeps all three
+pre-deadline checkpoints intact.
+
 ## 21 Dec 2026: FL-324, forward goal & assist multipliers not adopted
 Tested raising `fwd_goal_mult` (`0.88 → 0.92`), `fwd_assist_mult` (`1.8 → 2.1`), and both together on `bench.py`
 across `2026/27`, `2025/26`, and `2024/25` to close striker under-projection (`FWD` bias `−0.06` to `−0.14`). All

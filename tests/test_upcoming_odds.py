@@ -128,12 +128,36 @@ class Fetch(unittest.TestCase):
             api = Api()
             _, st = t.run(DEADLINE - dt.timedelta(hours=70), key="", api=api)
             self.assertEqual((api.calls, st["skipped"]), ([], "no ODDS_API_KEY"))
+            # Recent snapshot (< 24h old) and > 72h before deadline: no checkpoint or daily refresh due
+            recent = (DEADLINE - dt.timedelta(hours=105)).isoformat(timespec="seconds")
+            (t.root / "odds" / "upcoming.json").write_text(json.dumps({"latest": {"built": recent, "rows": []}}))
             _, st = t.run(DEADLINE - dt.timedelta(hours=100), api=api)
             self.assertEqual((api.calls, st["skipped"]), ([], "no checkpoint due"))
             (t.root / "odds" / "players.json").write_text(json.dumps({"credits_left": 41, "built": dt.datetime.now(UTC).isoformat()}))
             _, st = t.run(DEADLINE - dt.timedelta(hours=70), api=api)
             self.assertEqual(api.calls, [])
             self.assertIn("only 41 credits left", st["skipped"])
+
+    def test_daily_refresh_fetches_early_and_preserves_checkpoints(self):
+        with Tmp() as t:
+            api = Api()
+            # Monday (120h before Saturday deadline) with no snapshot yet: fetches daily snapshot
+            rows, st = t.run(DEADLINE - dt.timedelta(hours=120), api=api)
+            self.assertEqual((len(api.calls), len(rows)), (1, 2))
+            self.assertTrue(st["label"].startswith("daily-"))
+            # 12h later: still inside 24h cooldown -> no call
+            _, st2 = t.run(DEADLINE - dt.timedelta(hours=108), api=api)
+            self.assertEqual((len(api.calls), st2["skipped"]), (1, "no checkpoint due"))
+            # 25h after first fetch (95h before deadline): daily refresh fires again
+            _, st3 = t.run(DEADLINE - dt.timedelta(hours=95), api=api)
+            self.assertEqual(len(api.calls), 2)
+            self.assertTrue(st3["label"].startswith("daily-"))
+            # 72h checkpoint (70h before deadline) still saves the "72" checkpoint even if <24h since daily?
+            # 95 - 70 = 25h; test at 71h (24h later) AND check 72h checkpoint key is present
+            t.run(DEADLINE - dt.timedelta(hours=71), api=api)
+            self.assertEqual(len(api.calls), 3)
+            hist = json.loads((t.root / "history" / "fixture_odds_gw12.json").read_text())
+            self.assertIn("72", hist["snapshots"])
 
     def test_failed_request_keeps_the_last_snapshot_and_says_so(self):
         with Tmp() as t:
@@ -164,7 +188,8 @@ class Merge(unittest.TestCase):
             return 0
         with patch.object(refresh.subprocess, "call", side_effect=call), patch.object(refresh.subprocess, "run"):
             refresh.build("secret")
-        self.assertEqual((envs["odds.py"], envs["odds_players.py"]), ("secret", "secret"))
+        self.assertEqual(envs["odds.py"], "secret")
+        self.assertNotIn("odds_players.py", envs)
 
 
 class Validate(unittest.TestCase):
