@@ -8,6 +8,14 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 21 Dec 2026: FL-324, forward goal & assist multipliers not adopted
+Tested raising `fwd_goal_mult` (`0.88 → 0.92`), `fwd_assist_mult` (`1.8 → 2.1`), and both together on `bench.py`
+across `2026/27`, `2025/26`, and `2024/25` to close striker under-projection (`FWD` bias `−0.06` to `−0.14`). All
+three leaned slightly positive on pooled 1-GW squared miss (`−0.0006` to `−0.0012`) and targeted part deviance,
+but every deciding 95% CI crossed zero (Goals `−0.00002 [−0.00015, +0.00011]`, Assists
+`−0.00014 [−0.00051, +0.00021]`, 5-GW picks `+0.000` to `+0.004`) while nudging captain picks slightly lower in
+both past seasons (`2025/26 −0.11` to `−0.26`, `2024/25 −0.31` to `−0.37`). `fplmodel.py` unchanged.
+
 ## 21 Dec 2026: FL-323, metric-specific shrinkage `w_pos_map = {"saves": 2000.0}` adopted as Marginal
 Split-half reliability on `2024/25` and `2025/26` showed goalkeeper saves (`1,289–6,031` mins to stabilise) were
 3–10× noisier than our shared `w_pos = 450`. Adopting `w_pos_map = {"saves": 2000.0}` (targeted change: Saves part)
