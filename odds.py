@@ -1,20 +1,21 @@
 #!/usr/bin/env python3
 """Betting-market expected goals per match.
 
-Played matches come from football-data.co.uk (free, no key). Upcoming matches come from The Odds API (FL-092): one bulk
-call for match result (h2h) and over/under (totals) odds at each pre-deadline checkpoint (72, 24 and 3 h, as
-odds_players.py), for every EPL fixture the API lists, which usually covers the next two or three gameweeks.
+Played matches come from football-data.co.uk (free, no key). Upcoming matches come from The Odds API (FL-092, FL-325):
+one bulk call for match result (h2h) and over/under (totals) odds at each pre-deadline checkpoint (72, 24 and 3 h) plus
+a daily refresh (every 24 h while before the deadline) so early-week planners get fresh odds as soon as bookmakers open
+them, for every EPL fixture the API lists (usually the next two or three gameweeks).
 football-data's fixtures.csv only fills an upcoming fixture the Odds API snapshot doesn't have (no key, credits low,
 or a fixture it doesn't list yet), and each row says which source it came from.
 Either way the market's match-result and over/under 2.5 goals odds are converted into expected goals for each side,
 by finding the Poisson rates that reproduce those probabilities.
 Writes odds/odds.json: [{date, h, a (FPL team ids), lam_h, lam_a, p_h, p_d, p_a, p_over, played, src}],
-odds/upcoming.json (latest Odds API snapshot and fetch state) and history/fixture_odds_gw{N}.json (every checkpoint).
+odds/upcoming.json (latest Odds API snapshot and fetch state) and history/fixture_odds_gw{N}.json (every snapshot).
 
-Credits (free key, 500 a month shared with odds_players.py): the bulk odds endpoint costs markets x regions per call
-whatever the number of fixtures, so 2 markets x 1 region = 2 credits a snapshot, 3 snapshots = 6 per gameweek.
-odds_players.py spends about 20 per checkpoint (10 fixtures x 2 markets), 60 per gameweek. Together 66 a gameweek;
-the busiest month (6 gameweeks, e.g. December) is about 396, and both scripts stop at MIN_CREDITS (40) left.
+Credits (free key, 500 a month): the bulk odds endpoint costs markets x regions per call whatever the number of fixtures,
+so 2 markets x 1 region = 2 credits a snapshot. With daily refreshes plus the 72/24/3 h checkpoints (~1 call/day, ~60 a
+month after FL-325 retired odds_players.py from refresh), this stays well inside the 500/month free tier and stops at
+MIN_CREDITS (40) left.
 """
 import csv, io, json, math, os, statistics, sys, time, urllib.error, urllib.request, datetime as dt
 
@@ -27,6 +28,7 @@ HIST = os.path.join(HERE, "history")
 API_MARKETS = "h2h,totals"
 API_REGION = os.environ.get("ODDS_FIXTURE_REGION", "uk")   # one region only: each extra region doubles the cost
 API_COST = 2                                                # credits per snapshot: 2 markets x 1 region
+DAILY_HOURS = 24                                            # refresh at least once a day before the deadline (FL-325)
 BASE = "https://football-data.co.uk"
 # football-data team names -> FPL short names
 NAMES = {"Arsenal": "ARS", "Aston Villa": "AVL", "Bournemouth": "BOU", "Brentford": "BRE", "Brighton": "BHA",
@@ -289,12 +291,26 @@ def known_credits_left():
     return min(seen) if seen else None
 
 
+def _daily_due(state, now):
+    """True when no snapshot exists yet or the latest snapshot is at least DAILY_HOURS old."""
+    built = (state.get("latest") or {}).get("built")
+    if not built:
+        return True
+    try:
+        last = dt.datetime.fromisoformat(str(built).replace("Z", "+00:00"))
+    except ValueError:
+        return True
+    if last.tzinfo is None:
+        last = last.replace(tzinfo=dt.timezone.utc)
+    return (now - last) >= dt.timedelta(hours=DAILY_HOURS)
+
+
 def fetch_upcoming(boot, fixtures, now=None, key=None, get=None):
-    """Save an Odds API snapshot when a pre-deadline checkpoint is due; return the latest snapshot's rows.
+    """Save an Odds API snapshot when a pre-deadline checkpoint or daily refresh is due; return the latest rows.
 
     Missing / late / ambiguous:
       - no ODDS_API_KEY: nothing fetched; the last saved snapshot (if any) is still used and the state says why
-      - no checkpoint due, the deadline passed, or this checkpoint already saved: no call, last snapshot used
+      - deadline passed, or no checkpoint / daily refresh due: no call, last snapshot used
       - credits at or below MIN_CREDITS + the cost (from the last figure either script saw): no call, state says so
       - HTTP error: the error is saved in odds/upcoming.json (last_error, for validate.py / Health); last snapshot used
       - a fixture in the snapshot that has since finished or kicked off is dropped from the live rows (odds.json
@@ -311,14 +327,19 @@ def fetch_upcoming(boot, fixtures, now=None, key=None, get=None):
         label = odds_players.checkpoint_label(deadline, now)
         hpath = os.path.join(HIST, f"fixture_odds_gw{gw}.json")
         hist = odds_players.load_json(hpath)
+        snaps = hist.get("snapshots", {})
         left = known_credits_left()
+        ckpt_due = label not in snaps and odds_players.due(state, gw, deadline, now)
+        force_due = bool(os.environ.get("ODDS_FORCE")) and label not in snaps
+        daily_due = _daily_due(state, now)
+        snap_label = label if (ckpt_due or force_due) else f"daily-{now.strftime('%Y-%m-%d')}"
         skip = None
         if not key:
             skip = "no ODDS_API_KEY"
-        elif now >= deadline or label in hist.get("snapshots", {}):
+        elif now >= deadline:
             skip = "checkpoint already saved or deadline passed"
-        elif not (os.environ.get("ODDS_FORCE") or odds_players.due(state, gw, deadline, now)):
-            skip = "no checkpoint due"
+        elif not (ckpt_due or force_due or daily_due):
+            skip = "checkpoint already saved or deadline passed" if label in snaps else "no checkpoint due"
         elif left is not None and left < odds_players.MIN_CREDITS + API_COST:
             skip = f"only {left} credits left this month"
         state["skipped"] = skip
@@ -335,16 +356,16 @@ def fetch_upcoming(boot, fixtures, now=None, key=None, get=None):
                 snap = {"built": stamp, "credits_used": int(float(used or 0)), "region": API_REGION,
                         "rows": rows, "unmatched_teams": unmatched, "no_fixture": no_fixture}
                 if rows:   # an empty reply is a failed fetch, not a checkpoint: a later run may retry
-                    hist.setdefault("snapshots", {})[label] = snap
+                    hist.setdefault("snapshots", {}).setdefault(snap_label, snap)
                     hist.update(gw=gw, deadline=nxt["deadline_time"])
                     odds_players.write_json(hpath, hist)
                     state.setdefault("fetched", {})[str(gw)] = stamp
-                    state.update(latest=snap, gw=gw, label=label)
+                    state.update(latest=snap, gw=gw, label=snap_label)
                     state.pop("last_error", None)
                 else:
                     state["last_error"] = {"at": stamp, "message": f"no fixture odds matched ({len(events)} events)"}
                 state.update(built=stamp, credits_left=left, credits_used=snap["credits_used"])
-                print(f"fixture odds GW{gw} ({label} h checkpoint): {len(rows)} fixtures, {snap['credits_used']} credits used, "
+                print(f"fixture odds GW{gw} ({snap_label}): {len(rows)} fixtures, {snap['credits_used']} credits used, "
                       f"{left} left; unmatched teams {unmatched}, no fixture {len(no_fixture)}")
         else:
             print(f"fixture odds: {skip}; using the last snapshot")

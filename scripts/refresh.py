@@ -27,11 +27,12 @@ def build(odds_key, pitchapi_key=""):
     # FL-321: also log pre-deadline predicted lineups at 24h/3h/1h checkpoints when PITCHAPI_KEY is set
     shot_scripts = [("pitchapi.py", []), ("pred_lineups.py", [])] if pitchapi_key else [("understat.py", [])]
     for script, args in [("crowd.py", [team]), ("awards.py", [team]), *shot_scripts,
-                         ("odds.py", []), ("odds_players.py", []), ("team_news.py", []),
+                         ("odds.py", []), ("team_news.py", []),
                          ("slot_minutes.py", [])]:
         # These sources are optional. The build can use the last committed sample.
-        # odds.py (upcoming fixture odds, FL-092) and odds_players.py share the free Odds API key and its credits
-        if script in ("odds.py", "odds_players.py"):
+        # FL-325: odds_players.py retired from refresh after FL-320 (Don't adopt), freeing ~60 credits/GW
+        # so odds.py can refresh upcoming fixture odds daily (2 credits/call) plus 72/24/3 h checkpoints.
+        if script == "odds.py":
             env = dict(os.environ, ODDS_API_KEY=odds_key)
         elif script in ("pitchapi.py", "pred_lineups.py"):
             env = dict(os.environ, PITCHAPI_KEY=pitchapi_key)
