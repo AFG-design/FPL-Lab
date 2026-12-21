@@ -8,6 +8,13 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 21 Dec 2026: FL-331, 22-player match BPS contest simulator for Bonus not adopted
+Built a vectorised 22-player match BPS contest simulator (`N = 500` draws/fixture: shared scorelines, causal
+baseline non-event `bps/90`, real FPL BPS rules → top 3 win `3/2/1`). It closely reproduced Solio's GW17 Bonus
+(`Palmer 0.76 vs 0.75`, `Haaland 0.96 vs 1.08`, `B.Fernandes 0.69 vs 0.74`) and lowered Bonus MSE in all 3 seasons
+(`50%` blend: `−0.00204 / −0.00364 / −0.00035`), **but** worsened total xP MSE and correlation in `2024/25`
+(`+0.00483`, `corr −0.00084`) and `2026/27` (`+0.00818`, `corr −0.00090`). `fplmodel.py` unchanged.
+
 ## 21 Dec 2026: FL-330, baseline-BPS, excess-BPS & GKP/DEF-only event-linked Bonus not adopted
 Follow-up to FL-327. Replacing `bo90` with causal excess `bps` worsened xP MSE and corr in `2024/25` and `2026/27`
 (no `priors.json` anchor for `bps`). Restricting event-linked Bonus to `GKP`/`DEF` only (`bonus_event_def_w = 0.50`)
