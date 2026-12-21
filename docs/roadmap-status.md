@@ -8,6 +8,13 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 21 Dec 2026: FL-320, player goalscorer & assist odds not adopted (GW8–15 re-test)
+Re-tested saved pre-deadline `history/player_odds_gw*.json` snapshots across 8 completed GWs for goals (`n = 2,717`)
+and 6 completed post-FL-091 GWs for assists (`GW10–15`, `n = 1,511`, 0 two-sided fair O/U pairs). Goals are worse at
+every de-vigged weight and flat/worse team-normalised; assists lean slightly positive (`−0.00147 [−0.00381, +0.00077]`)
+but cross zero; total xP squared miss is `+0.00218` (both) or `−0.00031 [−0.00404, +0.00317]` (assists only).
+`fplmodel.py` unchanged. Next xP accuracy lever: **FL-321** (PitchAPI pre-deadline predicted lineups).
+
 ## 21 Dec 2026: FL-288, PitchAPI replaces Understat for shots, chances created and PPDA
 Understat has been returning its maintenance page since 1 Nov (stuck at 89 matches). Adopted **PitchAPI** (`pitchapi.py`,
 free tier €0, 15,000 req/day, 2025/26 & 2026/27 coverage, permissive terms allowing public-site publishing) as the

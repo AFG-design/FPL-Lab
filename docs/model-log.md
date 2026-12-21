@@ -125,10 +125,29 @@ this list and the log for the parameter or part; quote the earlier result in the
   allowances for both, and levers including Play safe's captain rule; all pre-registered, none adopted. Both strategies
   were retired on 13 Dec (FL-307); their settings live in `strategy_replay.py`.
 - **Judging strategies by situation, not season average (FL-306)** (5 Dec 2026): pre-registered; none helps.
+- **Player goalscorer & assist odds re-test (FL-320)** (21 Dec 2026): GW8–15 goals (`n = 2,717`) worse at every weight de-vigged (`+0.00045` to `+0.00882`) and flat/worse team-normalised (`GW10–15`, `n = 2,016`); GW10–15 assists (`n = 1,511`, 0 two-sided fair O/U pairs) team-normalised `−0.00147 [−0.00381, +0.00077]` crosses zero; total xP MSE `−0.00031 [−0.00404, +0.00317]` (assists only) to `+0.00374` (both). Don't adopt.
 
 What has been tested on the projection model, with results, so ideas aren't re-tried blindly.
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
+
+## 21 Dec 2026 — FL-320: Re-test 3h pre-deadline player goalscorer & assist odds (GW8–15 — Don't adopt)
+
+- **Scope:** Read-only follow-up to FL-021 (23 Nov, which held assists to GW15 once 5+ post-FL-091 GWs were collected). Zero changes to `fplmodel.py` or live projections.
+- **Data:** `history/player_odds_gw8..15.json` against completed `raw/live1..15.json` (`cur = 15`; 6 completed post-FL-091 GWs `GW10–15` with assist odds). Notably, `0` of `1,511` GW10–15 assist rows had two-sided fair Over/Under `p_assist` (US books on The Odds API post Over-only `p_assist_raw`).
+- **Results (`python3 tools/player_odds_eval.py` + causal team-normalised blend on 3h pre-deadline snapshots, paired bootstrap 95% CI, negative Δ = better):**
+  - **Goals (`GW8–15`, `n = 2,717`, 197 actual goals, base Poisson dev. `0.32049`):**
+    - Global de-vigged (`scale = 0.744`): worse at every weight (`w = 0.15: +0.00045 [−0.00058, +0.00135]`, `w = 0.50: +0.00265 [−0.00066, +0.00570]`, `w = 1.00: +0.00882 [+0.00186, +0.01508]`).
+    - Causal team-normalised (`GW10–15`, `n = 2,016`, base dev. `0.35643`): flat at `w = 0.15` (`−0.00009 [−0.00119, +0.00092]`), worse from `w = 0.30` up (`+0.00007` to `+0.00399`).
+  - **Assists (`GW10–15`, `n = 1,511`, 127 actual assists, base Poisson dev. `0.41080`):**
+    - Global de-vigged (`scale = 0.635`): `w = 0.15: −0.00087 [−0.00228, +0.00041]`, `w = 0.50: −0.00159 [−0.00602, +0.00262]`.
+    - Causal team-normalised: `w = 0.30: −0.00147 [−0.00381, +0.00077]`, `w = 0.50: −0.00191 [−0.00572, +0.00179]` — CI crosses zero at every weight.
+  - **Total xP squared miss (`GW10–15`, `n = 2,238` pool player-weeks, base MSE `7.44978`):**
+    - Goals only (`wg = 0.20`): `+0.00253 [−0.00408, +0.00939]` (worse).
+    - Assists only (`wa = 0.25`): `−0.00031 [−0.00404, +0.00317]` (~0, noise).
+    - Both (`wg = 0.20, wa = 0.25`): `+0.00218 [−0.00520, +0.00962]` (worse).
+  - **Bookmaker listing (`books` count, `n = 3,024`):** `xmins v2` already tracks start rates across every book-count band (`books=5+`: actual `72.5%` vs pred `70.4%`; `books=2..4`: actual `4.0% / 10.8% / 28.9%` vs pred `7.6% / 13.4% / 33.1%`).
+- **Decision:** **Don't adopt.** `fplmodel.py`'s `xg90` + `goal_share_w` + match-level market odds (`direct_w = 0.85`) already matches or beats US-book player props on goals and total xP MSE, and Over-only assist odds don't clear zero after 6 completed GWs. `fplmodel.py` unchanged.
 
 ## 19 Dec 2026 — FL-283: GW1–2 positional prior from last season (known-error fix; Adopt as Marginal)
 
