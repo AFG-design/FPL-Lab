@@ -35,3 +35,7 @@ test('no Understat data says so', () => {
 test('older data.json without the finished count shows matches only', () => {
   assert.equal(note({ built, understat: { matches: 89, built: '2026-11-01T20:46:53Z' } }), 'Data from Understat (89 matches, last updated 1 Nov).');
 });
+test('PitchAPI source labels itself as PitchAPI', () => {
+  const t = note({ built, finished_fixtures: 159, understat: { source: 'pitchapi', matches: 159, built: '2026-11-10T19:38:00Z' } });
+  assert.equal(t, 'Data from PitchAPI (159 of 159 finished matches, last updated 10 Nov).');
+});
