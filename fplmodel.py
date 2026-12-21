@@ -26,6 +26,11 @@ DEFAULTS = {
                            # measured) not adopted: 5-GW picks CI includes 0 in both past seasons; 1.20 also cut this
                            # season's 1-GW picks (CI below 0). Better this season at 4 origins: re-check about GW20.
     "w_pos": 450.0,        # pseudo-minutes of positional average
+    "w_pos_map": {"saves": 2000.0},  # FL-323: per-rate positional prior pseudo-minutes (None = use w_pos for every rate).
+                           # Targeted change (Saves part), Adopt as Marginal (21 Dec 2026, model log): pooled Saves
+                           # sq. error -0.00697 [-0.01078, -0.00298] better, pooled squared miss -0.0014 [-0.0021, -0.0007]
+                           # better, GKP corr up in all 3 seasons. Re-check at season end against {"w_pos_map": null}.
+                           # Bad key/value raises (no silent default).
     "pos_last": True,      # FL-283: before this season has POS_MIN_REG regulars (180+ minutes) in a position, its
                            # positional average comes from last season's rates (priors.json), not 0. False = the old
                            # behaviour (every positional rate 0 in GW1-2), kept only so bench.py can pair the fix.
@@ -986,17 +991,26 @@ def project(ctx, as_of, horizon=6, params=None):
         else:
             w_dc, last_dc = w_last, (pr["dc90"] * dc_mins / pr["mins"] if pr["mins"] else 0.0)
 
+        wpm = P.get("w_pos_map")
+        if wpm is not None:
+            if not isinstance(wpm, dict):
+                raise ValueError(f"w_pos_map must be None or dict, got {type(wpm).__name__}")
+            for rk, rv in wpm.items():
+                if rk not in key_last or isinstance(rv, bool) or not isinstance(rv, (int, float)) or not math.isfinite(rv) or rv < 0:
+                    raise ValueError(f"invalid w_pos_map entry: {rk!r}: {rv!r}")
+
         def rate(k):
             last = pr[key_last[k]] if pr else 0.0
             w_last_k = w_last
             if k == "dc":
                 last, w_last_k = last_dc, w_dc
+            w_pos_k = float(wpm[k]) if (wpm is not None and k in wpm) else P["w_pos"]
             if P["cred_recency"] is None or den <= 0 or (P["cred_parts"] is not None and k not in P["cred_parts"]):
                 # off, no minutes this season (priors only, as before), or a rate left out of cred_parts: old formula
                 this, wt = num[k], den
             else:   # this season's recency-weighted rate (num / den), counted as `cred` minutes against the priors
                 this, wt = num[k] * cred / den, cred
-            return (this + last * w_last_k / 90 + pp[k] * P["w_pos"] / 90) / (wt + w_last_k + P["w_pos"]) * 90
+            return (this + last * w_last_k / 90 + pp[k] * w_pos_k / 90) / (wt + w_last_k + w_pos_k) * 90
 
         xg90, xa90, bo90, sv90, yc90, dc90 = (rate(k) for k in ("xg", "xa", "bonus", "saves", "yc", "dc"))
         g_share = 0.0
