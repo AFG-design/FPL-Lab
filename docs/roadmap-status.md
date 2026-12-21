@@ -8,6 +8,12 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 21 Dec 2026: FL-333, removed 0.95× final calibration squash (`cal_slope = 1.0, cal_int = 0.0`, ADR 0004)
+Owner product decision (see `docs/adr/0004-un-squashed-raw-xp.md`) to show un-squashed raw xP so headline numbers
+sit closer to rival FPL models (`Haaland 5.35 → 5.59`, `B.Fernandes 5.13 → 5.36`, `Palmer 4.77 → 4.98` in GW17).
+Pick and captain order are unchanged (`bench.py` 2 Dec: pooled 5-GW picks `−0.012 ~0`, 1-GW corr `+0.00066` /
+`+0.00033`), with a small known MAE trade-off (`+0.025` to `+0.029` pts/player).
+
 ## 21 Dec 2026: FL-332, faster breakout-starter role trust (`w_pos = 150 / 250`) not adopted
 Solio-inspired test lowering positional shrinkage (`w_pos` from `450` to `150` or `250`) strictly on breakout
 `MID`/`FWD` starters (`pr_mins < 900`, `cur_mins ≥ 270`, `≥ 3` starts in last 5 GWs) across `2026/27`, `2025/26`,

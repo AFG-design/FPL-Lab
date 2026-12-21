@@ -77,8 +77,8 @@ DEFAULTS = {
                            # None = off (bit-for-bit unchanged). Must be None or a finite number > 0 (not bool);
                            # any other value raises (no silent default).
     "cs_k": 0.9,           # P(clean sheet) = exp(-cs_k * mu); real CS rates beat a plain Poisson
-    "cal_slope": 0.95,     # final calibration: xP = slope * raw + intercept * P(appears). FL-294 (3 Dec 2026): accuracy
-    "cal_int": 0.04,       # change, Adopt as Marginal; re-check at season end against {"cal_slope": 0.90, "cal_int": 0.18}.
+    "cal_slope": 1.0,      # final calibration: xP = slope * raw + intercept * P(appears). FL-333 (21 Dec 2026, ADR 0004):
+    "cal_int": 0.0,        # owner product decision — show un-squashed raw xP (replaces FL-294 0.95/0.04).
     "sim_sigma": 0.5,      # uncertainty in each player's true scoring rate (log scale) in the simulation
     "sim_match": True,     # shift simulated scores so their average equals the projection
     "fx_out": False,       # FL-223: also return each fixture's simulation inputs (players[pid]["fx"]) for league_sim.py.
