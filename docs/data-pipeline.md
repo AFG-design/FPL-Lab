@@ -16,6 +16,7 @@ cover the current season, and lineups, formations, slots and substitution times 
 | `understat/ppda.json` | `pitchapi.py` / `understat.py` | `seasons[YYYY].teams[<team title>]`: `fpl_id`, `games`, `matches[]`, `season` totals |
 | `understat/id_map.json` | `pitchapi.py` / `understat.py` | Provider player id → this season's FPL id (`method`: auto or override), plus `unmatched[]` with reasons |
 | `understat/fpl_players.json` | `pitchapi.py` / `understat.py` | Per-FPL-player totals the site uses (`meta.source`, `meta.error`, `meta.unmapped_pct`, `meta.quota_remaining`) |
+| `history/pred_lineups_gw<N>.json` | `pred_lineups.py` (Refresh, 24h/3h/1h before deadline) | Write-once PitchAPI predicted XI snapshots per checkpoint (FL-321 shadow logging; evaluated by `tools/pred_lineups_eval.py`) |
 | `slot_minutes/team_stats.json` | `slot_minutes.py` (Refresh) | Per FPL club: each match's ESPN team stats (date, gw, opp, home) and season means |
 
 ### Shot row (v3)
