@@ -8,6 +8,14 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 21 Dec 2026: FL-328, Shot Volume vs Shot Quality & Open-Play vs Set-Piece xG split not adopted
+Tested using PitchAPI shot-level data across `2025/26` (380 matches) and `2026/27` (150 matches). Split-half
+reliability confirmed `shots/90` stabilises 4× faster (~182 mins) than `xG/shot` (~846 mins) and set-piece xG
+(~982 mins), and standalone decomposition beat raw PitchAPI `xG/90` in both seasons. Inside the full
+`fplmodel.py` (which already anchors xG with `priors.json` + `goal_share_w`), however, `shots/90 × xG/shot`
+crossed zero on Goals deviance (`−0.00013` / `−0.00002`) and split direction on xP MSE (`−0.00148` / `+0.00232`),
+while heavy set-piece shrinkage worsened xP MSE in both seasons (`+0.01206`, `+0.01716`). `fplmodel.py` unchanged.
+
 ## 21 Dec 2026: FL-327, event-linked Bonus model (`bonus_event_w`) not adopted
 Tested blending historical `bo90` with non-negative event-linked Bonus (`eg`, `ea`, `cs_ev`, `sv_ev` aligned to FPL
 BPS rules) at `0.35 / 0.50 / 0.65` on `bench.py` across all 3 seasons. Pooled Bonus sq. error improved hugely
