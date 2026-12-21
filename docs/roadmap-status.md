@@ -8,6 +8,13 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 21 Dec 2026: FL-330, baseline-BPS, excess-BPS & GKP/DEF-only event-linked Bonus not adopted
+Follow-up to FL-327. Replacing `bo90` with causal excess `bps` worsened xP MSE and corr in `2024/25` and `2026/27`
+(no `priors.json` anchor for `bps`). Restricting event-linked Bonus to `GKP`/`DEF` only (`bonus_event_def_w = 0.50`)
+fixed FL-327's 5-GW pick drop (`−0.000`) and kept a strong pooled Bonus sq. err win (`−0.00113 [−0.00152, −0.00077]`),
+**but** tripped the No-Harm rule on `2026/27` correlation (`−0.00053 [−0.00099, −0.00005]`) and slightly worsened
+pooled total xP squared miss (`+0.0006`). `fplmodel.py` unchanged.
+
 ## 21 Dec 2026: FL-329, "Next Man Up" teammate injury redistribution not adopted (revisit with full-season flags)
 Tested redistributing `25% / 40% / 55%` of an absent star attacker's missing expected goals & assists to starting
 `MID`/`FWD` teammates on `bench.py` across all 3 seasons. `w = 0.25` was strictly better on `2025/26` Goals
