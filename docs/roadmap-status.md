@@ -8,6 +8,14 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 21 Dec 2026: FL-334, foreign-league priors for PL newcomers adopted as Marginal (`understat/foreign_priors.json`)
+Built `tools/make_foreign_priors.py` and `understat/foreign_priors.json` (`93` matched `2026/27` PL newcomers from
+`2025/26` Championship promoted clubs + LaLiga/Bundesliga/Serie A/Ligue 1 via PitchAPI, league-discounted). Blended
+in `fplmodel.py` strictly for `xg/xa/dc` when a player has no `priors.json` entry (`bonus/saves/yc` and `priors.json`
+untouched). `2026/27` GW3–15 paired bootstrap: DefCon Brier strictly better (`−0.00017 [−0.00031, −0.00002]` all,
+`−0.00091 [−0.00166, −0.00012]` newcomers), Goals dev. `−0.00645` and xP MSE `−0.01749` on newcomers. Re-check at
+season end.
+
 ## 21 Dec 2026: FL-333, removed 0.95× final calibration squash (`cal_slope = 1.0, cal_int = 0.0`, ADR 0004)
 Owner product decision (see `docs/adr/0004-un-squashed-raw-xp.md`) to show un-squashed raw xP so headline numbers
 sit closer to rival FPL models (`Haaland 5.35 → 5.59`, `B.Fernandes 5.13 → 5.36`, `Palmer 4.77 → 4.98` in GW17).
