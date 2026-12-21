@@ -8,11 +8,8 @@ Re-run each with `bench.py` at the stated time, candidate = the old value agains
 - **pos_last (FL-283)** (adopted 19 Dec 2026, entry below). Re-check after GW3 of 2027/28 with
   `tools/season_start_compare.py` (base `{"pos_last": false}`): revert only if GW1-2 squared miss is no longer lower.
   It fixes a known error (positional rates 0 before GW3), so the bench's zero change from GW3 on is expected.
-- **cal_slope 0.95 / cal_int 0.04, V3 (FL-294)** (adopted 3 Dec 2026, entry below). Accuracy change. Re-check at season
-  end against `{"cal_slope": 0.90, "cal_int": 0.18}`: `bench.py` pooled squared miss (was `−0.0051 [−0.0090, −0.0013]`)
-  and `tools/replay_compare.py` (seeds 5–9: average `−60.6`, range `[−160, +44]`). Revert if the squared-miss gain has
-  gone. A replay that leans negative or shows clear harm calls for a planner re-set (ADR 0003), not a revert. The first
-  re-set, FL-301 (`MIN_PROFIT` 1.2), found nothing to change (4 Dec, entry below).
+- **cal_slope 0.95 / cal_int 0.04, V3 (FL-294)** (adopted 3 Dec 2026; **superseded 21 Dec 2026 by FL-333 / ADR 0004**
+  `cal_slope = 1.0, cal_int = 0.0` owner product decision).
 - **cred_recency 0.9 for xG and DC** (adopted 14 Nov 2026, entry below). Re-check at GW20 (this season then has enough
   5-GW origins to count) and at season end. Old value to test against: `{"cred_recency": null}`. Adopted at pooled 5-GW
   +0.036 [-0.038, +0.114]; goals and DC part scores clearly better.
@@ -142,6 +139,16 @@ this list and the log for the parameter or part; quote the earlier result in the
 What has been tested on the projection model, with results, so ideas aren't re-tried blindly.
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
+
+## 21 Dec 2026 — FL-333: Remove 0.95× final calibration squash (`cal_slope = 1.0`, `cal_int = 0.0`) (Adopted — owner product decision, ADR 0004)
+
+- **Why:** GW17 comparison against Solio Analytics, FPL Copilot, and OddAlerts showed every public FPL solver sitting `~0.5–1.3` pts higher on top attackers (`Haaland 6.26–6.8` vs our `5.35`, `B.Fernandes 6.2–6.6` vs `5.13`, `Palmer 5.56–6.2` vs `4.77`). Owner product decision (`docs/adr/0004-un-squashed-raw-xp.md`) to display un-squashed raw xP (`cal_slope = 1.0, cal_int = 0.0`) rather than distorting underlying parts (bonus sim FL-331, breakout shrinkage FL-332).
+- **Prior 3-season `bench.py` evidence (2 Dec 2026, V2 `1.00 / 0.00`):**
+  - **Pick & captain order:** Unchanged (`pooled 5-GW picks −0.012 [−0.055, +0.030] ~0`, identical captain and top-5 every week).
+  - **1-GW correlation:** Slightly higher (`+0.00066 [+0.00008, +0.00124]` in `2024/25`, `+0.00033 ~0` in `2025/26`).
+  - **Known accuracy trade-off:** MAE `+0.025 / +0.029` pts/player (`1.80 → 1.83`), overall bias `+0.11` (`FWD/MID 5+` `+0.38–0.42`).
+  - **GW17 headline lift:** `Haaland 5.35 → 5.59 (+0.24)`, `B.Fernandes 5.13 → 5.36 (+0.23)`, `Gabriel 5.01 → 5.23 (+0.22)`, `Wirtz 4.83 → 5.04 (+0.21)`, `Palmer 4.77 → 4.98 (+0.21)`.
+- **Decision:** **Adopted (product decision, ADR 0004).** `fplmodel.DEFAULTS["cal_slope"] = 1.0`, `cal_int = 0.0`.
 
 ## 21 Dec 2026 — FL-332: Faster breakout-starter role trust (`w_pos = 150 / 250` on breakout MID/FWD) (Don't adopt)
 
