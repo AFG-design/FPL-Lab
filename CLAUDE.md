@@ -23,10 +23,11 @@ every 30 minutes in the 6 hours before a deadline and every 10 minutes during ma
 - Free data only, and no Claude API in the app. Nothing that needs a paid plan. A free-tier key is fine if the script
   stops before it spends past the free allowance (as `odds_players.py` stops at 40 credits) and says so when it can't
   run.
-- Sources in use (add a new one here in the PR that starts using it): the public FPL API; Understat;
-  football-data.co.uk odds; The Odds API (free key, `ODDS_API_KEY`); ESPN's public Premier League API (formations and
-  pitch-slot minutes, `slot_minutes.py`); BBC and Guardian RSS (`team_news.py`); UEFA and openfootball (European
-  fixtures); vaastav's FPL archive on GitHub (past seasons).
+- Sources in use (add a new one here in the PR that starts using it): the public FPL API; PitchAPI (free key,
+  `PITCHAPI_KEY`, primary shot-level xG, chances created and PPDA collector, `pitchapi.py`); Understat (fallback
+  shot/PPDA collector, `understat.py`); football-data.co.uk odds; The Odds API (free key, `ODDS_API_KEY`); ESPN's
+  public Premier League API (formations and pitch-slot minutes, `slot_minutes.py`); BBC and Guardian RSS
+  (`team_news.py`); UEFA and openfootball (European fixtures); vaastav's FPL archive on GitHub (past seasons).
 - ESPN's API is public but undocumented, so it can change or go away without notice. `slot_minutes.py` keeps the last
   cached matches if a request fails. It feeds the Team tab, role shifts and style profiles, never the model or the
   planner.

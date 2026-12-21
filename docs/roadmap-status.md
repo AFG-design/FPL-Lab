@@ -8,6 +8,15 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 21 Dec 2026: FL-288, PitchAPI replaces Understat for shots, chances created and PPDA
+Understat has been returning its maintenance page since 1 Nov (stuck at 89 matches). Adopted **PitchAPI** (`pitchapi.py`,
+free tier €0, 15,000 req/day, 2025/26 & 2026/27 coverage, permissive terms allowing public-site publishing) as the
+primary shot-level xG, chances-created and PPDA collector, normalising into our existing `understat/` schema so
+`build.py`, `styles.py`, `role_shifts.py`, `validate.py` and the Stats/Shotmap views work unchanged. Validated across
+all 159 finished 2026/27 PL matches: 0 missing player IDs/coords/xG, 469/469 active players matched (0.0% unmapped),
+20/20 PPDA teams, 0 unrated matches. `scripts/refresh.py` runs `pitchapi.py` when `PITCHAPI_KEY` is set and keeps
+`understat.py` as a fallback.
+
 ## 14 Dec 2026: FL-134, blending FPL's real `ep_next` not adopted
 Tested on seven finished GWs of saved pre-deadline snapshots (GW8–14, `n = 3,372`): FPL's `ep_next` alone is far weaker
 than our model (MSE `7.02` vs `5.66`, corr `0.400` vs `0.491`), and blending 5–20% crosses zero on squared miss while

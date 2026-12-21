@@ -1,6 +1,7 @@
 # Tactical data pipeline (Tactical Engine Rank #2: T-05, T-06b, T-07)
 
-Free sources only (CLAUDE.md): Understat and ESPN's public API. API-Football is not used: its free plan doesn't
+Free sources only (CLAUDE.md): PitchAPI (free key `PITCHAPI_KEY`, primary shot/PPDA collector since FL-288 while
+Understat is down), Understat (fallback), and ESPN's public API. API-Football is not used: its free plan doesn't
 cover the current season, and lineups, formations, slots and substitution times already come from ESPN
 (`slot_minutes.py`). Per-player defensive stats (tackles, CBIT, recoveries) come from FPL's own live data, which
 `build.py` downloads for every gameweek on every run, so they are not copied here.
@@ -9,11 +10,12 @@ cover the current season, and lineups, formations, slots and substitution times 
 
 | File | Written by | What |
 |---|---|---|
-| `understat/shots.json` | `understat.py` (Refresh, hourly) | Current season shots, cache v3, keyed by Understat match id |
+| `understat/shots.json` | `pitchapi.py` (or `understat.py` fallback, Refresh hourly) | Current season shots, cache v3, keyed by provider match id (`source: "pitchapi"` or Understat) |
+| `understat/pitchapi_matches.json` | `pitchapi.py` (Refresh, hourly) | Cached per-match PitchAPI player stats (minutes, chances created, big chances created, xGChain/Buildup) and PPDA |
 | `understat/shots_<YYYY>.json` | `understat.py --backfill YYYY` (Backfill Understat workflow, manual) | Past season, same schema, `complete: true` when every match is in |
-| `understat/ppda.json` | both | `seasons[YYYY].teams[<Understat title>]`: `fpl_id`, `games`, `matches[]`, `season` totals |
-| `understat/id_map.json` | `understat.py` | Understat player id → this season's FPL id (`method`: auto or override), plus `unmatched[]` with reasons |
-| `understat/fpl_players.json` | `understat.py` | Per-FPL-player Understat totals the site uses (unchanged), `meta.error`, `meta.unmapped_pct` |
+| `understat/ppda.json` | `pitchapi.py` / `understat.py` | `seasons[YYYY].teams[<team title>]`: `fpl_id`, `games`, `matches[]`, `season` totals |
+| `understat/id_map.json` | `pitchapi.py` / `understat.py` | Provider player id → this season's FPL id (`method`: auto or override), plus `unmatched[]` with reasons |
+| `understat/fpl_players.json` | `pitchapi.py` / `understat.py` | Per-FPL-player totals the site uses (`meta.source`, `meta.error`, `meta.unmapped_pct`, `meta.quota_remaining`) |
 | `slot_minutes/team_stats.json` | `slot_minutes.py` (Refresh) | Per FPL club: each match's ESPN team stats (date, gw, opp, home) and season means |
 
 ### Shot row (v3)
