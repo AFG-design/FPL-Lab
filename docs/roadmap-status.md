@@ -8,6 +8,14 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 21 Dec 2026: FL-326, higher market weight / lower shrinkage in `team_ratings` not adopted
+Tested `mkt_w = 0.85`, `mkt_w = 1.0`, and `prior_games = 2.0 + mkt_w = 0.85` on `bench.py` across `2026/27`,
+`2025/26`, and `2024/25` to check whether leaning harder on past bookmaker-implied team strength improved no-odds
+future-GW projections. All three leaned worse on pooled 5-GW picks (`−0.045` to `−0.071`), pooled 1-GW squared
+miss (`+0.0002` to `+0.0007`), and `2025/26` Goals Poisson deviance (`+0.00008` to `+0.00018`, strictly worse).
+Keeping `mkt_w = 0.70` and `prior_games = 4.0` protects against bookmakers overpricing heavy favourites.
+`fplmodel.py` unchanged.
+
 ## 21 Dec 2026: FL-325, daily fixture odds refresh and retirement of player odds from refresh
 Following FL-320 (Don't adopt), retired `odds_players.py` (~60 credits/GW) from `scripts/refresh.py` and added a
 24-hour daily refresh to `odds.py` alongside the existing 72/24/3 h pre-deadline checkpoints (2 credits/call,
