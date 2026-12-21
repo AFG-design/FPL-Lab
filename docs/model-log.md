@@ -126,10 +126,27 @@ this list and the log for the parameter or part; quote the earlier result in the
   were retired on 13 Dec (FL-307); their settings live in `strategy_replay.py`.
 - **Judging strategies by situation, not season average (FL-306)** (5 Dec 2026): pre-registered; none helps.
 - **Player goalscorer & assist odds re-test (FL-320)** (21 Dec 2026): GW8–15 goals (`n = 2,717`) worse at every weight de-vigged (`+0.00045` to `+0.00882`) and flat/worse team-normalised (`GW10–15`, `n = 2,016`); GW10–15 assists (`n = 1,511`, 0 two-sided fair O/U pairs) team-normalised `−0.00147 [−0.00381, +0.00077]` crosses zero; total xP MSE `−0.00031 [−0.00404, +0.00317]` (assists only) to `+0.00374` (both). Don't adopt.
+- **Separate non-penalty xG + penalty-taker xG (FL-322)** (21 Dec 2026): PitchAPI `2025/26` (380 matches, 82/92 pens matched) & `2026/27` (GW4–15) penalty xG subtracted from FPL xG with `pen_xg = 0.10 / 0.12 / 0.14`. Improved `2026/27` (`ΔMSE −0.01355 [−0.02509, −0.00246]` at `0.14`, aided by live `penalties_order == 1`), but worsened full-season `2025/26` (`n = 13,035`, `ΔMSE +0.01006 [+0.00190, +0.01785]`, `ΔGoalDev +0.00023`) and was flat noise on `2025/26` takers (`n = 411`, `ΔMSE +0.00184 [−0.10968, +0.10785]`). Don't adopt.
 
 What has been tested on the projection model, with results, so ideas aren't re-tried blindly.
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
+
+## 21 Dec 2026 — FL-322: Separate non-penalty xG + penalty-taker xG using PitchAPI shots (Don't adopt)
+
+- **Scope:** Read-only targeted test (Goals part) on `2025/26` (GW4–38, `n = 13,035`) and `2026/27` (GW4–15, `n = 4,547`). Zero changes to `fplmodel.py` or live projections.
+- **Hypothesis:** `fplmodel.py` currently uses FPL's all-situations `expected_goals` and adds flat `pen_xg = 0.05` for `penalties_order == 1`, double-counting past penalties taken while under-rating newly appointed takers. Subtracting causal PitchAPI penalty xG from per-GW FPL `expected_goals` (and from `2026/27` priors via `2025/26` PitchAPI penalties) and replacing `pen_xg` with explicit taker rates (`0.10`, `0.12`, `0.14`) should improve Goals Poisson deviance and xP MSE.
+- **Results (paired bootstrap 95% CI, negative Δ = better):**
+  - **`2026/27` (GW4–15, `n = 4,547`, 32 penalty rows subtracted, 20 `penalties_order == 1` takers):**
+    - `pen_xg = 0.10`: All `ΔGoalDev −0.00055 [−0.00168, +0.00058]`, `ΔMSE −0.00751 [−0.01859, +0.00392]`, Cap `6.75 → 5.50`.
+    - `pen_xg = 0.12`: All `ΔGoalDev −0.00077 [−0.00182, +0.00028]`, `ΔMSE −0.01064 [−0.02149, +0.00045]`, Cap `6.75 → 6.58`.
+    - `pen_xg = 0.14`: All `ΔGoalDev −0.00094 [−0.00197, +0.00012]`, `ΔMSE −0.01355 [−0.02509, −0.00246]` (Takers `n = 225`: `ΔMSE −0.14465 [−0.27978, −0.01695]`), Cap `6.75 → 6.58`.
+  - **`2025/26` (GW4–38, `n = 13,035`, 380/380 PitchAPI matches, 82/92 penalties matched, 14 `penalties_order == 1` takers):**
+    - `pen_xg = 0.10`: All `ΔGoalDev +0.00013 [−0.00065, +0.00099]`, `ΔMSE +0.01061 [+0.00249, +0.01839]`, Cap `6.11 → 6.46`.
+    - `pen_xg = 0.12`: All `ΔGoalDev +0.00017 [−0.00062, +0.00103]`, `ΔMSE +0.01028 [+0.00225, +0.01795]`, Cap `6.11 → 6.46`.
+    - `pen_xg = 0.14`: All `ΔGoalDev +0.00023 [−0.00058, +0.00110]`, `ΔMSE +0.01006 [+0.00190, +0.01785]` (Takers `n = 411`: `ΔGoalDev −0.00092 [−0.01090, +0.00921]`, `ΔMSE +0.00184 [−0.10968, +0.10785]`), Cap `6.11 → 6.23`.
+- **Why it failed on `2025/26`:** Subtracting penalties from per-GW xG also reduced team-level xG ratings for penalty-winning sides and hurt players who took penalties without being marked `penalties_order == 1` (archive only marks 14 clubs' takers and misses mid-season taker switches), while even on marked takers (`n = 411`) the full-season effect was flat zero.
+- **Decision:** **Don't adopt.** Fails `docs/model-changes.md` on the full past season (`2025/26` MSE strictly worse across all players and flat on takers). `fplmodel.py` unchanged.
 
 ## 21 Dec 2026 — FL-320: Re-test 3h pre-deadline player goalscorer & assist odds (GW8–15 — Don't adopt)
 
