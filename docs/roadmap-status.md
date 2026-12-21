@@ -8,6 +8,12 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 21 Dec 2026: FL-322, separate npxG + penalty-taker xG not adopted
+Tested subtracting causal PitchAPI penalty xG from FPL xG and replacing flat `pen_xg = 0.05` with `0.10 / 0.12 / 0.14`
+on `2026/27` (GW4–15, `n = 4,547`) and `2025/26` (GW4–38, `n = 13,035`, 380/380 PitchAPI matches). Helped `2026/27`
+(`ΔMSE −0.01355 [−0.02509, −0.00246]` at `0.14`), but worsened full-season `2025/26` MSE across all players
+(`+0.01006 [+0.00190, +0.01785]`) and was flat noise on `2025/26` takers (`n = 411`). `fplmodel.py` unchanged.
+
 ## 21 Dec 2026: FL-320, player goalscorer & assist odds not adopted (GW8–15 re-test)
 Re-tested saved pre-deadline `history/player_odds_gw*.json` snapshots across 8 completed GWs for goals (`n = 2,717`)
 and 6 completed post-FL-091 GWs for assists (`GW10–15`, `n = 1,511`, 0 two-sided fair O/U pairs). Goals are worse at
