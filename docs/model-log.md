@@ -130,10 +130,28 @@ this list and the log for the parameter or part; quote the earlier result in the
 - **Judging strategies by situation, not season average (FL-306)** (5 Dec 2026): pre-registered; none helps.
 - **Player goalscorer & assist odds re-test (FL-320)** (21 Dec 2026): GW8–15 goals (`n = 2,717`) worse at every weight de-vigged (`+0.00045` to `+0.00882`) and flat/worse team-normalised (`GW10–15`, `n = 2,016`); GW10–15 assists (`n = 1,511`, 0 two-sided fair O/U pairs) team-normalised `−0.00147 [−0.00381, +0.00077]` crosses zero; total xP MSE `−0.00031 [−0.00404, +0.00317]` (assists only) to `+0.00374` (both). Don't adopt.
 - **Separate non-penalty xG + penalty-taker xG (FL-322)** (21 Dec 2026): PitchAPI `2025/26` (380 matches, 82/92 pens matched) & `2026/27` (GW4–15) penalty xG subtracted from FPL xG with `pen_xg = 0.10 / 0.12 / 0.14`. Improved `2026/27` (`ΔMSE −0.01355 [−0.02509, −0.00246]` at `0.14`, aided by live `penalties_order == 1`), but worsened full-season `2025/26` (`n = 13,035`, `ΔMSE +0.01006 [+0.00190, +0.01785]`, `ΔGoalDev +0.00023`) and was flat noise on `2025/26` takers (`n = 411`, `ΔMSE +0.00184 [−0.10968, +0.10785]`). Don't adopt.
+- **Forward goal & assist multipliers (`fwd_goal_mult = 0.92`, `fwd_assist_mult = 2.1`, FL-324)** (21 Dec 2026): tested three variants on `bench.py` across `2026/27`, `2025/26`, `2024/25` to close striker under-projection (`FWD` bias `−0.06` to `−0.14`). All three leaned slightly better on pooled squared miss (`−0.0006` to `−0.0012`) and targeted part deviance, but every deciding 95% CI crossed zero (pooled Goals `−0.00002 [−0.00015, +0.00011]`, pooled Assists `−0.00014 [−0.00051, +0.00021]`, pooled 5-GW picks `+0.000` to `+0.004`) while nudging 1–2 close captain calls in both past seasons slightly lower (`2025/26 −0.11` to `−0.26`, `2024/25 −0.31` to `−0.37`). Don't adopt.
 
 What has been tested on the projection model, with results, so ideas aren't re-tried blindly.
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
+
+## 21 Dec 2026 — FL-324: Forward goal & assist multipliers (`fwd_goal_mult = 0.92`, `fwd_assist_mult = 2.1`) (Don't adopt)
+
+- **Log check:** Searched `docs/model-log.md` for `fwd_assist_mult`, `goal_mult`, `FWD`, and `attackers`. `fwd_assist_mult = 1.8` was adopted on 22 Nov (FL-248, up from `1.2`); `goal_mult = 0.93` globally was rejected on 24 Nov; per-position multipliers on all parts were rejected on 22 Oct. A targeted striker-only nudge (`fwd_goal_mult = 0.92` and/or `fwd_assist_mult = 2.1`) had not been tested since FL-248 and `cal_slope = 0.95 / cal_int = 0.04` (FL-294).
+- **Diagnostic (3-season `FWD` residuals on current `main`):**
+  - Strikers (`FWD`) are consistently under-projected across all three seasons (`bias −0.10` in `2024/25`, `−0.06` in `2025/26`, `−0.14` in `2026/27`), with Goals real/projected `1.03 / 1.04 / 1.04` and Assists real/projected `1.11 / 1.19 / 1.45`.
+- **Pre-registered variants tested (`python3 bench.py` across `2026/27`, `2025/26`, `2024/25`):**
+  - **Variant A (`{"fwd_goal_mult": 0.92}` vs global `goal_mult = 0.88`):**
+    - **Pooled `2025/26 + 2024/25`:** 5-GW picks `+0.000 [+0.000, +0.000] ~0` (`60` origins), squared miss `−0.0006 [−0.0014, +0.0003] ~0` (`n = 25,850`), Goals Poisson dev. `−0.00002 [−0.00015, +0.00011] ~0` (`n = 25,471`).
+    - **By season:** `2026/27` Goals `−0.00003 [−0.00028, +0.00019] ~0`, cap `7.00 → 7.00` (0 changes); `2025/26` Goals `−0.00003 [−0.00022, +0.00016] ~0`, cap `6.49 → 6.23` (`−0.26 [−0.66, +0.00]`, 2 changes); `2024/25` Goals `−0.00001 [−0.00017, +0.00015] ~0`, cap `9.03 → 8.71` (`−0.31 [−0.94, +0.00]`, 1 change).
+  - **Variant B (`{"fwd_assist_mult": 2.1}` vs current `1.8`):**
+    - **Pooled `2025/26 + 2024/25`:** 5-GW picks `+0.004 [+0.000, +0.013] ~0` (`60` origins), squared miss `−0.0009 [−0.0018, +0.0001] ~0` (`n = 25,850`), Assists Poisson dev. `−0.00014 [−0.00051, +0.00021] ~0` (`n = 25,471`).
+    - **By season:** `2026/27` Assists `−0.00064 [−0.00141, +0.00009] ~0`, cap `7.00 → 7.00` (0 changes); `2025/26` Assists `−0.00023 [−0.00074, +0.00023] ~0`, cap `6.49 → 6.37` (`−0.11 [−0.34, +0.00]`, 1 change); `2024/25` Assists `−0.00006 [−0.00064, +0.00046] ~0`, cap `9.03 → 8.71` (`−0.31 [−0.94, +0.00]`, 1 change).
+  - **Variant C (`{"fwd_goal_mult": 0.92, "fwd_assist_mult": 2.1}`):**
+    - **Pooled `2025/26 + 2024/25`:** 5-GW picks `+0.004 [+0.000, +0.013] ~0` (`60` origins), squared miss `−0.0012 [−0.0029, +0.0005] ~0` (`n = 25,850`), Goals Poisson dev. `−0.00002 [−0.00015, +0.00011] ~0`, Assists Poisson dev. `−0.00014 [−0.00051, +0.00021] ~0` (`n = 25,471`).
+    - **By season:** `2026/27` Goals `−0.00003`, Assists `−0.00064`, cap `7.00 → 7.00` (0 changes); `2025/26` cap `6.49 → 6.23` (`−0.26 [−0.66, +0.00]`, 2 changes); `2024/25` cap `9.03 → 8.66` (`−0.37 [−1.06, +0.00]`, 2 changes).
+- **Decision:** **Don't adopt.** Under `docs/model-changes.md`, none of the three variants clears zero on pooled 5-GW picks, pooled 1-GW squared miss, or its targeted part score (Goals / Assists Poisson deviance), and all three slightly lowered captain picks in both past seasons (`−0.11` to `−0.37` pts/GW) while barely moving `FWD` correlation. `fplmodel.py` unchanged.
 
 ## 21 Dec 2026 — FL-323: Metric-specific shrinkage `w_pos_map = {"saves": 2000.0}` (targeted change: Saves part; Adopt as Marginal)
 
