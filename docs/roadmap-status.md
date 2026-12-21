@@ -8,6 +8,13 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 21 Dec 2026: FL-327, event-linked Bonus model (`bonus_event_w`) not adopted
+Tested blending historical `bo90` with non-negative event-linked Bonus (`eg`, `ea`, `cs_ev`, `sv_ev` aligned to FPL
+BPS rules) at `0.35 / 0.50 / 0.65` on `bench.py` across all 3 seasons. Pooled Bonus sq. error improved hugely
+(`−0.00225` to `−0.00298`, ~3–4× `bonus_scale=0.95`), **but** pooled 5-GW picks worsened across all three variants
+(`−0.071` to `−0.117`, CI wholly below zero at `0.50`/`0.65`, `2024/25` no-harm failure at `0.35`) because replacing
+`bo90` with `eg/ea/cs` discarded persistent baseline-BPS skill. `fplmodel.py` unchanged.
+
 ## 21 Dec 2026: FL-326, higher market weight / lower shrinkage in `team_ratings` not adopted
 Tested `mkt_w = 0.85`, `mkt_w = 1.0`, and `prior_games = 2.0 + mkt_w = 0.85` on `bench.py` across `2026/27`,
 `2025/26`, and `2024/25` to check whether leaning harder on past bookmaker-implied team strength improved no-odds
