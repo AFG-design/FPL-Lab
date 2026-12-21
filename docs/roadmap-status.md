@@ -8,6 +8,14 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 21 Dec 2026: FL-329, "Next Man Up" teammate injury redistribution not adopted (revisit with full-season flags)
+Tested redistributing `25% / 40% / 55%` of an absent star attacker's missing expected goals & assists to starting
+`MID`/`FWD` teammates on `bench.py` across all 3 seasons. `w = 0.25` was strictly better on `2025/26` Goals
+deviance (`−0.00027 [−0.00051, −0.00003]`) and correlation (`+0.00030`) and leaned positive on every pooled metric
+(`5-GW picks +0.011`, `squared miss −0.0012 [−0.0025, +0.0002]`, `Goals −0.00009`, `Assists −0.00005`), **but**
+every pooled 95% CI crossed zero because past-season archives lack pre-deadline injury flags. `fplmodel.py`
+unchanged; revisit once a full season of pre-deadline flags / `FL-321` predicted lineups is collected.
+
 ## 21 Dec 2026: FL-328, Shot Volume vs Shot Quality & Open-Play vs Set-Piece xG split not adopted
 Tested using PitchAPI shot-level data across `2025/26` (380 matches) and `2026/27` (150 matches). Split-half
 reliability confirmed `shots/90` stabilises 4× faster (~182 mins) than `xG/shot` (~846 mins) and set-piece xG
