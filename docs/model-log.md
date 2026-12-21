@@ -137,10 +137,27 @@ this list and the log for the parameter or part; quote the earlier result in the
 - **Next Man Up teammate injury redistribution (`next_man_up_w = 0.25 / 0.40 / 0.55`, FL-329)** (21 Dec 2026): redistributed `25% / 40% / 55%` of an absent star attacker's (`xg90 ≥ 0.30` or `xa90 ≥ 0.22`, `m < 25`) missing `eg`/`ea` proportionally to starting `MID`/`FWD` teammates (`m ≥ 45`). `w = 0.25` was strictly better on `2025/26` Goals dev. (`−0.00027 [−0.00051, −0.00003]`) and corr (`+0.00030`) and leaned positive on every pooled metric (`5-GW picks +0.011`, `squared miss −0.0012 [−0.0025, +0.0002]`, `Goals −0.00009`, `Assists −0.00005`), **but** every pooled 95% CI crossed zero (archive seasons lack pre-deadline injury flags, missing week 1 of each absence). Don't adopt; worth revisiting once full-season pre-deadline flags/predicted lineups exist.
 - **Baseline-BPS, excess-BPS & GKP/DEF-only event-linked Bonus (`bonus_event_def_w = 0.50`, FL-330)** (21 Dec 2026): follow-up to FL-327. Replacing `bo90` with causal excess `bps` (`max(0, bps − 15/20/24)`) worsened xP MSE (`+0.0025` to `+0.0088`) and corr in `2024/25` and `2026/27` (no `priors.json` anchor for `bps`). Restricting event-linked Bonus to `GKP/DEF` only (`bonus_event_def_w = 0.50`) fixed 5-GW picks (`−0.000 [−0.084, +0.077]`) and kept a strong pooled Bonus sq. err win (`−0.00113 [−0.00152, −0.00077]`), **but** tripped the No-Harm rule on `2026/27` corr (`−0.00053 [−0.00099, −0.00005]`) and slightly worsened pooled xP squared miss (`+0.0006`). Don't adopt.
 - **22-player match BPS contest simulator (FL-331)** (21 Dec 2026): simulated all 22 players per fixture (`N = 500` draws) with shared scorelines, causal baseline non-event `bps/90`, and real FPL BPS rules (`+24/+18/+12` goals, `+9` assists, `+12` CS, `−4` GC, `+2` saves → top 3 win `3/2/1`). Reproduced Solio's GW17 Bonus closely (`Palmer 0.76 vs 0.75`, `Haaland 0.96 vs 1.08`, `B.Fernandes 0.69 vs 0.74`) and cut Bonus MSE across all 3 seasons (`50%` blend: `−0.00204 / −0.00364 / −0.00035`), **but** worsened total xP MSE and corr in `2024/25` (`+0.00483`, `corr −0.00084`) and `2026/27` (`+0.00818`, `corr −0.00090`). Don't adopt.
+- **Faster breakout-starter role trust (`w_pos = 150 / 250` for breakout MID/FWD, FL-332)** (21 Dec 2026): Solio-inspired test lowering positional shrinkage (`w_pos` from `450` to `150` or `250`) strictly for breakout `MID`/`FWD` starters (`pr_mins < 900`, `cur_mins ≥ 270`, `≥ 3` starts in last 5 GWs) across `2026/27`, `2025/26`, and `2024/25`. Helped `2026/27` Goals dev. (`−0.00114 [−0.00184, −0.00032]` at `150`, `−0.00066` at `250`, Breakout MSE `−0.0216` / `−0.0137`) and was flat in `2024/25` (`Breakout MSE −0.0070`), **but** was strictly worse on `2025/26` Assists (`+0.00164 [+0.00083, +0.00255]` at `150`, `+0.00082 [+0.00039, +0.00130]` at `250`) and worsened `2025/26` Goals (`+0.00030` / `+0.00011`) and Breakout MSE (`+0.0263` / `+0.0129`). Don't adopt.
 
 What has been tested on the projection model, with results, so ideas aren't re-tried blindly.
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
+
+## 21 Dec 2026 — FL-332: Faster breakout-starter role trust (`w_pos = 150 / 250` on breakout MID/FWD) (Don't adopt)
+
+- **Log check:** Searched `docs/model-log.md` for `w_pos`, `breakout`, and `prior`. Global `w_pos = 250/200/150/100` and minute-fading `w_pos` were previously rejected (23 Oct, 24 Nov: split seasons / worse). Targeted lower `w_pos` applied **only** to low-prior breakout `MID`/`FWD` starters (new transfers / promoted starters who won a nailed role this season, e.g. Barry, Rogers — where Solio projected `+0.8` to `+1.4` higher than us in GW17) had not been tested.
+- **Design:** Keep `w_pos = 450` for all established players, and reduce `w_pos` to `150` or `250` strictly for `MID`/`FWD` players with `pr_mins < 900`, `cur_mins ≥ 270`, and `≥ 3` starts in the last 5 GWs. Evaluated with paired GW-cluster bootstrap across `2026/27` (`n = 284` breakout rows), `2025/26` (`n = 1,106`), and `2024/25` (`n = 1,028`).
+- **Results:**
+  - **`2026/27` (`n = 284` breakout rows):**
+    - `w_pos = 150`: `ΔGoalDev −0.00114 [−0.00184, −0.00032]` **better**, `All ΔMSE −0.00224`, `Breakout ΔMSE −0.0216`.
+    - `w_pos = 250`: `ΔGoalDev −0.00066 [−0.00105, −0.00021]` **better**, `Breakout ΔMSE −0.0137`.
+  - **`2024/25` (`n = 1,028` breakout rows):**
+    - `w_pos = 250`: `ΔGoalDev +0.00008`, `ΔAstDev −0.00024`, `All ΔMSE −0.00092`, `Breakout ΔMSE −0.0070` (all `~0`).
+  - **`2025/26` (`n = 1,106` breakout rows):**
+    - `w_pos = 150`: **`ΔAstDev +0.00164 [+0.00083, +0.00255]` strictly WORSE**, `ΔGoalDev +0.00030`, `Breakout ΔMSE +0.0263`.
+    - `w_pos = 250`: **`ΔAstDev +0.00082 [+0.00039, +0.00130]` strictly WORSE**, `ΔGoalDev +0.00011`, `Breakout ΔMSE +0.0129`.
+- **Why it failed:** Trusting 3–5 games of current-season `xG/90` and `xA/90` faster catches genuine breakout attackers when they stay hot (`2026/27`), but overreacts to early-season small-sample purple patches in a full 38-GW season (`2025/26`), especially on noisy `xA/90`. Keeping `w_pos = 450` protects against chasing false breakouts.
+- **Decision:** **Don't adopt.** Strictly worse on `2025/26` Assists and Breakout MSE; split direction across seasons. `fplmodel.py` unchanged.
 
 ## 21 Dec 2026 — FL-331: 22-player match BPS contest simulator for Bonus (Don't adopt)
 

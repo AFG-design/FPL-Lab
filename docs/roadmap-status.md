@@ -8,6 +8,13 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 21 Dec 2026: FL-332, faster breakout-starter role trust (`w_pos = 150 / 250`) not adopted
+Solio-inspired test lowering positional shrinkage (`w_pos` from `450` to `150` or `250`) strictly on breakout
+`MID`/`FWD` starters (`pr_mins < 900`, `cur_mins ≥ 270`, `≥ 3` starts in last 5 GWs) across `2026/27`, `2025/26`,
+and `2024/25`. Improved `2026/27` Goals dev. (`−0.00114` / `−0.00066`, Breakout MSE `−0.0216` / `−0.0137`) and was
+flat in `2024/25`, **but** was strictly worse on `2025/26` Assists (`+0.00164 [+0.00083, +0.00255]` / `+0.00082`)
+and Breakout MSE (`+0.0263` / `+0.0129`) by overreacting to early-season hot streaks. `fplmodel.py` unchanged.
+
 ## 21 Dec 2026: FL-331, 22-player match BPS contest simulator for Bonus not adopted
 Built a vectorised 22-player match BPS contest simulator (`N = 500` draws/fixture: shared scorelines, causal
 baseline non-event `bps/90`, real FPL BPS rules → top 3 win `3/2/1`). It closely reproduced Solio's GW17 Bonus
