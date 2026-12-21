@@ -133,10 +133,35 @@ this list and the log for the parameter or part; quote the earlier result in the
 - **Forward goal & assist multipliers (`fwd_goal_mult = 0.92`, `fwd_assist_mult = 2.1`, FL-324)** (21 Dec 2026): tested three variants on `bench.py` across `2026/27`, `2025/26`, `2024/25` to close striker under-projection (`FWD` bias `−0.06` to `−0.14`). All three leaned slightly better on pooled squared miss (`−0.0006` to `−0.0012`) and targeted part deviance, but every deciding 95% CI crossed zero (pooled Goals `−0.00002 [−0.00015, +0.00011]`, pooled Assists `−0.00014 [−0.00051, +0.00021]`, pooled 5-GW picks `+0.000` to `+0.004`) while nudging 1–2 close captain calls in both past seasons slightly lower (`2025/26 −0.11` to `−0.26`, `2024/25 −0.31` to `−0.37`). Don't adopt.
 - **Team-rating market weight & shrinkage (`mkt_w = 0.85 / 1.0`, `prior_games = 2.0`, FL-326)** (21 Dec 2026): tested three variants on `bench.py` across `2026/27`, `2025/26`, `2024/25` to see if less team shrinkage / more weight on past market ratings improved no-odds future-GW projections. All three leaned worse on pooled 5-GW picks (`−0.045` to `−0.071`), pooled 1-GW squared miss (`+0.0002` to `+0.0007`), and `2025/26` Goals Poisson dev. (`+0.00008` to `+0.00018`, strictly worse). Don't adopt.
 - **Event-linked Bonus model (`bonus_event_w = 0.35 / 0.50 / 0.65`, FL-327)** (21 Dec 2026): blended historical `bo90` with non-negative event-linked Bonus (`eg`, `ea`, `cs_ev`, `sv_ev` aligned to FPL BPS rules). Pooled Bonus sq. error improved hugely (`−0.00225` to `−0.00298`, ~3–4× `bonus_scale=0.95`), **but** pooled 5-GW picks worsened across all three variants (`−0.071 [−0.154, +0.004]` at `0.35` with `2024/25 −0.12 [−0.23, −0.02]`, `−0.096 [−0.196, −0.004]` at `0.50`, `−0.117 [−0.226, −0.013]` at `0.65`) because replacing `bo90` with `eg/ea/cs` discarded persistent baseline-BPS skill. Don't adopt.
+- **Shot Volume vs Shot Quality & Open-Play vs Set-Piece xG split (FL-328)** (21 Dec 2026): tested on PitchAPI `2025/26` (380 matches, 8,595 shots) and `2026/27` (150 matches). Split-half confirmed `shots/90` stabilises 4× faster (~182 mins) than `xG/shot` (~846 mins) and `sp_xg/90` (~982 mins), and standalone decomposition beat plain PitchAPI `xG/90` on both seasons, **but** inside the full `fplmodel.py` (which already anchors xG with `priors.json` + `goal_share_w`), `decomp_q20` crossed zero on Goals dev. (`−0.00013` / `−0.00002`) and split direction on xP MSE (`−0.00148` / `+0.00232`), while heavy set-piece shrinkage (`op_sp`) was strictly worse on xP MSE in both seasons (`+0.01206`, `+0.01716`). Don't adopt.
 
 What has been tested on the projection model, with results, so ideas aren't re-tried blindly.
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
+
+## 21 Dec 2026 — FL-328: Split Shot Volume (`shots/90`) vs Shot Quality (`xG/shot`) and Open-Play vs Set-Piece xG (Don't adopt)
+
+- **Log check:** Searched `docs/model-log.md` for `shots/90`, `xG/shot`, `shot quality`, `shot volume`, and `set-piece xG`. Not previously tested (FL-216 only checked Bzzoiro set-piece data quality).
+- **Data:** PitchAPI shot-level database across `2025/26` (380/380 finished matches, `8,595 / 9,543` = `90.1%` shots matched to FPL IDs) and `2026/27` (`understat/shots.json`, 150 matched finished matches).
+- **Part A — Split-half reliability (`2025/26`, odd vs even GWs, ≥450 mins each half, `n = 301` outfield / `33` FWD):**
+  - `shots/90`: `r = 0.846` (~182 mins to stabilise; FWD `r = 0.830`, ~205 mins).
+  - `xG/90`: `r = 0.821` (~219 mins; FWD `r = 0.787`, ~270 mins).
+  - `op_xg/90`: `r = 0.794` (~259 mins).
+  - `xG/shot`: `r = 0.542` (~846 mins; FWD `r = 0.598`, ~672 mins) — ~4× slower than shot volume.
+  - `sp_xg/90`: `r = 0.505` (~982 mins; FWD `r = 0.497`, ~1,013 mins) — ~4× slower than open-play xG.
+- **Part B — Standalone causal goal prediction (without `priors.json` or `goal_share_w`):**
+  - `decomp_s450_q20` (`shots/90` shrunk at 450 mins × `xG/shot` shrunk at 20 pseudo-shots): beat single PitchAPI `xG/90` on both `2025/26` (`Δ −0.00156`, `n = 9,751`) and `2026/27` (`Δ −0.00056`, `n = 3,455`).
+  - `op450_sp1500`: beat single PitchAPI `xG/90` on both `2025/26` (`Δ −0.00187`) and `2026/27` (`Δ −0.00018`).
+- **Part C — Full-model paired bootstrap test inside `fplmodel.project()` (`priors.json` + `cred_recency` + `goal_share_w = 0.25`):**
+  - **`2025/26` (GW4–38, `n = 12,847`):**
+    - `decomp_q20_w50`: `ΔGoalDev −0.00013 [−0.00068, +0.00039] ~0`, `ΔxP_MSE −0.00148 [−0.00347, +0.00061] ~0`.
+    - `decomp_q20_w100`: `ΔGoalDev +0.00011 [−0.00095, +0.00115] ~0`, `ΔxP_MSE −0.00197 [−0.00591, +0.00216] ~0`.
+    - `op_sp_w100`: `ΔGoalDev +0.00114`, `ΔxP_MSE +0.01206 [+0.00116, +0.02273]` **WORSE**.
+  - **`2026/27` (GW4–15, `n = 4,547`):**
+    - `decomp_q20_w50`: `ΔGoalDev −0.00002 [−0.00071, +0.00082] ~0`, `ΔxP_MSE +0.00232 [−0.00310, +0.00904] ~0`.
+    - `op_sp_w50`: `ΔxP_MSE +0.00765 [+0.00032, +0.01532]` **WORSE**; `op_sp_w100`: `+0.01716 [+0.00273, +0.03176]` **WORSE**.
+- **Why the standalone gain disappeared inside `fplmodel.py`:** `priors.json` (last-season xG) + `goal_share_w = 0.25` already stabilise each player's `xG/90` over ~1,000+ minutes, removing the small-sample `xG/shot` noise that standalone decomposition fixed; heavily shrinking set-piece xG hurt persistent corner-header threats (centre-backs).
+- **Decision:** **Don't adopt.** Every `decomp` CI crosses zero inside the full model and `op_sp` is strictly worse on xP MSE in both seasons. `fplmodel.py` unchanged.
 
 ## 21 Dec 2026 — FL-327: Event-linked Bonus model (`bonus_event_w = 0.35 / 0.50 / 0.65`) (Don't adopt)
 
