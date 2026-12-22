@@ -1,24 +1,25 @@
-"""FL-334: Foreign-league priors for PL newcomers with no priors.json entry."""
-import json
-import os
+"""FL-334: Foreign-league priors for PL newcomers with no priors.json entry.
+
+Runs on the made-up league in tests/test_fwd_assist_mult.py, never the gitignored raw/ files: CI has none when the unit
+tests run (FL-336)."""
 import unittest
 
 import fplmodel as fm
-
-HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+from tests.test_fwd_assist_mult import _make_ctx
 
 
 class ForeignPriorsTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.boot = json.load(open(os.path.join(HERE, "raw", "bootstrap.json")))
-        cls.fixtures = json.load(open(os.path.join(HERE, "raw", "fixtures.json")))
-        cls.live = {g: json.load(open(os.path.join(HERE, "raw", f"live{g}.json"))) for g in (1, 2, 3)}
-        cls.priors = json.load(open(os.path.join(HERE, "priors.json")))
-        # Pick one established PL player (in priors.json) and one newcomer (not in priors.json)
-        pr_ids = set(cls.priors["players"].keys())
-        cls.est_id = next(e["id"] for e in cls.boot["elements"] if str(e["id"]) in pr_ids and e["minutes"] >= 180)
-        cls.new_id = next(e["id"] for e in cls.boot["elements"] if str(e["id"]) not in pr_ids and e["minutes"] >= 180 and e["element_type"] in (2, 3, 4))
+        c = _make_ctx()
+        cls.boot, cls.fixtures = c["boot"], c["fixtures"]
+        cls.live = {g: {"elements": [{"id": pid, "stats": gs[g], "explain": []} for pid, gs in c["pstats"].items()]}
+                    for g in (1, 2, 3)}
+        # One established PL player (a forward, in priors.json) and one newcomer (a midfielder, not in it)
+        cls.est_id, cls.new_id = 4, 3
+        cls.priors = {"players": {str(cls.est_id): {
+            "season": "2025/26", "mins": 3000, "dc_mins": 3000, "start_rate": 0.9, "xg90": 0.5, "xa90": 0.15,
+            "bonus90": 0.5, "saves90": 0.0, "dc90": 3.0, "yc90": 0.1}}}
 
     def test_none_is_identical(self):
         c0 = fm.prepare(self.boot, self.fixtures, self.live, self.priors)
