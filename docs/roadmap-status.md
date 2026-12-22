@@ -8,6 +8,12 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 22 Dec 2026: FL-335, last-season baseline BPS + light match-sim Bonus blend not adopted
+FL-331's match contest rebuilt with a last-season BPS anchor and blended at 20% / 30%. Bonus itself improved
+(`−0.00153` / `−0.00212`, pooled), 5-GW picks were flat, **but** `2024/25` correlation got strictly worse and total xP
+leaned worse. The anchor added nothing over the same blend without it. Fourth Bonus rebuild with this pattern, so
+the advice is to stop retrying simulated and event-linked Bonus. `fplmodel.py` unchanged; the simulator is kept in `tools/bonus_sim_eval.py`.
+
 ## 21 Dec 2026: FL-334, foreign-league priors for PL newcomers adopted as Marginal (`understat/foreign_priors.json`)
 Built `tools/make_foreign_priors.py` and `understat/foreign_priors.json` (`93` matched `2026/27` PL newcomers from
 `2025/26` Championship promoted clubs + LaLiga/Bundesliga/Serie A/Ligue 1 via PitchAPI, league-discounted). Blended
