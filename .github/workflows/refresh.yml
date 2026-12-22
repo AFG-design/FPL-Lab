@@ -63,6 +63,7 @@ jobs:
         env:
           FPL_TEAM_ID: ${{ vars.FPL_TEAM_ID || '8122679' }}
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+          PITCHAPI_KEY: ${{ secrets.PITCHAPI_KEY }}
         run: |
           git config user.name "fpl-lab-bot"
           git config user.email "actions@users.noreply.github.com"

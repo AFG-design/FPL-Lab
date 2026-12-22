@@ -8,6 +8,123 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 22 Dec 2026: FL-335, last-season baseline BPS + light match-sim Bonus blend not adopted
+FL-331's match contest rebuilt with a last-season BPS anchor and blended at 20% / 30%. Bonus itself improved
+(`−0.00153` / `−0.00212`, pooled), 5-GW picks were flat, **but** `2024/25` correlation got strictly worse and total xP
+leaned worse. The anchor added nothing over the same blend without it. Fourth Bonus rebuild with this pattern, so
+the advice is to stop retrying simulated and event-linked Bonus. `fplmodel.py` unchanged; the simulator is kept in `tools/bonus_sim_eval.py`.
+
+## 21 Dec 2026: FL-334, foreign-league priors for PL newcomers adopted as Marginal (`understat/foreign_priors.json`)
+Built `tools/make_foreign_priors.py` and `understat/foreign_priors.json` (`93` matched `2026/27` PL newcomers from
+`2025/26` Championship promoted clubs + LaLiga/Bundesliga/Serie A/Ligue 1 via PitchAPI, league-discounted). Blended
+in `fplmodel.py` strictly for `xg/xa/dc` when a player has no `priors.json` entry (`bonus/saves/yc` and `priors.json`
+untouched). `2026/27` GW3–15 paired bootstrap: DefCon Brier strictly better (`−0.00017 [−0.00031, −0.00002]` all,
+`−0.00091 [−0.00166, −0.00012]` newcomers), Goals dev. `−0.00645` and xP MSE `−0.01749` on newcomers. Re-check at
+season end.
+
+## 21 Dec 2026: FL-333, removed 0.95× final calibration squash (`cal_slope = 1.0, cal_int = 0.0`, ADR 0004)
+Owner product decision (see `docs/adr/0004-un-squashed-raw-xp.md`) to show un-squashed raw xP so headline numbers
+sit closer to rival FPL models (`Haaland 5.35 → 5.59`, `B.Fernandes 5.13 → 5.36`, `Palmer 4.77 → 4.98` in GW17).
+Pick and captain order are unchanged (`bench.py` 2 Dec: pooled 5-GW picks `−0.012 ~0`, 1-GW corr `+0.00066` /
+`+0.00033`), with a small known MAE trade-off (`+0.025` to `+0.029` pts/player).
+
+## 21 Dec 2026: FL-332, faster breakout-starter role trust (`w_pos = 150 / 250`) not adopted
+Solio-inspired test lowering positional shrinkage (`w_pos` from `450` to `150` or `250`) strictly on breakout
+`MID`/`FWD` starters (`pr_mins < 900`, `cur_mins ≥ 270`, `≥ 3` starts in last 5 GWs) across `2026/27`, `2025/26`,
+and `2024/25`. Improved `2026/27` Goals dev. (`−0.00114` / `−0.00066`, Breakout MSE `−0.0216` / `−0.0137`) and was
+flat in `2024/25`, **but** was strictly worse on `2025/26` Assists (`+0.00164 [+0.00083, +0.00255]` / `+0.00082`)
+and Breakout MSE (`+0.0263` / `+0.0129`) by overreacting to early-season hot streaks. `fplmodel.py` unchanged.
+
+## 21 Dec 2026: FL-331, 22-player match BPS contest simulator for Bonus not adopted
+Built a vectorised 22-player match BPS contest simulator (`N = 500` draws/fixture: shared scorelines, causal
+baseline non-event `bps/90`, real FPL BPS rules → top 3 win `3/2/1`). It closely reproduced Solio's GW17 Bonus
+(`Palmer 0.76 vs 0.75`, `Haaland 0.96 vs 1.08`, `B.Fernandes 0.69 vs 0.74`) and lowered Bonus MSE in all 3 seasons
+(`50%` blend: `−0.00204 / −0.00364 / −0.00035`), **but** worsened total xP MSE and correlation in `2024/25`
+(`+0.00483`, `corr −0.00084`) and `2026/27` (`+0.00818`, `corr −0.00090`). `fplmodel.py` unchanged.
+
+## 21 Dec 2026: FL-330, baseline-BPS, excess-BPS & GKP/DEF-only event-linked Bonus not adopted
+Follow-up to FL-327. Replacing `bo90` with causal excess `bps` worsened xP MSE and corr in `2024/25` and `2026/27`
+(no `priors.json` anchor for `bps`). Restricting event-linked Bonus to `GKP`/`DEF` only (`bonus_event_def_w = 0.50`)
+fixed FL-327's 5-GW pick drop (`−0.000`) and kept a strong pooled Bonus sq. err win (`−0.00113 [−0.00152, −0.00077]`),
+**but** tripped the No-Harm rule on `2026/27` correlation (`−0.00053 [−0.00099, −0.00005]`) and slightly worsened
+pooled total xP squared miss (`+0.0006`). `fplmodel.py` unchanged.
+
+## 21 Dec 2026: FL-329, "Next Man Up" teammate injury redistribution not adopted (revisit with full-season flags)
+Tested redistributing `25% / 40% / 55%` of an absent star attacker's missing expected goals & assists to starting
+`MID`/`FWD` teammates on `bench.py` across all 3 seasons. `w = 0.25` was strictly better on `2025/26` Goals
+deviance (`−0.00027 [−0.00051, −0.00003]`) and correlation (`+0.00030`) and leaned positive on every pooled metric
+(`5-GW picks +0.011`, `squared miss −0.0012 [−0.0025, +0.0002]`, `Goals −0.00009`, `Assists −0.00005`), **but**
+every pooled 95% CI crossed zero because past-season archives lack pre-deadline injury flags. `fplmodel.py`
+unchanged; revisit once a full season of pre-deadline flags / `FL-321` predicted lineups is collected.
+
+## 21 Dec 2026: FL-328, Shot Volume vs Shot Quality & Open-Play vs Set-Piece xG split not adopted
+Tested using PitchAPI shot-level data across `2025/26` (380 matches) and `2026/27` (150 matches). Split-half
+reliability confirmed `shots/90` stabilises 4× faster (~182 mins) than `xG/shot` (~846 mins) and set-piece xG
+(~982 mins), and standalone decomposition beat raw PitchAPI `xG/90` in both seasons. Inside the full
+`fplmodel.py` (which already anchors xG with `priors.json` + `goal_share_w`), however, `shots/90 × xG/shot`
+crossed zero on Goals deviance (`−0.00013` / `−0.00002`) and split direction on xP MSE (`−0.00148` / `+0.00232`),
+while heavy set-piece shrinkage worsened xP MSE in both seasons (`+0.01206`, `+0.01716`). `fplmodel.py` unchanged.
+
+## 21 Dec 2026: FL-327, event-linked Bonus model (`bonus_event_w`) not adopted
+Tested blending historical `bo90` with non-negative event-linked Bonus (`eg`, `ea`, `cs_ev`, `sv_ev` aligned to FPL
+BPS rules) at `0.35 / 0.50 / 0.65` on `bench.py` across all 3 seasons. Pooled Bonus sq. error improved hugely
+(`−0.00225` to `−0.00298`, ~3–4× `bonus_scale=0.95`), **but** pooled 5-GW picks worsened across all three variants
+(`−0.071` to `−0.117`, CI wholly below zero at `0.50`/`0.65`, `2024/25` no-harm failure at `0.35`) because replacing
+`bo90` with `eg/ea/cs` discarded persistent baseline-BPS skill. `fplmodel.py` unchanged.
+
+## 21 Dec 2026: FL-326, higher market weight / lower shrinkage in `team_ratings` not adopted
+Tested `mkt_w = 0.85`, `mkt_w = 1.0`, and `prior_games = 2.0 + mkt_w = 0.85` on `bench.py` across `2026/27`,
+`2025/26`, and `2024/25` to check whether leaning harder on past bookmaker-implied team strength improved no-odds
+future-GW projections. All three leaned worse on pooled 5-GW picks (`−0.045` to `−0.071`), pooled 1-GW squared
+miss (`+0.0002` to `+0.0007`), and `2025/26` Goals Poisson deviance (`+0.00008` to `+0.00018`, strictly worse).
+Keeping `mkt_w = 0.70` and `prior_games = 4.0` protects against bookmakers overpricing heavy favourites.
+`fplmodel.py` unchanged.
+
+## 21 Dec 2026: FL-325, daily fixture odds refresh and retirement of player odds from refresh
+Following FL-320 (Don't adopt), retired `odds_players.py` (~60 credits/GW) from `scripts/refresh.py` and added a
+24-hour daily refresh to `odds.py` alongside the existing 72/24/3 h pre-deadline checkpoints (2 credits/call,
+~60 credits/month total). Early-week planners (Monday/Tuesday) now pick up updated next-GW lines and newly opened
+subsequent-GW odds as soon as bookmakers post them, while `history/fixture_odds_gw*.json` keeps all three
+pre-deadline checkpoints intact.
+
+## 21 Dec 2026: FL-324, forward goal & assist multipliers not adopted
+Tested raising `fwd_goal_mult` (`0.88 → 0.92`), `fwd_assist_mult` (`1.8 → 2.1`), and both together on `bench.py`
+across `2026/27`, `2025/26`, and `2024/25` to close striker under-projection (`FWD` bias `−0.06` to `−0.14`). All
+three leaned slightly positive on pooled 1-GW squared miss (`−0.0006` to `−0.0012`) and targeted part deviance,
+but every deciding 95% CI crossed zero (Goals `−0.00002 [−0.00015, +0.00011]`, Assists
+`−0.00014 [−0.00051, +0.00021]`, 5-GW picks `+0.000` to `+0.004`) while nudging captain picks slightly lower in
+both past seasons (`2025/26 −0.11` to `−0.26`, `2024/25 −0.31` to `−0.37`). `fplmodel.py` unchanged.
+
+## 21 Dec 2026: FL-323, metric-specific shrinkage `w_pos_map = {"saves": 2000.0}` adopted as Marginal
+Split-half reliability on `2024/25` and `2025/26` showed goalkeeper saves (`1,289–6,031` mins to stabilise) were
+3–10× noisier than our shared `w_pos = 450`. Adopting `w_pos_map = {"saves": 2000.0}` (targeted change: Saves part)
+improved pooled Saves sq. error by `−0.00697 [−0.01078, −0.00298]`, pooled 1-GW squared miss by
+`−0.0014 [−0.0021, −0.0007]`, and GKP correlation in all 3 seasons (`0.348→0.352`, `0.393→0.396`, `0.311→0.314`)
+with 0 captain changes and 0 flagged segments. `bonus=2000`, `yc=2000` and `dc=250` were not adopted (correlation /
+1-GW picks no-harm flags).
+
+## 21 Dec 2026: FL-322, separate npxG + penalty-taker xG not adopted
+Tested subtracting causal PitchAPI penalty xG from FPL xG and replacing flat `pen_xg = 0.05` with `0.10 / 0.12 / 0.14`
+on `2026/27` (GW4–15, `n = 4,547`) and `2025/26` (GW4–38, `n = 13,035`, 380/380 PitchAPI matches). Helped `2026/27`
+(`ΔMSE −0.01355 [−0.02509, −0.00246]` at `0.14`), but worsened full-season `2025/26` MSE across all players
+(`+0.01006 [+0.00190, +0.01785]`) and was flat noise on `2025/26` takers (`n = 411`). `fplmodel.py` unchanged.
+
+## 21 Dec 2026: FL-320, player goalscorer & assist odds not adopted (GW8–15 re-test)
+Re-tested saved pre-deadline `history/player_odds_gw*.json` snapshots across 8 completed GWs for goals (`n = 2,717`)
+and 6 completed post-FL-091 GWs for assists (`GW10–15`, `n = 1,511`, 0 two-sided fair O/U pairs). Goals are worse at
+every de-vigged weight and flat/worse team-normalised; assists lean slightly positive (`−0.00147 [−0.00381, +0.00077]`)
+but cross zero; total xP squared miss is `+0.00218` (both) or `−0.00031 [−0.00404, +0.00317]` (assists only).
+`fplmodel.py` unchanged. Next xP accuracy lever: **FL-321** (PitchAPI pre-deadline predicted lineups).
+
+## 21 Dec 2026: FL-288, PitchAPI replaces Understat for shots, chances created and PPDA
+Understat has been returning its maintenance page since 1 Nov (stuck at 89 matches). Adopted **PitchAPI** (`pitchapi.py`,
+free tier €0, 15,000 req/day, 2025/26 & 2026/27 coverage, permissive terms allowing public-site publishing) as the
+primary shot-level xG, chances-created and PPDA collector, normalising into our existing `understat/` schema so
+`build.py`, `styles.py`, `role_shifts.py`, `validate.py` and the Stats/Shotmap views work unchanged. Validated across
+all 159 finished 2026/27 PL matches: 0 missing player IDs/coords/xG, 469/469 active players matched (0.0% unmapped),
+20/20 PPDA teams, 0 unrated matches. `scripts/refresh.py` runs `pitchapi.py` when `PITCHAPI_KEY` is set and keeps
+`understat.py` as a fallback.
+
 ## 14 Dec 2026: FL-134, blending FPL's real `ep_next` not adopted
 Tested on seven finished GWs of saved pre-deadline snapshots (GW8–14, `n = 3,372`): FPL's `ep_next` alone is far weaker
 than our model (MSE `7.02` vs `5.66`, corr `0.400` vs `0.491`), and blending 5–20% crosses zero on squared miss while

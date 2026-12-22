@@ -162,7 +162,15 @@ def prepare_context():
     """Build the model's context (fplmodel.prepare), with selling counts and European congestion."""
     global c, ctx, elements, euro_err, euro_flags, euro_n, euro_skipped, euro_state, ex, f, sell_info, selling, t
     global teams, tid, x
-    ctx = prepare(boot, fixtures, model_live, priors, market, sp_data, status_log)
+    foreign_priors = None
+    _fp_path = os.path.join(HERE, "understat", "foreign_priors.json")
+    if os.path.exists(_fp_path):
+        try:
+            with open(_fp_path) as _f:
+                foreign_priors = json.load(_f)
+        except (OSError, ValueError) as ex:
+            print("foreign priors skipped:", ex)
+    ctx = prepare(boot, fixtures, model_live, priors, market, sp_data, status_log, foreign_priors=foreign_priors)
     # FL-131 (13 Dec 2026): xmins_sell shadow scored on GW11-14 and not adopted (Brier +0.0002 [-0.0034, +0.0033]);
     # shadow retired so builds no longer make ~670 element-summary calls per refresh. Only fetched if xmins_sell is on.
     sell_info = None
@@ -1975,6 +1983,9 @@ def assemble_output():
                  "status_log": {"state": status_state, "gws": status_loaded_gws, "error": status_err},
                  "europe": {"state": euro_state, "competitions": euro_n, "unconfirmed": euro_skipped, "error": euro_err},
                  "priors_season": next(iter((priors or {}).get("players", {}).values()), {}).get("season"),
+                 # FL-283: each position's positional average, "this season" or "last season" (fewer than 5 regulars
+                 # this season, e.g. GW1-2); validate.py shows the fallback on the Health page. None: season over.
+                 "pos_prior_src": res.get("pos_prior_src") if res else None,
                  "prev_built": prev_built,   # the refresh before this one (None: unknown), for validate.py's gap warning
                  "build_secs": None},
         "manager": {"name": f'{entry["player_first_name"]} {entry["player_last_name"]}', "team": entry["name"],
