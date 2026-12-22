@@ -140,10 +140,34 @@ this list and the log for the parameter or part; quote the earlier result in the
 - **Baseline-BPS, excess-BPS & GKP/DEF-only event-linked Bonus (`bonus_event_def_w = 0.50`, FL-330)** (21 Dec 2026): follow-up to FL-327. Replacing `bo90` with causal excess `bps` (`max(0, bps − 15/20/24)`) worsened xP MSE (`+0.0025` to `+0.0088`) and corr in `2024/25` and `2026/27` (no `priors.json` anchor for `bps`). Restricting event-linked Bonus to `GKP/DEF` only (`bonus_event_def_w = 0.50`) fixed 5-GW picks (`−0.000 [−0.084, +0.077]`) and kept a strong pooled Bonus sq. err win (`−0.00113 [−0.00152, −0.00077]`), **but** tripped the No-Harm rule on `2026/27` corr (`−0.00053 [−0.00099, −0.00005]`) and slightly worsened pooled xP squared miss (`+0.0006`). Don't adopt.
 - **22-player match BPS contest simulator (FL-331)** (21 Dec 2026): simulated all 22 players per fixture (`N = 500` draws) with shared scorelines, causal baseline non-event `bps/90`, and real FPL BPS rules (`+24/+18/+12` goals, `+9` assists, `+12` CS, `−4` GC, `+2` saves → top 3 win `3/2/1`). Reproduced Solio's GW17 Bonus closely (`Palmer 0.76 vs 0.75`, `Haaland 0.96 vs 1.08`, `B.Fernandes 0.69 vs 0.74`) and cut Bonus MSE across all 3 seasons (`50%` blend: `−0.00204 / −0.00364 / −0.00035`), **but** worsened total xP MSE and corr in `2024/25` (`+0.00483`, `corr −0.00084`) and `2026/27` (`+0.00818`, `corr −0.00090`). Don't adopt.
 - **Faster breakout-starter role trust (`w_pos = 150 / 250` for breakout MID/FWD, FL-332)** (21 Dec 2026): Solio-inspired test lowering positional shrinkage (`w_pos` from `450` to `150` or `250`) strictly for breakout `MID`/`FWD` starters (`pr_mins < 900`, `cur_mins ≥ 270`, `≥ 3` starts in last 5 GWs) across `2026/27`, `2025/26`, and `2024/25`. Helped `2026/27` Goals dev. (`−0.00114 [−0.00184, −0.00032]` at `150`, `−0.00066` at `250`, Breakout MSE `−0.0216` / `−0.0137`) and was flat in `2024/25` (`Breakout MSE −0.0070`), **but** was strictly worse on `2025/26` Assists (`+0.00164 [+0.00083, +0.00255]` at `150`, `+0.00082 [+0.00039, +0.00130]` at `250`) and worsened `2025/26` Goals (`+0.00030` / `+0.00011`) and Breakout MSE (`+0.0263` / `+0.0129`). Don't adopt.
+- **Last-season baseline BPS + light match-sim Bonus blend (`bonus_sim_w = 0.2 / 0.3`, FL-335)** (22 Dec 2026): FL-331's 22-player contest rebuilt (`tools/bonus_sim_eval.py`) with a rule-change-proof last-season BPS anchor. Pooled Bonus sq. error better (`−0.00153` / `−0.00212`, CIs below zero) and 5-GW picks flat (`+0.000` / `+0.005`), **but** `2024/25` corr strictly worse (`−0.00037 [−0.00065, −0.00004]` / `−0.00058 [−0.00100, −0.00009]`) and pooled squared miss leaned worse (`+0.0010` / `+0.0016`, `~0`). The anchor added nothing over the same blend without it. Don't adopt; don't retry blends of a simulated Bonus.
 
 What has been tested on the projection model, with results, so ideas aren't re-tried blindly.
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
+
+## 22 Dec 2026 — FL-335: Last-season baseline BPS + light match-sim Bonus blend (`bonus_sim_w = 0.2 / 0.3`) (Don't adopt)
+
+- **Kind:** targeted change (part: Bonus). Variants listed before any run: V1 anchor + 20% blend, V2 anchor + 30% blend, V3 30% blend without the anchor (control, not a candidate).
+- **Log check:** searched `bonus`, `bps`, `contest`, `prior`. FL-331 (same contest, no anchor, 50% / 100%): Bonus better in 3 seasons, total xP MSE and corr worse in `2024/25` and `2026/27`. FL-330: excess-BPS and GKP/DEF-only Bonus failed no-harm on `2026/27` corr. FL-327: event-linked Bonus hurt 5-GW picks. 29 Oct: whole-match simulator "not worth it".
+- **Data:** `bps` is in FPL's `history_past` and in every archive season (`2022/23`–`2025/26`). FL-331's code was never committed, so the contest was rebuilt in `tools/bonus_sim_eval.py` (2,000 draws a match, fixed seeds, `fplmodel.py` untouched; run it with `bench` or `backtest`).
+- **BPS isn't comparable between seasons:** regressing each season's player-match BPS shows GKP and DEF lose about 4 BPS per goal conceded from `2024/25` and none before, so raw DEF baseline fell `13.0 → 8.4` per 90. The anchor strips that out and uses each player's gap to his position's average in that season. GKP get no anchor (season-to-season r about 0).
+- **Results (`bench.py`, candidate − current):**
+
+|  | V1 anchor 20% | V2 anchor 30% | V3 no anchor 30% |
+|---|---|---|---|
+| Pooled 5-GW picks | `+0.000 [−0.063, +0.062]` | `+0.005 [−0.065, +0.071]` | `+0.014 [−0.058, +0.079]` |
+| Pooled Bonus sq. error | **`−0.00153 [−0.00186, −0.00123]`** | **`−0.00212 [−0.00261, −0.00167]`** | **`−0.00213 [−0.00261, −0.00167]`** |
+| Pooled squared miss | `+0.0010 [−0.0006, +0.0025]` | `+0.0016 [−0.0007, +0.0039]` | `+0.0010 [−0.0013, +0.0032]` |
+| Corr `2024/25` | **`−0.00037 [−0.00065, −0.00004]` worse** | **`−0.00058 [−0.00100, −0.00009]` worse** | `−0.00037 [−0.00077, +0.00007]` |
+| Corr `2025/26` | `+0.00013` ~0 | `+0.00017` ~0 | `+0.00013` ~0 |
+| Corr `2026/27` | `−0.00004` ~0 | `−0.00008` ~0 | `−0.00004` ~0 |
+| Top-5 `2025/26` | `−0.02` ~0 | **`−0.07 [−0.17, −0.01]` worse** | **`−0.08 [−0.17, −0.01]` worse** |
+| `--compare` flags | none | none | none |
+
+- **Examples (GW17, V2):** Palmer Bonus `0.35 → 0.40`, Thiago `0.56 → 0.63`, Haaland `0.93 → 0.93`, B.Fernandes `0.82 → 0.82`, Gabriel `0.49 → 0.45`. The anchor itself moved none of them by more than `0.02`.
+- **Why:** the contest predicts Bonus better on its own, but total xP doesn't get closer. Likely reason (not tested): it moves Bonus with goals and clean sheets, so their misses are counted twice. Last season's baseline BPS adds nothing `bonus90` and this season's BPS don't already say.
+- **Decision:** **Don't adopt.** Both candidates fail no-harm (`2024/25` corr; V2 also `2025/26` top-5). Fourth Bonus rebuild with the same pattern (FL-327, FL-330, FL-331): Bonus better, total xP not.
 
 ## 21 Dec 2026 — FL-334: Foreign-league priors for Premier League newcomers (`understat/foreign_priors.json`) (Adopt as Marginal)
 
