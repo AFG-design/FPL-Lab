@@ -700,7 +700,7 @@ function plannerRebuild() {
   const draftXp = rbXp(RB.slots, g, wk.chip);
   const realXp = rbXp(realSlots, g, wk.chip);
   const xpDelta = draftXp - realXp;
-  const gwButtons = sum.weeks.map(w => `<button data-sbgw="${w.gw}" aria-pressed="${w.gw === g}">GW${w.gw}${w.chip ? ` <span class="tag">${CHIP_SHORT[w.chip]}</span>` : ""}<small>${w.n} move${w.n === 1 ? "" : "s"}${w.hits ? ` · −${4 * w.hits}` : ""} · ${f1(w.team.pts)}</small></button>`).join("");
+  const gwButtons = sum.weeks.map(w => `<button data-sbgw="${w.gw}" aria-pressed="${w.gw === g}">GW${w.gw}${w.chip ? ` <span class="tag">${CHIP_SHORT[w.chip]}</span>` : ""}<small>${f1(w.team.pts)} xP</small><small>${w.n} move${w.n === 1 ? "" : "s"}${w.hits ? ` (−${4 * w.hits})` : ""}</small></button>`).join("");
   const showingReal = RB.view === "real";
   const srcSlots = showingReal ? realSlots : RB.slots;
   const baseSet = new Set(RB.base);
@@ -811,7 +811,7 @@ function plannerEditor() {
   const t = wk.team;
   const fresh = new Set(SB.moves.filter(m => m.gw <= g).map(m => m.in));
   const problems = sum.weeks.filter(w => w.bank < 0 || w.over.length);
-  const gwButtons = sum.weeks.map(w => `<button data-sbgw="${w.gw}" aria-pressed="${w.gw === g}">GW${w.gw}${w.chip ? ` <span class="tag">${CHIP_SHORT[w.chip]}</span>` : ""}<small>${w.n} move${w.n === 1 ? "" : "s"}${w.hits ? ` · −${4 * w.hits}` : ""} · ${f1(w.team.pts)}</small></button>`).join("");
+  const gwButtons = sum.weeks.map(w => `<button data-sbgw="${w.gw}" aria-pressed="${w.gw === g}">GW${w.gw}${w.chip ? ` <span class="tag">${CHIP_SHORT[w.chip]}</span>` : ""}<small>${f1(w.team.pts)} xP</small><small>${w.n} move${w.n === 1 ? "" : "s"}${w.hits ? ` (−${4 * w.hits})` : ""}</small></button>`).join("");
   const movesList = SB.moves.length ? SB.moves.map((m, k) => `<div class="move" data-mv="${m.gw}:${m.in}" style="justify-content:space-between"><span><span class="tag">GW${m.gw}</span> <span class="out">▼ ${esc(P[m.out].name)}</span> <span class="in">▲ ${esc(P[m.in].name)}</span> <span class="muted mono" title="Player xP over ${planSpan(m.gw)}, in minus out">${sgn(xpFrom(m.in, m.gw, planLeft(m.gw)) - xpFrom(m.out, m.gw, planLeft(m.gw)))}</span></span><button class="btn" data-undo="${k}" aria-label="Remove move ${esc(P[m.out].name)} to ${esc(P[m.in].name)}">Remove</button></div>`).join("") : `<p class="muted" style="margin:0">No moves yet. Add a suggestion, tap a player on the pitch, open the <b>Rebuild</b> tab, or load an optimiser plan.</p>`;
   const delta = sum.gain;
   const mult = {}; t.xi.forEach(i => mult[i] = 1); mult[t.cap] = 2;

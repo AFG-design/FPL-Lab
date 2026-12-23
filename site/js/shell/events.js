@@ -251,7 +251,7 @@ function bind() {
   // FL-122: strips that scroll sideways show it with a faded edge (components/ui.js), on Fixtures and Stats.
   // Never the Planner's tabs (.pviews, .gwsel, .pvstratseg: FL-090). FL-208's strategy cards left with the old My team tab.
   // The edge is checked on render and on scroll only, so a resize or late font can leave it stale until the next scroll.
-  if (["fixtures", "stats", "review"].includes(S.view)) scrollStrips("#app .seg");
+  if (["fixtures", "stats", "review", "vsmodel"].includes(S.view)) scrollStrips("#app .seg");
   if (S.view === "fixtures") bindFixtures();
   if (S.view === "quiz") bindQuiz();
 }

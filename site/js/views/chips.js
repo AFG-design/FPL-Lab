@@ -2,10 +2,13 @@
 /* ---------- Chips ---------- */
 function vChips() {
   const g = D.meta.next_gw;
-  const chipCard = c => `<div class="chip ${c.used ? "used" : ""}"><h3>${c.name}</h3><span class="muted">GW${c.from}–${c.to}</span><div style="margin-top:6px">${c.used ? `<span class="pill mut">Used GW${c.used}</span>` : c.available ? `<span class="pill good">Available</span>` : `<span class="pill bad">Expired</span>`}</div></div>`;
+  const chipCard = c => `<div class="chip ${c.used ? "used" : ""}"><h3>${c.name}</h3><span class="muted">GW${c.from}–${c.to}</span><div style="margin-top:6px">${c.used ? `<span class="pill mut">Used GW${c.used}</span>` : c.available && c.from > g ? `<span class="pill mut">Unlocks GW${c.from}</span>` : c.available ? `<span class="pill good">Available</span>` : `<span class="pill bad">Expired</span>`}</div></div>`;
   // FL-143: first-half and second-half chips apart, with the GW20 renewal between them
   const half1 = D.chips.filter(c => c.to <= 19), half2 = D.chips.filter(c => c.to > 19);
-  const chips = half1.map(chipCard).join("") + (half1.length && half2.length ? `<div class="chip-divider" role="separator"><span>Chips renew at GW20</span></div>` : "") + half2.map(chipCard).join("");
+  // FL-346: once every first-half chip is played or expired, that half is one line, so the chips you still hold come first
+  const done1 = half1.length > 0 && half2.length > 0 && half1.every(c => c.used || !c.available);
+  const doneLine = done1 ? `<dl class="chips-done"><dt>First set</dt>${half1.map(c => `<dd><b>${c.name}</b> ${c.used ? `used GW${c.used}` : `expired GW${c.to}`}</dd>`).join("")}</dl>` : "";
+  const chips = (done1 ? "" : half1.map(chipCard).join("")) + (!done1 && half1.length && half2.length ? `<div class="chip-divider" role="separator"><span>Chips renew at GW20</span></div>` : "") + half2.map(chipCard).join("");
   const rows = (D.gw_info || []).map(r => `<tr><td>GW${r.gw}</td><td class="n">${r.squad_playing}/15</td><td class="n">${f1(r.bench_xp)}</td><td>${esc(P[r.tc_player]?.name || "–")}</td><td class="n">${f1(r.tc_xp * 3)}</td></tr>`).join("");
   const dgw = D.season_gws.filter(r => r.gw >= g && (r.doubles.length || r.blanks.length));
   const tc1 = D.chips.find(c => c.key === "3xc" && c.to <= 19);
@@ -16,9 +19,10 @@ function vChips() {
   if (tc1 && tc1.available) adv.push(`Your first-half <b>Triple Captain</b> must be played by GW${tc1.to}. ${dgw.some(r => r.gw <= tc1.to && r.doubles.length) ? "A double gameweek falls before then, which is the best spot." : `No doubles are scheduled before then, so aim it at the best single fixture.${tcProjection}`}`);
   if (!bestTc) adv.push("No projection for the best week yet");
   adv.push("The second set of chips unlocks in GW20. Save Bench Boost and Free Hit for the doubles and blanks, which usually get announced around the cup rounds.");
-  return `<header class="page-title"><h1>Chips</h1><p>When to play each chip, how Bench Boost weeks compare, and what your played chips earned.</p></header>
+  return `<header class="page-title"><h1>Chips</h1><p>When to play each chip, and what yours earned.</p></header>
     <div class="panel chips-panel"><h2 style="margin-bottom:12px">Chip planner</h2><p class="verdict">${adv.join("<br><br>")}</p></div>
     <div class="chips">${chips}</div>
+    ${doneLine}
     ${benchBoostCompare()}
     ${chipNowVsBest(g)}
     ${chipLedger()}
