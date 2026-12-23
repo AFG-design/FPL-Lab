@@ -169,6 +169,32 @@ from odds/archive/ since PR #24, 31 Oct 2026).
 - **Why:** the contest predicts Bonus better on its own, but total xP doesn't get closer. Likely reason (not tested): it moves Bonus with goals and clean sheets, so their misses are counted twice. Last season's baseline BPS adds nothing `bonus90` and this season's BPS don't already say.
 - **Decision:** **Don't adopt.** Both candidates fail no-harm (`2024/25` corr; V2 also `2025/26` top-5). Fourth Bonus rebuild with the same pattern (FL-327, FL-330, FL-331): Bonus better, total xP not.
 
+## 23 Dec 2026 — FL-308: planning against one named rival (pre-registered; result below once run)
+
+**Log check:** searched "rival", "mini-league", "differential", "chase", "captain". Closest: FL-306 (Chase rank and Play
+safe against the whole field: neither helps in its situation). Nothing measured against a single team.
+
+**What can and can't work:** a rival's points don't depend on your picks, so the expected gap to them moves only with
+your own xP. "+X expected swing for -Y xP" is therefore not possible: any xP given up is expected gap given up. A
+rival-aware plan can only change how much the gap *swings*, which helps only a manager who is behind. So the measure is
+the chance of catching up, not points.
+
+**Set before any run** (`tools/rival_replay.py`; its docstring has the full method):
+- Episodes of 8 weeks from GW6, 14, 22 and 30, both past seasons, from Balanced's own replay squad, 2 sampled rivals a
+  seed. You see only the rival's team of the week before. Real rivals' past picks aren't archived, so rivals are
+  sampled: the model's projections bent by a fixed personal opinion of each player (sd 25%) and a pull towards popular
+  players. Checked on overlap only, before any result: squads picked that way share 4-5 starters with the model's own
+  XI, against about 2 for the average manager (real ownership), as an engaged mini-league rival should.
+- **Three variants:** `captain` (swap the captain when he's the rival's too and the next costs at most 1 xP), `team`
+  (whole-team swing reward 0.15, at most 2 plan points given up), `bold` (0.30, at most 4).
+- **Deciding measure:** chance of catching up, averaged over deficits Balanced overcomes about 40%, 25% and 10% of the
+  time, minus Balanced's, paired. Likely range: 95% bootstrap over season x start blocks (8), since seeds and rivals in
+  a block share the same football.
+- **Bar:** a variant passes if its range is wholly above zero on seeds 0-4 **and** again on fresh seeds 5-9 (run only if
+  something passes). No pass: no UI.
+- **Second reading, not deciding:** the same chance if the model's own xP and variance were exactly right. It shows the
+  size of gain to expect, as 8 blocks can only detect a large one.
+
 ## 21 Dec 2026 — FL-334: Foreign-league priors for Premier League newcomers (`understat/foreign_priors.json`) (Adopt as Marginal)
 
 - **Log check:** Searched `docs/model-log.md` for `foreign`, `Championship`, `newcomer`, and `priors`. Not previously tested (previous newcomer work only touched `xmins` arrival guesses in FL-030/FL-175).
