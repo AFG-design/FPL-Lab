@@ -130,6 +130,9 @@ this list and the log for the parameter or part; quote the earlier result in the
   allowances for both, and levers including Play safe's captain rule; all pre-registered, none adopted. Both strategies
   were retired on 13 Dec (FL-307); their settings live in `strategy_replay.py`.
 - **Judging strategies by situation, not season average (FL-306)** (5 Dec 2026): pre-registered; none helps.
+- **Playing against one mini-league rival (FL-308)** (23 Dec 2026): pre-registered; 20 replay pairs, GW29–38. Chasing a
+  rival from behind (`lam −0.15` on their picks) cost 15.8 pts over 10 weeks and won less often from every gap; copying
+  them when ahead didn't narrow the gap. No gap's likely range wholly above zero. Balanced stays; no rival mode.
 - **Player goalscorer & assist odds re-test (FL-320)** (21 Dec 2026): GW8–15 goals (`n = 2,717`) worse at every weight de-vigged (`+0.00045` to `+0.00882`) and flat/worse team-normalised (`GW10–15`, `n = 2,016`); GW10–15 assists (`n = 1,511`, 0 two-sided fair O/U pairs) team-normalised `−0.00147 [−0.00381, +0.00077]` crosses zero; total xP MSE `−0.00031 [−0.00404, +0.00317]` (assists only) to `+0.00374` (both). Don't adopt.
 - **Separate non-penalty xG + penalty-taker xG (FL-322)** (21 Dec 2026): PitchAPI `2025/26` (380 matches, 82/92 pens matched) & `2026/27` (GW4–15) penalty xG subtracted from FPL xG with `pen_xg = 0.10 / 0.12 / 0.14`. Improved `2026/27` (`ΔMSE −0.01355 [−0.02509, −0.00246]` at `0.14`, aided by live `penalties_order == 1`), but worsened full-season `2025/26` (`n = 13,035`, `ΔMSE +0.01006 [+0.00190, +0.01785]`, `ΔGoalDev +0.00023`) and was flat noise on `2025/26` takers (`n = 411`, `ΔMSE +0.00184 [−0.10968, +0.10785]`). Don't adopt.
 - **Forward goal & assist multipliers (`fwd_goal_mult = 0.92`, `fwd_assist_mult = 2.1`, FL-324)** (21 Dec 2026): tested three variants on `bench.py` across `2026/27`, `2025/26`, `2024/25` to close striker under-projection (`FWD` bias `−0.06` to `−0.14`). All three leaned slightly better on pooled squared miss (`−0.0006` to `−0.0012`) and targeted part deviance, but every deciding 95% CI crossed zero (pooled Goals `−0.00002 [−0.00015, +0.00011]`, pooled Assists `−0.00014 [−0.00051, +0.00021]`, pooled 5-GW picks `+0.000` to `+0.004`) while nudging 1–2 close captain calls in both past seasons slightly lower (`2025/26 −0.11` to `−0.26`, `2024/25 −0.31` to `−0.37`). Don't adopt.
@@ -145,6 +148,67 @@ this list and the log for the parameter or part; quote the earlier result in the
 What has been tested on the projection model, with results, so ideas aren't re-tried blindly.
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
+
+## 23 Dec 2026 — FL-308: playing against one mini-league rival (pre-registered; none helps)
+
+The question: in a mini-league you only need to beat specific people. Does a plan that plays against one rival's team
+(rather than the whole field) make you more likely to finish ahead of that rival? Not "expected swing": the rival's
+team is fixed, so your expected gain on them is just your own projected points, which Balanced already maximises.
+What a rival-aware plan can change is the spread of the gap, and with it the chance of finishing ahead.
+
+**Strategies** (`strategy_replay.py`, replay only; `optimise.py` unchanged): the solver's existing risk term
+(`eo`/`lam`) aimed at the rival. `eo` = the rival's picks from the gameweek before (XI 1, captain 2: what you can see on
+FPL at a deadline), so shared players cancel and only differences carry risk. The window's first week has no rival
+picks yet and is played as Balanced.
+- `rivalchase` (used when behind): `lam = −0.15`, rewarding differentials against the rival.
+- `rivalprotect` (used when ahead): `lam = +0.15`, copying the rival's starters and captain.
+- Each may give up at most 2 projected points per plan against Balanced; no hits; `--pick app` (the site's choice).
+  These numbers are written here before any run and won't be tuned on the results.
+
+**Test (written before any of it was run):**
+- Window: the last 10 gameweeks (GW29–38) of 2024-25 and 2025-26, chips off. "You" and the rival each start from their
+  own squad (`--seed`), so the two teams differ like real mini-league rivals.
+- Pairs: you seeds 1–10 against rival seeds 11–20 (you seed s plays rival s + 10), both seasons: 20 pairs. The rival
+  plays Balanced. You play Balanced, `rivalchase` and `rivalprotect`, each a separate team against the same rival.
+- Starting gap G at GW29: behind 10, 20, 30 (you play `rivalchase`) and ahead 10, 20, 30 (`rivalprotect`). For each pair:
+  you finish ahead if G + (your points − the rival's points over GW29–38) > 0; a tie counts as half.
+- Measure per gap: the rival-aware strategy's win rate minus Balanced's, paired by pair, with a 95% bootstrap likely
+  range over the 20 pairs (`tools/rival_eval.py`).
+- **Adopt for a situation** only if its likely range is wholly above zero on these seeds **and** again on fresh seeds
+  (you 21–30 against rivals 31–40), run only if the first passes. Otherwise Balanced stays the plan against a rival.
+
+**Power, said up front:** 20 pairs is small for a win rate. Only a large gain (roughly 25 points of win rate or more)
+can show as a range wholly above zero, so "no clear gain" is the likely result even if a small gain exists. That's still
+the decision the owner needs: a small gain isn't worth a new Planner mode.
+
+**Caveats:** rivals are replay teams, not real managers (past seasons' real picks aren't public); a real rival takes
+hits, plays chips and changes captain on hunches. The replay's simple auto-subs apply to both teams alike.
+
+**Result** (you seeds 1–10 against rivals 11–20, 2024-25 and 2025-26, GW29–38: 20 pairs; 0 rule violations, 0 solves
+stopped by the clock). Win rate from each starting gap; difference from Balanced with likely range:
+
+| Gap at GW29 | Plays | Wins (rival-aware) | Wins (Balanced) | Difference | Verdict |
+|---|---|---|---|---|---|
+| behind 30 | `rivalchase` | 0.15 | 0.20 | −0.05 [−0.25, +0.10] | crosses zero |
+| behind 20 | `rivalchase` | 0.30 | 0.35 | −0.05 [−0.25, +0.15] | crosses zero |
+| behind 10 | `rivalchase` | 0.35 | 0.45 | −0.10 [−0.30, +0.10] | crosses zero |
+| ahead 10 | `rivalprotect` | 0.65 | 0.65 | +0.00 [−0.15, +0.15] | crosses zero |
+| ahead 20 | `rivalprotect` | 0.75 | 0.65 | +0.10 [+0.00, +0.25] | not wholly above zero |
+| ahead 30 | `rivalprotect` | 0.75 | 0.80 | −0.05 [−0.25, +0.10] | crosses zero |
+
+Your points minus the rival's over the 10 weeks (mean, spread): Balanced `+2.1` (sd `39.9`), `rivalchase` `−13.7`
+(sd `49.6`), `rivalprotect` `−1.8` (sd `44.0`).
+
+- **Playing against the rival when behind does what it says, and it doesn't pay.** It widened the gap's spread (sd 40 →
+  50), but cost 15.8 real points over 10 weeks against Balanced (worse in 15 of 20 pairs), far more than its 2-point
+  plan budget suggests: the budget is in projected points and is spent again every week. The extra spread doesn't make
+  up for it: its win rate was lower than Balanced's from every gap behind.
+- **Copying the rival when ahead didn't narrow the gap's spread** (sd 44 against Balanced's 40) and cost 3.9 points.
+  The one positive cell (ahead 20, +0.10) isn't wholly above zero and is flanked by 0.00 and −0.05.
+- **Fresh seeds not run:** the rule runs them only if the first seeds pass. **Decision: Balanced stays the plan against
+  a rival; no rival mode in the Planner.** This matches FL-300 and FL-306: taking on risk, against the field or one
+  rival, costs more points than the extra swing is worth. The Planner's "For your rank" options (FL-305) stay the way to
+  take a risk knowingly.
 
 ## 22 Dec 2026 — FL-335: Last-season baseline BPS + light match-sim Bonus blend (`bonus_sim_w = 0.2 / 0.3`) (Don't adopt)
 
