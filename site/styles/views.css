@@ -1738,9 +1738,9 @@ h4.rv-h { font-size: 18px; }
 }
 
 /* Press feedback: a control shrinks slightly while pressed, so a tap visibly lands. No transition, so it never lags a
-   quick tap; off with reduced motion. (Hover lifts on .pc and .mcard give way to this while pressed.) */
+   quick tap; off with reduced motion. (Hover lifts on .pc give way to this while pressed.) */
 @media (prefers-reduced-motion: no-preference) {
   .btn:active, .seg button:active, .chipbtn:active, .searchbtn:active, .theme-toggle:active, .pl-chip:active,
-  .rs-btn:active, .tm-chip:active, .tm-slot:active, .rb-x:active, .pc:active, .mcard:active, .sheetbody button:active, .bottomnav button:active, #sidenav button:active { transform: scale(.97); }
+  .rs-btn:active, .tm-chip:active, .tm-slot:active, .rb-x:active, .pc:active, .sheetbody button:active, .bottomnav button:active, #sidenav button:active { transform: scale(.97); }
   .pfold > summary:active { transform: scale(.99); }   /* a full-width row: 3% of it would be a lurch */
 }

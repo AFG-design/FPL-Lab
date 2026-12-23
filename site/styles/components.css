@@ -713,48 +713,63 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
 /* ---------- club crests ---------- */
 .crest { --sz: 28px; display: inline-grid; place-items: center; width: var(--sz); height: var(--sz); flex: none; position: relative; }
 .crest img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 1px 1px rgb(0 0 0 / 25%)); }
+
+/* Liverpool, Spurs and Forest crests are plain white files, invisible on light mode's white: draw them black there (FL-350) */
+:root[data-theme="light"] .crest img:is([src="badges/14.png"], [src="badges/6.png"], [src="badges/17.png"]) { filter: brightness(0); }
 .crest i { display: none; }
 .crest.nob i { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; background: var(--club); color: #fff; font-style: normal; font-size: calc(var(--sz) * .3); font-weight: 800; letter-spacing: -.02em; box-shadow: inset 0 0 0 2px rgb(255 255 255 / 25%); }
 
 /* ---------- live scores ---------- */
 .scores { margin-bottom: 20px; }
 .scores h2 { display: flex; align-items: center; gap: 8px; }
-.score-rail { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 10px; }
-.mcard { display: grid; gap: 8px; align-content: start; padding: 12px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: 0 1px 2px rgb(0 0 0 / 12%); transition: transform var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease); }
+.mc-key { margin: 0 0 8px; }
 
-@media (hover: hover) and (pointer: fine) { .mcard:hover { transform: translateY(-1px); border-color: var(--line-strong); } }
-.mcard.live { border-color: color-mix(in srgb, var(--good) 55%, var(--line)); background: linear-gradient(180deg, color-mix(in srgb, var(--good) 9%, var(--surface)), var(--surface) 60%); }
-.mcard.ft { background: var(--surface); }
-.mcard.mine { box-shadow: inset 3px 0 0 var(--hi-text), 0 1px 2px rgb(0 0 0 / 12%); }
-.mc-top { display: flex; justify-content: space-between; align-items: center; font-size: var(--fs-xs); font-weight: 700; letter-spacing: .02em; min-height: 18px; }
-.mc-live { display: inline-flex; align-items: center; gap: 6px; color: var(--good); }
-.mc-live i { width: 8px; height: 8px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 0 color-mix(in srgb, var(--good) 60%, transparent); }
-.mc-ft { color: var(--muted); }
-.mc-pre { color: var(--muted); font-weight: 600; }
-.mc-tag { font-size: 11px; font-weight: 600; color: var(--hi-text); }
-.mc-team { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; }
-.mc-club { all: unset; display: flex; align-items: center; gap: 12px; min-width: 0; cursor: pointer; font-weight: 600; }
-.mc-club span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mc-club:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--r-sm); }
+/* one board, not a card per match (FL-350): the 1px gaps let the line colour through, so rows need no borders of their own */
+.scoreboard { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--line); }
+.mcard { display: grid; grid-template-columns: minmax(0, 1fr) 84px minmax(0, 1fr); align-content: start; gap: 0 8px; padding: 14px 16px; background: var(--surface); }
+.mcard:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.mc-side { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.mc-side.h { align-items: flex-end; text-align: right; }
+.mc-side.a { align-items: flex-start; }
+.mc-club { all: unset; display: flex; align-items: center; gap: 10px; min-width: 0; max-width: 100%; min-height: 32px; cursor: pointer; font-size: 15px; font-weight: 600; line-height: 1.15; }
+.mc-side.h .mc-club { flex-direction: row-reverse; }
+.mc-club > span:last-child { min-width: 0; overflow-wrap: break-word; }
+.mc-side.lost .mc-club { color: var(--muted); font-weight: 500; }
+.mc-club:focus-visible, .mc-p:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--r-sm); }
 
-@media (hover: hover) and (pointer: fine) { .mc-club:hover span { text-decoration: underline; text-underline-offset: 3px; } }
-.mc-sc { font-size: 22px; font-variant-numeric: tabular-nums; line-height: 1; min-width: 1ch; text-align: right; }
-.mcard.ft .mc-team:not(.win) .mc-sc { color: var(--muted); }
-.mc-ev { font-size: var(--fs-xs); color: var(--muted); border-top: 1px solid var(--line); padding-top: 8px; }
-.mc-ev > div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.mc-ev > div span:last-child { text-align: right; }
-.mc-ev > div span::before { content: "⚽ "; }
-.mc-ev > div span:empty::before, .mc-ev > div span:only-child::before { content: none; }
-.mc-red { margin: 4px 0 0; color: var(--bad); }
-.mc-mine { display: flex; flex-wrap: wrap; gap: 4px; }
-.mc-p { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 999px; background: var(--sunk); font-size: 11.5px; font-weight: 600; }
-.mc-p:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.mc-p b { color: var(--accent-text); font-variant-numeric: tabular-nums; }
+@media (hover: hover) and (pointer: fine) { .mc-club:hover > span:last-child, .mc-p:hover { text-decoration: underline; text-underline-offset: 3px; } }
+.mc-mid { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.mc-sc, .mc-ko { font-family: var(--display); font-weight: 700; line-height: 32px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mc-sc { font-size: 32px; }
+.mc-sc i { margin: 0 5px; color: var(--muted); font-style: normal; font-weight: 500; }
+.mc-ko { font-size: 22px; }
+.mc-st { font-size: var(--fs-xs); font-weight: 600; color: var(--muted); line-height: 1; }
+.mc-live { display: inline-flex; align-items: center; gap: 5px; }
+.mcard.live .mc-sc, .mc-live { color: var(--good); }
+.mc-live i { width: 7px; height: 7px; border-radius: 50%; background: var(--good); }
+.mc-ev { display: flex; flex-wrap: wrap; gap: 2px 10px; margin: 0; font-size: var(--fs-xs); line-height: 1.4; color: var(--muted); }
+.mc-side.h .mc-ev, .mc-side.h .mc-mine { justify-content: flex-end; }
+.mc-red > i { display: inline-block; width: 8px; height: 11px; margin-right: 5px; border-radius: 1.5px; background: var(--bad); vertical-align: -1px; }
+.mc-mine { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.mc-p { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; }
+.mc-p b { min-width: 20px; padding: 2px 5px; border-radius: 5px; background: var(--fg); color: var(--surface); text-align: center; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
 
-@media (max-width: 700px) {
-  .score-rail { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin: 0 -16px; padding: 2px 16px 6px; gap: 10px; }
-  .score-rail::-webkit-scrollbar { display: none; }
-  .mcard { flex: 0 0 76%; scroll-snap-align: start; }
+@media (max-width: 860px) { .scoreboard { grid-template-columns: minmax(0, 1fr); } }
+
+@media (max-width: 480px) {
+  /* the two sides share one grid, so your players get a full-width line under the match instead of stacking in half of it */
+  .mcard { grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1fr); gap: 0 6px; padding: 10px 12px; }
+  .mc-side { display: contents; }
+  .mc-mid { grid-area: 1 / 2 / 3 / 3; padding-top: 2px; gap: 2px; }
+  .mc-club { grid-row: 1; gap: 6px; font-size: 13.5px; letter-spacing: -.01em; }
+  .mc-club .crest { --sz: 24px !important; }
+  .mc-ev { grid-row: 2; gap: 0 8px; }
+  .mc-side.h > :is(.mc-club, .mc-ev) { grid-column: 1; justify-self: end; text-align: right; }
+  .mc-side.a > :is(.mc-club, .mc-ev) { grid-column: 3; justify-self: start; }
+  .mc-mine { grid-column: 1 / -1; gap: 0 16px; }
+  .mc-side.h .mc-mine { justify-content: flex-start; }
+  .mc-side.a .mc-mine { justify-content: flex-end; }
+  .mc-sc { font-size: 28px; }
 }
 .fx-club { display: inline-flex; align-items: center; gap: 8px; }
 .tm-title { display: flex; align-items: center; gap: 12px; }

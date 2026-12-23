@@ -8,6 +8,11 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 23 Dec 2026: FL-350, one results board for match scores
+The owner disliked the match cards on Current GW. They are replaced by one board: home, score, away, with scorers, red
+cards and your players' points under their own team. The yellow "Your players" stripe and tag are gone there. Phones list
+all ten matches instead of a sideways strip, which makes that page longer.
+
 ## 23 Dec 2026: FL-348, phone fixes from the ux-ui-agent-skills kit
 The owner asked for a second UI pass with the `plugin87/ux-ui-agent-skills` kit. Its browser gates were run on all 17 pages
 and its findings applied within the current look: xP table filters fold on phones, the Quiz answer box is a normal height,
