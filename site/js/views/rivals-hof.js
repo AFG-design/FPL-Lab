@@ -728,15 +728,15 @@ function drawHofShareCard(cv, d) {
 
   // Dark pitch background
   const g = x.createLinearGradient(0, 0, W, H);
-  g.addColorStop(0, "#0f1a16"); g.addColorStop(1, "#15221c");
+  g.addColorStop(0, "#111214"); g.addColorStop(1, "#18191b");
   x.fillStyle = g; x.fillRect(0, 0, W, H);
 
   // Header
   x.fillStyle = "#5ccf94"; x.font = `700 22px ${disp}`;
   x.fillText("FPL LAB · MINI-LEAGUE HALL OF FAME", 44, 50);
-  x.fillStyle = "#e7efe9";
+  x.fillStyle = "#ececee";
   x.fillText(fit(d.leagueName.toUpperCase(), 760, `700 46px ${disp}`), 44, 96);
-  x.fillStyle = "#93a69a"; x.font = `500 18px ${body}`;
+  x.fillStyle = "#a1a2a8"; x.font = `500 18px ${body}`;
   x.fillText(`${d.spanTxt} · ${d.seasonCount} season${d.seasonCount === 1 ? "" : "s"} · ${d.memberCount} current managers`, 44, 126);
 
   // Badge cards row
@@ -748,8 +748,8 @@ function drawHofShareCard(cv, d) {
       x.strokeStyle = "#33493e"; x.lineWidth = 1.5; rr(bx, by, bw, 76, 10); x.stroke();
       x.fillStyle = lbl === "TROPHIES" ? "#f0c46b" : lbl === "WOODEN SPOON" ? "#ff6b5e" : "#5ccf94";
       x.font = `700 15px ${disp}`; x.fillText(lbl, bx + 14, by + 24);
-      x.fillStyle = "#e7efe9"; x.fillText(fit(who, bw - 28, `700 20px ${body}`), bx + 14, by + 50);
-      x.fillStyle = "#93a69a"; x.font = `500 14px ${body}`; x.fillText(fit(sub, bw - 28, `500 14px ${body}`), bx + 14, by + 68);
+      x.fillStyle = "#ececee"; x.fillText(fit(who, bw - 28, `700 20px ${body}`), bx + 14, by + 50);
+      x.fillStyle = "#a1a2a8"; x.font = `500 14px ${body}`; x.fillText(fit(sub, bw - 28, `500 14px ${body}`), bx + 14, by + 68);
     });
   }
 
@@ -766,7 +766,7 @@ function drawHofShareCard(cv, d) {
     ["PTS vs AVG", 1070, "right"],
     ["PEAK OR", 1156, "right"],
   ];
-  x.fillStyle = "#93a69a"; x.font = `700 16px ${disp}`;
+  x.fillStyle = "#a1a2a8"; x.font = `700 16px ${disp}`;
   cols.forEach(([lbl, cx, al]) => { x.textAlign = al; x.fillText(lbl, cx, ty0); });
   x.strokeStyle = "#33493e"; x.lineWidth = 1;
   x.beginPath(); x.moveTo(44, ty0 + 10); x.lineTo(W - 44, ty0 + 10); x.stroke();
@@ -783,20 +783,20 @@ function drawHofShareCard(cv, d) {
     }
     const ty = ry + 22;
     x.textAlign = "left";
-    x.fillStyle = r.pos === 1 ? "#f0c46b" : "#93a69a";
+    x.fillStyle = r.pos === 1 ? "#f0c46b" : "#a1a2a8";
     x.font = `700 20px ${disp}`; x.fillText(String(r.pos), 64, ty);
-    x.fillStyle = r.me ? "#ffd23f" : "#e7efe9";
+    x.fillStyle = r.me ? "#ffd23f" : "#ececee";
     x.fillText(fit(r.player, 370, `600 19px ${body}`), 110, ty);
     x.textAlign = "right";
-    x.fillStyle = r.titles > 0 ? "#f0c46b" : "#e7efe9"; x.font = `700 21px ${disp}`; x.fillText(String(r.titles), 540, ty);
-    x.fillStyle = "#e7efe9"; x.font = `500 18px ${body}`;
+    x.fillStyle = r.titles > 0 ? "#f0c46b" : "#ececee"; x.font = `700 21px ${disp}`; x.fillText(String(r.titles), 540, ty);
+    x.fillStyle = "#ececee"; x.font = `500 18px ${body}`;
     x.fillText(String(r.podiums), 640, ty);
     x.fillText(String(r.spoons), 740, ty);
     x.fillText(String(r.seasons), 850, ty);
     x.fillText(String(r.avgFinish), 960, ty);
-    x.fillStyle = String(r.avgPts).startsWith("+") ? "#4fcf8a" : String(r.avgPts).startsWith("−") ? "#ff6b5e" : "#e7efe9";
+    x.fillStyle = String(r.avgPts).startsWith("+") ? "#4fcf8a" : String(r.avgPts).startsWith("−") ? "#ff6b5e" : "#ececee";
     x.fillText(String(r.avgPts), 1070, ty);
-    x.fillStyle = "#93a69a";
+    x.fillStyle = "#a1a2a8";
     x.fillText(String(r.peakOR), 1156, ty);
   });
 

@@ -6,7 +6,7 @@
 footer { margin-top: auto; padding: 0 16px 32px; font-size: var(--fs-xs); color: var(--faint); max-width: 1920px; }
 
 /* wordmark: a tiny pitch-line mark and the name */
-.wordmark { display: inline-flex; align-items: center; gap: 9px; font-weight: 750; font-size: 15px; letter-spacing: .14em; }
+.wordmark { display: inline-flex; align-items: center; gap: 9px; font-weight: 650; font-size: 15px; }
 .wm-mark { width: 22px; height: 15px; border: 1.5px solid var(--accent-text); border-radius: 2px; position: relative; flex: none; }
 .wm-mark::before { content: ""; position: absolute; left: 50%; top: -1px; bottom: -1px; border-left: 1.5px solid var(--accent-text); }
 .wm-mark::after { content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; border: 1.5px solid var(--accent-text); border-radius: 50%; transform: translate(-50%, -50%); background: var(--surface); }
@@ -59,11 +59,11 @@ footer { margin-top: auto; padding: 0 16px 32px; font-size: var(--fs-xs); color:
 }
 .team { display: grid; gap: 2px; min-width: 0; margin-right: auto; }
 .team .wordmark { font-size: 12px; margin-bottom: 6px; }
-.team-name { margin: 0; font-family: var(--display); font-size: 30px; font-weight: 700; line-height: 1.05; letter-spacing: .02em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.team-name { margin: 0; font-size: 22px; font-weight: 500; line-height: 1.2; letter-spacing: -.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .team .sub { font-size: var(--fs-sm); color: var(--muted); }
 .score { display: flex; gap: 8px 28px; flex-wrap: wrap; margin: 0; }
 .score .stat dd:first-of-type { font-family: var(--display); font-size: 28px; font-weight: 700; line-height: 1.1; letter-spacing: .01em; white-space: nowrap; }
-.score .stat dt { font-size: var(--fs-label); font-weight: 600; letter-spacing: var(--ls-label); text-transform: uppercase; color: var(--faint); }
+.score .stat dt { font-size: var(--fs-label); font-weight: 500; color: var(--faint); }
 
 /* the deadline pill: the only yellow number in the header (armband yellow = the deadline, the captain, your selection) */
 .dlpill { flex: none; }
@@ -72,7 +72,7 @@ footer { margin-top: auto; padding: 0 16px 32px; font-size: var(--fs-xs); color:
 .dlpill .deadline:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .dl-cd { font-family: var(--display); font-size: 28px; font-weight: 700; line-height: 1; white-space: nowrap; color: var(--hi-text); }
 .dl-txt { display: grid; gap: 2px; }
-.dl-l { font-size: var(--fs-label); font-weight: 600; letter-spacing: var(--ls-label); text-transform: uppercase; color: var(--fg); }
+.dl-l { font-size: var(--fs-label); font-weight: 500; color: var(--fg); }
 .dlpill .stat-sub { font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; }
 
 @media (min-width: 900px) {
@@ -86,7 +86,7 @@ footer { margin-top: auto; padding: 0 16px 32px; font-size: var(--fs-xs); color:
   }
   .team { grid-template-columns: minmax(0, 1fr); flex: 1 1 0; }
   .team .wordmark, .team .sub { display: none; }
-  .team-name { font-size: 21px; }
+  .team-name { font-size: 17px; }
   .score { order: 4; width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   .score .stat { gap: 0; }
 
@@ -110,7 +110,7 @@ footer { margin-top: auto; padding: 0 16px 32px; font-size: var(--fs-xs); color:
 
 @media (max-width: 360px) {
   .topbar { padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
-  .team-name { font-size: 19px; }
+  .team-name { font-size: 15.5px; }
   .dlpill .deadline { padding: 3px 7px; }
   .score .stat-sub { white-space: normal; }
 }
@@ -170,8 +170,7 @@ footer { margin-top: auto; padding: 0 16px 32px; font-size: var(--fs-xs); color:
     transition: color var(--t-fast) var(--ease);
   }
   .bottomnav .ic { width: 22px; height: 22px; }
-  .bottomnav button[aria-current="page"] { color: var(--accent-text); }
-  .bottomnav button[aria-current="page"] .ic { stroke-width: 2.2; }
+  .bottomnav button[aria-current="page"] { color: var(--accent-text); font-weight: 650; }   /* the weight backs up the colour */
   .bottomnav button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
   #app { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
   footer { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }

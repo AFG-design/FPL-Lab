@@ -1,4 +1,4 @@
-/* Design tokens. "Pitch at night": deep green-black surfaces, pitch green for actions,
+/* Design tokens. Neutral graphite surfaces (FL-309), so the pitch is the green on the page; pitch green for actions,
    armband yellow reserved for the captain, the deadline and the thing you've selected.
    Dark is the default; [data-theme="light"] switches the whole set. */
 
@@ -6,17 +6,17 @@
   color-scheme: dark;
 
   /* surfaces */
-  --bg: #0f1a16;
-  --surface: #15221c;
-  --raised: #1b2b24;
-  --sunk: #0b1411;
-  --line: #24352d;
-  --line-strong: #33493e;
+  --bg: #111214;
+  --surface: #18191b;
+  --raised: #212225;
+  --sunk: #0c0d0e;
+  --line: rgb(255 255 255 / 8%);          /* hairlines: 8% of the text colour, so they sit on any surface */
+  --line-strong: rgb(255 255 255 / 18%);
 
   /* text */
-  --fg: #e7efe9;
-  --muted: #93a69a;
-  --faint: #7d9286;
+  --fg: #ececee;
+  --muted: #a1a2a8;
+  --faint: #8e8f96;
 
   /* brand */
   --accent: #2fa36b;
@@ -39,7 +39,7 @@
   /* fixture difficulty: 1–2 green, 3 grey, 4–5 red */
   --f1: #2fb36d; --f1-fg: #04140b;
   --f2: #93d9ad; --f2-fg: #04140b;
-  --f3: #4b5852; --f3-fg: #fff;
+  --f3: #54565b; --f3-fg: #fff;
   --f4: #ff9d8f; --f4-fg: #2a0703;
   --f5: #c8352c; --f5-fg: #fff;
 
@@ -69,14 +69,12 @@
   --on-turf-bad: #ff9a8f;
   --armband: #ffd23f;
   --armband-fg: #1d1600;
-  --armband-vice: #dfe5e1;
+  --armband-vice: #e2e3e5;
 
   /* type */
   --font: "Inter", system-ui, -apple-system, "Segoe UI", roboto, sans-serif;
   --display: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
   --fs-label: 11px;
-  --ls-label: .09em;
-  --ls-eyebrow: .12em;
   --fs-xs: 11.5px;
   --fs-sm: 13px;
   --fs-md: 14.5px;
@@ -86,9 +84,9 @@
   --fs-num: 26px;
 
   /* shape and space */
-  --r-sm: 6px;
-  --r: 10px;
-  --r-lg: 14px;
+  --r-sm: 8px;    /* controls and cards inside a panel */
+  --r: 12px;      /* panels */
+  --r-lg: 16px;   /* hero and sheets */
   --gap: 16px;
   --sidebar: 232px;
 
@@ -112,15 +110,15 @@
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #f3f6f4;
+  --bg: #f5f5f6;
   --surface: #fff;
   --raised: #fff;
-  --sunk: #e9efeb;
-  --line: #d7e0da;
-  --line-strong: #bccbc1;
-  --fg: #0f1a16;
-  --muted: #55675c;
-  --faint: #5a6b61;
+  --sunk: #ececee;
+  --line: rgb(0 0 0 / 10%);
+  --line-strong: rgb(0 0 0 / 22%);
+  --fg: #18191b;
+  --muted: #5b5c62;
+  --faint: #606167;
   --accent: #17804e;
   --accent-hover: #126c41;
   --accent-fg: #fff;
@@ -135,13 +133,13 @@
   --warn: #875200;
   --bad: #b02f26;
   --info: #1f63b5;
-  --f3: #56635c;
+  --f3: #5d5f64;
   --heat-1: color-mix(in srgb, var(--accent) 8%, var(--surface));
   --heat-2: color-mix(in srgb, var(--accent) 16%, var(--surface));
   --heat-3: color-mix(in srgb, var(--accent) 25%, var(--surface));
   --heat-4: color-mix(in srgb, var(--accent) 35%, var(--surface));
   --heat-5: color-mix(in srgb, var(--accent) 45%, var(--surface));
-  --hatch: rgb(15 26 22 / 9%);
+  --hatch: rgb(0 0 0 / 8%);
   --gold-fg: #7a5600; --gold-bg: rgb(214 160 40 / 20%);
   --silver-fg: #4a5560; --silver-bg: rgb(120 135 150 / 18%);
   --bronze-fg: #8a4a22; --bronze-bg: rgb(190 110 60 / 18%);
@@ -152,7 +150,7 @@
   --hero-glow: rgb(255 255 255 / 6%);
   --chalk: rgb(255 255 255 / 35%);
   --floodlight: rgb(255 255 255 / 10%);
-  --shadow: 0 10px 30px rgb(15 26 22 / 14%);
+  --shadow: 0 10px 30px rgb(0 0 0 / 12%);
 }
 
 /* Inter, self-hosted so it works offline (SIL Open Font License, see vendor/fonts/LICENSE-Inter.txt) */
