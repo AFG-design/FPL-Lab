@@ -8,6 +8,11 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 23 Dec 2026: FL-295, three earlier planner settings kept
+The saved free transfer scale, the reserve goalkeeper weight and the Wildcard bench weight were replayed against their old
+values on five starting squads. None does clear harm (`+14.4`, `+1.8` and `+20.2` points over two seasons, every range
+including zero), so none is reverted. The old 0.90/0.18 calibration is no longer live, so it wasn't re-run.
+
 ## 23 Dec 2026: FL-338, planner stays on raw xP (no re-set after FL-333)
 FL-333's planner replay showed clear harm on seeds 0–4, so putting only the planner back on the old scale was tested on
 fresh seeds with the bar set first. It failed (`−15.4` in total, `−31.6` for Balanced), and over all ten seeds the two

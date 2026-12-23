@@ -31,7 +31,8 @@ Re-run each with `bench.py` at the stated time, candidate = the old value agains
   pooled 5-GW +0.016 [−0.023, +0.058]. Revert if the DC part gain has gone.
 - **FT_SCALE (2.0, 1.6, 1.3, 1.1) (FL-165)** (adopted 20 Nov 2026, entry below). Re-check with the planner replay at
   season end. Old value to test against: `FT_SCALE = None` (flat `FT_VALUE = 1.5`). Adopted at +236 pts across 2
-  seasons × 3 strategies (6/6 cells positive, 0 hits). Revert if the replay gain has gone.
+  seasons × 3 strategies (6/6 cells positive, 0 hits). Revert if the replay gain has gone. Five-seed re-check on
+  23 Dec (FL-295) of today's `(2.25, 1.8, 1.45, 1.25)`: `+14.4 [−54.8, +83.8]`, no clear harm, kept.
 - **dc_blend 15 (FL-224)** (adopted 20 Nov 2026, entry below). Re-check at season end. Old value to test against:
   `{"dc_blend": 4}`. Targeted change (DefCon part): adopted at pooled DC part −0.00037 [−0.00054, −0.00021] better and
   pooled 5-GW +0.045 [−0.010, +0.098]. Revert if the DC part gain has gone.
@@ -150,6 +151,29 @@ this list and the log for the parameter or part; quote the earlier result in the
 What has been tested on the projection model, with results, so ideas aren't re-tried blindly.
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
+
+## 23 Dec 2026 — FL-295: earlier planner settings re-checked on five seeds (none reverted)
+
+- **Why:** `FT_SCALE` (FL-165, `+236`) and `GK_BENCH_W` (`+50`) were adopted on one starting squad, before FL-292 showed the
+  starting squad alone moves a replay 100–200 points. `WC_BENCH_W` (FL-253) already had five seeds, but from before the
+  model changes since; it is re-checked on today's model.
+- **Rule (ADR 0002):** old value against today's, seeds 0–4, 2024/25 + 2025/26, paired by seed. Revert only on clear harm:
+  the whole 95% range of the average total below zero. Balanced only, the one live strategy (FL-307).
+- **Result** (`tools/replay_compare.py`; real points over both seasons, today's value minus the old one):
+
+  | Setting | Old value | Today's value | Seeds 0–4 | 2024/25 | 2025/26 | Average | Likely range |
+  |---|---|---|---|---|---|---|---|
+  | `FT_SCALE` | `None` (flat 1.5) | `(2.25, 1.8, 1.45, 1.25)` | −110, +32, +135, −18, +33 | −5.2 | +19.6 | +14.4 | [−54.8, +83.8] |
+  | `GK_BENCH_W` | 0.1 | 0.02 | −50, −7, +192, −81, −45 | −4.6 | +6.4 | +1.8 | [−61.4, +97.6] |
+  | `WC_BENCH_W` (`--chips solver`) | 0.1 | 1.0 | −49, −19, +147, −3, +25 | −3.6 | +23.8 | +20.2 | [−28.2, +87.0] |
+
+  No solve was stopped by the clock, so the runs repeat exactly.
+- **Read:** no clear harm in any of the three, and no proof of a gain either: every range includes zero. The original gains
+  didn't repeat at anything like their size. Seed 2 supplies most of each positive average, and four of the five
+  `GK_BENCH_W` seeds are negative.
+- **Not re-run:** `cal_slope 0.90 / cal_int 0.18` with the rescaled planner (`+118`). That calibration is no longer live
+  (FL-294, then FL-333 / ADR 0004), so there is nothing to revert. `MIN_PROFIT` and `HIT_GAIN` were not tested on their own.
+- **Decision: keep all three.** `optimise.py` is unchanged. The season-end re-check of `FT_SCALE` stays on the list above.
 
 ## 23 Dec 2026 — FL-308: playing against one mini-league rival (pre-registered; none helps)
 
