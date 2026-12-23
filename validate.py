@@ -67,6 +67,17 @@ import datetime as dt
 import json, math, os, re, sys
 from collections import Counter
 from odds_players import snapshots
+from fplmodel import DEFAULTS as MODEL_DEFAULTS
+
+# FL-337: the next-GW fit-player adjustment the model applies to start chances (fplmodel xmins_fit_div)
+FIT_DIV = MODEL_DEFAULTS["xmins_fit_div"]
+
+
+def fit_start(p_start, fit_div=FIT_DIV):
+    """FL-337: the highest next-GW start chance the forecast can use for a player with this p_start, before flags,
+    rotation and return ramps (which only lower it): p_start itself, or min(0.98, p_start / fit_div) where fplmodel's
+    fit-player adjustment applies. 0 stays 0 (the model doesn't adjust a player it gives no start chance)."""
+    return max(p_start, min(0.98, p_start / fit_div)) if p_start > 0 else 0.0
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -1133,7 +1144,13 @@ def main(path):
                 warnings.append(f"Pre-deadline snapshot for GW{g} wasn't rewritten this build (saved {sp_.get('built')})")
             # start chance as the forecast used it: never above FPL's flag or his chance before flags, and only missing
             # for a blank. Missing: a player not in data.json (no flag or chance to test against) is skipped.
+            # FL-337: "his chance before flags" is p_start after the next-GW fit-player adjustment (fplmodel's
+            # xmins_fit_div, since 24 Nov: min(0.98, p_start / fit_div)), not raw p_start. Testing raw p_start flagged
+            # about half the league every week (232 of 477 players for GW17), so a real mismatch looked like noise.
+            # The allowance is the larger of the two, because the adjustment doesn't apply to every player (no plain
+            # xMins prediction, or selling-informed values) and then the start chance stays at most p_start.
             row_ = {p_["id"]: p_ for p_ in D["players"]}
+            fit_div_ = FIT_DIV
             wrong, none_ = [], []
             for k_, m_ in sp_.get("mins", {}).items():
                 p_ = row_.get(int(k_))
@@ -1143,7 +1160,7 @@ def main(path):
                 if s_ is None:
                     if (sp_.get("xp", {}).get(k_) or [0])[0] > 0:
                         none_.append(k_)
-                elif not 0 <= s_ <= 1 or s_ > (p_.get("p_start") or 0) + 0.011 or (p_.get("chance") is not None and s_ > p_["chance"] / 100 + 0.011):
+                elif not 0 <= s_ <= 1 or s_ > fit_start(p_.get("p_start") or 0, fit_div_) + 0.011 or (p_.get("chance") is not None and s_ > p_["chance"] / 100 + 0.011):
                     wrong.append(p_["name"])
             if wrong:
                 warnings.append(f"Pre-deadline snapshot for GW{g}: start chance above the flag or the model's own for {', '.join(wrong[:5])}")
