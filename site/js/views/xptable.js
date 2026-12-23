@@ -98,22 +98,27 @@ function vXpTable() {
 
   const teamOpts = Object.values(T).sort((a, b) => a.name.localeCompare(b.name)).map(t => `<option value="${t.id}" ${String(S.team) === String(t.id) ? "selected" : ""}>${t.name}</option>`).join("");
   const prices = [4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8, 9, 10, 12, 15];
+  // FL-348: phones fold everything but search and the period behind one Filters button (.xp-f, hidden by CSS there only).
+  // A filter that is on while folded still shows: the button counts them and "Clear filters" stays visible.
+  const fOpen = !!S.xfOpen;
   const active = [S.pos !== "ALL", S.team !== "ALL", S.maxp, S.q, S.xquick !== "all"].filter(Boolean).length;
+  const nFold = active - (S.q ? 1 : 0);   // the search box is never folded
   return `<header class="page-title"><h1>Expected points</h1><p>Projected points for the next ${gws.length} gameweeks.</p></header>
-  <div class="panel explorer xptable">
+  <div class="panel explorer xptable${fOpen ? " xf-open" : ""}">
     <div class="bar"><h2>xP by gameweek</h2><span class="muted" aria-live="polite">${rows.length} player${rows.length === 1 ? "" : "s"}${rows.length > 150 ? ", top 150 shown" : ""}</span></div>
     <div class="filters">
       <input type="search" id="q" placeholder="Search players" value="${esc(S.q)}" aria-label="Search players">
-      <div class="seg" role="group" aria-label="Position">${["ALL", "GKP", "DEF", "MID", "FWD"].map(x => `<button data-fpos="${x}" aria-pressed="${S.pos === x}">${x === "ALL" ? "All" : x}</button>`).join("")}</div>
-      <div class="seg" role="group" aria-label="Show">${[["all", "All"], ["mine", "My squad"], ["star", "Starred"], ["mine_star", "Squad + watchlist"]].map(([k, l]) => `<button data-xquick="${k}" aria-pressed="${S.xquick === k}">${l}</button>`).join("")}</div>
+      <button class="btn xp-fbtn" type="button" data-xfilt="1" aria-expanded="${fOpen}">${icon("filter")}Filters${nFold ? ` (${nFold})` : ""}</button>
+      <div class="seg xp-f" role="group" aria-label="Position">${["ALL", "GKP", "DEF", "MID", "FWD"].map(x => `<button data-fpos="${x}" aria-pressed="${S.pos === x}">${x === "ALL" ? "All" : x}</button>`).join("")}</div>
+      <div class="seg xp-f" role="group" aria-label="Show">${[["all", "All"], ["mine", "My squad"], ["star", "Starred"], ["mine_star", "Squad + watchlist"]].map(([k, l]) => `<button data-xquick="${k}" aria-pressed="${S.xquick === k}">${l}</button>`).join("")}</div>
     </div>
     <div class="filters">
-      <select id="fteam" aria-label="Team"><option value="ALL">All teams</option>${teamOpts}</select>
-      <select id="fmax" aria-label="Max price"><option value="">Max price</option>${prices.map(x => `<option ${+S.maxp === x ? "selected" : ""} value="${x}">Up to £${x.toFixed(1)}m</option>`).join("")}</select>
+      <select class="xp-f" id="fteam" aria-label="Team"><option value="ALL">All teams</option>${teamOpts}</select>
+      <select class="xp-f" id="fmax" aria-label="Max price"><option value="">Max price</option>${prices.map(x => `<option ${+S.maxp === x ? "selected" : ""} value="${x}">Up to £${x.toFixed(1)}m</option>`).join("")}</select>
       <div class="seg" role="group" aria-label="Gameweeks counted">${fcButtons(gws)}</div>
       ${active ? `<button class="btn ghost sm" data-xclear="1">Clear filters (${active})</button>` : ""}
     </div>
-    ${fdrKey()}
+    <div class="xp-key">${fdrKey()}${shown.some(p => MINE.has(p.id)) ? `<span class="xp-yours">Edge = yours</span>` : ""}</div>
     ${shown.length ? `<div class="tablebox"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`
       : stateView({ title: "No players match", body: S.xquick === "star" ? "You haven't starred anyone yet: tap ☆ next to a name." : "Loosen a filter, or clear them all to see every player.", action: `<button class="btn" data-xclear="1">Clear filters</button>` })}
     <p class="note">${term("xp", "xP")} = projected FPL points for that gameweek from FPL Lab's model (minutes, goals, assists, clean sheets, bonus).
@@ -131,6 +136,7 @@ function bindXp() {
     store.set("fpl.xsort", S.xsort); store.set("fpl.xdir", S.xdir); render();
   });
   document.querySelectorAll("[data-xquick]").forEach(b => b.onclick = () => set("xquick", b.dataset.xquick, "fpl.xquick"));
+  document.querySelectorAll("[data-xfilt]").forEach(b => b.onclick = () => { S.xfOpen = !S.xfOpen; render(); $(".xp-fbtn")?.focus(); });
   document.querySelectorAll("[data-xlive]").forEach(b => b.onclick = () => { store.set("fpl.xlive", b.dataset.xlive === "1"); render(); });
   document.querySelectorAll("[data-xstar]").forEach(b => b.onclick = () => { toggleStar(+b.dataset.xstar); render(); });
   document.querySelectorAll("[data-xclear]").forEach(b => b.onclick = () => {

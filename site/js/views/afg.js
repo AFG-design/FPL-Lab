@@ -155,8 +155,8 @@ function vAfg() {
 
   return `${head}<div class="panel afg-hero">
       <div class="bar" style="margin:0 0 8px"><h2>Fan factors · GW${g}</h2><span class="tag">Punt layer</span></div>
-      <p>The model's projections, nudged by what a fan would look at: record against this opponent and at this ground, home and away form, head-to-heads, hot runs, Europe and new managers. It's kept apart from the rest of the app, which still follows the model.</p>
-      <p class="note">Built on your plan's squad (${esc(planName())}). Records cover ${(A.seasons[0] || "").replace("-", "/")} to now. The labels show how far AFG leans, not proof of an edge: see the scoreboard below.</p>
+      <p>The model's projections, nudged by what a fan would look at: records, home and away form, hot runs, Europe and new managers. The labels show how far AFG leans, not proof of an edge: see the scoreboard below.</p>
+      <p class="note">Built on your plan's squad (${esc(planName())}). Records cover ${(A.seasons[0] || "").replace("-", "/")} to now.</p>
     </div>
     <div class="grid2">
       <div class="steps">${capStep}${xiStep}${puntStep}</div>

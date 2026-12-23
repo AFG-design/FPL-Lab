@@ -784,7 +784,7 @@ function quizStatsHtml(stats) {
     <div class="qz-stats-bar" aria-label="Daily quiz statistics">
       <div class="qz-stat-item"><span class="qz-stat-val">${stats.played}</span><span class="qz-stat-lbl">Played</span></div>
       <div class="qz-stat-item"><span class="qz-stat-val">${winPct}%</span><span class="qz-stat-lbl">Win %</span></div>
-      <div class="qz-stat-item"><span class="qz-stat-val">${stats.currentStreak} 🔥</span><span class="qz-stat-lbl">Streak</span></div>
+      <div class="qz-stat-item"><span class="qz-stat-val">${stats.currentStreak}${stats.currentStreak ? " 🔥" : ""}</span><span class="qz-stat-lbl">Streak</span></div>
       <div class="qz-stat-item"><span class="qz-stat-val">${stats.maxStreak}</span><span class="qz-stat-lbl">Max</span></div>
       <div class="qz-stat-item"><span class="qz-stat-val">${avgPts}<small>/80</small></span><span class="qz-stat-lbl">Avg pts</span></div>
       <button class="btn ghost sm qz-dist-toggle" type="button" id="quizStatsToggle" aria-expanded="${QUIZ.statsOpen}">${QUIZ.statsOpen ? "Hide breakdown" : "Breakdown"}</button>

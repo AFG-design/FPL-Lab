@@ -99,7 +99,7 @@ function vmWeek(w) {
   const mHits = sug && t.hits ? `after −${t.hits * 4} in hits` : "no hits";
   const subsTxt = mt.subs?.length ? `Auto-subs: ${mt.subs.map(([o, i]) => `${vmNm(o)} → ${vmNm(i)}`).join(", ")}` : "No auto-subs";
   return `<div class="panel vm-head"><h2>GW${w.gw}: you v the model</h2>
-      ${vmScore(w.you_net, `Actual points, ${hitsTxt}`, t.par, old ? `Its projected score before the deadline: ${f1(t.exp)}, rounded` : `What its team actually scored, ${mHits}. Projected before the deadline: ${f1(t.exp)}`, w.res)}
+      ${vmScore(w.you_net, `Actual points, ${hitsTxt}`, t.par, old ? `Its projected score before the deadline: ${f1(t.exp)}, rounded` : `Actual points, ${mHits}. Projected ${f1(t.exp)} before the deadline`, w.res)}
       ${t.assumed ? `<p class="vm-assumed"><b>Assumed target.</b> No suggestion was saved before the GW${w.gw} deadline (saving began at GW10), so the model's team is its best pick from your own 15, with no transfers.</p>` : ""}
       ${w.you.pts !== w.fpl_pts ? `<p class="vm-assumed"><b>Check:</b> our rules give your team ${w.you.pts}, FPL gave ${w.fpl_pts}.</p>` : ""}
     </div>

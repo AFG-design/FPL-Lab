@@ -550,6 +550,8 @@
 
 @media (max-width: 520px) {
   #quiz .qz-dist-toggle {
+    grid-column: 1 / -1;
+    justify-content: center;
     margin-left: 0;
     min-height: 44px;
   }
@@ -559,13 +561,29 @@
   }
 
   #quiz .qz-archive-sel {
-    flex: 1 1 auto;
+    flex: 1 1 0;
+    min-width: 0;   /* the longest archive label used to push the page sideways at 320px (FL-348) */
     max-width: none;
     min-height: 44px;
   }
 
   #quiz .qz-form {
     flex-direction: column;
+  }
+
+  /* in a column the 220px basis is a height: it made the answer box 220px tall (FL-348) */
+  #quiz .qz-input-wrap {
+    flex: none;
+  }
+
+  /* the five figures on one row, the button under them */
+  #quiz .qz-stats-bar {
+    display: grid;
+    grid-template-columns: repeat(5, auto);
+  }
+
+  #quiz .qz-stat-item {
+    min-width: 0;
   }
 
   #quiz .qz-submit,

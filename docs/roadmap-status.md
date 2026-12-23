@@ -8,6 +8,13 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 23 Dec 2026: FL-348, phone fixes from the ux-ui-agent-skills kit
+The owner asked for a second UI pass with the `plugin87/ux-ui-agent-skills` kit. Its browser gates were run on all 17 pages
+and its findings applied within the current look: xP table filters fold on phones, the Quiz answer box is a normal height,
+nothing scrolls sideways at 320px, text lines are capped at 75 characters. Passed over: its rule against a coloured edge on
+one side (ours marks your players), its "one accent colour" rule (difficulty needs five) and adding its gates to CI (our
+own checks cover the same ground; axe found no accessibility faults).
+
 ## 23 Dec 2026: FL-346, data sooner on the inner pages
 The owner asked for a UI upgrade using Anthropic's `frontend-design` skill. Its critique was applied within the FL-309 to
 FL-345 look, not as a new one: that look was chosen from mock-ups today, and the skill itself says the brief wins. Model gets

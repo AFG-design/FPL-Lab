@@ -10,9 +10,10 @@ section.view { display: grid; gap: 20px; }
 .statgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 20px; }
 .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; margin-bottom: 16px; }
 .note { font-size: var(--fs-sm); color: var(--muted); }
+p.note, .panel > p { max-width: 75ch; }   /* readable line length on wide screens (FL-348) */
 
 /* FL-339: small print never touches the table, tiles or list beside it (a view's own margin still wins) */
-:is(.tablebox, .kpis, .verdict, .alerts, .week-list, .capbars, .statgrid, .gwbars) + .note { margin-top: 12px; }
+:is(.tablebox, .kpis, .verdict, .alerts, .week-list, .capbars, .statgrid, .gwbars, .pitchwrap) + .note { margin-top: 12px; }
 .note + :is(.tablebox, .kpis, .grid2, .chart, .scoreline, .pitchwrap) { margin-top: 12px; }
 :is(.kpis, .filters) + :is(.tablebox, .chart, .verdict) { margin-top: 12px; }
 .empty { padding: 32px 0; text-align: center; color: var(--muted); }
@@ -32,7 +33,11 @@ section.view { display: grid; gap: 20px; }
 .kpis.kpis-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .kpis.kpis-3 .kpi { padding: 12px; }
 
-@media (max-width: 520px) { .kpis.kpis-3 { grid-template-columns: minmax(0, 1fr); } }
+/* phones: three short figures stay side by side (FL-348); a row of tiles that would strand the last one gives it the full width */
+@media (max-width: 520px) {
+  .kpis.kpis-3 { gap: 0 12px; }
+  .kpis:not(.kpis-3) > .kpi:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
 .kpi { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; }
 .kpi b { display: block; font-family: var(--display); font-size: 32px; font-weight: 700; line-height: 1.1; letter-spacing: .005em; }   /* every headline figure in the display face (FL-346) */
 .kpi .lbl, .plansum .lbl { font-size: var(--fs-label); font-weight: 500; color: var(--faint); }
@@ -386,7 +391,7 @@ svg text { fill: var(--muted); font-family: var(--font); font-size: 11px; }
 .legend i.s3 { background: repeating-linear-gradient(to right, var(--warn) 0 5px, transparent 5px 8px); }
 .s4 { stroke: var(--bad); background: var(--bad); }
 .gwbars { overflow-x: auto; display: flex; gap: 5px; align-items: flex-end; height: 96px; }
-.gwbars div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; height: 100%; font-size: 11px; color: var(--muted); }
+.gwbars div { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; height: 100%; font-size: 11px; color: var(--muted); }
 .gwbars i { display: block; width: 100%; background: var(--accent); border-radius: 3px 3px 0 0; }
 
 /* ---------- details / disclosure ---------- */
@@ -701,7 +706,7 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
 .week-list .wk-deadline span { color: var(--hi-text); }
 .week-list .wk-eu span { color: var(--muted); }
 .dl-hero { display: grid; gap: 4px; }
-.dl-hero > b { font-size: 44px; line-height: 1.1; color: var(--hi-text); font-variant-numeric: tabular-nums; }
+.dl-hero > b { font-family: var(--display); font-size: 56px; line-height: 1; color: var(--hi-text); font-variant-numeric: tabular-nums; }
 .stat.deadline[data-godl] { cursor: pointer; }
 .st-when[data-gohealth] { cursor: pointer; }
 
