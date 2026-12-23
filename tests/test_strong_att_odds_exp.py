@@ -376,6 +376,30 @@ class TestStrongAttOddsExp(unittest.TestCase):
             self.assertEqual(res["summary"]["n"], 1)
             self.assertIn("PENDING", res["verdict"])
 
+    def _verdict(self, n, gw38):
+        """Verdict with `n` scored strong-attack fixtures and GW38 in state `gw38` (None: not in the bootstrap)."""
+        from unittest import mock
+        import tools.strong_att_forward as saf
+        boot, fx, _ = _synthetic_fpl_data()
+        boot["events"] = [e for e in boot["events"] if e["id"] != 38]
+        if gw38 is not None:
+            boot["events"].append({"id": 38, "deadline_time": "2027-05-30T13:30:00Z", "finished": gw38})
+        summary = {"n": n,
+                   "goals": {"delta_mae": -0.1, "delta_mae_ci": (-0.2, -0.05),
+                             "delta_dev": -0.1, "delta_dev_ci": (-0.2, -0.05)},
+                   "cs": {"delta_ll": 0.0, "delta_ll_ci": (-0.01, 0.01)}}
+        with tempfile.TemporaryDirectory() as td, mock.patch.object(saf, "summarise_subset", return_value=summary):
+            return [score_forward_logs(hist_dir=td, max_gw=m, boot=boot, fx=fx,
+                                       now=dt.datetime(2027, 4, 20, tzinfo=dt.timezone.utc))["verdict"]
+                    for m in (33, 38)]
+
+    def test_no_verdict_before_gw38_has_finished(self):
+        for gw38 in (False, None):
+            for v in self._verdict(100, gw38):   # --max-gw 33 can't bring it forward
+                self.assertTrue(v.startswith("PENDING"), v)
+        self.assertTrue(self._verdict(100, True)[1].startswith("PASS"))
+        self.assertTrue(self._verdict(99, True)[1].startswith("PENDING"))
+
 
 if __name__ == "__main__":
     unittest.main()

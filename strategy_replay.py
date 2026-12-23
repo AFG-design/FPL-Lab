@@ -261,6 +261,14 @@ def season_tables(season):
     return price, own
 
 
+def check_week_scored(season, k, mins):
+    """Raise when no player has any minutes in gameweek k: the season file is missing or incomplete, and every team
+    would score 0 without a word (FL-333: a half-downloaded merged_gw.csv did this to whole seasons)."""
+    if not any(mins.values()):
+        raise ValueError(f"{season} GW{k}: no player has any minutes, so archive/{season}/ is incomplete. Delete that "
+                         "folder and run again.")
+
+
 def season_chips(season):
     """Real chip pool and legal GW windows {chip_id: (lo_gw, hi_gw)} for a season.
     2024-25: one set (WC1 GW2-19, WC2 GW20-38, FH GW2-38, BB/TC GW1-38); Assistant Manager omitted.
@@ -1219,6 +1227,7 @@ def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
         pl = copy.deepcopy(pl_raw)
         pts = {pid: ctx["pts_gw"].get(pid, {}).get(k, 0) for pid in pl}
         mins = {pid: ctx["pstats"].get(pid, {}).get(k, {}).get("minutes", 0) for pid in pl}
+        check_week_scored(season, k, mins)
         o = own.get(k, {})
         top = max(pl, key=lambda pid: o.get(pid, 0))
         if field_mode == "real-avg":
