@@ -95,14 +95,20 @@ function vNext() {
   if (!c) return `<header class="page-title"><h1>Next deadline</h1></header>${stateView({ title: "No gameweek to plan", body: "The next deadline appears here once FPL publishes it." })}`;
   const { g, me, w0, moves0 } = c, k = planKind(), n = moves0.length;
   const intro = !WEEK_INTRO_DONE; WEEK_INTRO_DONE = true;   // entrance motion on the first draw only
-  const why = k.kind === "model" ? `Straight from the optimiser's recommendation (${esc(k.plan)}). Change anything and it becomes your draft.`
-    : k.kind === "replan" ? "The optimiser re-planned around your locks and rules. Change anything and it becomes your draft."
+  const why = k.kind === "model" ? "Straight from the optimiser. Any change makes it your draft."
+    : k.kind === "replan" ? "Re-planned around your locks and rules. Any change makes it your draft."
     : "Your draft is separate from the model's recommendation. Compare them before you commit.";
-  // the verdict on one band: what you're doing this week on the left, the two ways on to the Planner on the right
+  // the opening banner (FL-344): captain and shirt, then this week's moves. A wildcard can bring 15 moves, so past four
+  // it lists three and counts the rest; no moves is said, not left blank. A shirt that fails to load is removed.
+  const cp = P[me.cap], shown = n > 4 ? 3 : n;
+  const kit = (p, cls, w) => `<img${cls ? ` class="${cls}"` : ""} src="${shirtURL(p)}" srcset="${shirtSet(p)}" sizes="${w}px" alt="" onerror="this.remove()">`;
+  const mvs = n ? moves0.slice(0, shown).map(m => `<li><span class="o"><span class="sr">Out: </span>${esc(P[m.out].name)}</span><span aria-hidden="true">→</span>${kit(P[m.in], "", 24)}<span><span class="sr">In: </span>${esc(P[m.in].name)}</span></li>`).join("")
+    + (n > shown ? `<li class="o">and ${n - shown} more moves</li>` : "") : "<li>No moves planned</li>";
   const hero = `<section class="hero compact${intro ? " intro" : ""}" aria-label="Your plan for GW${g}">
-    <div class="hero-main"><p class="eyebrow">GW${g} · <span class="hero-kind">${k.label}</span> · Deadline ${ukTime(D.meta.deadline)} · <em>${countdown(D.meta.deadline)} left</em></p>
-    <h1>${n ? `${n} move${n > 1 ? "s" : ""} planned.` : "No moves planned."} <span class="cap">${esc(P[me.cap].name)}</span> captain.</h1>
-    <p class="hero-why">${why}${c.later.length ? ` ${c.later.length} more move${c.later.length > 1 ? "s" : ""} later in the plan.` : ""}</p></div>
+    <div class="hero-cap" style="--fit:${Math.min(1, 10 / cp.name.length).toFixed(2)}"><div class="hero-main"><p class="eyebrow">GW${g} · <span class="hero-kind">${k.label}</span> · Deadline ${ukTime(D.meta.deadline)} · <em>${countdown(D.meta.deadline)} left</em></p>
+    <h1><span class="cap">${esc(cp.name)}</span> <span>captain</span></h1></div>${kit(cp, "hero-kit", 140)}</div>
+    <ul class="hero-mv" aria-label="GW${g} moves">${mvs}</ul>
+    <p class="hero-why">${why}${c.later.length ? ` ${c.later.length} more move${c.later.length > 1 ? "s" : ""} later in the plan.` : ""}</p>
     <div class="hero-acts">${n ? `<button class="btn primary" data-howto="${g}">Make these moves on FPL</button><button class="btn" data-plgo="plan">Open planner</button>` : `<button class="btn primary" data-plgo="plan">Open planner</button>`}</div>
   </section>`;
 

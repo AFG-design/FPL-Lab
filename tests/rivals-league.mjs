@@ -47,8 +47,15 @@ test('a change of lead is claimed only with comparable ranks before and after', 
   const rv = row(2, 705, { player: 'Ryan Dresou', rank: 2, last_rank: 1, gw_pts: 60 });
   const lg = { rows: [me, rv] };
   const html = ctx.rvMoment(C, lg, me, { r: rv, kind: 'Closest rival' }, sc);
-  assert.match(html, /You lead by 6 points/);
-  assert.match(html, /You overtook Ryan in GW10, scoring 68 to Ryan's 60/);
+  assert.match(html, />6 <span>points ahead of Ryan<\/span>/);
+  assert.match(html, /You overtook Ryan in GW10: you scored 68, Ryan scored 60\./);
+  // the rival ahead: each score still belongs to the manager who made it (FL-344: it read "Ryan stayed ahead, scoring 68")
+  const up = { ...rv, total: 712, rank: 1, last_rank: 1 }, down = { ...me, rank: 2, last_rank: 2 };
+  const behind = ctx.rvMoment(C, { rows: [down, up] }, down, { r: up, kind: 'Closest rival' }, sc);
+  assert.match(behind, />1 <span>point behind Ryan<\/span>/);
+  assert.match(behind, /Ryan stayed ahead in GW10: you scored 68, Ryan scored 60\./);
+  const same = { ...rv, total: 711 };
+  assert.match(ctx.rvMoment(C, { rows: [me, same] }, me, { r: same, kind: 'Closest rival' }, sc), />Level <span>with Ryan<\/span>/);
   const noPrior = ctx.rvMoment(C, lg, { ...me, last_rank: null }, { r: { ...rv, last_rank: null }, kind: 'Closest rival' }, sc);
   assert.doesNotMatch(noPrior, /overtook/);
   assert.match(noPrior, /no change of lead is claimed/);

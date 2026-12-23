@@ -30,10 +30,12 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-h1, h2, h3 { margin: 0; line-height: 1.2; text-wrap: balance; letter-spacing: -.015em; }
-h1 { font-size: var(--fs-xl); font-weight: 500; }
-h2 { font-size: 19px; font-weight: 500; }
-h3 { font-size: 15.5px; font-weight: 500; }
+/* FL-344: headings use the condensed display face. It runs narrow, so sizes are larger than Inter would need */
+h1, h2, h3, h4 { font-family: var(--display); font-weight: 700; letter-spacing: .003em; }
+h1, h2, h3 { margin: 0; line-height: 1.1; text-wrap: balance; }
+h1 { font-size: 36px; }
+h2 { font-size: 24px; }
+h3 { font-size: var(--fs-h3); }
 p { margin: 0; }
 img { max-width: 100%; }
 a { color: var(--fg); }

@@ -278,7 +278,7 @@ tr.mine td:first-child { box-shadow: inset 3px 0 0 var(--hi-text); } /* FL-181: 
 .stepcard .no { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: var(--fs-sm); background: var(--sunk); color: var(--muted); border: 1px solid var(--line); }
 .stepcard.act .no { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
 .stepcard.ok .no { background: var(--sel-bg); color: var(--fg); border-color: transparent; }
-.stepcard h3 { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: var(--fs-lg); }
+.stepcard h3 { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
 .stepcard .do { font-size: 15px; font-weight: 600; }
 .stepcard .sub { font-size: var(--fs-sm); color: var(--muted); }
 
@@ -351,7 +351,6 @@ tr.mine td:first-child { box-shadow: inset 3px 0 0 var(--hi-text); } /* FL-181: 
 @media (max-width: 480px) { .chips { gap: 8px; } .chip { padding: 12px; } }
 .chips-panel .verdict, .chips-panel .note { max-width: 75ch; }
 .chip { border: 1px solid var(--line); border-radius: var(--r); padding: 16px; background: var(--surface); }
-.chip h3 { font-size: var(--fs-lg); }
 .chip.used { background: var(--sunk); border-style: dashed; }
 .chip.used h3 { color: var(--muted); }
 
@@ -537,8 +536,8 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
 /* ---------- make these moves ---------- */
 .howto-btn { justify-self: start; }
 .howto { margin: 0; padding-left: 24px; display: grid; gap: 16px; }
-.howto h3 { font-size: var(--fs-md); margin: 0 0 6px; }
-.howto h3 .muted { font-weight: 400; font-size: var(--fs-sm); }
+.howto h3 { font-size: 18px; margin: 0 0 6px; }
+.howto h3 .muted { font-family: var(--font); font-weight: 400; font-size: var(--fs-sm); }
 .xi-lines { display: grid; grid-template-columns: max-content 1fr; gap: 3px 12px; margin: 0; font-size: var(--fs-sm); }
 .xi-lines dt { color: var(--muted); font-weight: 600; }
 .xi-lines dd { margin: 0; }
@@ -756,12 +755,12 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
 .view > *, .scores { min-width: 0; max-width: 100%; }
 
 /* ---------- display face: section headings (screens only, not dialogs or empty states) ---------- */
-.view h2 { font-size: 18px; font-weight: 500; letter-spacing: -.015em; line-height: 1.2; }
+.view h2 { font-size: 24px; line-height: 1.1; }
 .view .state h2 { font-family: var(--font); font-size: 19px; font-weight: 650; letter-spacing: -.015em; line-height: 1.2; }
 .page-title { display: grid; gap: 6px; }
-.page-title h1 { font-size: 28px; font-weight: 500; line-height: 1.2; letter-spacing: -.015em; }
+.page-title h1 { font-size: 44px; line-height: 1; }
 .page-title p { margin: 0; max-width: 60ch; color: var(--muted); font-size: var(--fs-md); }
 
 @media (max-width: 520px) {
-  .page-title h1 { font-size: 24px; }
+  .page-title h1 { font-size: 38px; }
 }
