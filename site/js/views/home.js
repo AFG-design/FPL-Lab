@@ -228,7 +228,7 @@ function vNext() {
     ${clear ? `<ul class="alerts side-alerts">${clear}</ul>` : ""}
     <div class="side-act">${items.length > 6 ? `<button class="btn sm" data-showall="1" aria-expanded="false">Show all ${items.length}</button>` : ""}<button class="btn sm" data-v-go="players">Players →</button><span class="note" style="margin:0;align-self:center">${stars.length} on your watchlist</span></div></section>`;
 
-  return `${hero}<div class="home-main home-next-grid">${left}${board}${deadline}</div>${prevGwStrip()}${squadRatingLine()}`;
+  return `<div class="home-main home-next-grid">${hero}${left}${board}${deadline}</div>${prevGwStrip()}${squadRatingLine()}`;
 }
 // last finished gameweek in one line, with Review and Rivals
 function prevGwStrip() {
@@ -401,7 +401,7 @@ function vCurrent() {
     <p class="dc-sub">The forecast is the estimate saved before the deadline, not a guaranteed final score.</p>`);
 
   const scores = scoresStrip() + livePanel({ showTeamScore: false });
-  return `${hero}<div class="home-main">${lm}${rv}</div>${tiles}<div class="home-main">${pitchCol}<div class="home-side">${nd}${ol}</div></div>
+  return `<div class="home-main gw-top">${hero}${lm}${rv}${tiles}</div><div class="home-main">${pitchCol}<div class="home-side">${nd}${ol}</div></div>
     <div id="gwScores" tabindex="-1" class="gwscores">${scores || `<p class="note">Match cards for GW${cg} are shown until the GW${ng || ""} deadline.${phase === "final" ? ' Full breakdown in <button class="linkish" data-v-go="review">Review</button>.' : ""}</p>`}</div>
     ${seasonOver() ? "" : `<p class="prevgw"><span>GW${cg} squad is locked. Plan changes apply to the ${ng ? `GW${ng} ` : "next "}deadline.</span><span class="prevgw-go"><button class="linkish" data-plgo="edit">Continue planning →</button></span></p>`}`;
 }

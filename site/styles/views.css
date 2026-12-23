@@ -564,12 +564,13 @@ tr.is-rival td { background: var(--sel-bg); }
 .hero-mv img { width: 24px; height: 24px; object-fit: contain; }
 
 @media (min-width: 900px) {
-  .home-next .hero.compact { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px 40px; padding: 20px 28px; }
+  .home-next .hero.compact { grid-template-columns: minmax(0, 1fr) auto; gap: 10px 24px; padding: 20px 24px; }
   .home-next .hero-cap { display: contents; }
-  .home-next .hero-kit { grid-column: 3; grid-row: 1; width: 140px; }
-  .home-next .hero-mv { grid-column: 2; grid-row: 1; gap: 10px; padding: 4px 0 4px 40px; border-top: 0; border-left: 1px solid var(--on-turf-line); font-size: 24px; }
-  .home-next .hero-why { grid-column: 1 / 3; grid-row: 2; max-width: none; }
-  .home-next .hero-acts { grid-column: 1 / -1; margin: 0; }
+  .home-next .hero-cap h1 { font-size: calc(56px * var(--fit, 1)); line-height: 1; }
+  .home-next .hero-cap h1 .cap { display: inline; }
+  .home-next .hero-kit { grid-column: 2; grid-row: 1 / span 3; align-self: center; width: 128px; }
+  .home-next .hero-mv { display: flex; flex-wrap: wrap; gap: 6px 22px; padding: 0; border: 0; font-size: 20px; }
+  .home-next .hero-why { display: none; }   /* the decisions beside it say more */
 }
 .hero-acts .btn:not(.primary) { background: var(--on-turf-glass); border-color: var(--on-turf-line); color: var(--on-turf); }
 
@@ -625,13 +626,14 @@ tr.is-rival td { background: var(--sel-bg); }
 .home-pitch .bar { margin: 0; }
 .home-side { display: grid; gap: 12px; align-content: start; min-width: 0; }
 
-/* Next deadline desktop grid: pitch + Before the deadline on the left, GW12 decisions spanning the right column
-   so neither column leaves a tall empty void underneath */
+/* Next deadline desktop grid: banner, pitch and Before the deadline on the left, the GW decisions spanning the right
+   column, so neither column leaves a tall empty void underneath and the banner never outgrows the pitch (FL-345) */
 @media (min-width: 1101px) {
-  .home-next-grid { grid-template-columns: minmax(0, 760px) minmax(340px, 1fr); grid-template-rows: auto 1fr; }
-  .home-next-grid > .home-pitch { grid-column: 1; grid-row: 1; }
-  .home-next-grid > .dboard { grid-column: 2; grid-row: 1 / span 2; }
-  .home-next-grid > .side { grid-column: 1; grid-row: 2; }
+  .home-next-grid { grid-template-columns: minmax(0, 760px) minmax(340px, 1fr); grid-template-rows: auto auto 1fr; }
+  .home-next-grid > .hero { grid-column: 1; grid-row: 1; }
+  .home-next-grid > .home-pitch { grid-column: 1; grid-row: 2; }
+  .home-next-grid > .dboard { grid-column: 2; grid-row: 1 / span 3; }
+  .home-next-grid > .side { grid-column: 1; grid-row: 3; }
 }
 
 .side { padding: 16px; display: grid; gap: 12px; }
@@ -678,6 +680,19 @@ tr.is-rival td { background: var(--sel-bg); }
 
 /* Current GW */
 .gwtiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* Current GW on desktop: the score with rank and captain beside it, then your matches with the field beside them, so the
+   banner never outgrows its column (FL-345). Each pair shares its row's height. */
+@media (min-width: 1101px) {
+  .gw-top { align-items: stretch; }
+  .gw-top > :not(.hero, .gwtiles) { grid-row: 2; align-content: start; }
+  .gw-top > .hero { align-content: center; }
+  .gw-top > .gwtiles { grid-area: 1 / 2; }
+  .gw-top .dash-tile { align-content: center; }
+}
+
+@media (min-width: 1101px) and (max-width: 1500px) { .gw-top > .gwtiles { grid-template-columns: minmax(0, 1fr); } }
+
 .gwtiles .dash-big b { font-size: 36px; }
 .gwtiles .dash-big { flex-wrap: wrap; }
 .lm { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: var(--fs-sm); }
@@ -1337,10 +1352,14 @@ h4.rv-h { font-size: 18px; }
 .rv-open .rv-pair b { font-family: var(--display); font-size: 40px; line-height: 1; font-variant-numeric: tabular-nums; }
 
 @media (min-width: 900px) {
-  .rv-open { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px 40px; align-items: center; padding: 24px 28px; }
-  .rv-open > * { grid-column: 1 / -1; }
-  .rv-open .rv-headline { grid-area: 2 / 1; }
-  .rv-open .rv-pair { grid-area: 2 / 2; padding: 8px 0 8px 40px; border-top: 0; border-left: 1px solid var(--on-turf-line); }
+  /* a scoreboard: the gap in the middle, each total beside it, so extra width becomes even margins. The totals
+     always keep their room; a long rival name wraps the headline (FL-345) */
+  .rv-open { grid-template-columns: minmax(110px, 1fr) minmax(0, auto) minmax(110px, 1fr); gap: 12px clamp(24px, 3vw, 56px); align-items: center; padding: 24px 28px; text-align: center; }
+  .rv-open > * { grid-column: 1 / -1; justify-self: center; }
+  .rv-open .rv-headline { grid-area: 2 / 2; }
+  .rv-open .rv-pair { display: contents; }
+  .rv-open .rv-pair > :first-child { grid-area: 2 / 1; justify-self: end; text-align: right; }
+  .rv-open .rv-pair > :last-child { grid-area: 2 / 3; text-align: left; }
   .rv-open .rv-pair b { font-size: 60px; }
 }
 .rv-proj { display: flex; flex-direction: column; gap: 4px; }
