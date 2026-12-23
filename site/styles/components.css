@@ -409,7 +409,7 @@ details[open] summary::before { transform: rotate(45deg) translateY(-3px); }
 /* ---------- dialog / player detail sheet ---------- */
 dialog {
   border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--surface); color: var(--fg); padding: 0;
-  width: min(600px, calc(100vw - 32px)); max-height: 88vh; box-shadow: var(--shadow);
+  width: min(600px, calc(100vw - 32px)); max-height: 88dvh; box-shadow: var(--shadow);
 }
 dialog::backdrop { background: rgb(0 0 0 / 55%); }
 .dlg { padding: 20px; display: grid; gap: 16px; overflow: auto; }
@@ -425,7 +425,7 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
 .dlg-grab { display: none; }
 
 @media (max-width: 640px) {
-  dialog { width: 100vw; max-width: 100vw; max-height: 90vh; margin: auto 0 0; border-radius: var(--r-lg) var(--r-lg) 0 0; border-bottom: 0; overscroll-behavior: contain; }
+  dialog { width: 100vw; max-width: 100vw; max-height: 90dvh; margin: auto 0 0; border-radius: var(--r-lg) var(--r-lg) 0 0; border-bottom: 0; overscroll-behavior: contain; }
   .dlg { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
 
   /* the drag handle: a 40px-tall strip pinned to the top of the sheet, so it can be grabbed however far you've scrolled */
@@ -468,13 +468,13 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
   .searchbtn { min-width: 0; width: 40px; height: 40px; padding: 0; justify-content: center; border-radius: 50%; }
   .searchbtn span, .searchbtn kbd { display: none; }
 }
-#searchDlg { width: min(620px, calc(100vw - 32px)); margin: 10vh auto auto; padding: 0; overflow: hidden; }
-#searchDlg[open] { display: flex; flex-direction: column; max-height: 75vh; }
+#searchDlg { width: min(620px, calc(100vw - 32px)); margin: 10dvh auto auto; padding: 0; overflow: hidden; }
+#searchDlg[open] { display: flex; flex-direction: column; max-height: 75dvh; }
 .search-box { display: flex; align-items: center; gap: 12px; padding: 12px; border-bottom: 1px solid var(--line); }
 .search-box .ic { width: 18px; height: 18px; color: var(--muted); flex: none; }
 .search-box:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
 .search-box input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--fg); font: inherit; font-size: var(--fs-md); padding: 6px 0; outline: none; }
-#searchList { list-style: none; margin: 0; padding: 6px; overflow: auto; }
+#searchList { list-style: none; margin: 0; padding: 6px; overflow: auto; overscroll-behavior: contain; }
 #searchList li[role="option"] { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: var(--r-sm); cursor: pointer; }
 #searchList li[aria-selected="true"] { background: var(--sunk); box-shadow: inset 3px 0 0 var(--sel-line); }
 
@@ -487,7 +487,7 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
 .sr-empty { padding: 16px 12px; color: var(--muted); font-size: var(--fs-sm); }
 
 @media (max-width: 640px) {
-  #searchDlg { width: 100vw; max-width: 100vw; margin: 0 0 auto; border-radius: 0 0 var(--r-lg) var(--r-lg); border-top: 0; max-height: 85vh; }
+  #searchDlg { width: 100vw; max-width: 100vw; margin: env(safe-area-inset-top) 0 auto; border-radius: 0 0 var(--r-lg) var(--r-lg); border-top: 0; }   /* below the notch and clock */
 }
 
 /* ---------- refresh health banner ---------- */

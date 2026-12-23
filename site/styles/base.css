@@ -4,14 +4,20 @@
 *::after { box-sizing: border-box; }
 
 /* Touch: no grey flash over a tapped control (each has its own pressed state), no double-tap-zoom wait on controls,
-   and a long press on a button doesn't select its label. Text content stays selectable. */
+   and a long press on a button doesn't select its label. Text content stays selectable. !important because the bottom
+   tabs, linked names and glossary terms reset everything (all: unset), which would switch these off again. */
 html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
-button, a, summary, select, label, [role="button"], [role="tab"], [role="link"] { touch-action: manipulation; }
+button, a, summary, select, label, [role="button"], [role="tab"], [role="link"] { touch-action: manipulation !important; }
 button, summary, [role="button"], [role="tab"] {
   /* stylelint-disable-next-line property-no-vendor-prefix -- Safari (iOS) still needs the prefix for user-select */
-  -webkit-user-select: none;
-  user-select: none;
+  -webkit-user-select: none !important;
+  user-select: none !important;
 }
+
+/* Installed on an iPhone, the page runs under the status bar and iOS always draws the clock in white. This dark strip
+   (the dark theme's --bg, in both themes) keeps it readable in light mode and stops the page showing through as it
+   scrolls. No notch or status bar area: the inset is 0 and there's no strip. */
+body::before { content: ""; position: fixed; inset: 0 0 auto; z-index: 40; height: env(safe-area-inset-top); background: #111214; pointer-events: none; }
 
 body {
   margin: 0;
