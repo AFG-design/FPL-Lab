@@ -87,6 +87,15 @@ REPLAY_STRATEGY = {
     "chase": {"lam": -0.15, "haul_w": 5.0},
 }
 REPLAY_BUDGETS = {"safe": 0.0, "chase": 2.0}
+# FL-308 (test only, pre-registered in docs/model-log.md): play against one mini-league rival instead of the field.
+# eo is the rival's picks from the gameweek before (XI 1, captain 2; what you can see on FPL at the deadline), so
+# shared players cancel and only the differences carry risk. rivalchase (when behind) rewards that risk with
+# differentials; rivalprotect (when ahead) penalises it by copying the rival's starters and captain. Each may give up
+# at most 2 projected points per plan against Balanced, like the replay's Chase. Never takes a hit. No underscore in
+# the names: optimise.py reads a plan key's strategy as the text before its first "_". Judge with --pick app (a strategy
+# with no profitable move still plays its own no-moves plan: its XI and captain).
+REPLAY_STRATEGY.update({"rivalchase": {"lam": -0.15}, "rivalprotect": {"lam": 0.15}})
+REPLAY_BUDGETS.update({"rivalchase": 2.0, "rivalprotect": 2.0})
 
 FIXTURE_DATES_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "replay_fixture_dates.json")
 
@@ -1130,7 +1139,12 @@ def causal_field_sum(field_by_gw, k):
 def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
            chips="none", switch=False, balanced_hit_margin=None, greedy_hindsight=False,
            field_mode="proxy", cache_dir=None, quiet=False,
-           chip_plan="off", hold_fit="heldout", wc_bench_w=optimise.WC_BENCH_W):
+           chip_plan="off", hold_fit="heldout", wc_bench_w=optimise.WC_BENCH_W, rival_picks=None):
+    """rival_picks (FL-308): {gw: {"xi": [...], "captain": id}} of the rival the rival modes (rivalchase,
+    rivalprotect) play against, from that rival's own replay (summary picks_by_gw). Missing: a rival mode raises before any solve; a gameweek whose previous
+    week has no rival picks (the window's first week) is played as Balanced, said in the team's mode_log."""
+    if any(str(m).startswith("rival") for m in modes) and not rival_picks:
+        raise ValueError("rival modes need the rival's picks (--rival); none given")
     plan_parts = check_chip_plan(parse_chip_plan(chip_plan))
     chip_plan_active = bool(plan_parts)
     search = "search" in plan_parts
@@ -1186,6 +1200,7 @@ def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
             "hits": 0, "moves": 0, "rolls": 0,
             "avail_chips": dict(chip_pool), "used_chips": set(), "last_fh_gw": None, "last_wc_gw": None,
             "chip_log": [], "mode_log": [], "violations": [], "chip_plan_active": chip_plan_active,
+            "picks": {},
         }
 
     teams = {name: init_team() for name in run_names}
@@ -1290,7 +1305,17 @@ def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
                     t["mode_log"].append(m_cur)
                 else:
                     m_cur = "safe" if name == "safe_opposing" else name
-                base_r = solve_mode_plan(m_cur, pl, t["squad"], sell, t["bank"], t["ft"], gws, eo, pick,
+                eo_t = eo
+                if name.startswith("rival"):
+                    rp = rival_picks.get(k - 1)
+                    if rp:
+                        eo_t = {pid: 0.0 for pid in pl}
+                        eo_t.update({pid: 1.0 for pid in rp["xi"]})
+                        eo_t[rp["captain"]] = 2.0
+                    else:
+                        m_cur = "balanced"
+                    t["mode_log"].append(m_cur)
+                base_r = solve_mode_plan(m_cur, pl, t["squad"], sell, t["bank"], t["ft"], gws, eo_t, pick,
                                          balanced_hit_margin=balanced_hit_margin,
                                          **({"safe_opponents": opponents} if name == "safe_opposing" else {}))
                 chip_meta = {}
@@ -1333,6 +1358,7 @@ def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
                 pairs = sum(attackers.count(h)*defenders.count(a) + attackers.count(a)*defenders.count(h)
                             for h, a in opponents[k])
                 t.setdefault("opposing_pairs", []).append(pairs)
+            t["picks"][k] = {"xi": list(w0["xi"]), "captain": w0["captain"]}   # FL-308: what a rival would see
             hits = apply_week(t, w0, c_id, sell, pl, k, chip_pool, allow_hit, prev_held_over, season=season)
             if c_id is not None:
                 entry = {"chip": c_id, "gw": k, "gw_real": round(real, 1)}
@@ -1396,6 +1422,8 @@ def summary(teams, season=None):
             "worst": round(min(d), 1) if d else None, "best": round(max(d), 1) if d else None,
             "risk": {"slump": slump, "surge": surge},   # FL-299; spread, red and green above are the weekly measures
             "vs_field_by_gw": [round(x, 1) for x in d],
+            "real_by_gw": dict(zip(t.get("gws", []), t["real"])),   # FL-308
+            "picks_by_gw": t.get("picks", {}),                       # FL-308: a rival run reads these
             "chips": chips_log,
             "mode_counts": mode_counts,
             "violations": len(t.get("violations", [])),
@@ -1441,6 +1469,9 @@ def main():
     ap.add_argument("--params", default="{}", help="JSON of model params for every projection, e.g. "
                     "'{\"cal_slope\": 0.95}' (fplmodel.DEFAULTS keys; planner settings stay in optimise.py)")
     ap.add_argument("--quiet", action="store_true", help="suppress per-GW progress output")
+    ap.add_argument("--rival", default=None,
+                    help="FL-308: FILE:STRATEGY, a replay JSON whose STRATEGY team is the rival the rivalchase / "
+                         "rivalprotect modes play against (its picks_by_gw, per season)")
     ap.add_argument("--plan-gws", type=int, default=H,
                     help="FL-297: plan length in gameweeks (default 5, the live planner's PLAN_GWS)")
     ap.add_argument("--time-cap", type=float, default=REPLAY_TIME_CAP,
@@ -1464,14 +1495,25 @@ def main():
         REPLAY_STRATEGY.update({"balanced": {}, "safe": {"lam": 0.02, "hit_margin": 2.0, "nail_w": 0.5}, "chase": {"lam": -0.03, "haul_w": 10.0}})
         REPLAY_BUDGETS.update({"safe": 1e9, "chase": 1e9})
         optimise.MIN_PROFIT, optimise.EO_WEEKS = -1e9, 2
+    rival_all = None
+    if a.rival:
+        r_path, _, r_mode = a.rival.rpartition(":")
+        rival_all = json.load(open(r_path))
     res = {}
     for s in a.seasons:
+        rival_picks = None
+        if rival_all is not None:
+            if s not in rival_all or r_mode not in rival_all[s]:
+                sys.exit(f"strategy_replay: --rival {a.rival}: no {r_mode!r} team for {s}")
+            rival_picks = {int(g): v for g, v in rival_all[s][r_mode].get("picks_by_gw", {}).items()}
+            if not rival_picks:
+                sys.exit(f"strategy_replay: --rival {a.rival}: {s} {r_mode} has no picks_by_gw (re-run it)")
         res[s] = summary(replay(
             s, a.k_from, a.k_to, a.sim, tuple(a.modes.split(",")), a.seed, a.pick,
             chips=a.chips, switch=a.switch, balanced_hit_margin=a.balanced_hit_margin,
             greedy_hindsight=a.greedy_hindsight, field_mode=a.field,
             cache_dir=a.cache_dir, quiet=a.quiet,
-            chip_plan=a.chip_plan, hold_fit=a.hold_fit, wc_bench_w=a.wc_bench_w,
+            chip_plan=a.chip_plan, hold_fit=a.hold_fit, wc_bench_w=a.wc_bench_w, rival_picks=rival_picks,
         ), season=s)
         chip_plan_hdr = f", chip_plan={a.chip_plan}" if parse_chip_plan(a.chip_plan) else ""
         print(f"\n{s}  (GW{a.k_from}-{a.k_to}, chips={a.chips}{chip_plan_hdr}, field={a.field}, seed={a.seed})")

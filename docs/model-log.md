@@ -146,6 +146,41 @@ What has been tested on the projection model, with results, so ideas aren't re-t
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
 
+## 23 Dec 2026 — FL-308: playing against one mini-league rival (pre-registered; result below)
+
+The question: in a mini-league you only need to beat specific people. Does a plan that plays against one rival's team
+(rather than the whole field) make you more likely to finish ahead of that rival? Not "expected swing": the rival's
+team is fixed, so your expected gain on them is just your own projected points, which Balanced already maximises.
+What a rival-aware plan can change is the spread of the gap, and with it the chance of finishing ahead.
+
+**Strategies** (`strategy_replay.py`, replay only; `optimise.py` unchanged): the solver's existing risk term
+(`eo`/`lam`) aimed at the rival. `eo` = the rival's picks from the gameweek before (XI 1, captain 2: what you can see on
+FPL at a deadline), so shared players cancel and only differences carry risk. The window's first week has no rival
+picks yet and is played as Balanced.
+- `rivalchase` (used when behind): `lam = −0.15`, rewarding differentials against the rival.
+- `rivalprotect` (used when ahead): `lam = +0.15`, copying the rival's starters and captain.
+- Each may give up at most 2 projected points per plan against Balanced; no hits; `--pick app` (the site's choice).
+  These numbers are written here before any run and won't be tuned on the results.
+
+**Test (written before any of it was run):**
+- Window: the last 10 gameweeks (GW29–38) of 2024-25 and 2025-26, chips off. "You" and the rival each start from their
+  own squad (`--seed`), so the two teams differ like real mini-league rivals.
+- Pairs: you seeds 1–10 against rival seeds 11–20 (you seed s plays rival s + 10), both seasons: 20 pairs. The rival
+  plays Balanced. You play Balanced, `rivalchase` and `rivalprotect`, each a separate team against the same rival.
+- Starting gap G at GW29: behind 10, 20, 30 (you play `rivalchase`) and ahead 10, 20, 30 (`rivalprotect`). For each pair:
+  you finish ahead if G + (your points − the rival's points over GW29–38) > 0; a tie counts as half.
+- Measure per gap: the rival-aware strategy's win rate minus Balanced's, paired by pair, with a 95% bootstrap likely
+  range over the 20 pairs (`tools/rival_eval.py`).
+- **Adopt for a situation** only if its likely range is wholly above zero on these seeds **and** again on fresh seeds
+  (you 21–30 against rivals 31–40), run only if the first passes. Otherwise Balanced stays the plan against a rival.
+
+**Power, said up front:** 20 pairs is small for a win rate. Only a large gain (roughly 25 points of win rate or more)
+can show as a range wholly above zero, so "no clear gain" is the likely result even if a small gain exists. That's still
+the decision the owner needs: a small gain isn't worth a new Planner mode.
+
+**Caveats:** rivals are replay teams, not real managers (past seasons' real picks aren't public); a real rival takes
+hits, plays chips and changes captain on hunches. The replay's simple auto-subs apply to both teams alike.
+
 ## 22 Dec 2026 — FL-335: Last-season baseline BPS + light match-sim Bonus blend (`bonus_sim_w = 0.2 / 0.3`) (Don't adopt)
 
 - **Kind:** targeted change (part: Bonus). Variants listed before any run: V1 anchor + 20% blend, V2 anchor + 30% blend, V3 30% blend without the anchor (control, not a candidate).
