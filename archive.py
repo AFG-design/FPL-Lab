@@ -12,7 +12,7 @@ odds_archive.py from football-data.co.uk). Caveats: injury flags are not histori
 the end-of-season order for every gameweek.
 Files are cached in archive/<season>/ (not committed).
 """
-import csv, json, os, urllib.request
+import csv, json, os, tempfile, urllib.request
 from make_priors import DC_FIRST
 from collections import defaultdict
 
@@ -32,8 +32,20 @@ def _file(season, name):
     path = os.path.join(d, os.path.basename(name))
     if not os.path.exists(path):
         req = urllib.request.Request(f"{BASE}/{season}/{name}", headers={"User-Agent": "fpl-lab"})
-        with urllib.request.urlopen(req, timeout=120) as r, open(path, "wb") as f:
-            f.write(r.read())
+        # Written to a temporary file, then renamed: replays start several at once, and one must never read a file
+        # another is still writing (FL-333: two of ten replays scored a whole season as 0). A failed or cut-off download
+        # raises and leaves no file behind, so the next run downloads it again.
+        with urllib.request.urlopen(req, timeout=120) as r:
+            data = r.read()
+        fd, tmp = tempfile.mkstemp(dir=d, suffix=".part")
+        try:
+            with os.fdopen(fd, "wb") as f:
+                f.write(data)
+            os.replace(tmp, path)
+        except BaseException:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+            raise
     return path
 
 
