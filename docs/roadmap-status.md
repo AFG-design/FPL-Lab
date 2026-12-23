@@ -8,6 +8,20 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 23 Dec 2026: FL-309, neutral graphite look adopted
+Surfaces move from green-black to neutral graphite in both themes, so the pitch is the green on the page. Headings and
+labels are sentence-case Inter 500; Barlow Condensed stays for big numbers and for names on pitch cards, where Inter
+would cut long names on phones. Pitch cards lose the club-colour stripe, turf tint and green bar (new signings keep
+their "IN" badge). No looping pulses. The Quiz keeps its emojis: swapping them was optional and they are also in the
+text people share.
+
+## 23 Dec 2026: FL-308, rival-aware plan not built
+Pre-registered replay: 20 pairs of independent teams over GW29–38 of two seasons, with "you" starting 10–30 points
+behind or ahead of one rival. Aiming the plan at the rival's picks (differentials when behind, copying when ahead) never
+won more often than Balanced with a likely range above zero; chasing cost 15.8 points over 10 weeks. Balanced stays
+the plan in a mini-league, and no rival mode goes in the Planner. The replay modes stay in `strategy_replay.py`
+(`rivalchase`, `rivalprotect`) and `tools/rival_eval.py` for a retest after a big model change.
+
 ## 22 Dec 2026: FL-335, last-season baseline BPS + light match-sim Bonus blend not adopted
 FL-331's match contest rebuilt with a last-season BPS anchor and blended at 20% / 30%. Bonus itself improved
 (`−0.00153` / `−0.00212`, pooled), 5-GW picks were flat, **but** `2024/25` correlation got strictly worse and total xP

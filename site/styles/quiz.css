@@ -44,8 +44,6 @@
 #quiz .qz-stat-lbl {
   font-size: var(--fs-label);
   font-weight: 600;
-  letter-spacing: var(--ls-label);
-  text-transform: uppercase;
   color: var(--muted);
 }
 
@@ -66,8 +64,7 @@
   font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: var(--ls-label);
+ 
 }
 
 #quiz .qz-dist-rows {
@@ -138,8 +135,6 @@
   align-items: center;
   font-size: var(--fs-label);
   font-weight: 650;
-  letter-spacing: var(--ls-label);
-  text-transform: uppercase;
   padding: 3px 9px;
   border-radius: 999px;
   background: var(--accent-soft);
@@ -233,7 +228,7 @@
   height: 18px;
   fill: currentcolor;
   stroke: currentcolor;
-  stroke-width: 1.6;
+  stroke-width: 1.5;
 }
 
 #quiz .qz-life.lost {
