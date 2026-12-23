@@ -548,7 +548,7 @@ function quizDrawShareCard(cv, d) {
 
     // Status label (no spoiler of the answer name)
     x.textAlign = "left";
-    x.fillStyle = r.found ? "#e7efe9" : "rgba(231, 239, 233, 0.65)";
+    x.fillStyle = r.found ? "#ececee" : "rgba(236, 236, 238, 0.65)";
     x.font = `600 22px ${body}`;
     x.fillText(r.found ? `Rank #${r.rank} found` : `Rank #${r.rank} missed`, 128, by + 44);
 
@@ -561,7 +561,7 @@ function quizDrawShareCard(cv, d) {
 
   // Right dark scorecard panel (480px wide)
   const X0 = PW + 44;
-  x.fillStyle = "#0f1a16";
+  x.fillStyle = "#111214";
   x.fillRect(PW, 0, QUIZ_CARD_W - PW, QUIZ_CARD_H);
 
   x.textAlign = "left";
@@ -579,12 +579,12 @@ function quizDrawShareCard(cv, d) {
   const scoreStr = String(d.points);
   x.fillText(scoreStr, X0, 260);
   const sw = x.measureText(scoreStr).width;
-  x.fillStyle = "#93a69a";
+  x.fillStyle = "#a1a2a8";
   x.font = `700 38px ${disp}`;
   x.fillText("/80 PTS", X0 + sw + 10, 260);
 
   // Breakdown lines
-  x.fillStyle = "#e7efe9";
+  x.fillStyle = "#ececee";
   x.font = `600 22px ${body}`;
   x.fillText(`Answers found: ${d.foundCount}/${d.totalCount} (${d.foundCount * 10} pts)`, X0, 322);
   x.fillText(
@@ -594,10 +594,10 @@ function quizDrawShareCard(cv, d) {
   );
 
   // Streak & career box
-  x.fillStyle = "#15221c";
+  x.fillStyle = "#18191b";
   rr(X0, 404, QUIZ_CARD_W - X0 - 44, 150, 14);
   x.fill();
-  x.strokeStyle = "#24352d";
+  x.strokeStyle = "#2b2c30";
   x.lineWidth = 2;
   x.stroke();
 
@@ -605,7 +605,7 @@ function quizDrawShareCard(cv, d) {
   x.font = `700 36px ${disp}`;
   x.fillText(`${d.streak}-DAY STREAK`, X0 + 24, 460);
 
-  x.fillStyle = "#93a69a";
+  x.fillStyle = "#a1a2a8";
   x.font = `500 20px ${body}`;
   x.fillText(`Played: ${d.played}  ·  Win rate: ${d.winPct}%`, X0 + 24, 502);
   x.fillText("Spoiler-free share card", X0 + 24, 532);

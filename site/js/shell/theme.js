@@ -11,7 +11,7 @@ const THEME = {
   paint() {
     const light = THEME.get() === "light";
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = light ? "#f3f6f4" : "#0f1a16";
+    if (meta) meta.content = light ? "#f5f5f6" : "#111214";
     document.querySelectorAll("[data-theme-toggle]").forEach(b => {
       b.setAttribute("aria-pressed", String(light));
       b.setAttribute("aria-label", "Light mode");

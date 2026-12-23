@@ -35,7 +35,7 @@ async def main():
             if action == "pitch":
                 await page.locator(".pitchwrap").first.scroll_into_view_if_needed()
             elif action == "player":
-                await page.click(".dash-cap >> nth=0"); await page.wait_for_timeout(400)
+                await page.click(".luc >> nth=0"); await page.wait_for_timeout(400)
             await page.screenshot(path=str(OUT / name))
             print("saved", name)
             await ctx.close()
