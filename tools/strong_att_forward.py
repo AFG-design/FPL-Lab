@@ -13,7 +13,8 @@ Pre-registered forward-test protocol (defined BEFORE GW12 results arrive):
     passes, the file is strictly frozen (write-once). Never modifies site/data.json,
     fplmodel.py defaults (direct_w = 0.85), or existing history/ files.
 
-Pre-registered success criteria (evaluated at GW38 across GW12-GW38 strong-attack fixtures):
+Pre-registered success criteria (evaluated at GW38 across GW12-GW38 strong-attack fixtures; --score says
+PENDING until the FPL API marks GW38 finished, however many fixtures are scored by then):
   1. Goal-scoring (non-OG goals): candidate lowers both MAE (delta_mae < 0) and Poisson
      deviance (delta_dev < 0), with the GW-clustered paired 95% CI on delta_dev (or delta_mae)
      wholly below zero.
@@ -409,8 +410,14 @@ def score_forward_logs(hist_dir=None, raw_dir=None, min_gw=EVAL_MIN_GW, max_gw=E
             next_eligible = {"gw": gid, "deadline": ev["deadline_time"]}
 
     summary = summarise_subset(scored_strong)
+    # No PASS/FAIL before the pre-registered end, even once N reaches its target (about GW33): stopping early on a
+    # good or bad run isn't the agreed test. Always EVAL_MAX_GW, so --max-gw can't bring the verdict forward. If GW38
+    # is missing from the bootstrap or not marked finished, that counts as not finished.
+    window_done = any(int(e["id"]) == EVAL_MAX_GW and e.get("finished") for e in boot.get("events", []))
     verdict = "PENDING (insufficient prospective sample)"
-    if summary.get("n", 0) >= EVAL_MIN_STRONG_N:
+    if not window_done:
+        verdict = f"PENDING (judged once GW{EVAL_MAX_GW} has finished)"
+    elif summary.get("n", 0) >= EVAL_MIN_STRONG_N:
         g = summary["goals"]
         c = summary["cs"]
         mae_ci_ok = g["delta_mae_ci"][1] is not None and g["delta_mae_ci"][1] < 0
