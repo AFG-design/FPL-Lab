@@ -113,13 +113,14 @@ function posSeg(key, opts) {
 // Missing: no Understat meta -> "unavailable"; data.json from before finished_fixtures existed -> match count only.
 function understatNote() {
   const U = D.meta.understat, fin = D.meta.finished_fixtures;
-  if (!U || U.matches == null) return "Understat data is unavailable.";
+  const src = U?.source === "pitchapi" ? "PitchAPI" : "Understat";
+  if (!U || U.matches == null) return `${src} data is unavailable.`;
   const when = U.built ? new Date(U.built).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Europe/London" }) : null;
   const ageH = U.built ? (new Date(D.meta.built) - new Date(U.built)) / 36e5 : Infinity;
   const cover = fin == null ? `${U.matches} matches` : `${U.matches} of ${fin} finished matches`;
   if (fin != null && U.matches < fin && !(ageH <= 36))
-    return `<b class="warn-t">Understat hasn't updated since ${when || "an unknown date"}: ${cover}, so the most recent games are missing.</b>`;
-  return `Data from Understat (${cover}${when ? `, last updated ${when}` : ""}).`;
+    return `<b class="warn-t">${src} hasn't updated since ${when || "an unknown date"}: ${cover}, so the most recent games are missing.</b>`;
+  return `Data from ${src} (${cover}${when ? `, last updated ${when}` : ""}).`;
 }
 const posMatch = (p, f) => f === "ALL" || (f === "ATT" ? (p.pos === "MID" || p.pos === "FWD") : p.pos === f);
 function statFlagPill(p) {

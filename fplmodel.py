@@ -26,6 +26,11 @@ DEFAULTS = {
                            # measured) not adopted: 5-GW picks CI includes 0 in both past seasons; 1.20 also cut this
                            # season's 1-GW picks (CI below 0). Better this season at 4 origins: re-check about GW20.
     "w_pos": 450.0,        # pseudo-minutes of positional average
+    "w_pos_map": {"saves": 2000.0},  # FL-323: per-rate positional prior pseudo-minutes (None = use w_pos for every rate).
+                           # Targeted change (Saves part), Adopt as Marginal (21 Dec 2026, model log): pooled Saves
+                           # sq. error -0.00697 [-0.01078, -0.00298] better, pooled squared miss -0.0014 [-0.0021, -0.0007]
+                           # better, GKP corr up in all 3 seasons. Re-check at season end against {"w_pos_map": null}.
+                           # Bad key/value raises (no silent default).
     "pos_last": True,      # FL-283: before this season has POS_MIN_REG regulars (180+ minutes) in a position, its
                            # positional average comes from last season's rates (priors.json), not 0. False = the old
                            # behaviour (every positional rate 0 in GW1-2), kept only so bench.py can pair the fix.
@@ -72,8 +77,8 @@ DEFAULTS = {
                            # None = off (bit-for-bit unchanged). Must be None or a finite number > 0 (not bool);
                            # any other value raises (no silent default).
     "cs_k": 0.9,           # P(clean sheet) = exp(-cs_k * mu); real CS rates beat a plain Poisson
-    "cal_slope": 0.95,     # final calibration: xP = slope * raw + intercept * P(appears). FL-294 (3 Dec 2026): accuracy
-    "cal_int": 0.04,       # change, Adopt as Marginal; re-check at season end against {"cal_slope": 0.90, "cal_int": 0.18}.
+    "cal_slope": 1.0,      # final calibration: xP = slope * raw + intercept * P(appears). FL-333 (21 Dec 2026, ADR 0004):
+    "cal_int": 0.0,        # owner product decision — show un-squashed raw xP (replaces FL-294 0.95/0.04).
     "sim_sigma": 0.5,      # uncertainty in each player's true scoring rate (log scale) in the simulation
     "sim_match": True,     # shift simulated scores so their average equals the projection
     "fx_out": False,       # FL-223: also return each fixture's simulation inputs (players[pid]["fx"]) for league_sim.py.
@@ -561,7 +566,7 @@ def _moved(club_then, elements):
     return out
 
 
-def prepare(boot, fixtures, live, priors=None, market=None, sp=None, status_log=None):
+def prepare(boot, fixtures, live, priors=None, market=None, sp=None, status_log=None, foreign_priors=None):
     """Index the raw API responses once; reused across projections."""
     mk_rows, *mk_dropped = one_row_per_fixture((market or {}).get("matches", []), fixtures)
     elements = {e["id"]: e for e in boot["elements"]}
@@ -641,7 +646,8 @@ def prepare(boot, fixtures, live, priors=None, market=None, sp=None, status_log=
         "club_then": club_then,
         # FL-030: {pid: {gw: club}} for the weeks he played for a club other than today's (a known club only)
         "moved": {p: d for p, d in _moved(club_then, elements).items()}, "opp_of": opp_of, "scoring": boot["game_config"]["scoring"],
-        "priors": (priors or {}).get("players", {}), "dc_thr": thr, "out": out, "out_log": out_log, "out_news": news_out,
+        "priors": (priors or {}).get("players", {}), "foreign_priors": (foreign_priors or {}).get("players", {}),
+        "dc_thr": thr, "out": out, "out_log": out_log, "out_news": news_out,
         "out_late": out_late, "out_doubt": out_doubt,
         # status and chance saved before each deadline: {gw: {pid: (status, chance)}} (empty with no status log)
         "status_rows": {int(g): {int(pid): tuple(v) for pid, v in rows.items()} for g, rows in (status_log or {}).get("gws", {}).items()},
@@ -970,8 +976,10 @@ def project(ctx, as_of, horizon=6, params=None):
             num["yc"] += w * s["yellow_cards"]
             num["dc"] += w * s["defensive_contribution"]
         pr = ctx["priors"].get(str(pid))
+        fpr = (ctx.get("foreign_priors") or {}).get(str(pid)) if not pr else None
         pp = pos_prior[pos]
         w_last = P["w_last"] * min(1.0, pr["mins"] / 1500) if pr else 0.0
+        w_foreign = P["w_last"] * min(1.0, (fpr.get("mins") or 0) / 1500) if fpr else 0.0
         key_last = {"xg": "xg90", "xa": "xa90", "bonus": "bonus90", "saves": "saves90", "yc": "yc90", "dc": "dc90"}
         # FL-176: DefCon's prior counts only the minutes of seasons that recorded DefCon (pr["dc_mins"]): dc_mins 0 gives
         # it no weight, so DefCon falls back to this season plus the positional prior. A prior without dc_mins (a
@@ -986,17 +994,30 @@ def project(ctx, as_of, horizon=6, params=None):
         else:
             w_dc, last_dc = w_last, (pr["dc90"] * dc_mins / pr["mins"] if pr["mins"] else 0.0)
 
+        wpm = P.get("w_pos_map")
+        if wpm is not None:
+            if not isinstance(wpm, dict):
+                raise ValueError(f"w_pos_map must be None or dict, got {type(wpm).__name__}")
+            for rk, rv in wpm.items():
+                if rk not in key_last or isinstance(rv, bool) or not isinstance(rv, (int, float)) or not math.isfinite(rv) or rv < 0:
+                    raise ValueError(f"invalid w_pos_map entry: {rk!r}: {rv!r}")
+
         def rate(k):
             last = pr[key_last[k]] if pr else 0.0
             w_last_k = w_last
             if k == "dc":
                 last, w_last_k = last_dc, w_dc
+            # FL-334: for PL newcomers with no priors.json entry, blend league-discounted foreign-league
+            # xG/xA/DC priors while leaving bonus/saves/yc on this season + positional average.
+            if not pr and fpr and k in ("xg", "xa", "dc") and key_last[k] in fpr:
+                last, w_last_k = fpr[key_last[k]], w_foreign
+            w_pos_k = float(wpm[k]) if (wpm is not None and k in wpm) else P["w_pos"]
             if P["cred_recency"] is None or den <= 0 or (P["cred_parts"] is not None and k not in P["cred_parts"]):
                 # off, no minutes this season (priors only, as before), or a rate left out of cred_parts: old formula
                 this, wt = num[k], den
             else:   # this season's recency-weighted rate (num / den), counted as `cred` minutes against the priors
                 this, wt = num[k] * cred / den, cred
-            return (this + last * w_last_k / 90 + pp[k] * P["w_pos"] / 90) / (wt + w_last_k + P["w_pos"]) * 90
+            return (this + last * w_last_k / 90 + pp[k] * w_pos_k / 90) / (wt + w_last_k + w_pos_k) * 90
 
         xg90, xa90, bo90, sv90, yc90, dc90 = (rate(k) for k in ("xg", "xa", "bonus", "saves", "yc", "dc"))
         g_share = 0.0

@@ -1041,8 +1041,17 @@ def main(path):
         D = json.load(f)
     detail = load(os.path.join(os.path.dirname(os.path.abspath(path)), "data-extra.json")) or {}
     extra = detail.get("players", {})
-    us = (load(os.path.join(HERE, "understat", "fpl_players.json")) or {}).get("players", {})
-    ov = {int(k): int(v) for k, v in (load(os.path.join(HERE, "understat_overrides.json")) or {}).items() if not k.startswith("_")}
+    us_doc = load(os.path.join(HERE, "understat", "fpl_players.json")) or {}
+    us = us_doc.get("players", {})
+    us_source = (us_doc.get("meta") or {}).get("source")
+    ov_file = "pitchapi_overrides.json" if us_source == "pitchapi" else "understat_overrides.json"
+    ov_raw = load(os.path.join(HERE, ov_file)) or {}
+    if us_source == "pitchapi":
+        import pitchapi as _pa
+        ov = {(_pa.stable_int_id(k) if isinstance(k, str) and not k.isdigit() else int(k)): int(v)
+              for k, v in ov_raw.items() if not k.startswith("_")}
+    else:
+        ov = {int(k): int(v) for k, v in ov_raw.items() if not k.startswith("_")}
     g = D["meta"].get("next_gw")
     gk = str(g)
     errors, warnings = [], []
