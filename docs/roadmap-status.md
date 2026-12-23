@@ -8,14 +8,6 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
-## 23 Dec 2026: FL-308, rival-aware plan reframed; captain test passes narrowly, forward check before any screen
-- No move can raise your expected lead over a rival without raising your own xP by the same amount (their xP doesn't
-  depend on you), so "expected swing for an xP cost" can't exist. The item now targets the chance of finishing above a
-  chosen mini-league rival: differentials when behind, covering their captain when ahead.
-- Pre-registered captain-only replay (`docs/fl-308-preregistration.md`, `tools/rival_captain_replay.py`): GW8–16,
-  6,714 real rival pairs. Chance ahead after 4 weeks +0.3 percentage points (likely range above zero) at under 0.3
-  points per GW. Real but small. No screen unless the GW17–24 forward check also passes, then transfers are tested.
-
 ## 22 Dec 2026: FL-335, last-season baseline BPS + light match-sim Bonus blend not adopted
 FL-331's match contest rebuilt with a last-season BPS anchor and blended at 20% / 30%. Bonus itself improved
 (`−0.00153` / `−0.00212`, pooled), 5-GW picks were flat, **but** `2024/25` correlation got strictly worse and total xP
