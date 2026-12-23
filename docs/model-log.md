@@ -80,6 +80,8 @@ this list and the log for the parameter or part; quote the earlier result in the
 - **Attackers below outside models (FPL Review, Pundit, Solio)**: asked twice. GW8 Haaland (23 Oct, "Haaland
   under-projection"): a Haaland effect, not a top-end one; global fixes all hurt captain picks. GW14 forwards
   (2 Dec, "Less top-end squash"): ~0.35 of the ~0.9 gap is calibration, rest goals and minutes; nothing adopted.
+- **Planner on the old xP scale, raw xP on the page** (23 Dec, FL-338): fresh seeds 5–9 `−15.4 [−186, +155]`, Balanced
+  `−31.6`; FL-333's clear harm on seeds 0–4 didn't repeat.
 - **Final calibration `cal_slope` / `cal_int`** (replay, 2 Dec FL-291: V3 `0.95/0.04` passes squared miss but fails the
   one-seed planner replay alone `+17` with Chase 24/25 `−63`, and with thresholds x1.056 `−189`; that bar was replaced
   3 Dec, ADR 0002; on fresh seeds 5–9 V3 passed, no clear harm, and was **adopted as Marginal**, FL-294): `1.00/0.00`, `0.96/0.00` (24 Nov, "Fit-player xmins"), `0.98/0.00`
@@ -279,7 +281,7 @@ stopped by the clock. Real points, new minus old:
 - **Decision (owner, 23 Dec):** FL-333 stays live while a planner re-set is tested: the planner reads the old scale and the
   page keeps the raw xP. ADR 0003 would have held FL-333 until its re-set; it was already live and GW17 isn't affected.
 
-### FL-338: planner on the old scale, raw xP on the page (pre-registered 23 Dec 2026, before any run)
+### FL-338: planner on the old scale, raw xP on the page (23 Dec 2026; Don't adopt)
 
 - **Change:** the planner reads `0.95 × raw + 0.04 × chance he plays`, the numbers its bars were set on; the page keeps
   FL-333's raw xP. No bar moves. Rescaling the bars instead is not tested: x1.056 did worse on V3 (FL-291).
@@ -289,6 +291,22 @@ stopped by the clock. Real points, new minus old:
 - **Bar:** adopt if there is no clear harm, the average total is above zero **and** the two Balanced cells summed average
   above zero (Balanced is the only live strategy). Otherwise the planner stays on raw xP and the choice goes back to the
   owner.
+- **Result** (rules above committed before the run; no solve stopped by the clock). Old scale minus raw xP, real points:
+
+  | Seed | 2024-25 balanced | 2024-25 chase | 2025-26 balanced | 2025-26 chase | Total |
+  |---|---|---|---|---|---|
+  | 5 | +4 | -39 | -55 | -106 | -196 |
+  | 6 | +0 | +170 | +114 | -22 | +262 |
+  | 7 | -76 | +158 | +61 | +25 | +168 |
+  | 8 | -114 | +19 | -85 | -45 | -225 |
+  | 9 | -23 | -56 | +16 | -23 | -86 |
+  | Average | -41.8 | +50.4 | +10.2 | -34.2 | -15.4 |
+
+  Range `[−185.6, +154.8]`: no clear harm, but the average is below zero, and so is Balanced alone (`−31.6 [−125.4, +56.8]`).
+- **Decision: Don't adopt.** It misses two of its three bars. The planner stays on raw xP with its bars unchanged.
+- **What it says about FL-333's "clear harm":** it didn't repeat. Over all ten seeds (0–4 prompted the idea, so this is for
+  scale only) the old scale is worth `+5.2 [−54.6, +58.5]` to Balanced over two seasons, about nothing. Five seeds gave a
+  range wholly below zero (`−4.4` at its top) for a difference that fresh seeds put the other way.
 
 ## 21 Dec 2026 — FL-332: Faster breakout-starter role trust (`w_pos = 150 / 250` on breakout MID/FWD) (Don't adopt)
 

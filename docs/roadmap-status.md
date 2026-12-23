@@ -8,6 +8,12 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 23 Dec 2026: FL-338, planner stays on raw xP (no re-set after FL-333)
+FL-333's planner replay showed clear harm on seeds 0–4, so putting only the planner back on the old scale was tested on
+fresh seeds with the bar set first. It failed (`−15.4` in total, `−31.6` for Balanced), and over all ten seeds the two
+scales are level for Balanced (`+5.2 [−54.6, +58.5]`). FL-333 stays as it is; next check of the planner's bars at season
+end (ADR 0004).
+
 ## 23 Dec 2026: FL-339 to FL-343, tidier and shorter pages, green only for good
 Follow-up to the graphite look. Green is kept for good numbers, easy fixtures, availability and the main action;
 selected tabs, "Yours" and other tags are neutral, and the yellow edge still marks your players. The Players list shows
