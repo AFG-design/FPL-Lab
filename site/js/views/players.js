@@ -267,7 +267,7 @@ function vPlayers() {
   const val = p => S.sort === "t10k" ? t10(p) : S.sort === "val" ? fcTot(p).sum / p.price : S.sort === "xp5" ? fcTot(p).sum : S.sort === "team" ? T[p.team].short
     : S.sort === "pc" ? (p.price_proj?.[0] ?? 0) : ["name", "pos"].includes(S.sort) ? p[S.sort] : +p[S.sort] || 0;
   rows.sort((a, b) => { const x = val(a), y = val(b); return (x > y ? 1 : x < y ? -1 : 0) * S.dir; });
-  const shown = rows.slice(0, 150), on = new Set(colsOn()), cols = colsOn().map(k => COLS.find(c => c[0] === k));
+  const shown = rows.slice(0, S.plShow || PL_PAGE), on = new Set(colsOn()), cols = colsOn().map(k => COLS.find(c => c[0] === k));
   // The xP-over-the-period cell carries a strip of one square per gameweek, shaded by that gameweek's xP, so a player's
   // run shows at a glance (the xP table has the numbers). The scale is the xP table's: between the 5th and 95th
   // percentile of the gameweek figures on screen, so one player can't flatten it. A blank gameweek (no fixture) is an
@@ -282,8 +282,9 @@ function vPlayers() {
       return { cls: v != null ? `h${heat(v)}` : blank ? "hb" : "hn", tip: `GW${g}: ${v != null ? `${f1(v)} xP` : blank ? "no fixture" : "no projection"}` }; });
     return `<span class="xrun" title="${sq.map(x => x.tip).join(" · ")}"><span class="xrun-sq" aria-hidden="true">${sq.map(x => `<i class="${x.cls}"></i>`).join("")}</span>${fcTxt(p, true)}</span>`;
   };
+  const neg = v => String(v).replace("-", "−");   // a proper minus, as the other columns have
   const cell = {
-    team: p => T[p.team].short, pos: p => p.pos, price: p => p.price.toFixed(1), form: p => f1(p.form), pts: p => p.pts,
+    team: p => T[p.team].short, pos: p => p.pos, price: p => p.price.toFixed(1), form: p => neg(f1(p.form)), pts: p => neg(p.pts),
     xg: p => (p.xg ?? 0).toFixed(1), xa: p => (p.xa ?? 0).toFixed(1), xgi90_4: p => p.xgi90_4.toFixed(2), own: p => p.own.toFixed(1) + "%",
     t10k: p => D.crowd ? t10(p).toFixed(0) + "%" : "–", nailed: p => nailedPill(p), xmin: p => p.xmin, xp1: p => xpCell(p.id, D.meta.next_gw),
     xp5: p => xpRun(p), val: p => (fcTot(p).sum / p.price).toFixed(2), pc: p => priceCell(p),
@@ -306,11 +307,11 @@ function vPlayers() {
   const side = S.side && sideWide();
   const body = shown.map(p => `<tr class="${[MINE.has(p.id) ? "mine" : "", side && S.side === p.id ? "sel" : ""].join(" ").trim()}">
       <td class="sticky-col"><span class="pcell"><label class="cmp-hit"><input type="checkbox" data-cmp="${p.id}" ${S.cmp.includes(p.id) ? "checked" : ""} aria-label="Compare ${esc(p.name)}"></label>
-        <button data-pside="${p.id}" ${S.side === p.id && side ? 'aria-expanded="true" ' : ""}class="pname linkish">${esc(p.name)}</button>${squadBadge(p.id)}${p.status !== "a" ? `<span class="pill ${p.status === "d" ? "warn" : "bad"}" title="${esc(p.news)}">${fplChance(p.chance)}</span>` : ""}${playerTags(p, 2)}${p.pos !== "GKP" ? `<span data-rs-pid="${p.id}"></span>` : ""}${S.sedge && p.pos !== "GKP" && D.meta.next_gw ? `<span data-sty-pid="${p.id}" data-sty-gw="${D.meta.next_gw}"></span>` : ""}</span></td>
+        <button data-pside="${p.id}" ${S.side === p.id && side ? 'aria-expanded="true" ' : ""}class="pname linkish">${esc(p.name)}</button>${MINE.has(p.id) ? '<span class="sr">In your squad</span>' : ""}${p.status !== "a" ? `<span class="pill ${p.status === "d" ? "warn" : "bad"}" title="${esc(p.news)}">${fplChance(p.chance)}</span>` : ""}<span class="ptags" data-tags-pid="${p.id}">${listTags(p)}</span>${S.sedge && p.pos !== "GKP" && D.meta.next_gw ? `<span data-sty-pid="${p.id}" data-sty-gw="${D.meta.next_gw}"></span>` : ""}</span></td>
       ${cols.map(([k, , n]) => `<td class="${n ? "n" : ""}">${cell[k](p)}</td>`).join("")}</tr>`).join("");
   const headBar = `<header class="page-title"><h1>Players</h1><p>Filter, sort and compare every player across projections, minutes, underlying numbers and price changes.</p></header>`;
   const main = `<div class="panel explorer${S.pdens === "comfy" ? " dens-comfy" : ""}">
-    <div class="bar"><h2>All players</h2><span class="muted" aria-live="polite">${rows.length} player${rows.length === 1 ? "" : "s"}${rows.length > 150 ? ", top 150 shown" : ""}</span></div>
+    <div class="bar"><h2>All players</h2><span class="muted" aria-live="polite">${rows.length} player${rows.length === 1 ? "" : "s"}${rows.length > shown.length ? `, top ${shown.length} shown` : ""}</span></div>
     ${pvBar()}
     <div class="filters pl-tools">
       <input type="search" id="q" placeholder="Search players" value="${esc(S.q)}" aria-label="Search players">
@@ -348,11 +349,13 @@ function vPlayers() {
       </div>
     </div>
     ${compareHTML()}
-    ${shown.length ? `<div class="tablebox"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`
+    ${shown.length ? `<div class="tablebox"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>${rows.length > shown.length ? `<button class="btn pl-more" type="button" data-plmore="1">Show ${Math.min(PL_PAGE, rows.length - shown.length)} more</button>` : ""}`
       : stateView({ title: "No players match", body: "Loosen a filter, or clear them all to see every player.", action: `<button class="btn" data-fclear="1">Clear filters</button>` })}
     <p class="note">Yellow edge = in your squad. Tick players to compare them side by side. Nailed = how sure a player is to start and play most of the game (0–100). xGI/90 L4 = expected goal involvement per 90 over the last 4 gameweeks. xP ${fcLabel()} = projected points over the forecast period you pick above (blank gameweeks count 0; * = some gameweeks have no projection yet, left out); xP next = GW${D.meta.next_gw} only. <span class="asm">Grey italic</span> xP = assumed (no official return date or chance from FPL). Price change = progress towards a change at the next update${nextPriceUpdate() ? ` (${priceUpdateTxt(nextPriceUpdate())})` : ""}.</p></div>`;
   return headBar + (side ? `<div class="pl-split">${main}${playerSide(S.side)}</div>` : main);
 }
+// FL-341: rows drawn at a time; "Show more" adds another page (kept until the app is reloaded)
+const PL_PAGE = 50;
 function compareHTML() {
   if (!S.cmp.length) return "";
   const ps = S.cmp.map(i => P[i]).filter(Boolean), g = D.meta.next_gw, gws = fcGws();

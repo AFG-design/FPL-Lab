@@ -160,4 +160,4 @@ addEventListener("scroll", schedulePhoneTableHeaders, { passive: true });
 addEventListener("resize", schedulePhoneTableHeaders);
 // FL-182: redraw fit charts (views/stats.js) at their new width, once per frame
 let fitFrame = 0;
-addEventListener("resize", () => { if (!fitFrame) fitFrame = requestAnimationFrame(() => { fitFrame = 0; fitCharts(); }); });
+addEventListener("resize", () => { if (!fitFrame) fitFrame = requestAnimationFrame(() => { fitFrame = 0; if (typeof fitCharts === "function") fitCharts(); }); });   // a phone can resize before stats.js has loaded

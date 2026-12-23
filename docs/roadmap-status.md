@@ -14,6 +14,12 @@ fresh seeds with the bar set first. It failed (`−15.4` in total, `−31.6` for
 scales are level for Balanced (`+5.2 [−54.6, +58.5]`). FL-333 stays as it is; next check of the planner's bars at season
 end (ADR 0004).
 
+## 23 Dec 2026: FL-339 to FL-343, tidier and shorter pages, green only for good
+Follow-up to the graphite look. Green is kept for good numbers, easy fixtures, availability and the main action;
+selected tabs, "Yours" and other tags are neutral, and the yellow edge still marks your players. The Players list shows
+at most two tags a row and counts the rest. Long explanations and secondary tables fold behind their headline figure,
+so each page opens with the answer; nothing was removed. The Quiz keeps its own green.
+
 ## 23 Dec 2026: FL-309, neutral graphite look adopted
 Surfaces move from green-black to neutral graphite in both themes, so the pitch is the green on the page. Headings and
 labels are sentence-case Inter 500; Barlow Condensed stays for big numbers and for names on pitch cards, where Inter

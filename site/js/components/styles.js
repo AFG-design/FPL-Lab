@@ -241,9 +241,10 @@ async function fillRoleShiftCard(pid) {
 }
 
 async function fillRoleShiftPills(root = document) {
-  const slots = [...root.querySelectorAll("[data-rs-pid]")];
-  if (!slots.length) return;
+  const slots = [...root.querySelectorAll("[data-rs-pid]")], rows = ROLE_SHIFTS.done ? [] : [...root.querySelectorAll("[data-tags-pid]")];
+  if (!slots.length && !rows.length) return;
   const d = await loadRoleShifts(); if (!d) return;
+  rows.forEach(el => { if (el.isConnected && P[+el.dataset.tagsPid]) el.innerHTML = listTags(P[+el.dataset.tagsPid]); });   // FL-340: drawn before the shifts loaded
   slots.forEach(el => {
     if (!el.isConnected) return;
     const rp = d.players?.[+el.dataset.rsPid];
@@ -264,14 +265,20 @@ async function fillDeadlineRadar() {
   const notes = [];
   if (!rs) notes.push("Role-shift data didn't load.");
   if (!st) notes.push("Style match-up data didn't load.");
-  const items = [];
+  // FL-339: one line per finding with every player it applies to, so "Attacking shift" isn't repeated player by player.
+  // Each name keeps its own reason in its tooltip; a player only on the watchlist says so.
+  const items = [], groups = new Map();
+  const who = (id, tip = "") => `<button class="linkish pname" data-p="${id}"${tip ? ` title="${esc(tip)}"` : ""}>${esc(P[id].name)}</button>${sqSet.has(id) ? "" : ' <span class="muted">Watchlist</span>'}`;
   if (rs) {
     tracked.forEach(id => {
       const rp = rs.players?.[id];
-      if (rp && rp.eligible && rp.alert) {
-        items.push(`<li><button class="linkish pname" data-p="${id}">${esc(P[id].name)}</button> <span class="muted">${sqSet.has(id) ? "Squad" : "Watchlist"}</span> ${roleShiftPill(rp.alert)}</li>`);
-      }
+      if (!rp || !rp.eligible || !rp.alert) return;
+      const k = `${rp.alert.dir}|${rp.alert.label}`;
+      if (!groups.has(k)) groups.set(k, { al: rp.alert, names: [], why: [] });
+      const g = groups.get(k), why = (rp.alert.reasons || []).map(r => r.text).join(". ");
+      g.names.push(who(id, why)); g.why.push({ text: `${P[id].name}: ${why}` });
     });
+    groups.forEach(({ al, names, why }) => items.push(`<li><span>${names.join(", ")}</span> ${roleShiftPill({ ...al, reasons: why })}</li>`));
   }
   if (st && gw) {
     const nT = styTeamCount(st);
@@ -280,7 +287,7 @@ async function fillDeadlineRadar() {
       const hit = rows.find(r => (r.facts || []).some(f => f.dir === "weak"));
       if (hit) {
         const weak = hit.facts.filter(f => f.dir === "weak");
-        items.push(`<li><button class="linkish pname" data-p="${id}">${esc(P[id].name)}</button> <span class="muted">${sqSet.has(id) ? "Squad" : "Watchlist"}</span> ${styPill(weak, T[hit.opp]?.short || "?", nT, P[id]?.pos || "")}</li>`);
+        items.push(`<li>${who(id)} ${styPill(weak, T[hit.opp]?.short || "?", nT, P[id]?.pos || "")}</li>`);
       }
     });
   }

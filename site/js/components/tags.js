@@ -45,6 +45,23 @@ function playerTags(p, max = 3) {
   return t.length ? `<span class="ptags">${t.map(([k, l, why]) => `<span class="ptag t-${k}" title="${esc(why)}">${l}</span>`).join("")}</span>` : "";
 }
 
+// FL-340: the Players list shows at most two tags a row, then "+n" naming the rest; every tag is in the player's panel.
+// Order: set-piece duty, a possible ban, rotation risk, the role shift, then form, fixtures, value and position. With
+// the Role shift filter on, the shift comes first, since it's why he's listed. Role shifts load after the first draw
+// (components/styles.js refills these spans); until then, or if they don't load, the row shows its other tags.
+const LIST_TAG_ORDER = ["pen", "ban", "rot", "shift"];
+function listTags(p, max = 2) {
+  const rp = typeof ROLE_SHIFTS !== "undefined" ? ROLE_SHIFTS.data?.players?.[p.id] : null, al = rp?.eligible && p.pos !== "GKP" ? rp.alert : null;
+  const sp = spTag(p), all = [...(sp ? [sp] : []), ...playerTagList(p)];
+  if (al?.reasons?.length) all.push(["shift", `${al.dir === "up" ? "▲" : al.dir === "down" ? "▼" : "↔"} ${esc(al.label)}`, `Role shift (Beta): ${al.reasons.map(r => r.text).join(". ")}`]);
+  const rank = ([k]) => S.rshift && k === "shift" ? -1 : LIST_TAG_ORDER.includes(k) ? LIST_TAG_ORDER.indexOf(k) : LIST_TAG_ORDER.length;
+  const t = all.map((x, i) => [x, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(x => x[0]);
+  // tablets and small laptops have room for one tag (views.css), so they get their own count: a hidden tag is never uncounted
+  const more = (rest, cls) => { const txt = rest.map(x => x[1]).join(", "); return rest.length ? `<span class="ptag ${cls}" title="Also: ${txt}"><span aria-hidden="true">+${rest.length}</span><span class="sr">Also: ${txt}</span></span>` : ""; };
+  return t.slice(0, max).map(([k, l, why]) => `<span class="ptag t-${k}" title="${esc(why)}">${l}</span>`).join("")
+    + more(t.slice(max), "t-more") + more(t.slice(1), "t-more-mid");
+}
+
 function squadBadge(id) {
-  return MINE.has(id) ? ' <span class="pill good">Yours</span>' : "";
+  return MINE.has(id) ? ' <span class="pill mut">Yours</span>' : "";
 }

@@ -143,7 +143,7 @@ function slotMinutesHTML(t) {
       const idx = (seenLbl[slot.label] = (seenLbl[slot.label] || 0) + 1);
       const dispPos = lblCounts[slot.label] === 2 && !/^[LR]/.test(slot.label) ? `${idx === 1 ? "L" : "R"}${slot.label}` : slot.label;
       const multi = top?.id != null && leadCount[top.id] > 1;
-      const lbl = `${dispPos}: ${top?.name || "–"}, ${Math.round(pct)}% of slot minutes${avg != null ? `, averages ${avg} minutes per start` : ", no starts in this slot"}${multi ? ", leads multiple slots in this shape" : ""}${fl ? `, FPL flag ${fl.word}: ${fl.news}` : ""}${top?.id && util.has(top.id) ? ", plays more than one role" : ""}${extra > 0 ? `, plus ${extra} other${extra === 1 ? "" : "s"}` : ""}`;
+      const lbl = `${dispPos}: ${top?.name || "–"}, ${Math.round(pct)}% of slot minutes${avg != null ? `, averages ${avg} minutes per start` : ", no starts in this slot"}${multi ? ", leads multiple slots in this shape" : ""}${fl ? `, FPL flag ${fl.word}: ${fl.news}` : ""}${top?.id && util.has(top.id) ? ", plays more than one role" : ""}${owned ? ", in your squad" : ""}${extra > 0 ? `, plus ${extra} other${extra === 1 ? "" : "s"}` : ""}`;
       return `<button type="button" class="tm-slot ${tier.cls}${on ? " sel" : ""}${owned ? " mine" : ""}" data-tslot="${esc(slot.grid)}" aria-pressed="${on}" aria-label="${esc(lbl)}">
         <span class="tm-sl-pos">${esc(dispPos)}${extra > 0 ? ` <span class="tm-sl-more">+${extra}</span>` : ""}</span>
         <span class="tm-sl-name">${esc(top?.name || "–")}</span>
@@ -159,6 +159,7 @@ function slotMinutesHTML(t) {
     <span><i class="tm-dot regular"></i>60–84% regular</span>
     <span><i class="tm-dot rotated"></i>&lt;60% rotated</span>
     <span>% = share of slot minutes · '/start = average minutes per start</span>
+    ${activeForm.slots.some(s => MINE.has(s.players[0]?.id)) ? "<span>White outline = in your squad</span>" : ""}
     <span>Tap any slot for its full split</span>
   </div>`;
 

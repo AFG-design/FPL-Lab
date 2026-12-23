@@ -135,6 +135,9 @@ function bind() {
     head?.focus({ preventScroll: true });
   });
   on("[data-pecap]", () => { SB.sel = null; S.ptab = "captains"; PT.captains = true; store.set("fpl.ptab", "captains"); render(); $("#pt-captains")?.scrollIntoView({ block: "start" }); $("#pt-captains summary")?.focus({ preventScroll: true }); });
+  // FL-341: folded panels; a chart inside is sized when it's first shown
+  document.querySelectorAll("[data-pfold]").forEach(d => { d.ontoggle = () => { FOLDS[d.dataset.pfold] = d.open; if (d.open) fitCharts(); }; });
+  on("[data-plmore]", () => { const n = S.plShow || PL_PAGE; S.plShow = n + PL_PAGE; render(); document.querySelectorAll(".explorer tbody .pname")[n]?.focus({ preventScroll: true }); });
   document.querySelectorAll("[data-pefold]").forEach(d => { d.ontoggle = () => { PE[d.dataset.pefold] = d.open; }; });
   // the editor's tool folds: remember which are open this visit, and the last one opened (opens first next time)
   document.querySelectorAll("[data-ptool]").forEach(d => { d.ontoggle = () => { const k = d.dataset.ptool; PT[k] = d.open; if (d.open) { S.ptab = k; store.set("fpl.ptab", k); } }; });
@@ -248,7 +251,7 @@ function bind() {
   // FL-122: strips that scroll sideways show it with a faded edge (components/ui.js), on Fixtures and Stats.
   // Never the Planner's tabs (.pviews, .gwsel, .pvstratseg: FL-090). FL-208's strategy cards left with the old My team tab.
   // The edge is checked on render and on scroll only, so a resize or late font can leave it stale until the next scroll.
-  if (S.view === "fixtures" || S.view === "stats") scrollStrips("#app .seg");
+  if (["fixtures", "stats", "review"].includes(S.view)) scrollStrips("#app .seg");
   if (S.view === "fixtures") bindFixtures();
   if (S.view === "quiz") bindQuiz();
 }

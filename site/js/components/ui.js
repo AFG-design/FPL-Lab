@@ -104,7 +104,7 @@ function stateView({ kind = "empty", title, body = "", action = "" }) {
 }
 
 /* FL-122: a strip of tabs or options that is wider than its box scrolls sideways; fade the edge that has more, so it
-   shows there is more to swipe to, and bring the selected option into view. Used on Fixtures and Stats, and the
+   shows there is more to swipe to, and bring the selected option into view. Used on Fixtures, Stats and Review, and the
    Planner's strategy cards (FL-208), from bind() in shell/events.js; the Planner's tabs are left alone (FL-090). A strip that fits gets no fade. */
 function scrollStrips(sel) {
   document.querySelectorAll(sel).forEach(row => {
@@ -113,4 +113,12 @@ function scrollStrips(sel) {
     if (on && row.scrollWidth > row.clientWidth) row.scrollLeft = Math.max(0, on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2);
     row.addEventListener("scroll", edge, { passive: true }); edge();
   });
+}
+
+/* FL-341: a panel folded behind its heading, with its headline figure (sub) still showing. For detail you check now and
+   then; the page opens on its answer. Open or closed is remembered until the app is reloaded, so a redraw (a gameweek
+   button, the 10-minute refresh) never closes what you're reading. Missing-data notices belong outside a fold. */
+const FOLDS = {};
+function foldPanel(id, title, sub, body, { tag = "h2" } = {}) {
+  return `<details class="panel pfold" data-pfold="${id}"${FOLDS[id] ? " open" : ""}><summary><${tag}>${title}</${tag}>${sub ? `<span class="muted">${sub}</span>` : ""}</summary><div class="pfold-b">${body}</div></details>`;
 }
