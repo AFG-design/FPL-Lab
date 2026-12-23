@@ -151,7 +151,7 @@ footer { margin-top: auto; padding: 0 16px 32px; font-size: var(--fs-xs); color:
 }
 
 /* the narrowest phones: Sync drops to its icon (aria-label "Sync plan" / "Sync on") so the warning isn't cut off */
-@media (max-width: 360px) { .status [data-sync] .lbl-short { display: none; } }
+@media (max-width: 360px) { .status .st-acts .lbl-short { display: none; } }   /* icons only (each keeps its spoken label), so "Updated …" has room */
 
 /* bottom navigation (phones) */
 .bottomnav { display: none; }

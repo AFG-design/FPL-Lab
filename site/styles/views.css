@@ -246,9 +246,12 @@ tr.sel td.sticky-col { background: color-mix(in srgb, var(--fg) 8%, var(--surfac
      the whole table box at 320px (257px in a 256px box), so scrolling sideways showed no stat at all and the column
      couldn't stay pinned. Cap it at about half the screen and let the tags wrap under the name. */
   .explorer td.sticky-col { white-space: normal; }
-  .explorer .pcell { flex-wrap: wrap; row-gap: 4px; max-width: min(200px, 52vw); }
+  .explorer .pcell { position: relative; flex-wrap: wrap; row-gap: 4px; max-width: min(200px, 52vw); }
+
+  /* the tick box sits in the name's own left padding, so a long name can never wrap below it */
+  .explorer .pcell .pname { padding-left: 24px; }
   .explorer .pcell .ptags { margin-left: 0; }
-  .explorer .pcell .cmp-hit { position: relative; z-index: 1; }   /* its 40px touch area overhangs the wrapped tags (not tappable) */
+  .explorer .pcell .cmp-hit { position: absolute; left: 0; top: 0; z-index: 1; }   /* its 40px touch area overhangs the wrapped tags (not tappable) */
 }
 
 /* ---------- fixtures ---------- */

@@ -282,8 +282,9 @@ function vPlayers() {
       return { cls: v != null ? `h${heat(v)}` : blank ? "hb" : "hn", tip: `GW${g}: ${v != null ? `${f1(v)} xP` : blank ? "no fixture" : "no projection"}` }; });
     return `<span class="xrun" title="${sq.map(x => x.tip).join(" · ")}"><span class="xrun-sq" aria-hidden="true">${sq.map(x => `<i class="${x.cls}"></i>`).join("")}</span>${fcTxt(p, true)}</span>`;
   };
+  const neg = v => String(v).replace("-", "−");   // a proper minus, as the other columns have
   const cell = {
-    team: p => T[p.team].short, pos: p => p.pos, price: p => p.price.toFixed(1), form: p => f1(p.form), pts: p => p.pts,
+    team: p => T[p.team].short, pos: p => p.pos, price: p => p.price.toFixed(1), form: p => neg(f1(p.form)), pts: p => neg(p.pts),
     xg: p => (p.xg ?? 0).toFixed(1), xa: p => (p.xa ?? 0).toFixed(1), xgi90_4: p => p.xgi90_4.toFixed(2), own: p => p.own.toFixed(1) + "%",
     t10k: p => D.crowd ? t10(p).toFixed(0) + "%" : "–", nailed: p => nailedPill(p), xmin: p => p.xmin, xp1: p => xpCell(p.id, D.meta.next_gw),
     xp5: p => xpRun(p), val: p => (fcTot(p).sum / p.price).toFixed(2), pc: p => priceCell(p),

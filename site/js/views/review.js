@@ -22,6 +22,7 @@ function decisionPanel(R) {
   const W = R.weeks.filter(w => w.decision);
   if (!W.length) return "";
   const nm = id => esc(P[id]?.name || "?");
+  const tone = x => (x >= 0.05 ? "up" : x <= -0.05 ? "down" : "");   // zero is neither good nor bad
   const tot = W.reduce((a, w) => { const d = w.decision; a.cap += d.cap_loss; a.xi += d.lineup_loss; a.tx += d.tx_gain || 0; a.luck += d.luck; return a; }, { cap: 0, xi: 0, tx: 0, luck: 0 });
   const gp = { A: 4, B: 3, C: 2, D: 1 }, avg = W.reduce((a, w) => a + gp[w.decision.grade], 0) / W.length;
   const overall = avg >= 3.5 ? "A" : avg >= 2.5 ? "B" : avg >= 1.5 ? "C" : "D";
@@ -32,16 +33,16 @@ function decisionPanel(R) {
       <td>${capOk ? `<span class="up">✓</span> ${nm(w.captain)}` : `${nm(w.captain)} <span class="muted">→ ${nm(d.model_cap)}</span>`}</td>
       <td class="n ${d.cap_loss > 0.05 ? "down" : ""}">${d.cap_loss > 0.05 ? "−" + f1(d.cap_loss) : "0"}</td>
       <td class="n ${d.lineup_loss > 0.05 ? "down" : ""}">${d.lineup_loss > 0.05 ? "−" + f1(d.lineup_loss) : "0"}</td>
-      <td class="n ${d.tx_gain == null ? "" : d.tx_gain >= 0 ? "up" : "down"}">${d.tx_gain == null ? '<span class="muted">–</span>' : sgn(d.tx_gain)}</td>
-      <td class="n">${f1(d.proj)} → <b>${w.pts}</b></td><td class="n ${d.luck >= 0 ? "up" : "down"}">${sgn(d.luck)}</td></tr>`;
+      <td class="n ${d.tx_gain == null ? "" : tone(d.tx_gain)}">${d.tx_gain == null ? '<span class="muted">–</span>' : sgn(d.tx_gain)}</td>
+      <td class="n">${f1(d.proj)} → <b>${w.pts}</b></td><td class="n ${tone(d.luck)}">${sgn(d.luck)}</td></tr>`;
   }).join("");
   return `<div class="panel"><div class="bar"><h3>${term("decision", "Decision score")}</h3><span class="grade big g-${overall}" aria-label="Season grade ${overall}">${overall}</span></div>
     <p class="note" style="margin-top:0">Each gameweek's choices judged on the projections available <i>before</i> the deadline, not on what happened. A bad week can still be a good decision.</p>
     <div class="kpis" style="margin-bottom:12px">
       <div class="kpi"><span class="lbl">Captain choices</span><b class="${tot.cap > 0.05 ? "down" : ""}">${tot.cap > 0.05 ? "−" + f1(tot.cap) : "0.0"}</b><span class="delta muted">xP given up vs the model's captain</span></div>
       <div class="kpi"><span class="lbl">Starting XI</span><b class="${tot.xi > 0.05 ? "down" : ""}">${tot.xi > 0.05 ? "−" + f1(tot.xi) : "0.0"}</b><span class="delta muted">xP left on the bench by your picks</span></div>
-      <div class="kpi"><span class="lbl">Transfers</span><b class="${tot.tx >= 0 ? "up" : "down"}">${sgn(tot.tx)}</b><span class="delta muted">projected gain over 3 GWs, after hits</span></div>
-      <div class="kpi"><span class="lbl">${term("luck", "Luck")}</span><b class="${tot.luck >= 0 ? "up" : "down"}">${sgn(tot.luck)}</b><span class="delta muted">points scored vs projected</span></div>
+      <div class="kpi"><span class="lbl">Transfers</span><b class="${tone(tot.tx)}">${sgn(tot.tx)}</b><span class="delta muted">projected gain over 3 GWs, after hits</span></div>
+      <div class="kpi"><span class="lbl">${term("luck", "Luck")}</span><b class="${tone(tot.luck)}">${sgn(tot.luck)}</b><span class="delta muted">points scored vs projected</span></div>
     </div>
     <div class="tablebox"><table><thead><tr><th>GW</th><th>Grade</th><th>Captain <span class="muted">→ model</span></th><th class="n">Cap</th><th class="n">XI</th><th class="n">Moves</th><th class="n">Proj → actual</th><th class="n">Luck</th></tr></thead><tbody>${rows}</tbody></table></div>
     <p class="note">A = within half a point of the model's best choices; B within 1.5; C within 3; D more. Graded from GW${W[0].gw}: only weeks with a forecast saved before their deadline count.${R.no_forecast?.length ? ` ${revGwList(R.no_forecast)}: no saved forecast, so not graded.` : ""}</p></div>`;
@@ -68,7 +69,7 @@ function vReview() {
   lines.push(w.xi_proj != null ? ["info", `Model: your starting XI was projected before the deadline ${f1(w.xi_proj)} (before captain) and scored ${w.xi_actual}.`]
     : ["info", `Model: no saved forecast for GW${w.gw}. Forecasts are saved before each deadline from GW8, and the app doesn't re-run today's model on old weeks.`]);
   const best = R.transfers.slice().sort((a, b) => b.gain - a.gain).slice(0, 5), worst = R.transfers.slice().sort((a, b) => a.gain - b.gain).slice(0, 5);
-  const txl = list => `<div class="tablebox"><table><thead><tr><th>GW</th><th>Move</th><th class="n">GWs</th><th class="n">Net</th></tr></thead><tbody>${list.map(t => `<tr><td>${t.gw}${t.wildcard ? ' <span class="tag">WC</span>' : ""}</td><td>${nm(t.out)} → ${nm(t.in)}</td><td class="n">${t.gws}</td><td class="n ${t.gain >= 0 ? "up" : "down"}">${t.gain > 0 ? "+" : ""}${t.gain}</td></tr>`).join("")}</tbody></table></div>`;
+  const txl = list => `<div class="tablebox"><table><thead><tr><th>GW</th><th>Move</th><th class="n">GWs</th><th class="n">Net</th></tr></thead><tbody>${list.map(t => `<tr><td>${t.gw}${t.wildcard ? ' <span class="tag">WC</span>' : ""}</td><td>${nm(t.out)} → ${nm(t.in)}</td><td class="n">${t.gws}</td><td class="n ${t.gain > 0 ? "up" : t.gain < 0 ? "down" : ""}">${t.gain > 0 ? "+" : ""}${String(t.gain).replace("-", "−")}</td></tr>`).join("")}</tbody></table></div>`;
   return `${head}${live}
   <div class="grid2">
     <div class="panel"><div class="bar"><h2>GW${w.gw} review</h2><span class="muted">${w.pts} pts${w.hits ? ` (−${w.hits})` : ""} · average ${w.avg ?? "–"} · your best possible ${w.best_possible}</span></div>
@@ -77,15 +78,15 @@ function vReview() {
       <div class="kpis kpis-3">
         <div class="kpi"><span class="lbl">Lost to captaincy</span><b class="${Tt.cap_lost > 0 ? "down" : ""}">${Tt.cap_lost}</b><span class="delta muted">vs best captain in your XI</span></div>
         <div class="kpi"><span class="lbl">Left on bench</span><b>${Tt.bench}</b><span class="delta muted">excluding Bench Boost</span></div>
-        <div class="kpi"><span class="lbl">Transfers net</span><b class="${Tt.tx_gain - Tt.hits >= 0 ? "up" : "down"}">${Tt.tx_gain - Tt.hits >= 0 ? "+" : ""}${Tt.tx_gain - Tt.hits}</b><span class="delta muted">after ${Tt.hits} pts of hits; Wildcard ${Tt.wc_gain >= 0 ? "+" : ""}${Tt.wc_gain}</span></div>
+        <div class="kpi"><span class="lbl">Transfers net</span><b class="${Tt.tx_gain > Tt.hits ? "up" : Tt.tx_gain < Tt.hits ? "down" : ""}">${Tt.tx_gain > Tt.hits ? "+" : ""}${String(Tt.tx_gain - Tt.hits).replace("-", "−")}</b><span class="delta muted">after ${Tt.hits} pts of hits; Wildcard ${Tt.wc_gain >= 0 ? "+" : ""}${Tt.wc_gain}</span></div>
       </div><p class="note">Transfer net = points the new player scored minus what the old player would have scored, while you kept him.</p></div>
   </div>
   ${pastTeamPanel(R)}
   ${decisionPanel(R)}
   ${templatePanel()}
-  ${foldPanel("revweeks", "Week by week", `${R.weeks.length} gameweeks`, `<div class="tablebox"><table><thead><tr><th>GW</th><th class="n">Pts</th><th class="n">Avg</th><th class="n">Rank</th><th>Captain</th><th class="n">Cap lost</th><th class="n">Bench</th><th class="n">Best possible</th><th class="n">Model XI</th><th>Chip</th></tr></thead>
+  ${foldPanel("revweeks", "Week by week", `${R.weeks.length} gameweek${R.weeks.length === 1 ? "" : "s"}`, `<div class="tablebox"><table><thead><tr><th>GW</th><th class="n">Pts</th><th class="n">Avg</th><th class="n">Rank</th><th>Captain</th><th class="n">Cap lost</th><th class="n">Bench</th><th class="n">Best possible</th><th class="n">Model XI</th><th>Chip</th></tr></thead>
     <tbody>${R.weeks.slice().reverse().map(x => `<tr><td>${x.gw}</td><td class="n"><b>${x.pts}</b>${x.hits ? ` <span class="down">−${x.hits}</span>` : ""}</td><td class="n">${x.avg ?? "–"}</td><td class="n">${rankFmt(x.rank)}</td><td>${nm(x.captain)} <span class="muted">${x.cap_pts}</span></td><td class="n ${x.cap_lost ? "down" : ""}">${x.cap_lost ? "−" + x.cap_lost : "0"}</td><td class="n">${x.bench_pts}</td><td class="n">${x.best_possible}</td><td class="n">${x.xi_proj != null ? `${f1(x.xi_proj)} → ${x.xi_actual}` : `<span class="muted" title="No forecast was saved before the GW${x.gw} deadline">No saved forecast</span>`}</td><td>${x.chip ? `<span class="tag">${({ "3xc": "TC", bboost: "BB", freehit: "FH", wildcard: "WC" })[x.chip] || x.chip}</span>` : ""}</td></tr>`).join("")}</tbody></table></div>`, { tag: "h3" })}
-  ${foldPanel("revtx", "Best and worst transfers", best.length ? `Best: ${nm(best[0].out)} → ${nm(best[0].in)}, ${best[0].gain > 0 ? "+" : ""}${best[0].gain}` : "None yet", `<div class="statgrid"><div><h4 style="margin-bottom:8px">Best</h4>${txl(best)}</div><div><h4 style="margin-bottom:8px">Worst</h4>${txl(worst)}</div></div>`, { tag: "h3" })}
+  ${foldPanel("revtx", "Best and worst transfers", best.length ? `Best: ${nm(best[0].out)} → ${nm(best[0].in)}, ${best[0].gain > 0 ? "+" : ""}${String(best[0].gain).replace("-", "−")}` : "None yet", `<div class="statgrid"><div><h4 style="margin-bottom:8px">Best</h4>${txl(best)}</div><div><h4 style="margin-bottom:8px">Worst</h4>${txl(worst)}</div></div>`, { tag: "h3" })}
   <div class="grid2"><div class="panel"><h3>Overall rank</h3>${rankChart(h)}</div>
     <div class="panel"><h3>Points per gameweek</h3><div class="gwbars">${h.map(x => `<div title="GW${x.gw}: ${x.pts} pts${x.chip ? ` · ${esc(CHIP_NAME[x.chip] || x.chip)}` : ""}"><span class="num" style="color:var(--fg);font-weight:600">${x.pts}</span><i style="height:${x.pts / mx * 60}px;${x.chip ? "background:var(--armband)" : ""}"></i><span>${x.gw}${x.chip ? ` · ${esc(CHIP_SHORT[x.chip] || x.chip)}` : ""}</span></div>`).join("")}</div>
     <p class="note">Chip weeks show WC (Wildcard), FH (Free Hit), BB (Bench Boost) or TC (Triple Captain).</p></div></div>`;
@@ -127,9 +128,9 @@ function templatePanel() {
     <td class="n"><span class="minibar" style="width:${(t.overlap * 0.5).toFixed(0)}px"></span> ${Math.round(t.overlap)}%</td><td class="n">${t.shared}/${t.tpl_size}</td>
     <td>${t.missing.length ? t.missing.slice(0, 3).map(([i, o, pt]) => `${nm(i)} <span class="muted">${o}% · ${pt} pts</span>`).join(", ") : '<span class="muted">none</span>'}</td>
     <td>${t.diffs.length ? t.diffs.slice(0, 3).map(([i, o, pt]) => `${nm(i)} <span class="muted">${o}% · ${pt} pts</span>`).join(", ") : '<span class="muted">none</span>'}</td>
-    <td class="n ${t.net >= 0 ? "up" : "down"}"><b>${sgn(t.net)}</b></td></tr>`).join("");
+    <td class="n ${t.net >= 0.05 ? "up" : t.net <= -0.05 ? "down" : ""}"><b>${sgn(t.net)}</b></td></tr>`).join("");
   const lastT = TT[TT.length - 1];
-  return foldPanel("template", "Template tracker", `<span class="${tot >= 0 ? "up" : "down"}"><b>${sgn(tot)}</b></span> vs the top 10k so far`, `<p class="note" style="margin-top:0">How your team lined up against what the top 10,000 owned each week. <b>Overlap</b> = average top-10k ownership of your starting XI. <b>Template</b> = how many of the players owned by 40%+ of them you had. The last column is the points your ownership differences won or lost you against the top-10k average that week (captains counted twice, hits and transfers not included).</p>
+  return foldPanel("template", "Template tracker", `<span class="${tot >= 0.05 ? "up" : tot <= -0.05 ? "down" : ""}"><b>${sgn(tot)}</b></span> vs the top 10k so far`, `<p class="note" style="margin-top:0">How your team lined up against what the top 10,000 owned each week. <b>Overlap</b> = average top-10k ownership of your starting XI. <b>Template</b> = how many of the players owned by 40%+ of them you had. The last column is the points your ownership differences won or lost you against the top-10k average that week (captains counted twice, hits and transfers not included).</p>
     <div class="kpis" style="margin-bottom:12px">
       <div class="kpi"><span class="lbl">Overlap GW${lastT.gw}</span><b>${Math.round(lastT.overlap)}%</b><span class="delta muted">${lastT.overlap > 60 ? "very template" : lastT.overlap > 45 ? "fairly template" : "lots of differentials"}</span></div>
       <div class="kpi"><span class="lbl">Won where you owned more</span><b class="up">${sgn(TT.reduce((a, t) => a + t.gain, 0))}</b><span class="delta muted">incl. captaining players they didn't</span></div>

@@ -213,6 +213,8 @@ a.btn { text-decoration: none; }
   .row, .bench { gap: 4px; }
 }
 
+@media (max-width: 360px) { .pc .nm { font-size: 11px; } }   /* five across on the smallest phones: "Tavernier" fits */
+
 /* ---------- DataTable ---------- */
 .tablebox { overflow: auto; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); max-height: min(75vh, 900px); }
 table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: var(--fs-sm); }
@@ -237,7 +239,7 @@ tr.mine td:first-child { box-shadow: inset 3px 0 0 var(--hi-text); } /* FL-181: 
 
 /* ---------- lists and rows ---------- */
 .alerts { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.alerts li { display: grid; grid-template-columns: 8px 1fr; gap: 12px; align-items: start; }
+.alerts li { display: grid; grid-template-columns: 8px minmax(0, 1fr); gap: 12px; align-items: start; overflow-wrap: anywhere; }   /* a web address in a warning wraps instead of widening the page */
 .alerts li::before { content: ""; width: 7px; height: 7px; border-radius: 50%; margin-top: 8px; background: var(--info); }
 .alerts li.bad::before { background: var(--bad); }
 .alerts li.warn::before { background: var(--warn); }
@@ -640,6 +642,8 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
 .ptags { display: inline-flex; flex-wrap: wrap; gap: 3px; vertical-align: middle; margin-left: 4px; }
 .ptag { font-size: 11px; font-weight: 600; line-height: 1; padding: 3px 6px; border-radius: 999px; background: var(--sunk); color: var(--muted); white-space: nowrap; }
 .t-more-mid { display: none; }
+.vmore { display: inline; margin: 0; }
+.vmore:not([open]) summary { display: inline-block; }
 .t-hot, .t-easy, .t-value { background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); }
 .t-cold, .t-tough, .t-rot, .t-ban { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--warn); }
 .t-oop, .t-pen { background: color-mix(in srgb, var(--info) 15%, transparent); color: var(--info); }
