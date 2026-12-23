@@ -1,8 +1,8 @@
 // PlayerCard and PitchView: one lineup component for Home (Next deadline, Current GW) and the Planner.
 // Two styles share the same items (data, numbers, labels) and actions; each has its own markup and CSS:
-//   Cards  centred cards in three parts: identity (shirt, name, role/flag/IN badges in the corners), then the number
+//   Cards  a large shirt on the grass above one plate: the name (role/flag/IN badges beside the shirt), then the number
 //          with its unit and this gameweek's fixtures or match state, then a footer for what that screen adds
-//          (the next-3 run and Sell/Buy price in the Planner, auto-sub and armband notes in Current GW)
+//          (the next-3 run and Sell/Buy price in the Planner, auto-sub notes in Current GW)
 //   Kits   a kit above a small dark nameplate, so more of the pitch shows (markup unchanged from before)
 // The style is a display preference (S.lineup, localStorage "fpl.lineup"): Cards when nothing is saved or storage is
 // unavailable. Switching re-draws the same lineup, so the squad, captain, bench order, gameweek and plan don't change.
@@ -36,7 +36,7 @@ function fxShort(p, g) {
 const luTag = (o, p, cls) => p.np
   ? `<span class="${cls} lu-np" role="group" style="--club:${clubCol(p)}" aria-label="${esc(o.label)}">`
   : `<button type="button" class="${cls}" data-${o.act || "p"}="${o.id}" style="--club:${clubCol(p)}" aria-label="${esc(o.label)}">`;
-const luShirt = p => p.np ? "" : `<img class="shirt" src="${shirtURL(p)}" srcset="${shirtSet(p)}" sizes="30px" alt="" loading="lazy" onerror="this.remove()">`;
+const luShirt = p => p.np ? "" : `<img class="shirt" src="${shirtURL(p)}" srcset="${shirtSet(p)}" sizes="50px" alt="" loading="lazy" onerror="this.remove()">`;
 function luCard(o) {
   const p = P[o.id] || (o.np ? { ...o.np, status: "a", np: true } : null); if (!p) return "";
   const end = p.np ? "</span>" : "</button>";
@@ -57,7 +57,7 @@ function luCardC(o, p, end) {
   const role = o.role === "cap" || o.role === "capvice" ? '<span class="lu-role" aria-hidden="true">C</span>' : o.role === "vice" ? '<span class="lu-role v" aria-hidden="true">V</span>' : "";
   const inB = o.fresh ? '<span class="lu-in" aria-hidden="true">IN</span>' : "";
   // badges beside the shirt, never on it: bench slot (or IN on the pitch) on the left; role, availability and a bench IN
-  // on the right. Narrow cards move them to a row of their own above the shirt (CSS), so they still don't overlap
+  // on the right. Narrow cards put them over the shirt's outer edge (CSS)
   const left = o.bench ? `<span class="lu-slot" aria-hidden="true">${o.bench}</span>` : inB;
   const right = `${role}${flag(p)}${o.bench ? inB : ""}`;
   const len = p.name.length, size = len >= 13 ? "lu-xlong" : len >= 10 ? "lu-long" : "";
@@ -68,7 +68,7 @@ function luCardC(o, p, end) {
     <span class="lu-id">${left ? `<span class="lu-bdg l">${left}</span>` : ""}${right ? `<span class="lu-bdg r">${right}</span>` : ""}<span class="lu-kit">${luShirt(p)}</span>
       <span class="nm">${esc(p.name)}</span></span>
     <span class="lu-pts"><span class="xp${o.bigCls ? " " + o.bigCls : ""}">${big}</span>${c.unit && big !== "–" ? `<span class="lu-unit">${c.unit}</span>` : ""}${c.x2 ? `<span class="lu-mult">${c.x2}</span>` : ""}</span>
-    ${c.asm ? '<span class="lu-asm">Assumed</span>' : ""}<span class="lu-sub">${o.subHtml ?? esc(c.sub ?? o.sub)}</span>
+    ${c.asm ? '<span class="lu-asm">Assumed</span>' : ""}${o.subHtml || c.sub !== "" ? `<span class="lu-sub">${o.subHtml ?? esc(c.sub ?? o.sub)}</span>` : ""}
     ${c.foot?.length ? `<span class="lu-foot">${c.foot.map(f => `<span class="lu-fl">${f}</span>`).join("")}</span>` : ""}</span>${end}`;
 }
 // bench slots in FPL's order: the keeper, then outfield subs 1, 2, 3 (an item's own o.np.pos when he isn't in P)
@@ -148,14 +148,14 @@ function liveItem(x) {
   const sub = x.note || (x.mult > 1 ? `${x.st.label} · C ×${x.mult}` : x.st.label);
   const role = x.role === "capvice" ? "capvice" : x.role;
   const label = `${p.name}, ${T[p.team].name}, ${x.st.label}${big === "–" ? "" : `, ${x.pts} actual point${x.pts === 1 ? "" : "s"}${x.mult > 1 ? ` including the ×${x.mult} armband` : ""}`}${x.counts === false ? ", not counted (bench)" : ""}${x.note ? ", " + x.note : ""}${role === "cap" ? ", captain" : role === "capvice" ? ", vice-captain wearing the armband" : role === "vice" ? ", vice-captain" : ""}${p.status !== "a" ? `, ${p.news || "flagged"}` : ""}. Opens player details`;
-  // Cards: the match state stays under the number; the note and the armband move to the footer, so both stay visible.
-  // The armband line says the number already includes it. A bench player who doesn't count says so in words too.
+  // Cards (FL-351): the state is shown only when it says something: a finished match with minutes needs no words, as its
+  // points are there to see. A bench player who doesn't count says so in words, or that he didn't play. "C ×2" beside the number marks the
+  // armband (the key says it's included). The screen-reader label always gives the state in full.
+  const state = x.counts === false && !x.note && x.st.key !== "dnp" ? "Not counted" : x.st.key === "done" ? "" : x.st.label;
   const foot = [];
   if (x.note) foot.push(esc(x.note));
-  if (x.mult > 1 && big !== "–") foot.push(`Armband ×${x.mult} included`);
-  if (x.counts === false && !x.note) foot.push("Not counted");
-  return { id: x.r.id, big, sub, role, label, cls: `lvc lvc-${x.st.key}${x.counts === false ? " lvc-nocount" : ""}`,
-    c: { unit: big === "1" ? "pt" : "pts", x2: x.mult > 1 ? `C ×${x.mult}` : "", sub: x.st.label, foot } };
+  return { id: x.r.id, big, sub, role, label, cls: `lvc lvc-${x.st.key}${x.counts === false ? " lvc-nocount" : x.pts >= 10 && big !== "–" ? " haul" : ""}`,
+    c: { unit: big === "1" ? "pt" : "pts", x2: x.mult > 1 ? `C ×${x.mult}` : "", sub: state, foot } };
 }
 function livePitch(xi, bench, benchNote, key) {
   return luPitch(xi.map(liveItem).filter(Boolean), bench.map(liveItem).filter(Boolean), { key, note: benchNote, label: "Starting XI as submitted" });

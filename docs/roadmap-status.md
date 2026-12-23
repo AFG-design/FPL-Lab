@@ -8,6 +8,11 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 23 Dec 2026: FL-351, pitch cards with the shirt on the grass
+The owner disliked the pitch cards. Each is now a large shirt over one plate with the name and number, on every page that
+draws a lineup. The club-colour stripe from FL-344 is gone (the shirt shows the club), and so are "Finished" and "Armband
+included" on every card. The Kits style is unchanged.
+
 ## 23 Dec 2026: FL-350, one results board for match scores
 The owner disliked the match cards on Current GW. They are replaced by one board: home, score, away, with scorers, red
 cards and your players' points under their own team. The yellow "Your players" stripe and tag are gone there. Phones list
