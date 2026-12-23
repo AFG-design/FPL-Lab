@@ -8,6 +8,12 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 23 Dec 2026: FL-339 to FL-343, tidier and shorter pages, green only for good
+Follow-up to the graphite look. Green is kept for good numbers, easy fixtures, availability and the main action;
+selected tabs, "Yours" and other tags are neutral, and the yellow edge still marks your players. The Players list shows
+at most two tags a row and counts the rest. Long explanations and secondary tables fold behind their headline figure,
+so each page opens with the answer; nothing was removed. The Quiz keeps its own green.
+
 ## 23 Dec 2026: FL-309, neutral graphite look adopted
 Surfaces move from green-black to neutral graphite in both themes, so the pitch is the green on the page. Headings and
 labels are sentence-case Inter 500; Barlow Condensed stays for big numbers and for names on pitch cards, where Inter

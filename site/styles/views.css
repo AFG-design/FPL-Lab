@@ -110,8 +110,8 @@ th.sticky-col { z-index: 3; background: var(--raised); }
 @media (hover: hover) and (pointer: fine) { tbody tr:hover .sticky-col { background: var(--raised); } }
 tr.mine td.sticky-col { box-shadow: inset 3px 0 0 var(--hi-text); }
 
-/* Stats on phones: club and position go under the name, so the numbers the table is about fit beside it */
-@media (max-width: 640px) { .view-stats td.sticky-col > .muted { display: block; font-size: var(--fs-xs); } }
+/* Stats on phones: tags, club and position go under the name, so the numbers the table is about fit beside it */
+@media (max-width: 640px) { .view-stats td.sticky-col > .pname { display: block; } .view-stats td.sticky-col > .muted { font-size: var(--fs-xs); } .view-stats .tablebox :is(th, td) { padding-inline: 6px; } }
 .pcell { display: flex; align-items: center; gap: 8px; }
 .pcell input { accent-color: var(--faint); width: 15px; height: 15px; margin: 0; }
 
