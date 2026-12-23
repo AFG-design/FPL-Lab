@@ -255,6 +255,41 @@ Your points minus the rival's over the 10 weeks (mean, spread): Balanced `+2.1` 
   - **GW17 headline lift:** `Haaland 5.35 → 5.59 (+0.24)`, `B.Fernandes 5.13 → 5.36 (+0.23)`, `Gabriel 5.01 → 5.23 (+0.22)`, `Wirtz 4.83 → 5.04 (+0.21)`, `Palmer 4.77 → 4.98 (+0.21)`.
 - **Decision:** **Adopted (product decision, ADR 0004).** `fplmodel.DEFAULTS["cal_slope"] = 1.0`, `cal_int = 0.0`.
 
+### FL-333 planner replay (step 5), run 23 Dec 2026: clear harm
+
+Today's `1.00 / 0.00` against the old `0.95 / 0.04`, planner settings as they stand, seeds 0–4, chips off, no solve
+stopped by the clock. Real points, new minus old:
+
+| Seed | 2024-25 balanced | 2024-25 chase | 2025-26 balanced | 2025-26 chase | Total |
+|---|---|---|---|---|---|
+| 0 | -31 | +129 | -53 | -22 | +23 |
+| 1 | +45 | -1 | -38 | -17 | -11 |
+| 2 | +0 | -76 | +56 | -30 | -50 |
+| 3 | -161 | -122 | +53 | +47 | -183 |
+| 4 | -70 | -36 | -11 | +37 | -80 |
+| Average | -43.4 | -21.2 | +1.4 | +3.0 | -60.2 |
+
+- **Verdict: FAIL (clear harm)**, range `[−128.0, −4.4]`. Balanced alone (the only live strategy since FL-307; not the
+  pre-set verdict): `−42.0 [−93.0, +16.8]` over the two seasons together, all of it from 2024-25.
+- **GW17:** built both ways for the owner's team, the plans are the same (same recommended plan, moves and captains).
+- **First run thrown out:** it printed `+1577 PASS` because base seeds 0 and 2 scored all of 2024-25 as 0. Replays
+  started together and very likely read `merged_gw.csv` while another was still downloading it. Base 2024-25 was rerun
+  for seeds 0–3: 1 and 3 repeated exactly, 0 and 2 are replaced above. `archive.py` now renames a finished download
+  into place and `strategy_replay.py` stops on a gameweek where nobody has minutes.
+- **Decision (owner, 23 Dec):** FL-333 stays live while a planner re-set is tested: the planner reads the old scale and the
+  page keeps the raw xP. ADR 0003 would have held FL-333 until its re-set; it was already live and GW17 isn't affected.
+
+### FL-338: planner on the old scale, raw xP on the page (pre-registered 23 Dec 2026, before any run)
+
+- **Change:** the planner reads `0.95 × raw + 0.04 × chance he plays`, the numbers its bars were set on; the page keeps
+  FL-333's raw xP. No bar moves. Rescaling the bars instead is not tested: x1.056 did worse on V3 (FL-291).
+- **Not evidence for it:** seeds 0–4 above. They are this same comparison with the sides swapped, and prompted the idea.
+- **Test:** `python3 tools/replay_compare.py --base-params '{"cal_slope": 1.0, "cal_int": 0.0}' --params
+  '{"cal_slope": 0.95, "cal_int": 0.04}' --seeds 5-9`. One variant, chips off.
+- **Bar:** adopt if there is no clear harm, the average total is above zero **and** the two Balanced cells summed average
+  above zero (Balanced is the only live strategy). Otherwise the planner stays on raw xP and the choice goes back to the
+  owner.
+
 ## 21 Dec 2026 — FL-332: Faster breakout-starter role trust (`w_pos = 150 / 250` on breakout MID/FWD) (Don't adopt)
 
 - **Log check:** Searched `docs/model-log.md` for `w_pos`, `breakout`, and `prior`. Global `w_pos = 250/200/150/100` and minute-fading `w_pos` were previously rejected (23 Oct, 24 Nov: split seasons / worse). Targeted lower `w_pos` applied **only** to low-prior breakout `MID`/`FWD` starters (new transfers / promoted starters who won a nailed role this season, e.g. Barry, Rogers — where Solio projected `+0.8` to `+1.4` higher than us in GW17) had not been tested.
