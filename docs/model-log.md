@@ -80,8 +80,6 @@ this list and the log for the parameter or part; quote the earlier result in the
 - **Attackers below outside models (FPL Review, Pundit, Solio)**: asked twice. GW8 Haaland (23 Oct, "Haaland
   under-projection"): a Haaland effect, not a top-end one; global fixes all hurt captain picks. GW14 forwards
   (2 Dec, "Less top-end squash"): ~0.35 of the ~0.9 gap is calibration, rest goals and minutes; nothing adopted.
-- **Planning against one mini-league rival** (23 Dec, FL-308): swap the shared captain, or reward swing against his team;
-  chance of catching up `−1.7` to `−5.0` pp over 80 eight-week spells, none passes.
 - **Final calibration `cal_slope` / `cal_int`** (replay, 2 Dec FL-291: V3 `0.95/0.04` passes squared miss but fails the
   one-seed planner replay alone `+17` with Chase 24/25 `−63`, and with thresholds x1.056 `−189`; that bar was replaced
   3 Dec, ADR 0002; on fresh seeds 5–9 V3 passed, no clear harm, and was **adopted as Marginal**, FL-294): `1.00/0.00`, `0.96/0.00` (24 Nov, "Fit-player xmins"), `0.98/0.00`
@@ -171,46 +169,6 @@ from odds/archive/ since PR #24, 31 Oct 2026).
 - **Why:** the contest predicts Bonus better on its own, but total xP doesn't get closer. Likely reason (not tested): it moves Bonus with goals and clean sheets, so their misses are counted twice. Last season's baseline BPS adds nothing `bonus90` and this season's BPS don't already say.
 - **Decision:** **Don't adopt.** Both candidates fail no-harm (`2024/25` corr; V2 also `2025/26` top-5). Fourth Bonus rebuild with the same pattern (FL-327, FL-330, FL-331): Bonus better, total xP not.
 
-## 23 Dec 2026 — FL-308: planning against one named rival (Don't adopt)
-
-**Log check:** searched "rival", "mini-league", "differential", "chase", "captain". Closest: FL-306 (Chase rank and Play
-safe against the whole field: neither helps in its situation). Nothing measured against a single team.
-
-**What can and can't work:** a rival's points don't depend on your picks, so the expected gap to them moves only with
-your own xP. "+X expected swing for -Y xP" is therefore not possible: any xP given up is expected gap given up. A
-rival-aware plan can only change how much the gap *swings*, which helps only a manager who is behind. So the measure is
-the chance of catching up, not points.
-
-**Set before any run** (`tools/rival_replay.py`; its docstring has the full method):
-- Episodes of 8 weeks from GW6, 14, 22 and 30, both past seasons, from Balanced's own replay squad, 2 sampled rivals a
-  seed. You see only the rival's team of the week before. Real rivals' past picks aren't archived, so rivals are
-  sampled: the model's projections bent by a fixed personal opinion of each player (sd 25%) and a pull towards popular
-  players. Checked on overlap only, before any result: squads picked that way share 4-5 starters with the model's own
-  XI, against about 2 for the average manager (real ownership), as an engaged mini-league rival should.
-- **Three variants:** `captain` (swap the captain when he's the rival's too and the next costs at most 1 xP), `team`
-  (whole-team swing reward 0.15, at most 2 plan points given up), `bold` (0.30, at most 4).
-- **Deciding measure:** chance of catching up, averaged over deficits Balanced overcomes about 40%, 25% and 10% of the
-  time, minus Balanced's, paired. Likely range: 95% bootstrap over season x start blocks (8), since seeds and rivals in
-  a block share the same football.
-- **Bar:** a variant passes if its range is wholly above zero on seeds 0-4 **and** again on fresh seeds 5-9 (run only if
-  something passes). No pass: no UI.
-- **Second reading, not deciding:** the same chance if the model's own xP and variance were exactly right. It shows the
-  size of gain to expect, as 8 blocks can only detect a large one.
-
-**Result, 23 Dec** (seeds 0–4, 80 episodes, no solve stopped by the clock). Balanced beats the sampled rival by 32 points
-over 8 weeks. The deficits tested are 54, 77 and 109 points, and Balanced catches up 25.0% of the time.
-
-| Variant | Catches up (real), vs Balanced | Points, vs Balanced | Catches up (model), vs Balanced | Model xP cost | Model swing | Captains changed | Verdict |
-|---|---|---|---|---|---|---|---|
-| captain | −1.7 pp [−7.5, +2.5] | −2.2 [−6.6, +1.6] | −0.0 pp | −0.3 | +1% | 0.7 of 8 | fail |
-| team | −5.0 pp [−15.4, +4.6] | −6.2 [−16.9, +5.2] | −0.5 pp | −3.5 | +9% | 3.0 of 8 | fail |
-| bold | −2.9 pp [−13.3, +7.1] | −6.8 [−17.8, +4.4] | −2.3 pp | −7.8 | +12% | 3.5 of 8 | fail |
-
-- **Decision: Don't adopt, no UI.** Nothing passed, so seeds 5–9 were not run. Even if the model's own numbers were
-  exactly right, no variant raises the chance of catching up: 1–12% more swing doesn't pay for the xP it costs.
-- **Limits:** 8 blocks can't rule out a gain of a few percentage points. Rivals are sampled, and shared 3.4 of 11
-  starters over the episodes, fewer than the 4–5 in the check before the run. A rival closer to your own team is untested.
-
 ## 21 Dec 2026 — FL-334: Foreign-league priors for Premier League newcomers (`understat/foreign_priors.json`) (Adopt as Marginal)
 
 - **Log check:** Searched `docs/model-log.md` for `foreign`, `Championship`, `newcomer`, and `priors`. Not previously tested (previous newcomer work only touched `xmins` arrival guesses in FL-030/FL-175).
@@ -254,7 +212,8 @@ stopped by the clock. Real points, new minus old:
   started together and very likely read `merged_gw.csv` while another was still downloading it. Base 2024-25 was rerun
   for seeds 0–3: 1 and 3 repeated exactly, 0 and 2 are replaced above. `archive.py` now renames a finished download
   into place and `strategy_replay.py` stops on a gameweek where nobody has minutes.
-- **Decision:** open, with the owner. Under ADR 0003 clear harm means the change ships with its planner re-set.
+- **Decision (owner, 23 Dec):** FL-333 stays live while a planner re-set is tested: the planner reads the old scale and the
+  page keeps the raw xP. ADR 0003 would have held FL-333 until its re-set; it was already live and GW17 isn't affected.
 
 ## 21 Dec 2026 — FL-332: Faster breakout-starter role trust (`w_pos = 150 / 250` on breakout MID/FWD) (Don't adopt)
 
