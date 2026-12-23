@@ -215,6 +215,17 @@ stopped by the clock. Real points, new minus old:
 - **Decision (owner, 23 Dec):** FL-333 stays live while a planner re-set is tested: the planner reads the old scale and the
   page keeps the raw xP. ADR 0003 would have held FL-333 until its re-set; it was already live and GW17 isn't affected.
 
+### FL-338: planner on the old scale, raw xP on the page (pre-registered 23 Dec 2026, before any run)
+
+- **Change:** the planner reads `0.95 × raw + 0.04 × chance he plays`, the numbers its bars were set on; the page keeps
+  FL-333's raw xP. No bar moves. Rescaling the bars instead is not tested: x1.056 did worse on V3 (FL-291).
+- **Not evidence for it:** seeds 0–4 above. They are this same comparison with the sides swapped, and prompted the idea.
+- **Test:** `python3 tools/replay_compare.py --base-params '{"cal_slope": 1.0, "cal_int": 0.0}' --params
+  '{"cal_slope": 0.95, "cal_int": 0.04}' --seeds 5-9`. One variant, chips off.
+- **Bar:** adopt if there is no clear harm, the average total is above zero **and** the two Balanced cells summed average
+  above zero (Balanced is the only live strategy). Otherwise the planner stays on raw xP and the choice goes back to the
+  owner.
+
 ## 21 Dec 2026 — FL-332: Faster breakout-starter role trust (`w_pos = 150 / 250` on breakout MID/FWD) (Don't adopt)
 
 - **Log check:** Searched `docs/model-log.md` for `w_pos`, `breakout`, and `prior`. Global `w_pos = 250/200/150/100` and minute-fading `w_pos` were previously rejected (23 Oct, 24 Nov: split seasons / worse). Targeted lower `w_pos` applied **only** to low-prior breakout `MID`/`FWD` starters (new transfers / promoted starters who won a nailed role this season, e.g. Barry, Rogers — where Solio projected `+0.8` to `+1.4` higher than us in GW17) had not been tested.
