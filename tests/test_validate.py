@@ -319,6 +319,23 @@ class Validator(unittest.TestCase):
         h = self.run_check()
         self.assertIn("wasn't rewritten", " ".join(h["warnings"]))
 
+    def test_snapshot_start_chance_allows_the_fit_player_adjustment(self):
+        """FL-337: the saved start chance may sit above p_start by the model's next-GW fit-player adjustment
+        (min(0.98, p_start / xmins_fit_div)); above that, or above FPL's flag, it is still a warning."""
+        self.D["meta"]["deadline"] = "2026-11-09T12:00:00+00:00"
+        for p in self.D["players"]:
+            p.update(p_start=0.96, chance=None)
+        snapshot = {"gw": 11, "built": self.D["meta"]["built"], "xp": {str(i): [2] for i in range(1, 16)},
+                    "mins": {str(i): [0.98, 0.01, 85] for i in range(1, 16)}}
+        path = self.root / "history/deadline_gw11.json"
+        path.write_text(json.dumps(snapshot))
+        warned = lambda h: [w for w in h["warnings"] if "start chance above the flag" in w]
+        self.assertEqual(warned(self.run_check()), [])            # 0.96 / 0.96 capped at 0.98: what the model uses
+        self.D["players"][0]["p_start"] = 0.80                     # allowance 0.80 / 0.96 = 0.833: 0.98 is too high
+        self.assertIn("Player 1", warned(self.run_check())[0])
+        self.D["players"][0].update(p_start=0.96, chance=75)       # above FPL's 75% flag: still caught
+        self.assertIn("Player 1", warned(self.run_check())[0])
+
     def test_next_target_non_finite_does_not_bypass_tolerance(self):
         self.D["vs_model"] = {"next": {"target": {"xi": list(range(1, 12)), "exp": 30, "par": None}}}
         self.run_check()
