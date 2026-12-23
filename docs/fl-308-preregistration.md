@@ -59,3 +59,35 @@ Bench Boost weeks: the bench counts as in real life; the captain must still be i
 - A GW whose projection file is missing is not used (all of GW8–16 exist on 23 Dec).
 - Ties at the end of a stretch count as not ahead under both policies.
 - Auto-subs: the real GW points already include FPL's auto-subs; only the captain bonus is recomputed.
+
+## Results (23 Dec 2026, run once with the rules above, nothing changed after)
+`python3 tools/rival_captain_replay.py --cache DIR` over 5 mini-leagues (15, 13, 49, 20 and 61 members), 147
+managers (none left out), 6,714 ordered rival pairs.
+
+| | Pair-stretches | Chance ahead, Base | Change with rival-aware captain (likely range) | Points per GW |
+|---|---|---|---|---|
+| **T = 0.5, all (primary)** | 40,284 | 49.8% | **+0.0031 (+0.0013 to +0.0049)** | −0.04 |
+| T = 0.5, behind | 20,021 | 9.5% | +0.0040 (+0.0018 to +0.0065) | +0.07 |
+| T = 0.5, ahead or level | 20,263 | 89.6% | +0.0022 (+0.0003 to +0.0041) | −0.15 |
+| **T = 1.0, all (primary)** | 40,284 | 49.8% | **+0.0031 (+0.0009 to +0.0055)** | −0.26 |
+| T = 1.0, behind | 20,021 | 9.5% | +0.0050 (+0.0020 to +0.0082) | −0.19 |
+| T = 1.0, ahead or level | 20,263 | 89.6% | +0.0012 (−0.0011 to +0.0036) | −0.33 |
+| Secondary, GW8–16 whole, T = 0.5 | 6,714 | 49.7% | +0.0015 (−0.0022 to +0.0054) | −0.05 |
+| Secondary, GW8–16 whole, T = 1.0 | 6,714 | 49.7% | +0.0021 (−0.0030 to +0.0071) | −0.23 |
+
+**Decision under the pre-registered rule: Promising.** Both T values have a primary likely range wholly above zero at
+well under 1 point per GW, so the forward check on GW17–24 goes ahead, unchanged, before any screen.
+
+**How big it is, plainly:** about +0.3 percentage points of chance to be ahead of a rival after 4 weeks, roughly one
+extra "finished above them" in every 320 rival-stretches. The outcome changed in 447 of 40,284 pair-stretches (T 0.5).
+The whole-stretch (GW8–16) secondary measure isn't clear of zero. Real but small; the forward check decides whether
+it is worth a screen at all.
+
+**Caveats:** one season's 9 gameweeks; the bootstrap resamples manager A, but the same rival B appears in many pairs,
+so the likely range is probably a little too narrow; per-GW gains swing a lot (the captain change gained 1.06 points
+on average in GW12 and lost 2.41 in GW13 with T 0.5), so a few big weeks drive the result.
+
+## Forward check (pre-registered now, same rules and code, unchanged)
+After GW24 is played: `python3 tools/rival_captain_replay.py --cache DIR --gws 17-24` (4-GW stretches starting GW17–21).
+Worth a screen only if the primary likely range is again wholly above zero for the same T at under 1 point per GW.
+Otherwise FL-308 is parked.
