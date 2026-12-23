@@ -180,7 +180,7 @@ function bonusHTML() {
 }
 function setPiecesHTML() {
   const SP = D.setpieces; if (!SP) return "";
-  const nm = id => id && P[id] ? `<button data-p="${id}" class="linkish${MINE.has(id) ? " pname" : ""}">${esc(P[id].name)}</button>${MINE.has(id) ? ' <span class="pill good">Yours</span>' : ""}${statFlagPill(P[id])}` : '<span class="muted">–</span>';
+  const nm = id => id && P[id] ? `<button data-p="${id}" class="linkish${MINE.has(id) ? " pname" : ""}">${esc(P[id].name)}</button>${MINE.has(id) ? ' <span class="pill mut">Yours</span>' : ""}${statFlagPill(P[id])}` : '<span class="muted">–</span>';
   const second = id => id && P[id] ? `<span class="muted">${esc(P[id].name)}</span>` : "";
   const rows = Object.values(T).sort((a, b) => a.name.localeCompare(b.name)).map(t => { const r = SP.now[t.id] || {}; return `<tr><td>${t.name}</td>${["pen", "cor", "fk"].map(k => `<td>${nm((r[k] || [])[0])}<br>${second((r[k] || [])[1])}</td>`).join("")}</tr>`; }).join("");
   const label = { pen: "penalties", cor: "corners", fk: "direct free kicks" };

@@ -24,6 +24,10 @@
   --accent-fg: #04140b;
   --accent-text: #5ccf94;
   --accent-soft: rgb(47 163 107 / 14%);
+
+  /* FL-343: selected, "yours" and link states are neutral, so green only means good, easy, available or the main action */
+  --sel-bg: rgb(255 255 255 / 9%);
+  --sel-line: rgb(255 255 255 / 45%);
   --hi: #ffd23f;
   --hi-fg: #1d1600;
   --hi-text: #ffd23f;
@@ -124,6 +128,8 @@
   --accent-fg: #fff;
   --accent-text: #13703f;
   --accent-soft: rgb(23 128 78 / 10%);
+  --sel-bg: rgb(0 0 0 / 6%);
+  --sel-line: rgb(0 0 0 / 50%);
   --hi: #ffd23f;
   --hi-fg: #1d1600;
   --hi-text: #856000;

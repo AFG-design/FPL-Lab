@@ -32,12 +32,12 @@ test('a strip wider than its box fades the side with more; one that fits gets no
   assert.deepEqual([...wide.cls], ['more-l']);
 });
 
-test('the fade is applied on Fixtures and Stats, never in the Planner', () => {
+test('the fade is applied on Fixtures, Stats and Review, never in the Planner', () => {
   const ev = read('js/shell/events.js');
-  assert.match(ev, /if \(S\.view === "fixtures" \|\| S\.view === "stats"\) scrollStrips\("#app \.seg"\)/);
+  assert.match(ev, /if \(\["fixtures", "stats", "review"\]\.includes\(S\.view\)\) scrollStrips\("#app \.seg"\)/);
   assert.equal((ev.match(/scrollStrips\(/g) || []).length, 1);   // no other strip is bound
   const css = read('styles/views.css');
-  for (const side of ['more-r', 'more-l']) assert.match(css, new RegExp(`:is\\(\\.view-fixtures, \\.view-stats\\) \\.seg\\.${side} \\{ mask-image`));
+  for (const side of ['more-r', 'more-l']) assert.match(css, new RegExp(`:is\\(\\.view-fixtures, \\.view-stats, \\.view-review\\) \\.seg\\.${side} \\{ mask-image`));
   // FL-090: the Planner's tabs never fade, in any stylesheet; the removed strategy cards left no fade rules behind
   for (const f of ['styles/views.css', 'styles/components.css']) assert.doesNotMatch(read(f), /(pviews|gwsel|pvstratseg|pvcards)[^{,]*more-[rl]/);
 });

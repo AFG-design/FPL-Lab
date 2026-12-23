@@ -182,7 +182,7 @@ function rvTable(C, lg, sc, me) {
     // their total minus yours. Its own column from 768px; under the total on phones, where the column is hidden (the
     // header then reads "Total / gap"). Your own row, or a missing total either side, shows no gap rather than 0.
     const gap = me && !r.me && r.total != null && me.total != null ? r.total - me.total : null;
-    const who = r.me ? `<span class="pname">${esc(r.player)}</span> <span class="pill good">You</span>` : `<button type="button" class="pname linkish" data-rvh2h="${r.entry}">${esc(r.player)}</button>${r.entry === pin ? ' <span class="pill warn">Rival</span>' : ""}`;
+    const who = r.me ? `<span class="pname">${esc(r.player)}</span> <span class="pill mut">You</span>` : `<button type="button" class="pname linkish" data-rvh2h="${r.entry}">${esc(r.player)}</button>${r.entry === pin ? ' <span class="pill warn">Rival</span>' : ""}`;
     return `<tr class="${r.me ? "mine" : ""}${r.entry === pin ? " is-rival" : ""}"><td class="n"><span class="lg-rank"><b>${r.rank ?? "–"}</b>${arrow}</span></td>
       <td class="rv-mgr">${who}${r.chip ? ` <span class="tag">${esc(CHIP_NAME[r.chip] || r.chip)}</span>` : ""}<span class="muted lg-team">${esc(r.team)}</span></td>
       <td class="n${gw != null && gw > 0 && gw === best ? " lg-best" : ""}"${hitTip(hit, gw)}>${gw ?? "–"}${gw > 0 && gw === best ? ' <span role="img" aria-label="Top GW score" title="Top GW score">★</span>' : ""}${live && src === "fpl" ? '<sup class="rv-fb" title="FPL league-table figure: no live picks for this manager">*</sup>' : ""}</td>
@@ -198,7 +198,8 @@ function rvTable(C, lg, sc, me) {
   const count = lg.size > lg.rows.length ? `${lg.rows.length} of ${lg.size.toLocaleString("en-GB")} managers: top 10 and around you` : `${lg.size} managers`;
   return `<section class="panel rv-standings" aria-labelledby="rvst-h"><div class="bar"><h3 id="rvst-h" class="rv-h">Season standings</h3><span class="muted">${count} · Official ranks</span></div>
     <div class="tablebox league rv-table"><table><thead><tr><th class="n" scope="col">#</th><th scope="col">Manager</th><th class="n" scope="col">GW${g}${live ? '<span class="rv-c-live"> live</span>' : ""}</th><th class="n" scope="col">Hit</th><th class="n" scope="col">Total<small class="rv-gap-sm">gap</small></th><th class="n rv-c-gap" scope="col">${term("gap", "Gap")}</th><th class="rv-c-chips" scope="col">${term("chipsleft", "Chips left")}</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="note">Select a manager for team details, chips and a full comparison.</p>${notes.map(n => `<p class="note">${n}</p>`).join("")}</section>`;
+    <p class="note">Select a manager for team details, chips and a full comparison.</p>${notes.slice(1).map(n => `<p class="note">${n}</p>`).join("")}
+    <details><summary>What the columns mean</summary><p class="note">${notes[0]}</p></details></section>`;
 }
 /* FL-223: title odds (league_sim.py): each manager's chance of finishing 1st, top 3 and last, from simulating the rest of
    the season for the whole league at once, plus your chance of 1st with each of your top 3 captain options next GW.
@@ -215,7 +216,7 @@ function rvOdds(C, lg) {
   const rows = O.rows, mine = rows.find(r => by[r.entry]?.me), lastMost = rows.slice().sort((a, b) => b.plast - a.plast)[0];
   const show = rows.filter((r, i) => i < 5 || r === mine || r === lastMost);
   const tr = r => { const m = by[r.entry] || {};
-    return `<tr class="${m.me ? "mine" : ""}"><td class="rv-mgr">${m.me ? `<span class="pname">${esc(m.player || "")}</span> <span class="pill good">You</span>` : `<span class="pname">${esc(m.player || "Manager " + r.entry)}</span>`}<span class="muted lg-team">${esc(m.team || "")} · ${m.total ?? "–"} pts now</span></td>
+    return `<tr class="${m.me ? "mine" : ""}"><td class="rv-mgr">${m.me ? `<span class="pname">${esc(m.player || "")}</span> <span class="pill mut">You</span>` : `<span class="pname">${esc(m.player || "Manager " + r.entry)}</span>`}<span class="muted lg-team">${esc(m.team || "")} · ${m.total ?? "–"} pts now</span></td>
       <td class="n"><b>${oddsPct(r.p1)}</b></td><td class="n">${oddsPct(r.p3)}</td><td class="n">${oddsPct(r.plast)}</td></tr>`; };
   const table = rs => `<div class="tablebox league rv-table"><table><thead><tr><th scope="col">Manager</th><th class="n" scope="col">1st</th><th class="n" scope="col">Top 3</th><th class="n" scope="col">Last</th></tr></thead><tbody>${rs.map(tr).join("")}</tbody></table></div>`;
   const more = rows.length > show.length ? `<details class="rv-odds-all"><summary>All ${rows.length} managers</summary>${table(rows)}</details>` : "";

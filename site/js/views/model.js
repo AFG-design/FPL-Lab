@@ -14,33 +14,29 @@ function noiseNote(A) {
 function vModel() {
   const A = D.accuracy;
   const head = `<header class="page-title"><h1>Model</h1><p>How accurate the projections have been, head-to-head against FPL's own forecasts, and how the model works.</p></header>`;
-  const acc = A ? `<div class="panel"><h2 style="margin-bottom:10px">How accurate is it?</h2>
-    <p>Each finished gameweek (GW${A.gws[0]}–${A.gws[A.gws.length - 1]}) was projected again using only the data available before it, then compared with the real points of ${A.n.toLocaleString("en-GB")} player appearances.</p>
+  const acc = A ? foldPanel("acc", "How accurate is it?", `Correlation ${A.corr.toFixed(2)}, average miss ${A.mae.toFixed(2)} pts (re-run)`, `<p>Each finished gameweek (GW${A.gws[0]}–${A.gws[A.gws.length - 1]}) was projected again using only the data available before it, then compared with the real points of ${A.n.toLocaleString("en-GB")} player appearances.</p>
     <div class="kpis"><div class="kpi"><span class="lbl">Correlation with real points</span><b>${A.corr.toFixed(2)}</b><span class="delta muted">recent-points average: ${A.base_corr.toFixed(2)}</span></div>
       <div class="kpi"><span class="lbl">Typical miss (RMSE)</span><b>${A.rmse.toFixed(2)}</b><span class="delta muted">recent-points average: ${A.base_rmse.toFixed(2)}</span></div>
       <div class="kpi"><span class="lbl">Average miss</span><b>${A.mae.toFixed(2)}</b><span class="delta muted">points per player per GW</span></div></div>
     <h3 style="margin:16px 0 6px">Calibration</h3><p class="note" style="margin-top:0">When the model says a player will score about X, how many did players actually score on average?</p>
     <div class="tablebox"><table><thead><tr><th>Projected</th><th class="n">Players</th><th class="n">Avg projected</th><th class="n">Avg actual</th></tr></thead><tbody>${A.buckets.map(([b, c, px, pa]) => `<tr><td>${b}–${b + 1} pts</td><td class="n">${c}</td><td class="n">${px.toFixed(2)}</td><td class="n">${pa.toFixed(2)}</td></tr>`).join("")}</tbody></table></div>
-    <p class="note">${noiseNote(A)} The value is in ranking players sensibly and avoiding bad bets, not in calling exact scores.</p></div>
-    ${A.weeks && A.weeks.length ? `<div class="panel"><h3>Week by week</h3>
-      <p class="note" style="margin-top:0"><b>Re-run</b> = the current model projecting each past week from data before it. <b>Live</b> = the projections actually shown before the deadline, saved each week from GW8, next to FPL's own projected points for the same players.</p>
+    <p class="note">${noiseNote(A)} The value is in ranking players sensibly and avoiding bad bets, not in calling exact scores.</p>`) + (A.weeks && A.weeks.length ? foldPanel("accweeks", "Accuracy week by week", `${A.weeks.length} gameweeks, re-run and live`, `<p class="note" style="margin-top:0"><b>Re-run</b> = the current model projecting each past week from data before it. <b>Live</b> = the projections actually shown before the deadline, saved each week from GW8, next to FPL's own projected points for the same players.</p>
       ${lineChart([{ cls: "s1", vals: A.weeks.map(w => w.corr) }, { cls: "s2", vals: A.weeks.map(w => w.live?.corr ?? null) }, { cls: "s4", vals: A.weeks.map(w => w.live?.fpl_corr ?? null), dash: true }], A.weeks.map(w => "GW" + w.gw), { fit: true, h: 170, yfmt: v => v.toFixed(1) })}
       <div class="legend"><span><i class="s1"></i>Re-run</span><span><i class="s2"></i>Live</span><span><i class="s4"></i>FPL's own (live)</span></div>
       <div class="tablebox" style="margin-top:10px"><table><thead><tr><th>GW</th><th class="n">Players</th><th class="n">Correlation</th><th class="n">Avg miss</th><th class="n">Top 30: projected → actual</th><th class="n">Live corr</th><th class="n">FPL's corr</th><th class="n">Live miss / FPL's</th></tr></thead>
       <tbody>${A.weeks.slice().reverse().map(w => `<tr><td>GW${w.gw}</td><td class="n">${w.n}</td><td class="n"><b>${w.corr.toFixed(2)}</b></td><td class="n">${w.mae.toFixed(2)}</td><td class="n">${w.top_pred.toFixed(1)} → ${w.top_act.toFixed(1)}</td><td class="n">${w.live?.corr != null ? w.live.corr.toFixed(2) : "–"}</td><td class="n">${w.live?.fpl_corr != null ? w.live.fpl_corr.toFixed(2) : "–"}</td><td class="n">${w.live?.mae != null ? `${w.live.mae.toFixed(2)} / ${w.live.fpl_mae.toFixed(2)}` : "–"}</td></tr>`).join("")}</tbody></table></div>
-      <p class="note">Live figures start from GW8, the first week the snapshot was saved before the deadline.</p></div>` : ""}` : "";
-  return `${head}${h2hPanel()}${trackPanel()}${missesPanel()}${acc}${comparePanel()}<div class="panel" style="max-width:800px"><h2 style="margin-bottom:10px">How the projections work</h2>
-  <ul>
+      <p class="note">Live figures start from GW8, the first week the snapshot was saved before the deadline.</p>`) : "") : "";
+  return `${head}${h2hPanel()}${trackPanel()}${missesPanel()}${acc}${comparePanel()}${foldPanel("how", "How the projections work", "Team strength, odds, minutes, player output", `<ul>
     <li><b>Team strength.</b> Attack and defence ratings from expected goals for and against in every match (70%) plus real goals (30%). They're adjusted for the opponents each team has faced and for home advantage, and pulled towards average while the sample is small.</li>
     <li><b>Betting markets.</b> Team ratings blend 70% from betting-market odds on every match so far with 30% from xG. When a fixture's own odds are published (usually a few days before), its projected goals come 85% from those odds. Odds are from football-data.co.uk${D.meta.odds ? ` (${D.meta.odds.matches} matches, ${D.meta.odds.upcoming} upcoming)` : ""}. In a one-off backtest on 22 Oct 2026 (this season's GW3–7), adding the odds lifted the correlation with real points from 0.40 to 0.42; that test has not been re-run since.</li>
     <li><b>Fixtures.</b> Projected goals = league average (${D.meta.league_goals}) × attack × opponent defence × home/away. Clean-sheet and goals-conceded chances come from that, calibrated to real clean-sheet rates.</li>
     <li><b>Minutes.</b> How often a player starts or comes off the bench, and how long they play, over the last 5 gameweeks (recent games count more), times FPL's chance-of-playing flag.</li>
     <li><b>Player output.</b> xG and xA per 90 this season (recent games count more), ${D.meta.priors_season ? "blended with each player's last two Premier League seasons before this one (the more recent counts double; just the one if that is all he has, and for a player back after time away they can be some years old)" : "with no past seasons blended in for this build (the past-season file was missing)"}, plus a positional average. First-choice penalty takers get a small boost. Assists are scaled up because FPL awards more assists than xA counts.</li>
     <li><b>Defensive contributions.</b> The chance of reaching the CBIT threshold, from each player's hit rate and their per-90 rate.</li>
-    <li><b>Calibration.</b> The raw projections are adjusted so that, across past gameweeks, projected and real averages match (see the table above).</li>
-    <li><b>Transfer plans.</b> An optimiser plans the next 5 gameweeks together: transfers, lineups and captains, within budget, squad shape, the 3-per-club rule and free-transfer rules. A banked free transfer is valued at 1.5 points.</li>
+    <li><b>Calibration.</b> Since 21 Dec 2026 the projections are shown as the model works them out, with no final adjustment. The calibration table above shows how they compare with real averages.</li>
+    <li><b>Transfer plans.</b> An optimiser plans the next 5 gameweeks together: transfers, lineups and captains, within budget, squad shape, the 3-per-club rule and free-transfer rules. A saved free transfer is worth ${ftScale() ? `${ftScale().map(v => f1(v)).join(", ")} points (the first saved one counts most)` : "a set number of points"}.</li>
   </ul>
-  <p class="note">Selling prices and free transfers are estimated from your public transfer history, because FPL only shows exact values when you're signed in. The model and data are updated hourly, every 30 minutes in the 6 hours before a deadline and every 10 minutes while matches are on.</p></div>`;
+  <p class="note">Selling prices and free transfers are estimated from your public transfer history, because FPL only shows exact values when you're signed in. The model and data are updated hourly, every 30 minutes in the 6 hours before a deadline and every 10 minutes while matches are on.</p>`)}`;
 }
 
 /* ---------- the week's biggest misses, and what caused them ---------- */
@@ -50,13 +46,12 @@ function missesPanel() {
   const m = M.find(x => x.gw === S.missGw), mx = Math.max(...Object.values(m.blame), 1);
   const row = r => `<tr><td><button data-p="${r.id}" class="pname linkish">${esc(P[r.id]?.name || r.id)}</button>${MINE.has(r.id) ? ' <span class="tag">Yours</span>' : ""}</td><td class="n">${f1(r.xp)}</td><td class="n"><b>${r.pts}</b></td><td class="n ${r.miss > 0 ? "up" : "down"}">${sgn(r.miss)}</td><td>${esc(r.why)}</td></tr>`;
   const tbl = list => `<div class="tablebox"><table><thead><tr><th>Player</th><th class="n">xP</th><th class="n">Pts</th><th class="n">Miss</th><th>Main reason</th></tr></thead><tbody>${list.map(row).join("")}</tbody></table></div>`;
-  return `<div class="panel"><div class="bar"><h2>Biggest misses</h2>
-      <div class="seg" role="group" aria-label="Gameweek">${M.map(x => `<button data-missgw="${x.gw}" aria-pressed="${x.gw === m.gw}">GW${x.gw}</button>`).join("")}</div></div>
+  return foldPanel("misses", "Biggest misses", `GW${m.gw}: average miss ${m.mae.toFixed(2)} pts`, `<div class="bar"><div class="seg" role="group" aria-label="Gameweek">${M.map(x => `<button data-missgw="${x.gw}" aria-pressed="${x.gw === m.gw}">GW${x.gw}</button>`).join("")}</div></div>
     <p class="note" style="margin-top:0">GW${m.gw} re-projected from the data before it, against what happened (${m.n} players, average miss ${m.mae.toFixed(2)} pts). The reason is the part of the score that differed most from the projection.</p>
     <span class="lbl">Where the error came from</span>
     <div class="capbars" style="margin:6px 0 14px">${Object.entries(m.blame).map(([k, v]) => `<div class="cb"><span class="pname">${esc(k)}</span><div class="track"><div class="fill" style="width:${v / mx * 100}%"></div></div><span class="val">${v}%</span></div>`).join("")}</div>
     <div class="statgrid"><div><h3 style="margin-bottom:8px">Scored less than projected</h3>${tbl(m.over)}</div><div><h3 style="margin-bottom:8px">Scored more than projected</h3>${tbl(m.under)}</div></div>
-    <p class="note">Share of the total miss across all players, by part of the score. Attack misses (goals from low xG) are mostly luck; minutes misses are where better team news would help most.</p></div>`;
+    <p class="note">Share of the total miss across all players, by part of the score. Attack misses (goals from low xG) are mostly luck; minutes misses are where better team news would help most.</p>`);
 }
 
 /* ---------- accuracy in the same terms other sites publish ---------- */
@@ -73,14 +68,13 @@ function comparePanel() {
     const better = mine != null && Math.round(mine * 100) <= Math.round(theirs * 100);
     return `<tr><td>${BAND_NAMES[k]}</td><td class="n"><b>${d(x.rmse)}</b></td><td class="n">${pct(mine)}${better ? ' <span class="up">✓</span>' : ""}</td><td class="n">${pct(theirs)}</td><td class="n">${x.n.toLocaleString("en-GB")}</td></tr>`;
   }).join("");
-  return `<div class="panel"><h2 style="margin-bottom:10px">Compared with other sites</h2>
-    <p class="note" style="margin-top:0">The figures above only count players who played in the previous 3 gameweeks. Other sites usually score every player, including the many who sit out, which makes their average miss look smaller. These are the same re-run projections scored both ways.</p>
+  return foldPanel("othersites", "Compared with other sites", `Average miss ${d(m.mae)} pts, every player`, `<p class="note" style="margin-top:0">The figures above only count players who played in the previous 3 gameweeks. Other sites usually score every player, including the many who sit out, which makes their average miss look smaller. These are the same re-run projections scored both ways.</p>
     <div class="kpis"><div class="kpi"><span class="lbl">Average miss, every player</span><b>${d(m.mae)}</b><span class="delta muted">recent-points average: ${d(b.mae)} · ${m.n.toLocaleString("en-GB")} player-weeks</span></div>
       <div class="kpi"><span class="lbl">Typical miss (RMSE), every player</span><b>${d(m.rmse)}</b><span class="delta muted">recent-points average: ${d(b.rmse)}</span></div>
       <div class="kpi"><span class="lbl">Average miss, recent players</span><b>${d(C.pool.mae)}</b><span class="delta muted">recent-points average: ${d(C.base_pool.mae)}</span></div></div>
     <h3 style="margin:16px 0 6px">Typical miss by outcome</h3>
     <div class="tablebox"><table><thead><tr><th>Outcome</th><th class="n">RMSE</th><th class="n">Lab gain</th><th class="n">Review gain</th><th class="n">Weeks</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="note">Raw misses can't be compared across different seasons and player samples, so each model is shown against its own recent-points baseline: the change in RMSE compared with simply using the player's recent average points (FPL Lab: last four gameweeks; the paper's baseline: last five). "Lab gain" (FPL Lab) and "Review gain" (FPL Review) are that change in RMSE and "Weeks" counts player-weeks; more negative is better. ✓ marks a band where FPL Lab's gain is at least as large as FPL Review's. FPL Review's figures are from an independent test on 2024/25 GW32–38 (Groos, 2025, the OpenFPL paper), so this is a guide, not a head-to-head. The re-run uses no injury flags, which inflates the "Didn't play" and low-score misses compared with the live projections.</p></div>${horizonsPanel()}`;
+    <p class="note">Raw misses can't be compared across different seasons and player samples, so each model is shown against its own recent-points baseline: the change in RMSE compared with simply using the player's recent average points (FPL Lab: last four gameweeks; the paper's baseline: last five). "Lab gain" (FPL Lab) and "Review gain" (FPL Review) are that change in RMSE and "Weeks" counts player-weeks; more negative is better. ✓ marks a band where FPL Lab's gain is at least as large as FPL Review's. FPL Review's figures are from an independent test on 2024/25 GW32–38 (Groos, 2025, the OpenFPL paper), so this is a guide, not a head-to-head. The re-run uses no injury flags, which inflates the "Didn't play" and low-score misses compared with the live projections.</p>`) + horizonsPanel();
 }
 
 /* ---------- accuracy 1, 2 and 3 gameweeks ahead ---------- */
@@ -92,10 +86,9 @@ function horizonsPanel() {
     const m = H[h].model, b = H[h].base;
     return `<tr><td>${h} GW</td><td class="n"><b>${d(m.rmse)}</b></td><td class="n">${pct(m.rmse, b.rmse)}</td><td class="n">${d(m.bands.zero.rmse)}</td><td class="n">${d(m.corr)}</td></tr>`;
   }).join("");
-  return `<div class="panel"><h2 style="margin-bottom:10px">Accuracy further ahead</h2>
-    <p class="note" style="margin-top:0">The same re-run, but projecting 1, 2 and 3 gameweeks ahead from the data available at the time. Every player is scored. Gain compares the typical miss (RMSE) with using the player's average over the five gameweeks before the projection; "Didn't play" is the RMSE for players who ended up not playing.</p>
+  return foldPanel("horizons", "Accuracy further ahead", "1, 2 and 3 gameweeks out", `<p class="note" style="margin-top:0">The same re-run, but projecting 1, 2 and 3 gameweeks ahead from the data available at the time. Every player is scored. Gain compares the typical miss (RMSE) with using the player's average over the five gameweeks before the projection; "Didn't play" is the RMSE for players who ended up not playing.</p>
     <div class="tablebox"><table><thead><tr><th>Ahead</th><th class="n">RMSE</th><th class="n">Gain</th><th class="n">Didn't play</th><th class="n">Corr</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="note">The planner looks up to six weeks ahead. Misses grow mainly for players who end up not playing, because injuries and rotation are harder to see further out.</p></div>`;
+    <p class="note">The planner looks up to six weeks ahead. Misses grow mainly for players who end up not playing, because injuries and rotation are harder to see further out.</p>`);
 }
 
 /* ---------- head to head: the projections shown before each deadline v FPL's own ---------- */
@@ -149,12 +142,12 @@ function trackPanel() {
   const gws = [...new Set([...Object.keys(B), ...Object.keys(M)].map(Number))].sort((a, b) => b - a);
   const rows = gws.map(g => { const b = B[g], m = M[g], v = V[g];
     return `<tr><td>GW${g}</td><td class="n">${b ? b.brier.toFixed(3) : "–"}</td><td class="n">${b ? `${Math.round(b.chance * 100)}% v ${Math.round(b.started * 100)}%` : "–"}</td><td class="n">${m ? `${m.big} of ${m.n}` : "–"}</td><td class="n">${m ? m.mae.toFixed(2) : "–"}</td><td>${v && v.changes.length ? `${v.changes.length} change${v.changes.length > 1 ? "s" : ""}${v.assumed ? " (assumed)" : ""}` : v ? "none" : "–"}</td></tr>`; }).join("");
-  const vlist = (T.versions || []).filter(v => v.changes.length).slice(-3).reverse().map(v => `<li><b>GW${v.gw}</b>${v.code ? ` <span class="muted">(code ${esc(v.code)})</span>` : ""}: ${v.changes.map(esc).join("; ")}${v.assumed ? ` <span class="muted">(a change logged on the previous deadline's day is counted here: assumed)</span>` : ""}</li>`).join("");
+  const vlist = (T.versions || []).filter(v => v.changes.length).slice(-3).reverse().map(v => `<li><span><b>GW${v.gw}</b>${v.code ? ` <span class="muted">(code ${esc(v.code)})</span>` : ""}: ${v.changes.map(esc).join("; ")}${v.assumed ? ` <span class="muted">(a change logged on the previous deadline's day is counted here: assumed)</span>` : ""}</span></li>`).join("");
   const dl = (T.downloads || []).slice().reverse().map(d => `<a href="${esc(d.proj || d.deadline)}" target="_blank" rel="noopener">GW${d.gw}</a>${d.proj && d.deadline ? ` (<a href="${esc(d.deadline)}" target="_blank" rel="noopener">full</a>)` : ""}`).join(" · ");
-  return `<div class="panel"><h2 style="margin-bottom:10px">Track record</h2>
-    <p class="note" style="margin-top:0">Each gameweek's next-GW forecast (1-GW), exactly as it was saved before the deadline, scored on what actually happened. Start chance from GW10, points from GW8: earlier forecasts weren't saved.</p>
+  const lm = M[gws[0]];
+  return foldPanel("track", "Track record", lm ? `GW${gws[0]}: mean miss ${lm.mae.toFixed(2)} pts` : "Saved forecasts, scored", `<p class="note" style="margin-top:0">Each gameweek's next-GW forecast (1-GW), exactly as it was saved before the deadline, scored on what actually happened. Start chance from GW10, points from GW8: earlier forecasts weren't saved.</p>
     ${rows ? `<div class="tablebox"><table><thead><tr><th>GW</th><th class="n">Start Brier</th><th class="n">Start chance v started</th><th class="n">Misses of ${T.big}+ pts</th><th class="n">Mean miss (pts)</th><th>Model changes</th></tr></thead><tbody>${rows}</tbody></table></div>
     <p class="note">Brier: the average squared gap between the start chance and whether he started (0 = perfect, lower is better). Misses: players projected above 0 or who played.</p>` : `<p class="note">No finished gameweek has a saved forecast yet.</p>`}
     ${vlist ? `<h3 style="margin:14px 0 6px">Model changes behind each gameweek</h3><ul class="alerts">${vlist}</ul>` : ""}
-    ${dl ? `<p class="note">Download the saved forecasts (next-GW xP; "full" adds 5-GW xP, minutes and plans): ${dl}</p>` : ""}</div>`;
+    ${dl ? `<p class="note">Download the saved forecasts (next-GW xP; "full" adds 5-GW xP, minutes and plans): ${dl}</p>` : ""}`);
 }

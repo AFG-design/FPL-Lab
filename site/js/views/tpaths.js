@@ -189,7 +189,7 @@ function vTpaths() {
       r.moved ? `<span class="pill warn" title="Net xP was ${f1(r.moved.net)} when saved${r.moved.saved ? ` (${whenTxt(new Date(r.moved.saved).toISOString())})` : ""}; the forecast has changed since">Forecast moved · was ${f1(r.moved.net)}</span>` : "",
       r.dropped ? `<span class="pill warn">${r.dropped} dropped</span>` : ""].filter(Boolean).join(" ");
     const name = `<th scope="row" class="sticky-col tp-n"><button type="button" data-tprow="${esc(r.key)}" aria-pressed="${isSel}">
-        <span class="tp-nm">${esc(r.name)}${r.active ? ' <span class="pill good">Active plan</span>' : ""} ${flag}</span><small>${esc(r.sub || "")}</small>
+        <span class="tp-nm">${esc(r.name)}${r.active ? ' <span class="pill mut">Active plan</span>' : ""} ${flag}</span><small>${esc(r.sub || "")}</small>
         ${r.sc ? `<small class="tp-mob">Net ${f1(r.sc.tot)} · ${r.kind === "hold" ? "baseline" : sgn(tpGain(r, hold)) + " vs Hold"}</small>` : ""}</button></th>`;
     if (!r.sc) {
       const act = r.kind === "old" ? `<button class="btn sm" data-tprecalc="${r.key}" ${full ? 'disabled title="3 paths saved: delete one first"' : ""}>Recalculate</button> <button class="btn sm" data-tpdiscard="${r.key}">Discard</button>` : "";

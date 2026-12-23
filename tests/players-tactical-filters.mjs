@@ -47,6 +47,7 @@ function makeCtx({ roleShifts, styles, state = {} } = {}) {
     squadBadge: () => '',
     fplChance: c => `${c}%`,
     playerTags: () => '',
+    listTags: () => '',
     icon: () => '',
     term: (_, l) => l,
     stateView: ({ title }) => `<div class="empty">${title}</div>`,

@@ -528,7 +528,7 @@ function hofSummaryTableHtml(comp) {
     const diffHtml = diff == null ? "–" : `<span class="${diff > 0.05 ? "up" : diff < -0.05 ? "down" : ""}">${diff > 0 ? "+" : diff < 0 ? "−" : "±"}${Math.abs(Math.round(diff))}</span>`;
     const orHtml = m.peakOR == null ? "–" : `<b>#${rankFmt(m.peakOR)}</b> <small class="muted">(${esc(m.peakORSeason)})</small>`;
     let h2hHtml = '<span class="muted">–</span>';
-    if (m.me) h2hHtml = '<span class="pill good">You</span>';
+    if (m.me) h2hHtml = '<span class="pill mut">You</span>';
     else if (m.h2h) {
       const h = m.h2h, d = Math.round(h.avgDiff);
       const rec = `${h.w}W–${h.l}L${h.d ? `–${h.d}D` : ""}`;
@@ -537,7 +537,7 @@ function hofSummaryTableHtml(comp) {
     }
     const spotOn = HOF.spot === m.entry;
     return `<tr class="${m.me ? "mine" : ""}${spotOn ? " is-rival" : ""}">
-      <td class="rv-mgr"><span class="hof-rk muted">${idx + 1}.</span> <button type="button" class="pname linkish" data-hof-spot="${m.entry}" aria-pressed="${spotOn}" title="Highlight ${esc(m.player)} on the bump chart">${esc(m.player)}</button>${m.me ? ' <span class="pill good">You</span>' : ""}${badges ? ` <span class="hof-badges">${badges}</span>` : ""}<span class="muted lg-team">${esc(m.team)}</span></td>
+      <td class="rv-mgr"><span class="hof-rk muted">${idx + 1}.</span> <button type="button" class="pname linkish" data-hof-spot="${m.entry}" aria-pressed="${spotOn}" title="Highlight ${esc(m.player)} on the bump chart">${esc(m.player)}</button>${m.me ? ' <span class="pill mut">You</span>' : ""}${badges ? ` <span class="hof-badges">${badges}</span>` : ""}<span class="muted lg-team">${esc(m.team)}</span></td>
       <td class="n"><b>${m.titles}</b></td>
       <td class="n">${m.podiums}</td>
       <td class="n">${m.spoons}</td>
@@ -665,7 +665,7 @@ function hofMatrixHtml(comp) {
         <b class="hof-m-rk">${ordn(rec.rank)}</b><small class="hof-m-pts">${rec.pts}${gBadge}</small>
       </td>`;
     }).join("");
-    return `<tr class="${m.me ? "mine" : ""}"><th scope="row" class="rv-mgr">${esc(m.player)}${m.me ? ' <span class="pill good">You</span>' : ""}</th>${cells}</tr>`;
+    return `<tr class="${m.me ? "mine" : ""}"><th scope="row" class="rv-mgr">${esc(m.player)}${m.me ? ' <span class="pill mut">You</span>' : ""}</th>${cells}</tr>`;
   }).join("");
 
   const avgCells = seasons.map(s => `<td class="n hof-cell"><b class="hof-m-rk">${Math.round(s.mean)}</b><small class="hof-m-pts muted">${s.activeCount} mgrs</small></td>`).join("");
