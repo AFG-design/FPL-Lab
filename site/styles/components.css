@@ -387,7 +387,7 @@ svg text { fill: var(--muted); font-family: var(--font); font-size: 11px; }
 
 /* ---------- details / disclosure ---------- */
 details { margin-top: 4px; }
-details summary { cursor: pointer; font-size: var(--fs-sm); color: var(--muted); font-weight: 550; list-style: none; width: fit-content; }
+details summary { padding-block: 2px; cursor: pointer; font-size: var(--fs-sm); color: var(--muted); font-weight: 550; list-style: none; width: fit-content; }
 
 @media (hover: hover) and (pointer: fine) { details summary:hover { color: var(--fg); } }
 details summary::-webkit-details-marker { display: none; }
