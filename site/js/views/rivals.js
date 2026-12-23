@@ -61,7 +61,7 @@ function rvLeague(L) {
 }
 function vRivals() {
   const C = D.crowd;
-  const head = `<header class="page-title"><h1>Rivals</h1><p>Your mini-leagues, head-to-head matchups, weekly honours and how your team compares with the field.</p></header>`;
+  const head = `<header class="page-title"><h1>Rivals</h1><p>Your mini-leagues, and how your team compares.</p></header>`;
   if (!C) return `${head}<div class="panel"><p class="muted">Ownership data appears after the next gameweek deadline, once managers' teams become public.</p></div>`;
   const L = C.leagues || [], { lg, note } = rvLeague(L), tab = S.rtab === "field" ? "field" : "league";
   const sel = tab === "league" && L.length ? `<select id="leagueSel" class="sel rv-lsel" aria-label="League">${L.map(l => `<option value="${l.id}" ${l.id === lg.id ? "selected" : ""}>${esc(l.name)} (${l.my_rank ?? "–"}/${l.size.toLocaleString("en-GB")})</option>`).join("")}</select>` : "";
@@ -132,19 +132,19 @@ function rvMoment(C, lg, me, R, sc) {
   const rv = R.r, fn = esc(firstName(rv, lg.rows)), g = C.gw;
   if (me?.total == null || rv.total == null) return "";
   const gap = me.total - rv.total;
-  const pw = n => `${n} point${n === 1 ? "" : "s"}`;
-  const head = gap > 0 ? `You lead by ${pw(gap)}` : gap < 0 ? `${fn} leads by ${pw(-gap)}` : `Level on ${me.total} points`;
+  const head = gap ? `${Math.abs(gap)} <span>point${Math.abs(gap) === 1 ? "" : "s"} ${gap > 0 ? "ahead of" : "behind"} ${fn}</span>` : `Level <span>with ${fn}</span>`;
   const sm = sc.gwOf(me), sr = sc.gwOf(rv), hm = sc.hitOf(me), hr = sc.hitOf(rv);
-  const scoring = sm != null && sr != null ? `scoring ${sm} to ${fn}'s ${sr}` : "";
+  // names who scored what, so the figures read the same whoever the sentence starts with
+  const scoring = sm != null && sr != null ? `you scored ${sm}, ${fn} scored ${sr}` : "";
   const ranks = me.rank && rv.rank && me.last_rank && rv.last_rank && me.rank !== rv.rank && me.last_rank !== rv.last_rank;
   let line = "";
   if (scoring && ranks) {
     const was = me.last_rank < rv.last_rank, now = me.rank < rv.rank;
-    line = !was && now ? `You overtook ${fn} in GW${g}, ${scoring}.` : was && !now ? `${fn} overtook you in GW${g}, ${scoring}.` : `${now ? "You stayed ahead" : `${fn} stayed ahead`} in GW${g}, ${scoring}.`;
+    line = !was && now ? `You overtook ${fn} in GW${g}: ${scoring}.` : was && !now ? `${fn} overtook you in GW${g}: ${scoring}.` : `${now ? "You stayed ahead" : `${fn} stayed ahead`} in GW${g}: ${scoring}.`;
   } else if (scoring) line = `In GW${g} you scored ${sm} and ${fn} scored ${sr}.${me.last_rank && rv.last_rank ? "" : " Earlier league ranks aren't available, so no change of lead is claimed."}`;
   const hits = [hm > 0 ? `your −${hm} hit` : "", hr > 0 ? `${fn}'s −${hr} hit` : ""].filter(Boolean);
   if (line && hits.length) line += ` Scores are before ${hits.join(" and ")}, which the totals include.`;
-  return `<section class="panel rv-moment" aria-labelledby="rvm-h"><span class="rv-eyebrow">Rivalry moment · after GW${g} · ${R.kind}</span>
+  return `<section class="hero rv-moment rv-open" aria-labelledby="rvm-h"><span class="rv-eyebrow">Rivalry moment · after GW${g} · ${R.kind}</span>
     <h3 id="rvm-h" class="rv-headline">${head}</h3>${line ? `<p>${line}</p>` : ""}
     <div class="rv-pair"><div><span>${ordn(me.rank)} · ${esc(me.player)}</span><b>${me.total}</b></div><div><span>${ordn(rv.rank)} · ${esc(rv.player)}</span><b>${rv.total}</b></div></div>
     ${R.pinLost ? `<p class="note">Your pinned rival isn't in this league's latest data, so this is the closest manager instead.</p>` : ""}</section>`;
@@ -243,10 +243,12 @@ function rvOdds(C, lg) {
 }
 function vStandings(C, lg) {
   const sc = rvScores(C), me = lg.rows.find(r => r.me), R = rvRival(lg, me);
-  const hero = R ? `<div class="rv-hero${sc.phase === "final" ? "" : " one"}">${sc.phase === "final" ? rvMoment(C, lg, me, R, sc) : ""}${rvProjection(C, lg, R)}</div>` : "";
+  const hero = R ? `<div class="rv-hero">${rvProjection(C, lg, R)}</div>` : "", status = rvStatus(C, sc);
+  // the settled gap opens the page (FL-344), unless the scores are stale: then the status and its warning come first
+  const moment = R && sc.phase === "final" ? rvMoment(C, lg, me, R, sc) : "", top = rvStale(sc.phase) ? status + moment : moment + status;
   const table = rvTable(C, lg, sc, me), any = `<p class="rv-anyteam"><button type="button" class="linkish rv-go" data-rvh2h="0">Compare any team or FPL entry ID <span aria-hidden="true">→</span></button></p>`;
   // after a settled gameweek the rivalry leads; during play (and before kick-off) the table comes first
-  return rvStatus(C, sc) + (sc.phase === "final" ? hero + table : table + hero) + rvOdds(C, lg) + rvFeatured(C, lg) + any;
+  return top + (sc.phase === "final" ? hero + table : table + hero) + rvOdds(C, lg) + rvFeatured(C, lg) + any;
 }
 
 /* ---------- head-to-head with one manager: pin, replace or unpin, details, and where your teams differ ---------- */

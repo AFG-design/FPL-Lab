@@ -8,6 +8,12 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 23 Dec 2026: FL-344, a stronger look for Home and Rivals
+The owner found the site a bit boring after FL-309 to FL-343. From mock-ups they chose bold condensed headings, an opening
+banner on Home (captain, shirt, moves) and Rivals (points gap), and a thin club-colour line on pitch cards, all on a plain
+dark green background. Passed over: the striped turf (it ran through the text), a background in the captain's club colour,
+and plain graphite. Other pages get a banner only if they have one clear headline to put in it.
+
 ## 23 Dec 2026: FL-295, three earlier planner settings kept
 The saved free transfer scale, the reserve goalkeeper weight and the Wildcard bench weight were replayed against their old
 values on five starting squads. None does clear harm (`+14.4`, `+1.8` and `+20.2` points over two seasons, every range
