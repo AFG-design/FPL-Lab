@@ -66,6 +66,7 @@ Warnings (printed, and saved in data.json "health" for the Health page; never fa
 import datetime as dt
 import json, math, os, re, sys
 from collections import Counter
+from zoneinfo import ZoneInfo
 from odds_players import snapshots
 from fplmodel import DEFAULTS as MODEL_DEFAULTS
 
@@ -100,6 +101,19 @@ def _age_hours(newer, older):
                 - dt.datetime.fromisoformat(older.replace("Z", "+00:00"))).total_seconds() / 3600
     except (AttributeError, TypeError, ValueError):
         return None
+
+
+def uk_when(iso):
+    """An ISO timestamp as UK time for a message on the Health page: "Wed 23 Dec, 19:01" (FL-349). No time zone in it is
+    read as UTC, as build.py writes it. Missing: "time unknown". Unreadable: shown as it came, so the fault stays visible."""
+    if not iso:
+        return "time unknown"
+    try:
+        at = dt.datetime.fromisoformat(iso.replace("Z", "+00:00"))
+    except (AttributeError, ValueError):
+        return str(iso)
+    at = (at if at.tzinfo else at.replace(tzinfo=dt.timezone.utc)).astimezone(ZoneInfo("Europe/London"))
+    return f"{at:%a} {at.day} {at:%b, %H:%M}"
 
 
 def check_logs(D, warnings):
@@ -477,7 +491,7 @@ def check_understat(meta, warnings):
         age = None
     if age is None or age > US_STALE_H:
         when = f"last updated {age / 24:.0f} days ago" if age is not None else "last update time unknown"
-        warnings.append(f"Understat is behind: {n} of {fin} finished matches, {when} ({us.get('built')}). "
+        warnings.append(f"Understat is behind: {n} of {fin} finished matches, {when} ({uk_when(us.get('built'))}). "
                         f"Stats shots, set-piece threat and shot maps are missing the recent games")
 
 
@@ -1141,7 +1155,7 @@ def main(path):
             except (KeyError, TypeError, ValueError):
                 lag = None
             if lag is None or lag > 15 * 60:
-                warnings.append(f"Pre-deadline snapshot for GW{g} wasn't rewritten this build (saved {sp_.get('built')})")
+                warnings.append(f"Pre-deadline snapshot for GW{g} wasn't rewritten this build (saved {uk_when(sp_.get('built'))})")
             # start chance as the forecast used it: never above FPL's flag or his chance before flags, and only missing
             # for a blank. Missing: a player not in data.json (no flag or chance to test against) is skipped.
             # FL-337: "his chance before flags" is p_start after the next-GW fit-player adjustment (fplmodel's
@@ -1424,7 +1438,7 @@ def main(path):
         lost = [r["fixture"] for r in latest["rows"] if r.get("gw") == g and r["fixture"] not in have
                 and not any(m.get("fixture") == r["fixture"] and m.get("played") for m in odds.get("matches", []))]
         if lost:   # a warning, not an error: a fixture postponed since the snapshot is rightly left out
-            warnings.append(f"Match odds: the Odds API snapshot of {latest.get('built')} has GW{g} odds for fixture(s) "
+            warnings.append(f"Match odds: the Odds API snapshot of {uk_when(latest.get('built'))} has GW{g} odds for fixture(s) "
                           f"{', '.join(map(str, lost[:5]))} that odds/odds.json doesn't use")
     err = up.get("last_error") or {}
     if err.get("at") and (not latest.get("built") or err["at"] > latest["built"]):

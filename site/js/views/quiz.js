@@ -46,6 +46,14 @@ function quizLocalDate(now = new Date()) {
   return `${y}-${m}-${d}`;
 }
 
+// "2026-12-23" -> "23 Dec 2026" (FL-349). Built from the text itself, so a time zone can't move the day. Stored keys and
+// option values keep the raw date. Anything that isn't a YYYY-MM-DD date is shown as it came, never guessed.
+function quizDateText(date) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  const mon = m && ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][m[2] - 1];
+  return mon ? `${+m[3]} ${mon} ${m[1]}` : String(date);
+}
+
 function quizNextCountdown(now = new Date()) {
   const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0);
   const ms = Math.max(0, nextMidnight - now);
@@ -367,7 +375,7 @@ function quizSaveDayState(dateStr, state) {
 
 function quizArchiveOptionLabel(question, dayNumber) {
   const saved = quizLoadDayState(question.date);
-  const base = `#${dayNumber} · ${question.date} — ${question.category}`;
+  const base = `#${dayNumber} · ${quizDateText(question.date)} — ${question.category}`;
   if (!saved || saved.status === "in_progress") return base;
   const mark = saved.status === "won" ? "✓" : "✗";
   return `${mark} ${base} (${saved.pointsEarned}/80)`;
@@ -410,14 +418,14 @@ function quizShareText(question, dayNumber, guessedRanks, lives, pointsEarned, s
   const hearts = lives > 0 ? "❤️".repeat(lives) : "💀";
   if (mode === "archive") {
     return [
-      `FPL Lab Quiz Practice (#${dayNumber} • ${question.date})`,
+      `FPL Lab Quiz Practice (#${dayNumber} • ${quizDateText(question.date)})`,
       `${grid} (${pointsEarned}/80 pts)`,
       hearts,
     ].join("\n");
   }
   const streak = stats?.currentStreak ?? 0;
   return [
-    `FPL Lab Daily Quiz (#${dayNumber} • ${question.date})`,
+    `FPL Lab Daily Quiz (#${dayNumber} • ${quizDateText(question.date)})`,
     `${grid} (${pointsEarned}/80 pts)`,
     `${hearts} | 🔥 ${streak}-Day Streak`,
   ].join("\n");
@@ -511,7 +519,7 @@ function quizDrawShareCard(cv, d) {
   x.font = `700 22px ${disp}`;
   x.textAlign = "left";
   x.textBaseline = "alphabetic";
-  const headerTag = `${d.category.toUpperCase()}  ·  ${d.mode === "archive" ? "PRACTICE" : "DAILY"} #${d.dayNumber} (${d.date})`;
+  const headerTag = `${d.category.toUpperCase()}  ·  ${d.mode === "archive" ? "PRACTICE" : "DAILY"} #${d.dayNumber} (${quizDateText(d.date)})`;
   x.fillText(headerTag, 48, 70);
 
   // Question prompt (up to 2 lines)
@@ -824,7 +832,7 @@ function vQuiz() {
   const archiveHtml = `<div class="qz-archive">
     <label class="qz-archive-lbl" for="quizArchive">Quiz date</label>
     <select id="quizArchive" class="sel qz-archive-sel" aria-label="Past Questions Archive">
-      <option value="daily"${!isPractice ? " selected" : ""}>${dailyMark}Today · #${QUIZ.dailyNumber} (${QUIZ.dailyQuestion.date})</option>
+      <option value="daily"${!isPractice ? " selected" : ""}>${dailyMark}Today · #${QUIZ.dailyNumber} (${quizDateText(QUIZ.dailyQuestion.date)})</option>
       ${past.length
         ? `<optgroup label="Past Questions Archive (Practice)">${past.map(({ q: pq, dayNumber }) =>
             `<option value="${esc(pq.date)}"${isPractice && q.date === pq.date ? " selected" : ""}>${esc(quizArchiveOptionLabel(pq, dayNumber))}</option>`
@@ -867,7 +875,7 @@ function vQuiz() {
     </div>
     <p class="note">${isPractice
       ? "Practice replay — saved to your archive checklist without changing your official daily streak."
-      : `Daily #${QUIZ.currentNumber} (${q.date}) saved · 🔥 ${stats.currentStreak}-day streak · Next daily quiz in <b class="qz-next-cd">${nextIn}</b>`}</p>
+      : `Daily #${QUIZ.currentNumber} (${quizDateText(q.date)}) saved · 🔥 ${stats.currentStreak}-day streak · Next daily quiz in <b class="qz-next-cd">${nextIn}</b>`}</p>
     <div class="qz-end-grid" aria-label="Result grid ${quizEmojiGrid(q, QUIZ.guessed)}">${quizEmojiGrid(q, QUIZ.guessed)}</div>
     <div class="qz-actions">
       <button class="btn primary" type="button" id="quizCopy">Copy Result</button>
@@ -887,7 +895,7 @@ function vQuiz() {
       <div class="qz-meta-row">
         <div class="qz-badges">
           <span class="qz-cat">${esc(q.category)}</span>
-          <span class="qz-day-badge${isPractice ? " practice" : ""}">${isPractice ? `Practice · #${QUIZ.currentNumber} · ${q.date}` : `Daily #${QUIZ.currentNumber} · ${q.date}`}</span>
+          <span class="qz-day-badge${isPractice ? " practice" : ""}">${isPractice ? `Practice · #${QUIZ.currentNumber} · ${quizDateText(q.date)}` : `Daily #${QUIZ.currentNumber} · ${quizDateText(q.date)}`}</span>
         </div>
         ${archiveHtml}
       </div>
