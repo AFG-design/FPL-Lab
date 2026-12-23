@@ -1396,7 +1396,7 @@ def risk_runs(d, n=RUN_GWS):
     return round(min(runs), 1), round(max(runs), 1)
 
 
-def summary(teams, season=None):
+def summary(teams, season=None, save_picks=False):
     out = {}
     for m, t in teams.items():
         d = [a - b for a, b in zip(t["real"], t["field"])]
@@ -1422,8 +1422,6 @@ def summary(teams, season=None):
             "worst": round(min(d), 1) if d else None, "best": round(max(d), 1) if d else None,
             "risk": {"slump": slump, "surge": surge},   # FL-299; spread, red and green above are the weekly measures
             "vs_field_by_gw": [round(x, 1) for x in d],
-            "real_by_gw": dict(zip(t.get("gws", []), t["real"])),   # FL-308
-            "picks_by_gw": t.get("picks", {}),                       # FL-308: a rival run reads these
             "chips": chips_log,
             "mode_counts": mode_counts,
             "violations": len(t.get("violations", [])),
@@ -1431,6 +1429,9 @@ def summary(teams, season=None):
         }
         if "opposing_pairs" in t:
             row["opposing_pairs"] = sum(t["opposing_pairs"])
+        if save_picks:   # FL-308 (--save-picks): weekly points and picks, which a rival run reads; off by default so
+            row["real_by_gw"] = dict(zip(t.get("gws", []), t["real"]))   # the usual output stays exactly as before
+            row["picks_by_gw"] = t.get("picks", {})
         if t.get("chip_plan_active"):
             row["forced_chips"] = sum(1 for c in chips_log if c.get("forced"))
         out[m] = row
@@ -1471,7 +1472,9 @@ def main():
     ap.add_argument("--quiet", action="store_true", help="suppress per-GW progress output")
     ap.add_argument("--rival", default=None,
                     help="FL-308: FILE:STRATEGY, a replay JSON whose STRATEGY team is the rival the rivalchase / "
-                         "rivalprotect modes play against (its picks_by_gw, per season)")
+                         "rivalprotect modes play against (its picks_by_gw, per season; run it with --save-picks)")
+    ap.add_argument("--save-picks", action="store_true",
+                    help="FL-308: add each team's weekly points (real_by_gw) and picks (picks_by_gw) to the JSON")
     ap.add_argument("--plan-gws", type=int, default=H,
                     help="FL-297: plan length in gameweeks (default 5, the live planner's PLAN_GWS)")
     ap.add_argument("--time-cap", type=float, default=REPLAY_TIME_CAP,
@@ -1507,14 +1510,14 @@ def main():
                 sys.exit(f"strategy_replay: --rival {a.rival}: no {r_mode!r} team for {s}")
             rival_picks = {int(g): v for g, v in rival_all[s][r_mode].get("picks_by_gw", {}).items()}
             if not rival_picks:
-                sys.exit(f"strategy_replay: --rival {a.rival}: {s} {r_mode} has no picks_by_gw (re-run it)")
+                sys.exit(f"strategy_replay: --rival {a.rival}: {s} {r_mode} has no picks_by_gw (re-run it with --save-picks)")
         res[s] = summary(replay(
             s, a.k_from, a.k_to, a.sim, tuple(a.modes.split(",")), a.seed, a.pick,
             chips=a.chips, switch=a.switch, balanced_hit_margin=a.balanced_hit_margin,
             greedy_hindsight=a.greedy_hindsight, field_mode=a.field,
             cache_dir=a.cache_dir, quiet=a.quiet,
             chip_plan=a.chip_plan, hold_fit=a.hold_fit, wc_bench_w=a.wc_bench_w, rival_picks=rival_picks,
-        ), season=s)
+        ), season=s, save_picks=a.save_picks)
         chip_plan_hdr = f", chip_plan={a.chip_plan}" if parse_chip_plan(a.chip_plan) else ""
         print(f"\n{s}  (GW{a.k_from}-{a.k_to}, chips={a.chips}{chip_plan_hdr}, field={a.field}, seed={a.seed})")
         show_rank = a.k_from == 1 and a.k_to == 38 and s in RANK_ANCHORS
