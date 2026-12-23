@@ -131,7 +131,7 @@ function vNext() {
     `Roll this week to start GW${g + 1} with ${w0.next} free transfer${w0.next === 1 ? "" : "s"}.`;
   const tBody = `<p class="dc-do">${n || g < 38 ? summary : "No transfers planned for the final gameweek."}</p>
     ${n ? `<ul class="dc-moves">${moves0.map(m => `<li><span class="out"><span class="sr">Out: </span>${esc(P[m.out].name)}</span>
-      <span class="arr" aria-hidden="true">→</span><span class="in"><span class="sr">In: </span>${esc(P[m.in].name)}</span><button class="btn sm" style="grid-column:1/-1" data-decision="keep" data-keep="${m.out}" aria-label="What if I keep ${esc(P[m.out].name)}?">What if I keep him?</button></li>`).join("")}</ul>` : ""}
+      <span class="arr" aria-hidden="true">→</span><span class="in"><span class="sr">In: </span>${esc(P[m.in].name)}</span><button class="btn sm dc-keep" data-decision="keep" data-keep="${m.out}" aria-label="What if I keep ${esc(P[m.out].name)}?">What if I keep him?</button></li>`).join("")}</ul>` : ""}
     <details><summary>How this was calculated</summary>
       ${n ? mvList : ""}
       <dl class="dc-nums">

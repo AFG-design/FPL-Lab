@@ -126,7 +126,7 @@ function pvTabs() {
   }).join("")}</div>`;
 }
 function pvGwSel(weeks, g) {
-  return `<div class="gwsel" role="group" aria-label="Gameweek">${weeks.map(w => `<button data-pvgw="${w.gw}" aria-pressed="${w.gw === g}">GW${w.gw}<small>${w.n ? `${w.n} move${w.n === 1 ? "" : "s"}${w.hits ? ` · −${4 * w.hits}` : ""} · ` : ""}${f1(w.team.pts)} xP</small></button>`).join("")}</div>`;
+  return `<div class="gwsel" role="group" aria-label="Gameweek">${weeks.map(w => `<button data-pvgw="${w.gw}" aria-pressed="${w.gw === g}">GW${w.gw}<small>${f1(w.team.pts)} xP</small>${w.n ? `<small>${w.n} move${w.n === 1 ? "" : "s"}${w.hits ? ` (−${4 * w.hits})` : ""}</small>` : ""}</button>`).join("")}</div>`;
 }
 
 function pvMissing() {
@@ -266,7 +266,7 @@ function vPlanner() {
   const pv = pvView();
   const body = pv === "edit" ? plannerEditor() : pv === "rebuild" ? plannerRebuild() : pv === "compare" ? vTpaths() : pvPlan();
   return `
-  <header class="page-title"><h1>Planner</h1><p>What to do this gameweek, your own plan, and every path side by side, over the next ${PG.length} gameweeks.</p></header>
+  <header class="page-title"><h1>Planner</h1><p>Your moves for the next ${PG.length} gameweeks.</p></header>
   <div class="pvhead">${pvTabs()}</div>
   <div id="pvpanel" role="tabpanel" aria-labelledby="pvtab-${pv}">${body}</div>`;
 }

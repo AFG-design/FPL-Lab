@@ -13,7 +13,7 @@ function noiseNote(A) {
 /* ---------- Model ---------- */
 function vModel() {
   const A = D.accuracy;
-  const head = `<header class="page-title"><h1>Model</h1><p>How accurate the projections have been, head-to-head against FPL's own forecasts, and how the model works.</p></header>`;
+  const head = `<header class="page-title"><h1>Model</h1><p>How close the projections get to real points.</p></header>`;
   const acc = A ? foldPanel("acc", "How accurate is it?", `Correlation ${A.corr.toFixed(2)}, average miss ${A.mae.toFixed(2)} pts (re-run)`, `<p>Each finished gameweek (GW${A.gws[0]}–${A.gws[A.gws.length - 1]}) was projected again using only the data available before it, then compared with the real points of ${A.n.toLocaleString("en-GB")} player appearances.</p>
     <div class="kpis"><div class="kpi"><span class="lbl">Correlation with real points</span><b>${A.corr.toFixed(2)}</b><span class="delta muted">recent-points average: ${A.base_corr.toFixed(2)}</span></div>
       <div class="kpi"><span class="lbl">Typical miss (RMSE)</span><b>${A.rmse.toFixed(2)}</b><span class="delta muted">recent-points average: ${A.base_rmse.toFixed(2)}</span></div>
@@ -92,19 +92,33 @@ function horizonsPanel() {
 }
 
 /* ---------- head to head: the projections shown before each deadline v FPL's own ---------- */
+/* FL-346: the running score as Model's opening banner, with the season figures beside it. Nothing scored yet (no miss
+   saved for either side): it says so instead of showing 0–0. A missing season figure is a dash, never 0.00, and neither
+   side is marked better. */
+function h2hBanner(W, S, t) {
+  const played = t.home + t.away + t.draws, d = v => v == null ? "–" : v.toFixed(2);
+  const gws = W.length > 1 ? `GW${W[0].gw}–${W[W.length - 1].gw}` : `GW${W[0].gw}`, wk = n => `${n} gameweek${n === 1 ? "" : "s"}`;
+  const line = !played ? "No gameweek could be scored yet: a saved average miss is missing."
+    : t.home === t.away ? `Level after ${wk(played)}.`
+    : `${t.home > t.away ? "FPL Lab" : "FPL"} was closer to real points in ${Math.max(t.home, t.away)} of ${wk(played)}.`;
+  const extra = [played && t.draws && t.home !== t.away ? `${t.draws} level.` : "", t.unscored && played ? `${t.unscored} not scored.` : "", W.length < 4 ? "Too early to judge: give it 4–6 weeks." : ""].filter(Boolean).join(" ");
+  const stat = (lbl, k, low) => { const o = S.ours[k], f = S.fpl[k], better = o != null && f != null && (low ? o < f : o > f);
+    return `<div><dt>${lbl}</dt><dd><b${better ? ' class="up"' : ""}>${d(o)}</b><span>FPL ${d(f)}</span></dd></div>`; };
+  return `<section class="hero mdl-open" aria-labelledby="mdlh">
+    <p class="eyebrow">Head to head by average miss, ${gws}</p>
+    ${played ? `<p class="mdl-score" role="img" aria-label="FPL Lab ${t.home}, FPL ${t.away}"><span><b>${t.home}</b>FPL Lab</span><i>–</i><span><b>${t.away}</b>FPL</span></p>` : ""}
+    <h2 id="mdlh">${line}${extra ? ` <small>${extra}</small>` : ""}</h2>
+    <dl class="mdl-stats">${stat("Average miss", "mae", true)}${stat("Typical miss (RMSE)", "rmse", true)}${stat("Correlation", "corr", false)}</dl></section>`;
+}
 function h2hPanel() {
   const A = D.accuracy; if (!A) return "";
   const H = A.h2h, W = H?.weeks || [], d = v => v == null ? "–" : v.toFixed(2);
-  const head = `<h2 style="margin-bottom:10px">Head to head: FPL Lab v FPL's own projection</h2>
+  const head = `<h2 style="margin-bottom:10px">FPL Lab v FPL's own projection</h2>
     <p class="note" style="margin-top:0">Both sets of projections are saved just before each deadline, exactly as shown, then marked against real points once the gameweek is over. Same players, same week, both knowing the injury news at the time.</p>`;
   if (!W.length) return A.h2h_next ? `<div class="panel">${head}${stateView({ kind: "empty", title: `First result after GW${A.h2h_next}`, body: `GW${A.h2h_next}'s projections are saved. The comparison appears here automatically once its last match is played.` })}</div>` : "";
   // Running score: a gameweek goes to whichever average miss is lower (as shown, 2 dp); equal is level. A week with
   // no miss saved for either side isn't scored and is counted as "not scored" under the score, not as a draw.
   const S = H.season, score = tally(W, w => w.ours?.mae, w => w.fpl?.mae, { lower: true });
-  const kpi = (lbl, o, f, low = true) => {
-    const better = o != null && f != null && (low ? o < f : o > f);
-    return `<div class="kpi"><span class="lbl">${lbl}</span><b class="${better ? "up" : ""}">${lbl.startsWith("Corr") ? (o ?? 0).toFixed(2) : d(o)}</b><span class="delta muted">FPL's own: ${lbl.startsWith("Corr") ? (f ?? 0).toFixed(2) : d(f)}</span></div>`;
-  };
   const names = { zero: "Didn't play", blank: "Played, ≤2 pts", ticker: "3–4 pts", haul: "5+ pts" };
   const bandRows = Object.keys(names).map(k => {
     const o = S.ours.bands[k], f = S.fpl.bands[k];
@@ -115,13 +129,10 @@ function h2hPanel() {
     const res = t.home ? '<span class="pill good">FPL Lab</span>' : t.away ? '<span class="pill warn">FPL</span>' : t.draws ? '<span class="pill mut">Level</span>' : '<span class="pill mut">Not scored</span>';
     return `<tr><td>GW${w.gw}</td><td class="n"><b>${d(w.ours.mae)}</b></td><td class="n">${d(w.fpl.mae)}</td><td>${res}</td><td class="n">${w.ours.corr != null ? w.ours.corr.toFixed(2) : "–"}</td><td class="n">${w.fpl.corr != null ? w.fpl.corr.toFixed(2) : "–"}</td><td class="n">${w.n}</td></tr>`;
   }).join("");
-  return `<div class="panel">${head}
-    ${scoreline("FPL Lab", "FPL", score)}
-    <p class="note" style="margin:-6px 0 12px">Gameweeks won: the one with the lower average miss that week takes it.${W.length < 4 ? " Too early to judge: give it 4–6 weeks." : ""}</p>
-    <div class="kpis">${kpi("Average miss, season", S.ours.mae, S.fpl.mae)}${kpi("Typical miss (RMSE), season", S.ours.rmse, S.fpl.rmse)}${kpi("Correlation, season", S.ours.corr, S.fpl.corr, false)}</div>
+  return `${h2hBanner(W, S, score)}<div class="panel">${head}
     ${W.length > 1 ? `${lineChart([{ cls: "s1", vals: W.map(w => w.ours.corr) }, { cls: "s4", vals: W.map(w => w.fpl.corr), dash: true }], W.map(w => "GW" + w.gw), { fit: true, h: 160, yfmt: v => v.toFixed(1), title: "Correlation with real points each gameweek" })}
       <div class="legend"><span><i class="s1"></i>FPL Lab correlation</span><span><i class="s4"></i>FPL's own</span></div>` : ""}
-    <div class="statgrid" style="margin-top:12px"><div><h3 style="margin-bottom:8px">Week by week</h3>
+    <div class="statgrid" style="margin-top:12px"><div><h3 style="margin-bottom:8px">Every gameweek</h3>
       <div class="tablebox"><table><thead><tr><th>GW</th><th class="n">FPL Lab miss</th><th class="n">FPL miss</th><th>Closer</th><th class="n">FPL Lab corr</th><th class="n">FPL corr</th><th class="n">Players</th></tr></thead><tbody>${weekRows}</tbody></table></div></div>
       <div><h3 style="margin-bottom:8px">Typical miss by outcome, season</h3>
       <div class="tablebox"><table><thead><tr><th>Outcome</th><th class="n">FPL Lab</th><th class="n">FPL's own</th><th class="n">Player-weeks</th></tr></thead><tbody>${bandRows}</tbody></table></div></div></div>

@@ -169,6 +169,12 @@ tr.mine td.sticky-col { box-shadow: inset 3px 0 0 var(--hi-text); }
   .explorer .pcell .ptags > :nth-child(n+2):not(.t-more-mid) { display: none; }
   .explorer .pcell .ptags > .t-more-mid { display: inline; }
 }
+
+@media (max-width: 1320px) and (min-width: 1100px) {
+  /* a small laptop: the default columns and the whole toolbar fit without a sideways scroll or a stray second row (FL-346) */
+  .explorer:not(.xptable) :is(th, td) { padding-inline: 8px; }
+  .pl-tools .btn, .pl-tools .seg button, .pl-tools .colpick summary { padding-inline: 6px; }
+}
 .pl-fbtn { display: inline-flex; align-items: center; gap: 6px; }
 .pl-fbtn .ic { width: 16px; height: 16px; }
 .pl-fbtn[aria-expanded="true"] { border-color: var(--sel-line); color: var(--fg); }
@@ -255,9 +261,7 @@ tr.sel td.sticky-col { background: color-mix(in srgb, var(--fg) 8%, var(--surfac
 
 /* ---------- fixtures ---------- */
 .fx-controls { display: flex; gap: 8px; flex-wrap: wrap; min-width: 0; max-width: 100%; }
-.fx-help { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-.fx-help .note { flex: 1 1 360px; }
-.fixtures .tablebox { max-height: none; }
+.fixtures .tablebox { max-height: none; margin-top: 8px; }
 
 /* .linkish (all: unset) is later in the cascade than components.css's .fx-club, so the club button fell back to inline
    and its badge sat above the name's baseline; two classes win it back */
@@ -422,7 +426,7 @@ tr.is-rival td { background: var(--sel-bg); }
   .xptable td.sticky-col, .xptable th.sticky-col { padding-left: 8px; padding-right: 6px; }
   .xptable .xwho { max-width: 108px; }
   .xptable .xname { gap: 2px; flex-wrap: wrap; }
-  .xptable .xname .pname { white-space: normal; overflow-wrap: anywhere; }
+  .xptable .xname .pname { white-space: normal; overflow-wrap: break-word; }   /* breaks inside a name only when it is wider than the column; "anywhere" let the column shrink and split "B.Fernandes" (FL-346) */
 }
 
 @media (max-width: 560px) {
@@ -599,6 +603,8 @@ tr.is-rival td { background: var(--sel-bg); }
 .dc-moves .out { color: var(--bad); }
 .dc-moves .in { color: var(--good); }
 .dc-moves .arr { color: var(--muted); }
+.dc-moves li:has(> .dc-keep) { display: grid; grid-template-columns: auto auto minmax(0, 1fr); }
+.dc-keep { grid-column: 1 / -1; justify-self: start; margin: 2px 0 6px; }
 .dc-nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0; }
 .dc-nums div { min-width: 0; }
 .dc-nums dt { font-size: 11px; color: var(--faint); }
@@ -1314,6 +1320,9 @@ tr.is-rival td { background: var(--sel-bg); }
 .view-rivals > .rv-tabs { display: flex; width: 100%; gap: 24px; padding: 0; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; overflow: visible; }
 .view-rivals > .rv-tabs button { min-height: 44px; padding: 8px 2px; border-radius: 0; font-size: var(--fs-md); border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .view-rivals > .rv-tabs button[aria-selected="true"] { background: none; box-shadow: none; color: var(--fg); border-bottom-color: var(--sel-line); }
+.rv-pick { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
+.rv-pick .sel { flex: 0 1 auto; min-width: 0; }
+.rv-pick .btn { flex: none; }
 .rv-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
 .rv-body > .seg { justify-self: start; }
 .rv-body .seg button { min-height: 40px; }
@@ -1361,6 +1370,27 @@ h4.rv-h { font-size: 18px; }
   .rv-open .rv-pair > :first-child { grid-area: 2 / 1; justify-self: end; text-align: right; }
   .rv-open .rv-pair > :last-child { grid-area: 2 / 3; text-align: left; }
   .rv-open .rv-pair b { font-size: 60px; }
+}
+
+/* Model's opening banner: the running score, then the season figures (FL-346) */
+.mdl-score { display: flex; align-items: flex-start; gap: 14px; margin: 0; font-size: var(--fs-sm); color: var(--on-turf-muted); }
+.mdl-score span { display: grid; gap: 6px; }
+.mdl-score b, .mdl-score i { font: 700 clamp(84px, 24vw, 112px) / .8 var(--display); color: var(--on-turf); font-variant-numeric: tabular-nums; }
+.mdl-score i { color: var(--on-turf-muted); }
+.mdl-open h2 { font-size: 24px; text-wrap: balance; }
+.mdl-open h2 small { display: block; margin-top: 4px; font: 400 var(--fs-sm) / 1.5 var(--font); color: var(--on-turf-muted); }
+.mdl-stats { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 12px; width: 100%; margin: 4px 0 0; padding-top: 14px; border-top: 1px solid var(--on-turf-line); }
+.mdl-stats dt { font-size: var(--fs-xs); color: var(--on-turf-muted); }
+.mdl-stats dd { margin: 0; font-size: var(--fs-sm); color: var(--on-turf-muted); }
+.mdl-stats b { display: block; font-family: var(--display); font-size: 34px; line-height: 1.1; color: var(--on-turf); font-variant-numeric: tabular-nums; }
+.mdl-stats b.up { color: var(--on-turf-good); }
+
+@media (min-width: 900px) {
+  .mdl-open { grid-template-columns: auto minmax(0, 1fr); gap: 14px 48px; align-items: center; padding: 24px 28px; }
+  .mdl-open .eyebrow { grid-column: 1 / -1; }
+  .mdl-open .mdl-score { grid-row: 2 / span 2; }
+  .mdl-open h2, .mdl-open .mdl-stats { grid-column: 2; }
+  .mdl-open .mdl-stats { justify-content: start; gap: 12px 48px; margin: 0; }
 }
 .rv-proj { display: flex; flex-direction: column; gap: 4px; }
 .rv-proj .muted { margin: 0; font-size: var(--fs-sm); }

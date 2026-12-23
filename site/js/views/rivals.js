@@ -64,21 +64,24 @@ function vRivals() {
   const head = `<header class="page-title"><h1>Rivals</h1><p>Your mini-leagues, and how your team compares.</p></header>`;
   if (!C) return `${head}<div class="panel"><p class="muted">Ownership data appears after the next gameweek deadline, once managers' teams become public.</p></div>`;
   const L = C.leagues || [], { lg, note } = rvLeague(L), tab = S.rtab === "field" ? "field" : "league";
-  const sel = tab === "league" && L.length ? `<select id="leagueSel" class="sel rv-lsel" aria-label="League">${L.map(l => `<option value="${l.id}" ${l.id === lg.id ? "selected" : ""}>${esc(l.name)} (${l.my_rank ?? "–"}/${l.size.toLocaleString("en-GB")})</option>`).join("")}</select>` : "";
+  const sel = tab === "league" && L.length ? `<div class="rv-pick"><select id="leagueSel" class="sel rv-lsel" aria-label="League">${L.map(l => `<option value="${l.id}" ${l.id === lg.id ? "selected" : ""}>${esc(l.name)} (${l.my_rank ?? "–"}/${l.size.toLocaleString("en-GB")})</option>`).join("")}</select>${rvPinBtn(lg)}</div>` : "";
   return `<div class="rv-head">${head}${sel}</div>
     ${tabsHtml(RV_TABS, tab, { label: "Rivals", idp: "rvtab", data: "rtab", panel: "rvpanel" })}
     <div id="rvpanel" role="tabpanel" aria-labelledby="rvtab-${tab}" class="rv-body">${tab === "field" ? vField(C) : vLeague(C, lg, note)}</div>`;
+}
+// FL-185: one toggle for the Current GW pin, worded from the pin as saved: remove it when it's this league, else pin
+// this league ("instead" when it would replace a league or rival pin). No saved pin, or an unreadable one: "Pin".
+// It sits beside the league menu it acts on (FL-346); the full wording is the button's accessible name.
+function rvPinBtn(lg) {
+  const cg = store.get(rivalryKey()), here = cg?.kind === "league" && cg.league === lg.id;
+  return here ? `<button class="btn sm" data-rivalry-remove="1" aria-label="Remove this league from Current GW">Unpin from Current GW</button>`
+    : `<button class="btn sm" data-rivalry-league="${lg.id}" aria-label="Pin to Current GW${cg ? " instead" : ""}: this league">Pin to Current GW${cg ? " instead" : ""}</button>`;
 }
 function vLeague(C, lg, note) {
   if (!lg) return stateView({ title: "No mini-leagues yet", body: "Your classic mini-leagues appear here after the next gameweek sample." });
   const sub = S.ltab === "honours" ? "honours" : S.ltab === "history" ? "history" : "standings";
   const inner = S.ltab === "honours" ? vHonours(C, lg) : S.ltab === "history" ? vLeagueHistory(C, lg) : S.ltab === "h2h" ? vH2H(C, lg) : vStandings(C, lg);
-  // FL-185: one toggle for the Current GW pin, worded from the pin as saved: remove it when it's this league, else pin
-  // this league ("instead" when it would replace a league or rival pin). No saved pin, or an unreadable one: "Pin".
-  const cg = store.get(rivalryKey()), here = cg?.kind === "league" && cg.league === lg.id;
-  const cgBtn = here ? `<button class="btn sm" data-rivalry-remove="1">Remove this league from Current GW</button>`
-    : `<button class="btn sm" data-rivalry-league="${lg.id}">Pin this league to Current GW${cg ? " instead" : ""}</button>`;
-  return `<div class="acts">${cgBtn}</div>${tabsHtml(LT_TABS, sub, { label: "My league", idp: "lttab", data: "ltab", panel: "ltpanel" })}
+  return `${tabsHtml(LT_TABS, sub, { label: "My league", idp: "lttab", data: "ltab", panel: "ltpanel" })}
     <div id="ltpanel" role="tabpanel" aria-labelledby="lttab-${sub}" class="rv-body">${note ? `<p class="note rv-flag">${note}</p>` : ""}${inner}</div>`;
 }
 

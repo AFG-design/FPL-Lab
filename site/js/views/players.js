@@ -309,12 +309,12 @@ function vPlayers() {
       <td class="sticky-col"><span class="pcell"><label class="cmp-hit"><input type="checkbox" data-cmp="${p.id}" ${S.cmp.includes(p.id) ? "checked" : ""} aria-label="Compare ${esc(p.name)}"></label>
         <button data-pside="${p.id}" ${S.side === p.id && side ? 'aria-expanded="true" ' : ""}class="pname linkish">${esc(p.name)}</button>${MINE.has(p.id) ? '<span class="sr">In your squad</span>' : ""}${p.status !== "a" ? `<span class="pill ${p.status === "d" ? "warn" : "bad"}" title="${esc(p.news)}">${fplChance(p.chance)}</span>` : ""}<span class="ptags" data-tags-pid="${p.id}">${listTags(p)}</span>${S.sedge && p.pos !== "GKP" && D.meta.next_gw ? `<span data-sty-pid="${p.id}" data-sty-gw="${D.meta.next_gw}"></span>` : ""}</span></td>
       ${cols.map(([k, , n]) => `<td class="${n ? "n" : ""}">${cell[k](p)}</td>`).join("")}</tr>`).join("");
-  const headBar = `<header class="page-title"><h1>Players</h1><p>Filter, sort and compare every player across projections, minutes, underlying numbers and price changes.</p></header>`;
+  const headBar = `<header class="page-title"><h1>Players</h1><p>Filter, sort and compare every player.</p></header>`;
   const main = `<div class="panel explorer${S.pdens === "comfy" ? " dens-comfy" : ""}">
     <div class="bar"><h2>All players</h2><span class="muted" aria-live="polite">${rows.length} player${rows.length === 1 ? "" : "s"}${rows.length > shown.length ? `, top ${shown.length} shown` : ""}</span></div>
     ${pvBar()}
     <div class="filters pl-tools">
-      <input type="search" id="q" placeholder="Search players" value="${esc(S.q)}" aria-label="Search players">
+      <input type="search" id="q" placeholder="Search" value="${esc(S.q)}" aria-label="Search players">
       <div class="seg" role="group" aria-label="Forecast period">${fcButtons()}</div>
       <div class="seg" role="group" aria-label="Position">${["ALL", "GKP", "DEF", "MID", "FWD"].map(x => `<button data-fpos="${x}" aria-pressed="${S.pos === x}">${x === "ALL" ? "All" : x}</button>`).join("")}</div>
       <button class="btn pl-tact" type="button" data-ftoggle="mineOnly" aria-pressed="${!!S.mineOnly}" title="Show only players in your squad or watchlist">My squad &amp; watchlist</button>

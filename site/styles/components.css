@@ -34,7 +34,7 @@ section.view { display: grid; gap: 20px; }
 
 @media (max-width: 520px) { .kpis.kpis-3 { grid-template-columns: minmax(0, 1fr); } }
 .kpi { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; }
-.kpi b { display: block; font-size: var(--fs-num); font-weight: 650; line-height: 1.15; letter-spacing: -.02em; }
+.kpi b { display: block; font-family: var(--display); font-size: 32px; font-weight: 700; line-height: 1.1; letter-spacing: .005em; }   /* every headline figure in the display face (FL-346) */
 .kpi .lbl, .plansum .lbl { font-size: var(--fs-label); font-weight: 500; color: var(--faint); }
 .kpi .delta { font-size: var(--fs-sm); }
 
@@ -300,8 +300,8 @@ tr.mine td:first-child { box-shadow: inset 3px 0 0 var(--hi-text); } /* FL-181: 
 
 @media (hover: hover) and (pointer: fine) { .pvalt:hover span { color: var(--fg); } }
 .gwsel { display: flex; gap: 6px; flex-wrap: wrap; }
-.gwsel button { border: 1px solid var(--line); background: var(--sunk); border-radius: var(--r-sm); padding: 6px 12px; font-weight: 650; min-width: 64px; text-align: left; }
-.gwsel button small { display: block; font-weight: 500; font-size: var(--fs-xs); color: var(--muted); }
+.gwsel button { display: flex; flex-direction: column; justify-content: flex-start; border: 1px solid var(--line); background: var(--sunk); border-radius: var(--r-sm); padding: 6px 12px; font-weight: 650; min-width: 64px; text-align: left; }
+.gwsel button small { display: block; white-space: nowrap; font-weight: 500; font-size: var(--fs-xs); color: var(--muted); }
 .gwsel button[aria-pressed="true"] { background: var(--sel-bg); border-color: var(--sel-line); }
 .gwsel button[aria-pressed="true"] small { color: var(--fg); }   /* muted grey on the green selection was 3.2:1 (FL-123) */
 .plansum { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
@@ -353,6 +353,9 @@ tr.mine td:first-child { box-shadow: inset 3px 0 0 var(--hi-text); } /* FL-181: 
 .chip { border: 1px solid var(--line); border-radius: var(--r); padding: 16px; background: var(--surface); }
 .chip.used { background: var(--sunk); border-style: dashed; }
 .chip.used h3 { color: var(--muted); }
+.chips-done { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0; font-size: var(--fs-sm); color: var(--muted); }
+.chips-done dd { margin: 0; }
+.chips-done b { font-weight: 600; color: var(--fg); }
 
 /* FL-143: the GW20 renewal between first- and second-half chips */
 .chip-divider { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: var(--fs-sm); }
@@ -762,5 +765,10 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
 .page-title p { margin: 0; max-width: 60ch; color: var(--muted); font-size: var(--fs-md); }
 
 @media (max-width: 520px) {
+  /* the Planner's gameweeks as one row: five fit across a phone, six wrap to two rows of three (FL-346) */
+  .gwsel { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .gwsel:has(> :nth-child(6)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .gwsel button { min-width: 0; padding: 6px 8px; }
+  .gwsel button small { white-space: normal; }
   .page-title h1 { font-size: 38px; }
 }

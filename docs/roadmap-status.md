@@ -8,6 +8,12 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 23 Dec 2026: FL-346, data sooner on the inner pages
+The owner asked for a UI upgrade using Anthropic's `frontend-design` skill. Its critique was applied within the FL-309 to
+FL-345 look, not as a new one: that look was chosen from mock-ups today, and the skill itself says the brief wins. Model gets
+a banner because it has one clear headline (gameweeks won against FPL's own projections). Players, Fixtures, Chips and the
+xP table don't, so they get shorter intros and fewer rows above the data instead.
+
 ## 23 Dec 2026: FL-344, a stronger look for Home and Rivals
 The owner found the site a bit boring after FL-309 to FL-343. From mock-ups they chose bold condensed headings, an opening
 banner on Home (captain, shirt, moves) and Rivals (points gap), and a thin club-colour line on pitch cards, all on a plain
