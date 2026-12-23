@@ -680,6 +680,19 @@ tr.is-rival td { background: var(--sel-bg); }
 
 /* Current GW */
 .gwtiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* Current GW on desktop: the score with rank and captain beside it, then your matches with the field beside them, so the
+   banner never outgrows its column (FL-345). Each pair shares its row's height. */
+@media (min-width: 1101px) {
+  .gw-top { align-items: stretch; }
+  .gw-top > :not(.hero, .gwtiles) { grid-row: 2; align-content: start; }
+  .gw-top > .hero { align-content: center; }
+  .gw-top > .gwtiles { grid-area: 1 / 2; }
+  .gw-top .dash-tile { align-content: center; }
+}
+
+@media (min-width: 1101px) and (max-width: 1500px) { .gw-top > .gwtiles { grid-template-columns: minmax(0, 1fr); } }
+
 .gwtiles .dash-big b { font-size: 36px; }
 .gwtiles .dash-big { flex-wrap: wrap; }
 .lm { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: var(--fs-sm); }

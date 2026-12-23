@@ -401,7 +401,7 @@ function vCurrent() {
     <p class="dc-sub">The forecast is the estimate saved before the deadline, not a guaranteed final score.</p>`);
 
   const scores = scoresStrip() + livePanel({ showTeamScore: false });
-  return `${hero}<div class="home-main">${lm}${rv}</div>${tiles}<div class="home-main">${pitchCol}<div class="home-side">${nd}${ol}</div></div>
+  return `<div class="home-main gw-top">${hero}${lm}${rv}${tiles}</div><div class="home-main">${pitchCol}<div class="home-side">${nd}${ol}</div></div>
     <div id="gwScores" tabindex="-1" class="gwscores">${scores || `<p class="note">Match cards for GW${cg} are shown until the GW${ng || ""} deadline.${phase === "final" ? ' Full breakdown in <button class="linkish" data-v-go="review">Review</button>.' : ""}</p>`}</div>
     ${seasonOver() ? "" : `<p class="prevgw"><span>GW${cg} squad is locked. Plan changes apply to the ${ng ? `GW${ng} ` : "next "}deadline.</span><span class="prevgw-go"><button class="linkish" data-plgo="edit">Continue planning →</button></span></p>`}`;
 }
