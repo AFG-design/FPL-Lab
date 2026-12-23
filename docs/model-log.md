@@ -80,6 +80,8 @@ this list and the log for the parameter or part; quote the earlier result in the
 - **Attackers below outside models (FPL Review, Pundit, Solio)**: asked twice. GW8 Haaland (23 Oct, "Haaland
   under-projection"): a Haaland effect, not a top-end one; global fixes all hurt captain picks. GW14 forwards
   (2 Dec, "Less top-end squash"): ~0.35 of the ~0.9 gap is calibration, rest goals and minutes; nothing adopted.
+- **Planning against one mini-league rival** (23 Dec, FL-308): swap the shared captain, or reward swing against his team;
+  chance of catching up `−1.7` to `−5.0` pp over 80 eight-week spells, none passes.
 - **Final calibration `cal_slope` / `cal_int`** (replay, 2 Dec FL-291: V3 `0.95/0.04` passes squared miss but fails the
   one-seed planner replay alone `+17` with Chase 24/25 `−63`, and with thresholds x1.056 `−189`; that bar was replaced
   3 Dec, ADR 0002; on fresh seeds 5–9 V3 passed, no clear harm, and was **adopted as Marginal**, FL-294): `1.00/0.00`, `0.96/0.00` (24 Nov, "Fit-player xmins"), `0.98/0.00`
@@ -169,7 +171,7 @@ from odds/archive/ since PR #24, 31 Oct 2026).
 - **Why:** the contest predicts Bonus better on its own, but total xP doesn't get closer. Likely reason (not tested): it moves Bonus with goals and clean sheets, so their misses are counted twice. Last season's baseline BPS adds nothing `bonus90` and this season's BPS don't already say.
 - **Decision:** **Don't adopt.** Both candidates fail no-harm (`2024/25` corr; V2 also `2025/26` top-5). Fourth Bonus rebuild with the same pattern (FL-327, FL-330, FL-331): Bonus better, total xP not.
 
-## 23 Dec 2026 — FL-308: planning against one named rival (pre-registered; result below once run)
+## 23 Dec 2026 — FL-308: planning against one named rival (Don't adopt)
 
 **Log check:** searched "rival", "mini-league", "differential", "chase", "captain". Closest: FL-306 (Chase rank and Play
 safe against the whole field: neither helps in its situation). Nothing measured against a single team.
@@ -194,6 +196,20 @@ the chance of catching up, not points.
   something passes). No pass: no UI.
 - **Second reading, not deciding:** the same chance if the model's own xP and variance were exactly right. It shows the
   size of gain to expect, as 8 blocks can only detect a large one.
+
+**Result, 23 Dec** (seeds 0–4, 80 episodes, no solve stopped by the clock). Balanced beats the sampled rival by 32 points
+over 8 weeks. The deficits tested are 54, 77 and 109 points, and Balanced catches up 25.0% of the time.
+
+| Variant | Catches up (real), vs Balanced | Points, vs Balanced | Catches up (model), vs Balanced | Model xP cost | Model swing | Captains changed | Verdict |
+|---|---|---|---|---|---|---|---|
+| captain | −1.7 pp [−7.5, +2.5] | −2.2 [−6.6, +1.6] | −0.0 pp | −0.3 | +1% | 0.7 of 8 | fail |
+| team | −5.0 pp [−15.4, +4.6] | −6.2 [−16.9, +5.2] | −0.5 pp | −3.5 | +9% | 3.0 of 8 | fail |
+| bold | −2.9 pp [−13.3, +7.1] | −6.8 [−17.8, +4.4] | −2.3 pp | −7.8 | +12% | 3.5 of 8 | fail |
+
+- **Decision: Don't adopt, no UI.** Nothing passed, so seeds 5–9 were not run. Even if the model's own numbers were
+  exactly right, no variant raises the chance of catching up: 1–12% more swing doesn't pay for the xP it costs.
+- **Limits:** 8 blocks can't rule out a gain of a few percentage points. Rivals are sampled, and shared 3.4 of 11
+  starters over the episodes, fewer than the 4–5 in the check before the run. A rival closer to your own team is untested.
 
 ## 21 Dec 2026 — FL-334: Foreign-league priors for Premier League newcomers (`understat/foreign_priors.json`) (Adopt as Marginal)
 

@@ -8,6 +8,12 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 23 Dec 2026: FL-308, rival-aware plan not built
+Tested before building any screen: three ways of planning against one mini-league rival, over 80 eight-week spells. None
+raised the chance of catching up (`−1.7` to `−5.0` percentage points, all within noise), nor would they if the model's
+numbers were exactly right (`0.0` to `−2.3`). A rival's score doesn't depend on your picks, so giving up xP can't buy an
+expected gain on them. The test is kept in `tools/rival_replay.py`.
+
 ## 22 Dec 2026: FL-335, last-season baseline BPS + light match-sim Bonus blend not adopted
 FL-331's match contest rebuilt with a last-season BPS anchor and blended at 20% / 30%. Bonus itself improved
 (`−0.00153` / `−0.00212`, pooled), 5-GW picks were flat, **but** `2024/25` correlation got strictly worse and total xP
