@@ -74,7 +74,7 @@ function luCardC(o, p, end) {
 // bench slots in FPL's order: the keeper, then outfield subs 1, 2, 3 (an item's own o.np.pos when he isn't in P)
 const luPos = x => P[x.id]?.pos ?? x.np?.pos;
 const benchSlots = items => { let n = 0; return items.map(x => luPos(x) === "GKP" ? "GK" : String(++n)); };
-// keyFold: the key sits behind a "Key" toggle (Home, where you know it); elsewhere it shows in full
+// keyFold: the key sits behind a "Key" toggle (Home and the Planner's plan, where you know it); elsewhere it shows in full
 function luPitch(xi, bench, { key = "", note = "", label = "Starting XI", keyFold = false } = {}) {
   const lines = ["GKP", "DEF", "MID", "FWD"].map(pos => xi.filter(x => luPos(x) === pos));
   const rows = lines.map(l => `<div class="row">${l.map(luCard).join("")}</div>`).join("");

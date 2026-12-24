@@ -600,3 +600,12 @@
     gap: 2px;
   }
 }
+
+/* Touch screens: iOS zooms the page into any field under 16px and doesn't zoom back (views.css sets this for the rest
+   of the site; the #quiz rules above outrank it) */
+@media (pointer: coarse) {
+  #quiz .qz-input,
+  #quiz .qz-archive-sel {
+    font-size: 16px;
+  }
+}
