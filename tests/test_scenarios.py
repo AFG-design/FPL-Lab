@@ -202,9 +202,9 @@ class TestProjectScenarios(unittest.TestCase):
             ],
             "elements": [
                 {"id": 1, "web_name": "StarA", "element_type": 4, "team": 1, "now_cost": 100,
-                 "status": "a", "chance_of_playing_next_round": None, "news": ""},
+                 "status": "a", "yellow_cards": 0, "chance_of_playing_next_round": None, "news": ""},
                 {"id": 2, "web_name": "StarC", "element_type": 4, "team": 3, "now_cost": 100,
-                 "status": "a", "chance_of_playing_next_round": None, "news": ""},
+                 "status": "a", "yellow_cards": 0, "chance_of_playing_next_round": None, "news": ""},
             ],
             "game_config": {"scoring": {
                 "short_play": 1, "long_play": 2, "assists": 3, "saves": 1,

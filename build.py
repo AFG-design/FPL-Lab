@@ -416,6 +416,18 @@ def build_player_stats():
         except (OSError, ValueError):
             SM_OK = False
 
+    # FL-358: chances that cup weekends move league matches (cup_blanks.py), for the Chips page only. Missing file -> None
+    # ("Not collected"); unreadable -> ok False, which validate.py and the Chips page say.
+    global CB
+    CB = {"ok": None, "meta": {}, "weekends": []}
+    _cb_path = os.path.join(HERE, "cup_blanks", "forecast.json")
+    if os.path.exists(_cb_path):
+        try:
+            _cb = json.load(open(_cb_path))
+            CB = {"ok": True, "meta": _cb["meta"], "weekends": _cb["weekends"]}
+        except (OSError, ValueError, KeyError, TypeError):
+            CB["ok"] = False
+
 
     def shot_stats(pid, mins4):
         u = US["players"].get(str(pid))
@@ -2015,7 +2027,7 @@ def assemble_output():
                        **optimise.planner_settings(len(proj_gws[:PLAN_GWS]))},
         "accuracy": accuracy,
         "crowd": crowd_out, "watch": watch_out, "prices": price_out, "rating": rating, "template": template, "news": news_feed, "review": review, "vs_model": vs_model, "journal": journal, "setpieces": setpieces,
-        "chips": chips, "chip_ledger": chip_ledger, "gw_info": gw_info, "season_gws": season_gws, "live": live_gw, "teams": team_out, "afg": afg_out,
+        "chips": chips, "chip_ledger": chip_ledger, "gw_info": gw_info, "season_gws": season_gws, "cup_blanks": CB, "live": live_gw, "teams": team_out, "afg": afg_out,
         "players": [players[i] for i in sorted(keep, key=lambda i: -players[i]["xp5"])],
     }
 
@@ -2227,6 +2239,7 @@ def build_source_health():
             ({"ok": False, "skipped": "slot_minutes/summary.json unreadable"} if SM_OK is False else
              {"ok": None, "skipped": "Not collected yet"})
         ),
+        "cup_blanks": {**CB["meta"], "ok": CB["ok"], "weekends": len(CB["weekends"])},
         "odds": out["meta"].get("odds"),
         "player_odds": {"built": po_.get("built"), "gw": po_.get("gw"), "fixtures": len(po_.get("fixtures") or {}),
                         "credits_left": po_.get("credits_left"), "unmatched": len(po_.get("unmatched_players") or []),

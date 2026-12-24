@@ -9,7 +9,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # run as scripts/refresh.py from the repo root
 from scripts.push_data import push_head  # noqa: E402  the one push step every data workflow uses (FL-117)
 
-DATA = ("crowd", "understat", "odds", "history", "site/badges", "slot_minutes")
+DATA = ("crowd", "understat", "odds", "history", "site/badges", "slot_minutes", "cup_blanks")
 
 
 def git(*args, **kwargs):
@@ -28,7 +28,7 @@ def build(odds_key, pitchapi_key=""):
     shot_scripts = [("pitchapi.py", []), ("pred_lineups.py", [])] if pitchapi_key else [("understat.py", [])]
     for script, args in [("crowd.py", [team]), ("awards.py", [team]), *shot_scripts,
                          ("odds.py", []), ("team_news.py", []),
-                         ("slot_minutes.py", [])]:
+                         ("slot_minutes.py", []), ("cup_blanks.py", [])]:
         # These sources are optional. The build can use the last committed sample.
         # FL-325: odds_players.py retired from refresh after FL-320 (Don't adopt), freeing ~60 credits/GW
         # so odds.py can refresh upcoming fixture odds daily (2 credits/call) plus 72/24/3 h checkpoints.

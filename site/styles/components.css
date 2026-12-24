@@ -361,6 +361,7 @@ tr.mine td:first-child { box-shadow: inset 3px 0 0 var(--hi-text); } /* FL-181: 
 .chips-done { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0; font-size: var(--fs-sm); color: var(--muted); }
 .chips-done dd { margin: 0; }
 .chips-done b { font-weight: 600; color: var(--fg); }
+.chips-panel td.cup-match { white-space: normal; }   /* a long "Your players" list wraps, so the chance stays in view */
 
 /* FL-143: the GW20 renewal between first- and second-half chips */
 .chip-divider { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: var(--fs-sm); }

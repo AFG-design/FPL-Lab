@@ -17,6 +17,7 @@ cover the current season, and lineups, formations, slots and substitution times 
 | `understat/id_map.json` | `pitchapi.py` / `understat.py` | Provider player id → this season's FPL id (`method`: auto or override), plus `unmatched[]` with reasons |
 | `understat/fpl_players.json` | `pitchapi.py` / `understat.py` | Per-FPL-player totals the site uses (`meta.source`, `meta.error`, `meta.unmapped_pct`, `meta.quota_remaining`) |
 | `history/pred_lineups_gw<N>.json` | `pred_lineups.py` (Refresh, 24h/3h/1h before deadline) | Write-once PitchAPI predicted XI snapshots per checkpoint (FL-321 shadow logging; evaluated by `tools/pred_lineups_eval.py`) |
+| `cup_blanks/forecast.json` | `cup_blanks.py` (Refresh, once a day) | Chance each league match is moved for the League Cup final and the FA Cup semi-finals (ESPN cup ties, football-data.co.uk results); Chips page only (FL-358). Checked on past seasons by `tools/cup_blanks_eval.py` |
 | `slot_minutes/team_stats.json` | `slot_minutes.py` (Refresh) | Per FPL club: each match's ESPN team stats (date, gw, opp, home) and season means |
 
 ### Shot row (v3)

@@ -155,7 +155,17 @@ DEFAULTS = {
                                   # raises. Missing season history falls back to prior/positional share; weeks with
                                   # team xG <= 0.05 skipped. Adopt as Marginal (24 Nov 2026, targeted: Goals part);
                                   # re-check at season end against {"goal_share_w": 0.0}.
+    "ban_risk": True,      # FL-355: later gameweeks allow for a ban from yellow cards (BANS, ban_step). Next gameweek is
+                           # never touched: FPL's own flag covers a ban already earned. Must be bool; False = the old model.
 }
+
+# FL-355: Premier League yellow-card bans: (cards reached, only up to the club's Nth league match, matches missed).
+# Three seasons of data agree: 0 of 76 players who reached 5 by match 19 played the next match; 144 of 152 who reached 5
+# after it did.
+BANS = ((5, 19, 1), (10, 32, 2), (15, 38, 3))
+# One card from a live ban, players are booked less than their record says: 14.4% of appearances against 20.7% expected
+# (n=631; 0.66, 0.62 and 0.76 of expected in 2026/27, 2025/26 and 2024/25). Two cards away: 18.6% against 18.2%.
+CAREFUL = 0.7
 
 
 
@@ -812,8 +822,40 @@ def _dist(samples, appeared=None, xp=None, rng=None):
             "q10": round(float(q[0]), 1), "q90": round(float(q[1]), 1)}
 
 
+def match_numbers(team_fix):
+    """FL-355: {(club, fixture id): which league match of the club's season it is}, by kick-off time. If the club
+    has a fixture with no kick-off time yet, by gameweek instead, that fixture last in its own. A postponed fixture with
+    no gameweek isn't in team_fix, as it isn't played before the ones that are."""
+    out = {}
+    for tid, lst in team_fix.items():
+        dated = all(x[3].get("kickoff_time") for x in lst)
+        order = sorted(lst, key=lambda x: (0 if dated else x[0], x[3].get("kickoff_time") or "9999"))
+        for n, x in enumerate(order, 1):
+            out[(tid, x[3]["id"])] = n
+    return out
+
+
+def ban_step(state, q, no):
+    """FL-355: one league match for a player's card count. state: {(yellow cards, matches still banned): chance}; q: his
+    chance of a yellow card in this match if he isn't banned; no: the club's match number. Returns (chance he is banned
+    for this match, state after it). A ban starts with the club's next match; a banned player can't be booked."""
+    banned, after = 0.0, defaultdict(float)
+    for (y, left), p in state.items():
+        if left:
+            banned += p
+            after[(y, left - 1)] += p
+            continue
+        ban = next((n for cards, limit, n in BANS if y + 1 == cards and no <= limit), 0)
+        qy = q * CAREFUL if ban else q
+        after[(y, 0)] += p * (1 - qy)
+        after[(y + 1, ban)] += p * qy
+    return banned, dict(after)
+
+
 def project(ctx, as_of, horizon=6, params=None):
     P = dict(DEFAULTS, **(params or {}))
+    if not isinstance(P["ban_risk"], bool):
+        raise ValueError(f"ban_risk must be a bool, got {P['ban_risk']!r}")
     dbm = P["def_bonus_mult"]
     if isinstance(dbm, bool) or not isinstance(dbm, (int, float)) or not math.isfinite(dbm) or dbm <= 0:
         raise ValueError(f"def_bonus_mult must be a finite number > 0, got {dbm!r}")
@@ -918,6 +960,11 @@ def project(ctx, as_of, horizon=6, params=None):
         for tid, (v, n) in tot.items():
             sp_fac[tid] = ((v + P["sp_prior"] * avg) / (n + P["sp_prior"])) / avg
 
+    match_no = match_numbers(ctx["team_fix"]) if P["ban_risk"] else {}
+    fx_id = defaultdict(list)   # (club, gw) -> fixture ids, in the order of upcoming[club][gw]
+    for tid, lst in ctx["team_fix"].items():
+        for (g, opp, home, f) in lst:
+            fx_id[(tid, g)].append(f["id"])
     kick = {}  # (team, gw) -> first kick-off date that gameweek
     for tid, lst in ctx["team_fix"].items():
         for (g, opp, home, f) in lst:
@@ -1160,6 +1207,12 @@ def project(ctx, as_of, horizon=6, params=None):
         if pid in xm_sell:   # selling-informed values for the next GW (gws[0]) only, same combine rule
             xs_, xc_, xms_, xmc_ = xm_sell[pid]
             sell_min = (xs_, min(xc_, 1 - xs_), xms_, xmc_)   # bench chance capped at 1 - start chance, as above
+        # FL-355: yellow cards so far. Live: FPL's own season total, so a card from a match just played counts (missing:
+        # KeyError, never taken as none). Backtests: only the gameweeks before the forecast.
+        cards = None
+        if P["ban_risk"]:
+            n_yc = e["yellow_cards"] if P["use_flags"] else sum(gs[g]["yellow_cards"] for g in hist_gws if g in gs)
+            cards = {(n_yc, 0): 1.0}
         st_as_of = ctx.get("status_rows", {}).get(as_of) if (not P["use_flags"] and P["hist_flags"]) else None
         for k, g in enumerate(gws):
             p_start, p_sub, m_start, m_sub = sell_min if (k == 0 and pid in xm_sell) else base_min
@@ -1192,6 +1245,12 @@ def project(ctx, as_of, horizon=6, params=None):
             for j, (opp, home, mu_f, mu_a, fdr) in enumerate(upcoming[tid].get(g, [])):
                 ps, pb = p_start * av * cong, p_sub * av
                 pb += p_start * av * (1 - cong) * 0.7  # rested starters usually still come off the bench
+                if cards is not None:
+                    # FL-355: a ban he may still earn. His team-mates' chances are left alone (each would gain about 0.01).
+                    q = 1 - math.exp(-yc90 * (ps * m_start + pb * m_sub) / 90)
+                    banned, cards = ban_step(cards, q, match_no[(tid, fx_id[(tid, g)][j])])
+                    if k:
+                        ps, pb = ps * (1 - banned), pb * (1 - banned)
                 m = ps * m_start + pb * m_sub
                 if k == 0:
                     ps_next += ps; p60_next += p60_given_start * ps

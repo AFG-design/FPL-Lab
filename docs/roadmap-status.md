@@ -19,6 +19,20 @@ Eight rules from the owner's corrections to FL-350 to FL-359 are now in CLAUDE.m
 them. The owner approved all eight. The no-gradients rule is also a stylelint check; two exemptions remain, the loading shimmer
 and the fade under a pop-up's drag handle. Screens are now looked at from 320px to 2560px, not only 390px and 1280px.
 
+## 24 Dec 2026: FL-358, cup blanks forecast on the Chips page, not in the planner
+The site now shows the chance of each league match being moved for the League Cup final and the FA Cup semi-finals, before
+FPL confirms it (`cup_blanks.py`). Checked on past seasons with only what was known on each date
+(`tools/cup_blanks_eval.py`): over 212 cup ties the favourites won about as often as forecast (Brier 0.178, a coin toss is
+0.250). The League Cup final weekend is useful by late December. The FA Cup semi-final weekend is little better than giving
+every match the same chance until the quarter-final draw, and the page says it is rough.
+
+**Not wired into the planner.** The rule was set before the run: if knowing every cup double and blank from the season's
+start (more than any forecast could give) gained under 5 points a season over GW20-38, the forecast stays as information.
+Over five seeds and two seasons (Balanced, `--chips solver`) it averaged 17 points a season worse: 2024/25 -93, -73, -80,
+-10, +42; 2025/26 -50, -26, +7, -4, +116. The runs vary too much to call it harmful, but there is no sign of a gain. In all
+five 2024/25 runs the replay's chip rules held Triple Captain for the later double (7 points) and skipped the GW24 one (29
+points). Those rules are only in the replay; the live site doesn't time chips.
+
 ## 24 Dec 2026: FL-359, Home is one board
 Both Home views are one frame of panels fitted edge to edge, after studying Football Manager's home screen. Each panel shows its
 answer first (the call, one short table, one button); sums, tie-breakers and the pitch key open from "Details". The pitch keeps its

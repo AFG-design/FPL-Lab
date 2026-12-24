@@ -6,10 +6,10 @@ import fplmodel
 
 def _mini_ctx():
     elements = {
-        1: {"id": 1, "web_name": "GK1", "element_type": 1, "team": 1, "now_cost": 50, "status": "a", "news": "", "chance_of_playing_next_round": 100},
-        2: {"id": 2, "web_name": "DF1", "element_type": 2, "team": 1, "now_cost": 55, "status": "a", "news": "", "chance_of_playing_next_round": 100},
-        3: {"id": 3, "web_name": "MD1", "element_type": 3, "team": 1, "now_cost": 70, "status": "a", "news": "", "chance_of_playing_next_round": 100},
-        4: {"id": 4, "web_name": "FW1", "element_type": 4, "team": 1, "now_cost": 80, "status": "a", "news": "", "chance_of_playing_next_round": 100},
+        1: {"id": 1, "web_name": "GK1", "element_type": 1, "team": 1, "now_cost": 50, "status": "a", "yellow_cards": 0, "news": "", "chance_of_playing_next_round": 100},
+        2: {"id": 2, "web_name": "DF1", "element_type": 2, "team": 1, "now_cost": 55, "status": "a", "yellow_cards": 0, "news": "", "chance_of_playing_next_round": 100},
+        3: {"id": 3, "web_name": "MD1", "element_type": 3, "team": 1, "now_cost": 70, "status": "a", "yellow_cards": 0, "news": "", "chance_of_playing_next_round": 100},
+        4: {"id": 4, "web_name": "FW1", "element_type": 4, "team": 1, "now_cost": 80, "status": "a", "yellow_cards": 0, "news": "", "chance_of_playing_next_round": 100},
     }
     teams = {
         1: {"id": 1, "name": "TeamA", "short_name": "TMA", "strength_attack_home": 1200, "strength_attack_away": 1200, "strength_defence_home": 1200, "strength_defence_away": 1200},

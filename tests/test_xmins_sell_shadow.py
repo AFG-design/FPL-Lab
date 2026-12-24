@@ -48,17 +48,19 @@ class Shadow(unittest.TestCase):
             project(self.ctx, self.gw, 1, {"xmins_sell": True, "sim": 0})
 
     def test_shadow_changes_next_gw_only(self):
-        sh = project(self.ctx_s, self.gw, 3, {"xmins_sell": True, "sim": 0})["players"]
+        # ban_risk off: with it on, a player's minutes next GW also move his chance of a card, so of a ban later (FL-355)
+        sh = project(self.ctx_s, self.gw, 3, {"xmins_sell": True, "sim": 0, "ban_risk": False})["players"]
+        base = project(self.ctx, self.gw, 3, {"sim": 0, "ban_risk": False})["players"]
         used = [p for p, r in sh.items() if r["min_src_next"] == "xmins_sell"]
         self.assertGreater(len(used), 200)
         later = [g for g in next(iter(self.base.values()))["xp"] if g != self.gw]
         moved = 0
         for p in used:
             for g in later:
-                self.assertAlmostEqual(sh[p]["xp"].get(g, 0), self.base[p]["xp"].get(g, 0), 9)
-            moved += abs(sh[p]["xp"].get(self.gw, 0) - self.base[p]["xp"].get(self.gw, 0)) > 1e-6
+                self.assertAlmostEqual(sh[p]["xp"].get(g, 0), base[p]["xp"].get(g, 0), 9)
+            moved += abs(sh[p]["xp"].get(self.gw, 0) - base[p]["xp"].get(self.gw, 0)) > 1e-6
             self.assertTrue(0 <= sh[p]["ps_next"] <= 1 + 1e-9 and not math.isnan(sh[p]["ps_next"]))
-            self.assertEqual(sh[p]["p_start"], self.base[p]["p_start"])   # reported start chance stays the live one
+            self.assertEqual(sh[p]["p_start"], base[p]["p_start"])   # reported start chance stays the live one
         self.assertGreater(moved, 0)
 
 
