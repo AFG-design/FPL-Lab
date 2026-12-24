@@ -150,9 +150,7 @@ a.btn { text-decoration: none; }
   --focus: var(--armband); /* These turf surfaces stay dark in both themes. */
 
   position: relative; display: grid; gap: 16px; padding: 24px 8px 16px;
-  background:
-    radial-gradient(120% 60% at 50% -10%, var(--floodlight), transparent 60%),
-    repeating-linear-gradient(180deg, var(--turf) 0 52px, var(--turf-2) 52px 104px);
+  background: repeating-linear-gradient(180deg, var(--turf) 0 52px, var(--turf-2) 52px 104px);
 }
 .pitch::before { content: ""; position: absolute; inset: 8px; border: 1.5px solid var(--chalk); border-radius: 3px; pointer-events: none; }
 .pitch::after { content: ""; position: absolute; left: 50%; top: 8px; width: 34%; max-width: 170px; height: 56px; transform: translateX(-50%); border: 1.5px solid var(--chalk); border-top: 0; pointer-events: none; }
@@ -439,6 +437,7 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
   .dlg { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
 
   /* the drag handle: a 40px-tall strip pinned to the top of the sheet, so it can be grabbed however far you've scrolled */
+  /* stylelint-disable-next-line declaration-property-value-disallowed-list -- fades the text scrolling under the handle; not a card or panel */
   .dlg-grab { position: sticky; top: 0; z-index: 2; display: grid; place-items: center; height: 40px; margin-bottom: -20px; touch-action: none; cursor: grab; background: linear-gradient(var(--surface) 60%, transparent); }
   .dlg-grab span { width: 40px; height: 5px; border-radius: 99px; background: var(--line-strong); }
 }
@@ -448,10 +447,11 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
 }
 
 /* ---------- loading, empty and error states ---------- */
+/* stylelint-disable-next-line declaration-property-value-disallowed-list -- the moving shimmer while data loads; not a card or panel */
 .sk { display: block; border-radius: 5px; background: linear-gradient(90deg, var(--sunk) 0%, var(--raised) 50%, var(--sunk) 100%) 0 0 / 200% 100%; }
 .skel { display: grid; gap: 12px; }
 .skel-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 20px; }
-.pitch-skel { min-height: 460px; background: linear-gradient(180deg, var(--turf), var(--turf-2)); opacity: .5; border: 0; }
+.pitch-skel { min-height: 460px; background: var(--turf); opacity: .5; border: 0; }
 
 @media (prefers-reduced-motion: no-preference) {
   .sk { animation: shimmer 1.4s linear infinite; }

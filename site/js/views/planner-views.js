@@ -193,7 +193,7 @@ function pvPlan() {
   <div class="grid2 lu-cols">
     <div style="min-width:0;display:grid;gap:10px;align-content:start">
       <div class="bar lu-bar"><h3>GW${g} team after this plan</h3>${lineupToggle()}</div>
-      ${pitch(t.xi, t.bench, g, { cap: t.cap, vice: t.vice, fresh: pvFresh(r.moves, g), run: 3 })}
+      ${pitch(t.xi, t.bench, g, { cap: t.cap, vice: t.vice, fresh: pvFresh(r.moves, g), run: 3, keyFold: true })}
       <p class="note">GW${g}: <b>${f1(t.pts)}</b> xP, ${sgn(vsMine)} vs keeping your team that week (after hits) · captain ${esc(P[t.cap]?.name || "–")} · ${money(wk.bank)} in the bank. An “IN” badge marks a player bought in the plan. Tap a player for his details.${asm ? ` ${asm} projection${asm === 1 ? " rests" : "s rest"} on assumptions (dotted number): FPL hasn't given a return date or chance.` : ""}</p>
     </div>
     <div style="display:grid;gap:14px;min-width:0;align-content:start">

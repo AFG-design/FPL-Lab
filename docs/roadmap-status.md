@@ -8,6 +8,17 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 24 Dec 2026: FL-362, smaller pitches and separate Home panels
+The owner found the pitch huge and Home "like one block". On a laptop the pitch filled 80 to 89% of the screen's height; it is now
+about 60 to 70%, with shirts and cards shrunk to match, and no pitch is wider than its players fill. The bench stands beside the pitch
+on tablets. Home's edge-to-edge frame from FL-359 is gone: each panel has its own border and a 16px gap. Dropped: a colour for each
+kind of panel (tinted panels, coloured title bars, coloured titles were drawn; the owner liked none).
+
+## 24 Dec 2026: FL-361, the owner's design rules written down
+Eight rules from the owner's corrections to FL-350 to FL-359 are now in CLAUDE.md (Look and feel), so later sessions start from
+them. The owner approved all eight. The no-gradients rule is also a stylelint check; two exemptions remain, the loading shimmer
+and the fade under a pop-up's drag handle. Screens are now looked at from 320px to 2560px, not only 390px and 1280px.
+
 ## 24 Dec 2026: FL-358, cup blanks forecast on the Chips page, not in the planner
 The site now shows the chance of each league match being moved for the League Cup final and the FA Cup semi-finals, before
 FPL confirms it (`cup_blanks.py`). Checked on past seasons with only what was known on each date
