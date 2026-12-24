@@ -1,6 +1,6 @@
 // PlayerCard and PitchView: one lineup component for Home (Next deadline, Current GW) and the Planner.
 // Two styles share the same items (data, numbers, labels) and actions; each has its own markup and CSS:
-//   Cards  a large shirt on the grass above one plate: the name (role/flag/IN badges beside the shirt), then the number
+//   Cards  a see-through tile like FPL's own pitch: the shirt (role/flag/IN badges in the corners), a white name bar, then the number
 //          with its unit and this gameweek's fixtures or match state, then a footer for what that screen adds
 //          (the next-3 run and Sell/Buy price in the Planner, auto-sub notes in Current GW)
 //   Kits   a kit above a small dark nameplate, so more of the pitch shows (markup unchanged from before)
@@ -36,7 +36,7 @@ function fxShort(p, g) {
 const luTag = (o, p, cls) => p.np
   ? `<span class="${cls} lu-np" role="group" style="--club:${clubCol(p)}" aria-label="${esc(o.label)}">`
   : `<button type="button" class="${cls}" data-${o.act || "p"}="${o.id}" style="--club:${clubCol(p)}" aria-label="${esc(o.label)}">`;
-const luShirt = p => p.np ? "" : `<img class="shirt" src="${shirtURL(p)}" srcset="${shirtSet(p)}" sizes="50px" alt="" loading="lazy" onerror="this.remove()">`;
+const luShirt = p => p.np ? "" : `<img class="shirt" src="${shirtURL(p)}" srcset="${shirtSet(p)}" sizes="74px" alt="" loading="lazy" onerror="this.remove()">`;
 function luCard(o) {
   const p = P[o.id] || (o.np ? { ...o.np, status: "a", np: true } : null); if (!p) return "";
   const end = p.np ? "</span>" : "</button>";

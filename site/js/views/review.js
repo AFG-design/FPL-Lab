@@ -103,8 +103,8 @@ function pastTeamPanel(R) {
     const capB = mult >= 2 ? `<span class="badge" aria-hidden="true">${mult === 3 ? "TC" : "C"}</span>` : "";
     const sc = mult ? pts * mult : pts, tag = subIn.has(id) ? '<span class="subtag in">▲ sub on</span>' : subOut.has(id) ? '<span class="subtag out">▼ sub off</span>' : "";
     const label = `${p.name}: ${pts} points${mult >= 2 ? ` (×${mult} as captain)` : ""}, ${mins} minutes${xp != null ? `, projected ${xp}` : ""}`;
-    return `<button class="pc past ${sc >= 10 ? "haul" : ""}" data-p="${id}" style="--club:${clubCol(p)}" aria-label="${esc(label)}">${capB}
-      <img class="shirt" src="${shirtURL(p)}" srcset="${shirtSet(p)}" sizes="50px" alt="" loading="lazy" onerror="this.remove()">
+    return `<button class="pc past ${sc >= 10 ? "haul" : ""}" data-p="${id}" aria-label="${esc(label)}">${capB}
+      <img class="shirt" src="${shirtURL(p)}" srcset="${shirtSet(p)}" sizes="74px" alt="" loading="lazy" onerror="this.remove()">
       <span class="nm">${esc(p.name)}</span><span class="xp">${sc}</span>
       <span class="pc-meta"><span>${mins}'</span>${xp != null ? `<span title="${projLbl}">xP ${xp.toFixed(1)}</span>` : ""}</span>${tag}</button>`; };
   const xi = w.team.filter(t => t[1] <= 11), bench = w.team.filter(t => t[1] > 11);
