@@ -679,7 +679,7 @@ tr.is-rival td { background: var(--sel-bg); }
 .hb-mv img { flex: none; width: 40px; height: 40px; object-fit: contain; }
 .hb-mv .hb-none { display: grid; gap: 2px; align-content: center; justify-items: center; min-height: 72px; text-align: center; }
 .hb-t { display: grid; min-width: 0; }
-.hb-mv b { overflow: hidden; font-family: var(--display); font-size: 20px; line-height: 1.15; text-overflow: ellipsis; white-space: nowrap; }
+.hb-mv b { font-family: var(--display); font-size: 20px; line-height: 1.15; overflow-wrap: break-word; }
 .hb-mv .o { font-size: var(--fs-sm); color: var(--on-turf-muted); }
 .hb-mv small { font-size: var(--fs-xs); font-weight: 600; color: var(--on-turf-good); }
 .hb-mv small.dn { color: var(--on-turf-muted); }
@@ -1044,6 +1044,7 @@ tr.is-rival td { background: var(--sel-bg); }
 .lu-kits .lu-bn { flex: 0 1 172px; }
 .lu-kits .lu-bn .lu-box { grid-template-columns: auto 24px minmax(0, 1fr); min-height: 48px; padding: 6px 8px; gap: 6px; }
 .lu-kits .lu-bn .lu-kit { width: 24px; height: 24px; }
+.lu-kits .lu-bn .nm { overflow-wrap: anywhere; white-space: normal; }   /* a long name takes two lines, so its IN badge isn't cut off */
 .lu-kits .lu-bn .xp { font-size: 18px; }
 .lu-slot { display: grid; place-items: center; min-width: 20px; height: 18px; padding: 0 4px; border-radius: 4px; box-sizing: border-box; font-size: 11px; font-weight: 750; background: var(--sel-bg); color: var(--fg); }
 
@@ -1216,7 +1217,7 @@ tr.is-rival td { background: var(--sel-bg); }
   .lu.lu-cards .lu-long .nm { font-size: clamp(12px, 12cqw, 17px); }
   .lu.lu-cards .lu-xlong .nm { font-size: clamp(11px, 10.5cqw, 15px); }
   .lu.lu-cards .xp { font-size: clamp(20px, 18cqw, 26px); }
-  .lu.lu-kits .pitch .nm { font-size: clamp(13px, 3.4cqw, 16px); }
+  .lu.lu-kits .pitch .nm { font-size: clamp(12px, 3cqw, 16px); }
   .lu.lu-kits .pitch .xp { font-size: 18px; }
 }
 
