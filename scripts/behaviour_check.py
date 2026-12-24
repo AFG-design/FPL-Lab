@@ -520,7 +520,6 @@ COMPLETE_PLAN = r"""async () => {
   tpActivate({ ...draft, kind: "draft", key: "d:path", d: draft });
   check(tpEditInfo().same, "a freshly applied path should match its saved state");
   optimiseMoves = async () => ({ moves: [], solved: { 10: { ...solved[10], xi: [...xi.slice(0,10),15], bench: [12,13,14,11] } } });
-  leanText = () => "";
   await runReplan();
   check(!tpEditInfo().same && tpEditBar().includes("data-tpesave"), "XI-only Re-plan did not offer Save changes");
   SB.solved = { 10: { ...solved[10], cap: 2 } };
@@ -605,13 +604,13 @@ def check_lineup(browser, url):
     page.wait_for_selector(".view-planner .pitchwrap")
     if not page.locator(".view-planner .lu-run").count() or page.locator(".view-planner .lu-price").count():
         out.append("My team should show the run but no prices")
-    page.evaluate("() => { S.pview = 'edit'; setView('planner'); }")
+    page.evaluate("() => { S.pview = 'rebuild'; setView('planner'); }")   # Build is the tab with prices (FL-363)
     page.wait_for_selector(".view-planner .lu-price")
     bad = page.evaluate("""() => [...document.querySelectorAll('.view-planner .lu-pc')].filter(c => {
       const id = +(c.dataset.sbp || c.dataset.p), owned = D.squad.some(s => s.id === id), want = owned ? `sells ${money(sellPrice(id))}` : money(P[id].price);
       return c.querySelector('.lu-price')?.textContent !== want; }).map(c => c.getAttribute('aria-label').split(',')[0])""")
     if bad:
-        out.append(f"Your plan prices don't match the selling-price rule: {bad[:3]}")
+        out.append(f"Build's prices don't match the selling-price rule: {bad[:3]}")
     page.wait_for_selector(".view-planner .pitchwrap")
     if not page.locator(".view-planner .pitchwrap.lu-kits").count():
         out.append("Kits didn't carry over to the Planner")
@@ -705,7 +704,7 @@ def check_uplift(page):
         gws.forEach(g => { const n = mv.filter(m => m.gw === g).length, h = Math.max(0, n - ft); ft = n > ft ? 1 : Math.min(5, ft - n + 1);
           pts += bestXI(squadAt(g, mv), g, null).pts - 4 * h; });
         out.plan = { got: b.plan.pts, want: pts, moves: b.plan.moves.length };
-        // the full rating moved from Home to Planner → Plan (Home keeps a one-line summary linking to it)
+        // the full rating moved from Home to Planner → My team (Home keeps a one-line summary linking to it)
         S.pview = "plan"; setView("planner");
         out.shown = !!document.querySelector(".rate-uplift") && document.querySelector(".rating").textContent.includes(b.score + " → " + b.plan.score);
       }
@@ -719,7 +718,7 @@ def check_uplift(page):
         if abs(r["plan"]["got"] - r["plan"]["want"]) > 1e-6:
             fails.append(f"Uplift: plan points {r['plan']['got']:.2f}, expected {r['plan']['want']:.2f}")
         if not r.get("shown"):
-            fails.append("Uplift: the 'score to score with plan' line isn't shown on Planner → Plan")
+            fails.append("Uplift: the 'score to score with plan' line isn't shown on Planner → My team")
     else:
         print("  (uplift: the recommended plan has no moves this build; only the no-moves case checked)")
     return fails
@@ -727,9 +726,9 @@ def check_uplift(page):
 
 def check_one_scale(page):
     """U1: every verdict on Home's decision cards and the Planner's captain table uses Strong / Marginal / Coin flip
-    (whose pick it is, "Your pick" / "Re-plan's pick", is the only other label). "Field's pick" is a tag beside it."""
+    (whose pick it is, "Your pick" / "Optimiser's pick", is the only other label). "Field's pick" is a tag beside it."""
     r = page.evaluate("""() => {
-      const SCALE = ["Strong", "Marginal", "Coin flip"], WHO = ["Your pick", "Re-plan's pick"];
+      const SCALE = ["Strong", "Marginal", "Coin flip"], WHO = ["Your pick", "Optimiser's pick"];
       S.home = "next"; setView("week");
       const cards = [...document.querySelectorAll(".dcard .pillwrap")].map(w => [...w.querySelectorAll(".pill")].map(x => x.textContent));
       const bad = cards.filter(p => !SCALE.includes(p[0]) || p.slice(1).some(t => t !== "Field's pick"));
@@ -1105,13 +1104,13 @@ PLANNER_FLOWS = r"""async () => {
   if (SB.moves.length) out.push("Undo after Make active didn't restore the previous plan");
   if (myTeam().xi.concat(myTeam().bench).includes(n.id)) out.push("This week still shows the draft after Undo");
   if (typeof recTeam === "function" && n.id in recTeam().mult) out.push("Rivals still uses the draft after Undo");
-  // 4. Suggested says it's a preview; browsing changes nothing
+  // 4. My team (which old "suggest" links open) says which plan is active; browsing its weeks changes nothing
   const keep = JSON.stringify(completePlan());
   S.pview = "suggest"; render();
-  document.querySelectorAll("[data-pvgw]").forEach(b => b.click());
-  if (JSON.stringify(completePlan()) !== keep) out.push("browsing Suggested changed the plan");
-  if (!/Previewing|active plan/.test(document.querySelector("#pvpanel").innerText)) out.push("Suggested doesn't say whether it's a preview or the active plan");
-  if (!document.querySelector("[data-pvuse]")?.textContent.includes("active")) out.push("Suggested's action doesn't say it makes the plan active");
+  PG.forEach(g => document.querySelector(`[data-sbgw="${g}"]`).click());
+  if (JSON.stringify(completePlan()) !== keep) out.push("browsing the gameweeks changed the plan");
+  if (!/active plan/.test(document.querySelector("#pvpanel").innerText)) out.push("My team doesn't say which plan is active");
+  if (!document.querySelector("[data-pvuse]")?.textContent.includes("active")) out.push("Other plans' action doesn't say it makes the plan active");
   window.__flow = { draft: n.id, name: nasty };
   return out;
 }"""

@@ -18,7 +18,7 @@ function app(rules) {
   const ctx = vm.createContext({ location: { hash: "" }, setTimeout, players, rules,
     localStorage: { getItem: k => local.get(k) ?? null, setItem: (k, v) => local.set(k, v) },
     document: { querySelectorAll: () => [], querySelector: () => null } });
-  for (const file of ["core/state", "core/model", "core/plan", "views/tpaths", "views/planner", "views/planner-views"]) {
+  for (const file of ["core/state", "core/model", "core/plan", "views/tpaths", "components/moves-summary", "views/planner", "views/planner-views"]) {
     vm.runInContext(readFileSync(new URL("../site/js/" + file + ".js", import.meta.url), "utf8"), ctx);
   }
   vm.runInContext(`
@@ -46,17 +46,18 @@ for (const ftv of [1.5, 2]) {
     // 16 starts and captains: (7 - 4) x 2 = 6 a week over two weeks, less one banked FT
     assert.ok(Math.abs(r.pts - 12) < 1e-9, `points gain ${r.pts}`);
     assert.ok(Math.abs(r.gain - (12 - ftv)) < 1e-9, `shown gain ${r.gain}`);
-    // the same plan, made Your plan: KPI, drafts and the vs-no-transfers panel agree with the tab
+    // the same plan, made Your plan: KPI, drafts and the Your moves card agree with the tab
     run(`useModelPlan("one", "balanced")`);
     const s = JSON.parse(run(`JSON.stringify({ sum: sandboxSummary().gain,
       draft: draftSummary({ name: "x", moves: SB.moves, ov: SB.ov, mode: S.mode, solved: SB.solved }).gain })`));
     assert.ok(Math.abs(s.sum - r.gain) < 1e-9, `sandbox ${s.sum}`);
     assert.ok(Math.abs(s.draft - r.gain) < 1e-9, `draft ${s.draft}`);
-    assert.match(run("vsCurrentTeam()"), new RegExp(`vs no transfers</h3><b[^>]*>\\+${(12 - ftv).toFixed(1)}<`));
+    run(`whyIn = whyOut = () => ""`);   // the written reasons need player details this fixture doesn't have
+    assert.match(run("planCard(sandboxSummary())"), new RegExp(`pvc-gain up">\\+${(12 - ftv).toFixed(1)}</b><small>vs no transfers`));
   });
 }
 
-test("the Plan tab is labelled as vs no transfers", () => {
+test("the My team tab is labelled as vs no transfers", () => {
   const run = app({ ft_value: 1.5, tie: 0.1, min_profit: 1 });
   const html = run("pvTabs()");
   assert.match(html, /title="vs no transfers over 2 GWs, after hits, with each free transfer banked at the end worth 1\.5">\+10\.5</);
