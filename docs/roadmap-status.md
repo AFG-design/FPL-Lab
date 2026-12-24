@@ -8,6 +8,12 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 24 Dec 2026: FL-365, the Planner opens on your real FPL team
+Owner: "when i go on my team, i need it to be my actual team first and then i optimise". My team and Build used to open with the
+recommended transfers already made. They now open on the squad you own on FPL; Optimise, or a transfer you make, turns it into your
+plan. A plan saved on an earlier visit is one tap away. Home, Rivals and Chips still follow your plan, or the build's recommendation
+until you make one. A plan you never changed now follows each new build instead of staying as it was when you last pressed a button.
+
 ## 24 Dec 2026: FL-363, one Optimise button and a Build tab that counts transfers properly
 The owner liked how fpl.team and FPL Copilot optimise a team with one button and felt ours didn't work well. It didn't: the
 Rebuild tab added its moves on top of the week's planned ones (7 transfers and a −12 hit from one press), its "Best 15

@@ -118,6 +118,7 @@ function render() {
     }
     $("#app").innerHTML = skeleton(); loadExtra(); return;
   }
+  teamFirst();   // FL-365: the Planner opens on your FPL team, every other page on the plan
   const fn = VIEW_FN()[S.view] || vWeek;
   let html;
   FIT_CHARTS.length = 0; // FL-182: this render's fit charts (views/stats.js)

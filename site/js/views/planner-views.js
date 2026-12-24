@@ -1,5 +1,6 @@
 // Planner page: three tabs (FL-363; Plan and Edit were two views of the same team, and are one now).
-//   My team   your active plan on the pitch, with one Optimise button that finds the best plan and puts it there
+//   My team   the squad you own on FPL (FL-365, core/plan.js teamFirst), with one Optimise button that finds the best plan
+//             and puts it there; a switch goes back to your FPL team, or to a plan saved on an earlier visit
 //             (views/planner.js optimiseTeam). Its options, other move counts, suggestions, captains and drafts are folds,
 //             and the full Squad rating (components/rating.js; Home shows it in one line) is at the foot.
 //   Build     a draft of one gameweek's squad: take players out, pick others, or let the optimiser fill the gaps. Nothing
@@ -108,7 +109,7 @@ function pvTabs() {
   const pv = pvView();
   return `<div class="seg pviews" role="tablist" aria-label="Planner views">${PVIEWS.map(([k, l]) => {
     let tag = "";
-    if (k === "edit") { const x = sandboxSummary().gain; tag = `<small class="${x > 0.05 ? "up" : x < -0.05 ? "down" : ""}" title="vs no transfers over ${PG.length} GWs, ${GAIN_NOTE()}">${sgn(x)}</small>`; }
+    if (k === "edit" && !TEAM.on) { const x = sandboxSummary().gain; tag = `<small class="${x > 0.05 ? "up" : x < -0.05 ? "down" : ""}" title="vs no transfers over ${PG.length} GWs, ${GAIN_NOTE()}">${sgn(x)}</small>`; }
     if (k === "rebuild" && RB.active && RB.gw === SB.gw) { const d = rbDiff(); tag = d.empty ? `<small>${d.empty} open</small>` : d.movesCount ? "<small>unsaved</small>" : ""; }
     // FL-124: tabs say which is selected with aria-selected only (aria-pressed is for toggle buttons), as Home's do
     return `<button type="button" role="tab" id="pvtab-${k}" data-pview="${k}" aria-selected="${pv === k}" aria-controls="pvpanel" tabindex="${pv === k ? 0 : -1}">${l}${tag}</button>`;
