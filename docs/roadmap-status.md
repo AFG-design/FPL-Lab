@@ -8,6 +8,13 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 24 Dec 2026: FL-368, My team and Build are one tab
+The owner asked whether My team and Build could be one tab. They could: both showed the same pitch, and each had its own way of
+making transfers. My team now becomes a draft when you take a player out or swap him, with the bank, transfers and hit on show and one
+Save. Kept at the owner's say: the switch to your real FPL team while you edit. Dropped: the Build tab, the replace-a-player preview
+(the draft's "Your changes" says the same with the whole team in view) and Build's own chip row (chips are in Options, plus "Play
+Wildcard instead" when a draft would cost a hit). The mock-up it was agreed from is in `prototypes/planner-one-tab/`.
+
 ## 24 Dec 2026: FL-365, the Planner opens on your real FPL team
 Owner: "when i go on my team, i need it to be my actual team first and then i optimise". My team and Build used to open with the
 recommended transfers already made. They now open on the squad you own on FPL; Optimise, or a transfer you make, turns it into your

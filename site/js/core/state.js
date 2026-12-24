@@ -17,9 +17,9 @@ const VIEWS = ["week", "afg", "planner", "rivals", "deadlines", "review", "fixtu
 { const v = store.get("fpl.view"); if (VIEWS.includes(v)) S.view = v; }
 S.mode = "balanced";
 S.ptab = "";   // the Planner fold a link asked to open; none open on arrival (FL-363)
-// Planner tabs: My team ("edit"), Build ("rebuild") and Compare (every path side by side)
-{ const v = store.get("fpl.pview");   // older builds stored "plan", "mine", "suggest" or a strategy name here: all open My team now
-  S.pview = ["rebuild", "compare"].includes(v) ? v : "edit";
+// Planner tabs: My team ("edit") and Compare (every path side by side)
+{ const v = store.get("fpl.pview");   // older builds stored "plan", "mine", "suggest", "rebuild" or a strategy name here: all open My team now
+  S.pview = v === "compare" ? v : "edit";
   S.pstrat = "balanced"; }
 S.stab = ["form", "ga", "leaders", "shots", "sp", "defence", "bonus", "value", "prices", "teams"].includes(store.get("fpl.stab")) ? store.get("fpl.stab") : "form";
 S.teamWin = store.get("fpl.teamWin") === "season" ? "season" : "last5";

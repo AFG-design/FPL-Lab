@@ -330,25 +330,30 @@ const PE = { weeks: false, edit: false };   // which folds are open (this visit 
 const PT = {};
 const PTOOLS = [["others", "Other plans"], ["suggest", "Transfer suggestions"], ["captains", "Captains"], ["drafts", "Drafts"]];
 
-// Build tab (fpl.team / official FPL style): empty pitch slots, real selling value credited
-// immediately to the live bank, Fill for the gaps, multi-step Undo/Redo, "Draft | My FPL team", and one Save (with
-// Undo in Your moves). In memory only until saved, so SB.moves, Drafts, This week and Rivals stay untouched until then.
+// Editing My team (FL-368; the Build tab until then): the pitch as fpl.team and the official app do it. Take players
+// out, pick others or let Fill do it, then one Save. In memory only until saved, so SB.moves, Drafts, This week and
+// Rivals stay untouched until then. My team shows the draft while it differs from the plan (rbDirty), and itself otherwise.
 const RB = {
   active: false, gw: null, base: [], slots: [], history: [], future: [],
-  view: "draft", sel: null, pos: "ALL", team: "ALL", q: "", sort: "xp", aff: false, busy: false, msg: "", bank0: 0, plan: [], key: "",
+  view: "draft", sel: null, team: "ALL", q: "", sort: "xp", aff: false, busy: false, msg: "", bank0: 0, plan: [], key: "",
+  wc: false,    // "Play Wildcard instead" pressed: pinned only when the draft is saved
+  ask: null,    // the gameweek you tried to open with unsaved changes
 };
-// Build (the draft): RB.base is the squad and RB.bank0 the bank you start gameweek RB.gw with, BEFORE that week's
+// RB.base is the squad and RB.bank0 the bank you start gameweek RB.gw with, BEFORE that week's
 // planned transfers; the draft opens on the squad after them. So the transfer count, hits and bank are the whole week's,
 // not the draft's own moves on top of the plan's (FL-363: Optimise used to add 4 moves to a week that already had 3).
-// RB.plan is the active plan's squad that week, RB.key the plan it came from: when the plan changes elsewhere
-// (Optimise, Undo, another tab) the draft restarts from it, and says so if you had unsaved changes.
-const rbKey = () => mvKey(SB.moves);
+// RB.plan is the active plan's squad that week, RB.key the team, gameweek and plan it came from: when the plan changes
+// elsewhere (Optimise, Undo, Compare, a new gameweek) the draft restarts from it, and says so if you had unsaved changes.
+const rbKey = () => `${sbKey()}|${mvKey(SB.moves)}`;
 const rbOther = g => SB.moves.filter(m => m.gw !== g);
 const rbSnap = () => RB.slots.map(s => ({ ...s }));
+const rbIds = () => RB.slots.map(s => s.id).filter(Boolean);
+// unsaved changes: a gap, or a player your plan doesn't have that week
+const rbDirty = () => RB.active && RB.slots.some(s => !s.id || !RB.plan.includes(s.id));
 function rbPush() {
   RB.history.push(rbSnap());
   if (RB.history.length > 40) RB.history.shift();
-  RB.future = [];
+  RB.future = []; RB.msg = ""; RB.ask = null;
 }
 function rbSellVal(id, g) {
   const own = RB.base.includes(id) && D.squad.some(s => s.id === id) && !movesFor(g, rbOther(g), SB.chips || {}).some(m => m.in === id);
@@ -372,19 +377,18 @@ function startRebuild(g) {
   RB.view = "draft";
   RB.sel = null;
   RB.msg = "";
+  RB.wc = false;
+  RB.ask = null;
 }
-function rbReset() {
-  if (!RB.active) return;
-  const wk = scoreMoves(SB.moves).weeks.find(w => w.gw === RB.gw);
-  if (!wk) return;
-  rbPush();
-  RB.slots = [
-    ...wk.team.xi.map(id => ({ pos: P[id].pos, id, bench: false })),
-    ...wk.team.bench.map(id => ({ pos: P[id].pos, id, bench: true })),
-  ];
-  RB.sel = null;
-  RB.view = "draft";
-  RB.msg = "Reset draft to your current planned squad.";
+// Before each drawing of My team: with nothing unsaved the draft is the plan on screen (its lineup may have moved); an
+// unsaved one is kept while the plan and gameweek under it are the same, and restarted, saying so, when they aren't or
+// when one of its players has left the data.
+function rbSync() {
+  const g = SB.gw, dirty = rbDirty(), same = RB.active && RB.gw === g && RB.key === rbKey() && rbIds().every(i => P[i]);
+  if (same && (dirty || RB.busy)) { if (SB.sel && !rbIds().includes(SB.sel)) SB.sel = null; return; }
+  const msg = same ? RB.msg : dirty ? `Your plan or gameweek changed, so your unsaved GW${RB.gw} changes were dropped.` : "";
+  startRebuild(g);
+  RB.msg = msg;
 }
 function rbUndo() {
   if (!RB.history.length) return false;
@@ -392,6 +396,7 @@ function rbUndo() {
   RB.slots = RB.history.pop();
   RB.sel = null;
   RB.view = "draft";
+  RB.msg = "";
   return true;
 }
 function rbRedo() {
@@ -400,13 +405,14 @@ function rbRedo() {
   RB.slots = RB.future.pop();
   RB.sel = null;
   RB.view = "draft";
+  RB.msg = "";
   return true;
 }
 function rbBank() {
   if (!RB.active) return bankAt(SB.gw);
   const g = RB.gw;
   const baseSet = new Set(RB.base);
-  const curIds = RB.slots.map(s => s.id).filter(Boolean);
+  const curIds = rbIds();
   const curSet = new Set(curIds);
   let b = RB.bank0;
   RB.base.forEach(id => { if (!curSet.has(id)) b += rbSellVal(id, g); });
@@ -415,7 +421,7 @@ function rbBank() {
 }
 function rbDiff() {
   const baseSet = new Set(RB.base);
-  const curIds = RB.slots.map(s => s.id).filter(Boolean);
+  const curIds = rbIds();
   const curSet = new Set(curIds);
   const outs = RB.base.filter(id => !curSet.has(id));
   const ins = curIds.filter(id => !baseSet.has(id));
@@ -428,6 +434,13 @@ function rbDiff() {
   const movesCount = Math.max(RB.plan.filter(id => !curSet.has(id)).length, curIds.filter(id => !planSet.has(id)).length);
   const valid = empty === 0 && bank >= -0.001 && over.length === 0 && outs.length === ins.length && movesCount > 0;
   return { outs, ins, empty, cc, over, bank, valid, movesCount, week: Math.max(outs.length, ins.length) };
+}
+// the chips the draft would be saved with: yours, or the Wildcard this week in place of any other chip on it
+const rbChips = () => RB.wc ? { ...Object.fromEntries(Object.entries(SB.chips || {}).filter(([, x]) => x !== RB.gw)), wildcard: RB.gw } : SB.chips || {};
+// this week as the draft counts it: its chip, whether transfers are free, and the hits
+function rbWeek(wk, diff) {
+  const chip = chipAt(RB.gw, rbChips()), free = chip === "wildcard" || chip === "freehit";
+  return { chip, free, hits: free ? 0 : Math.max(0, diff.week - wk.ft) };
 }
 function rbXp(slots, g, chip) {
   const filled = slots.map(s => s.id).filter(Boolean);
@@ -443,22 +456,22 @@ function rbXp(slots, g, chip) {
   if (chip === "bboost") tot += slots.filter(s => s.bench && s.id).reduce((a, s) => a + xpg(s.id, g), 0);
   return tot;
 }
+// who a slot's gap or signing stands in for: the player you had there, not a signing you tried and took out again
+const rbWas = s => (s.was && !RB.base.includes(s.id) ? s.was : s.id);
 function rbClearAll() {
   if (!RB.active) startRebuild(SB.gw);
   rbPush();
-  RB.slots.forEach(s => { s.id = null; });
+  RB.slots.forEach(s => { if (s.id) s.was = rbWas(s); s.id = null; });
   RB.sel = 0;
-  RB.pos = RB.slots[0]?.pos || "GKP";
   RB.view = "draft";
-  RB.msg = "";
 }
 function rbRemoveSlot(idx) {
   const s = RB.slots[idx];
   if (!s || !s.id) return;
   rbPush();
+  s.was = rbWas(s);
   s.id = null;
   RB.sel = idx;
-  RB.pos = s.pos;
   RB.view = "draft";
 }
 function rbAddPlayer(pid) {
@@ -470,15 +483,29 @@ function rbAddPlayer(pid) {
     ? RB.sel
     : RB.slots.findIndex(s => !s.id && s.pos === p.pos);
   if (idx < 0) return false;
-  const cc = clubCounts(RB.slots.map(s => s.id).filter(Boolean));
-  if ((cc[p.team] || 0) >= 3) return false;
+  if ((clubCounts(rbIds())[p.team] || 0) >= 3) return false;
   rbPush();
   RB.slots[idx].id = pid;
   const nextEmpty = RB.slots.findIndex(s => !s.id);
   RB.sel = nextEmpty >= 0 ? nextEmpty : null;
-  if (nextEmpty >= 0) RB.pos = RB.slots[nextEmpty].pos;
   RB.view = "draft";
   return true;
+}
+// Swap one player for another in one step (one Undo). Money isn't checked: going over budget is shown, with the swaps
+// that fix it, and can't be saved. Returns why it can't be done, or "" when it was.
+function rbSwap(out, inn) {
+  const i = RB.slots.findIndex(s => s.id === out), po = P[out], pi = P[inn];
+  if (i < 0 || !pi) return "He isn't in the team you're editing.";
+  if (po.pos !== pi.pos) return `${pi.name} is a ${pi.pos}; drop him on a ${pi.pos}.`;
+  if (rbIds().includes(inn)) return `${pi.name} is already in your team.`;
+  const n = clubCounts(rbIds().filter(x => x !== out))[pi.team] || 0;
+  if (n >= 3) return `You'd have ${n + 1} players from ${T[pi.team].name}: FPL allows 3.`;
+  rbPush();
+  RB.slots[i].was = rbWas(RB.slots[i]);
+  RB.slots[i].id = inn;
+  RB.sel = null;
+  RB.view = "draft";
+  return "";
 }
 function rbAutoFill(push = true) {
   if (!RB.active) return;
@@ -531,10 +558,10 @@ function rbFillSpec(wk, g) {
 async function rbFill() {
   if (RB.busy || SOLVE.busy) return;
   if (!RB.active || RB.gw !== SB.gw) startRebuild(SB.gw);
-  const g = RB.gw, wk = scoreMoves(SB.moves).weeks.find(w => w.gw === g), gaps = rbDiff().empty;
+  const g = RB.gw, row = scoreMoves(SB.moves).weeks.find(w => w.gw === g), wk = { ...row, chip: chipAt(g, rbChips()) }, gaps = rbDiff().empty;
   if (!gaps) return;
   const sq0 = RB.base.slice(), draft = JSON.stringify(rbSnap()), scope = sbKey();
-  RB.busy = SOLVE.busy = true; SOLVE.at = performance.now(); RB.msg = ""; render(); setTimeout(solveTick, 500);
+  RB.busy = SOLVE.busy = true; SOLVE.at = performance.now(); RB.msg = ""; RB.sel = null; SB.sel = null; render(); setTimeout(solveTick, 500);
   const word = `${gaps} open slot${gaps === 1 ? "" : "s"}`;
   try {
     const res = await optimiseMoves("balanced", { ...rbFillSpec(wk, g), squad: sq0, sell: Object.fromEntries(sq0.map(id => [id, rbSellVal(id, g)])), bank: RB.bank0, status: m => { SOLVE.msg = m; } });
@@ -554,154 +581,183 @@ async function rbFill() {
       rbAutoFill(true);
       RB.msg = `The optimiser couldn't complete this draft (${e.message || e}), so ${word} went to the highest projected players who fit. Check it before you save.`;
     }
+    toast(RB.msg);   // on a phone the line above the pitch can be out of sight
   }
   RB.busy = SOLVE.busy = false; SOLVE.msg = ""; render();
 }
-// Save the draft: this gameweek's transfers become exactly the draft's (none, if you put everyone back). Later moves in
-// the plan stay when they still work and are dropped when they don't. Returns how many transfers the week now has, or
-// false when the draft can't be saved.
+// The whole plan if the draft held these 15 players: this gameweek's transfers become exactly theirs (none, if you put
+// everyone back), later moves stay when they still work and are dropped (`lost`) when they don't. Review and Save both
+// use it, so the gain shown is the gain saved. null when they can't be paired up by position.
+function rbPlanned(ids = rbIds()) {
+  const g = RB.gw, chips = rbChips(), outs = RB.base.filter(i => !ids.includes(i)), by = {};
+  outs.forEach(i => { (by[P[i].pos] ||= []).push(i); });
+  const pairs = ids.filter(i => !RB.base.includes(i)).map(inn => ({ gw: g, out: by[P[inn].pos]?.shift(), in: inn }));
+  if (pairs.some(m => !m.out) || pairs.length !== outs.length) return null;
+  const moves = cleanMoves([...rbOther(g), ...pairs], chips), later = mv => mv.filter(m => m.gw > g).length;
+  return { pairs, chips, moves, lost: later(SB.moves) - later(moves) };
+}
+const rbLost = n => `${n} later move${n === 1 ? "" : "s"} no longer fit${n === 1 ? "s" : ""}, so ${n === 1 ? "it" : "they"}`;
+// Save the draft. Returns how many transfers the week now has, or false when the draft can't be saved.
 function rbConfirm() {
-  if (!RB.active) return false;
-  const diff = rbDiff();
-  if (!diff.valid) return false;
-  const g = RB.gw, outsByPos = {};
-  diff.outs.forEach(id => { (outsByPos[P[id].pos] ||= []).push(id); });
-  const pairs = diff.ins.map(inn => ({ gw: g, out: outsByPos[P[inn].pos]?.shift(), in: inn }));
-  if (pairs.some(m => !m.out)) return false;
-  const later = SB.moves.filter(m => m.gw > g).length;
-  editPlan(() => { SB.moves = [...rbOther(g), ...pairs]; });
-  const lost = later - SB.moves.filter(m => m.gw > g).length;
+  if (!RB.active || !rbDiff().valid) return false;
+  const g = RB.gw, plan = rbPlanned();
+  if (!plan) return false;
+  const n = plan.pairs.length;
+  editPlan(() => { SB.chips = cleanChips(plan.chips); SB.moves = plan.moves; });
   startRebuild(g);
-  RB.msg = `Saved: ${pairs.length || "no"} transfer${pairs.length === 1 ? "" : "s"} in GW${g}.${lost ? ` ${lost} later move${lost === 1 ? "" : "s"} no longer fit${lost === 1 ? "s" : ""}, so ${lost === 1 ? "it was" : "they were"} dropped.` : ""}`;
-  return pairs.length;
+  RB.msg = `Saved: ${n || "no"} transfer${n === 1 ? "" : "s"} in GW${g}.${plan.lost ? ` ${rbLost(plan.lost)} ${plan.lost === 1 ? "was" : "were"} dropped.` : ""}`;
+  return n;
 }
-function quickChipBar(g) {
-  const pins = SB.chips || {};
-  const btns = Object.keys(CHIP_NAME).map(k => {
-    const onHere = pins[k] === g;
-    const availHere = !!chipWindow(k, g);
-    const elsewhere = pins[k] && pins[k] !== g ? pins[k] : null;
-    const disabled = !availHere && !onHere;
-    const title = onHere ? `Remove ${CHIP_NAME[k]} from GW${g}`
-      : elsewhere ? `${CHIP_NAME[k]} is pinned to GW${elsewhere} (tap to move to GW${g})`
-      : availHere ? `Play ${CHIP_NAME[k]} in GW${g}`
-      : `${CHIP_NAME[k]} unavailable in GW${g}`;
-    return `<button type="button" data-qchip="${k}" aria-pressed="${onHere}" ${disabled ? "disabled" : ""} title="${esc(title)}">${CHIP_SHORT[k]}${elsewhere ? ` <small>GW${elsewhere}</small>` : ""}</button>`;
-  }).join("");
-  return `<div class="pe-chips"><span class="lbl">GW${g} chip</span><div class="seg" role="group" aria-label="GW${g} chip">${btns}</div></div>`;
+// "Replace in plan" on a player (his panel, the Players page): opens him in My team, on the plan. Unsaved changes are
+// kept: he is picked out in the draft instead, or you're told he isn't in it.
+function planReplace(id) {
+  S.pview = "edit"; RB.q = ""; RB.team = "ALL"; RB.sel = null;
+  if (!rbDirty()) { TEAM.on = false; SB.sel = id; SB.gw = PG[0]; }
+  else { SB.gw = RB.gw; SB.sel = rbIds().includes(id) ? id : null; RB.view = "draft"; if (!SB.sel) toast(`${P[id].name} isn't in the team you're editing. Save or cancel those changes first.`); }
+  setView("planner");
 }
-function marketHTML(g) {
-  const bank = rbBank();
-  const owned = new Set(RB.slots.map(s => s.id).filter(Boolean));
-  const cc = clubCounts([...owned]);
-  const openByPos = { GKP: 0, DEF: 0, MID: 0, FWD: 0 };
-  RB.slots.forEach(s => { if (!s.id) openByPos[s.pos]++; });
-  const totalOpen = Object.values(openByPos).reduce((a, b) => a + b, 0);
-  const H = planLeft(g);
-  const q = (RB.q || "").trim().toLowerCase();
-  const clubs = Object.values(T).sort((a, b) => a.short.localeCompare(b.short));
-  const list = D.players.filter(p => {
-    if (owned.has(p.id) || p.ok === false) return false;
-    if (RB.pos !== "ALL" && p.pos !== RB.pos) return false;
-    if (RB.team !== "ALL" && String(p.team) !== String(RB.team)) return false;
-    if (q && !(p.name + " " + (p.full || "") + " " + T[p.team].short + " " + T[p.team].name).toLowerCase().includes(q)) return false;
-    if (RB.aff && p.price > bank + 1e-9) return false;
-    return true;
-  }).map(p => ({ p, v: xpFrom(p.id, g, H), x1: xpg(p.id, g) })).sort((a, b) =>
-    RB.sort === "price" ? a.p.price - b.p.price || b.v - a.v
-    : RB.sort === "gw" ? b.x1 - a.x1 || b.v - a.v
-    : b.v - a.v
-  ).slice(0, 40);
-  const posBtns = ["ALL", "GKP", "DEF", "MID", "FWD"].map(pos => {
-    const n = pos === "ALL" ? totalOpen : openByPos[pos];
-    return `<button type="button" data-rbpos="${pos}" aria-pressed="${RB.pos === pos}">${pos === "ALL" ? "All" : pos}${n ? ` (${n})` : ""}</button>`;
-  }).join("");
-  return `<div class="bar"><h3>Transfer market</h3><span class="tag">${totalOpen ? `${totalOpen} open · ` : ""}${money(bank)}</span></div>
-    <div class="seg rb-pos" role="group" aria-label="Filter market by position">${posBtns}</div>
-    <div class="filters rb-filt">
-      <input type="search" id="rbq" value="${esc(RB.q)}" placeholder="Search player or club…" aria-label="Search transfer market">
-      <select id="rbteam" class="sel" aria-label="Filter by club"><option value="ALL">All clubs</option>${clubs.map(c => `<option value="${c.id}" ${String(RB.team) === String(c.id) ? "selected" : ""}>${esc(c.short)}${cc[c.id] ? ` (${cc[c.id]}/3)` : ""}</option>`).join("")}</select>
-      <select id="rbsort" class="sel" aria-label="Sort transfer market">
-        <option value="xp" ${RB.sort === "xp" ? "selected" : ""}>Sort: ${H}-GW xP</option>
-        <option value="gw" ${RB.sort === "gw" ? "selected" : ""}>Sort: GW${g} xP</option>
-        <option value="price" ${RB.sort === "price" ? "selected" : ""}>Sort: Price</option>
-      </select>
-    </div>
-    <div class="bar rb-subbar">
-      <label class="rb-aff"><input type="checkbox" id="rbaff" ${RB.aff ? "checked" : ""}> Affordable only (≤ ${money(Math.max(0, bank))})</label>
-      <span class="muted">${list.length} shown</span>
-    </div>
-    <div class="candlist rb-list">${list.map(({ p, v, x1 }) => {
-      const hasOpen = openByPos[p.pos] > 0;
-      const clubFull = (cc[p.team] || 0) >= 3;
-      const canAff = p.price <= bank + 1e-9;
-      const btn = `<button type="button" class="btn sm ${hasOpen && !clubFull ? "primary" : ""}" data-rbadd="${p.id}" ${hasOpen && !clubFull ? "" : "disabled"}>${!hasOpen ? `No ${p.pos}` : clubFull ? `3/3 ${T[p.team].short}` : "+ Add"}</button>`;
-      return `<div class="rb-row-item"><div class="rb-ri-main"><button type="button" class="pname linkish" data-p="${p.id}">${esc(p.name)}</button> <span class="muted">${T[p.team].short} · ${p.pos}</span>${playerTags(p, 1)}<div class="rb-ri-meta">GW${g} <b>${f1(x1)}</b> · ${H} GWs <b>${f1(v)}</b> · ${GWS.filter(x => x >= g).slice(0, 3).map(x => fxFor(p.team, x).map(oppTxt).join("+") || "–").join(", ")}</div></div><div class="rb-ri-act"><span class="mono ${!canAff ? "down" : ""}">${money(p.price)}</span>${btn}</div></div>`;
-    }).join("") || `<p class="muted">No players match these filters.</p>`}</div>`;
+// one column: the pitch is above everything, so the player lists open as a sheet over the page (views.css, same width)
+const plPhone = () => typeof innerWidth === "number" && innerWidth <= 1000;
+const rbMoney = v => v < -0.001 ? "−" + money(-v) : money(Math.max(0, v));
+/* ---------- players to bring in ---------- */
+// one tag a player, so the list stays quick to read: his set-piece duty (the first of them; hover for the rest), else
+// the first of his other tags. All of them are in his panel
+function rbTag(p) {
+  const t = spTag(p) || playerTagList(p)[0];
+  return t ? `<span class="ptags"><span class="ptag t-${t[0]}" title="${esc(t[2])}">${t[1].split(" · ")[0]}</span></span>` : "";
 }
-function plannerRebuild() {
-  const g = SB.gw;
-  if (!RB.active || RB.gw !== g) startRebuild(g);
-  else if (RB.key !== rbKey()) {
-    const had = rbDiff().movesCount || rbDiff().empty;
-    startRebuild(g);
-    if (had) RB.msg = "Your plan changed, so this draft restarted from it.";
-  }
-  const wk = sandboxSummary().weeks.find(w => w.gw === g), diff = rbDiff();
-  const freeChip = wk.chip === "wildcard" || wk.chip === "freehit";
-  const hits = freeChip ? 0 : Math.max(0, diff.week - wk.ft);
-  const realTeam = bestXI(D.squad.map(s => s.id), g, {});
-  const realSlots = [...realTeam.xi.map(id => ({ pos: P[id].pos, id, bench: false })), ...realTeam.bench.map(id => ({ pos: P[id].pos, id, bench: true }))];
-  const real = RB.view === "real", src = real ? realSlots : RB.slots;
-  const base = new Set(RB.base), draftIds = new Set(RB.slots.map(s => s.id).filter(Boolean));
-  const fresh = real ? new Set() : new Set([...draftIds].filter(id => !base.has(id)));
+// out: a player still in the team, and each row swaps with him, his sale already in the money. Without it the rows fill
+// the gap you tapped, or any gap. Players you can't afford are listed, saying how much you're short.
+function rbMarket(g, out) {
+  const slots = RB.slots.map(s => s.id === out ? { ...s, id: null } : s), ids = slots.map(s => s.id).filter(Boolean), owned = new Set(ids);
+  const bank = Math.round((rbBank() + (out ? rbSellVal(out, g) : 0)) * 10) / 10, cc = clubCounts(ids), H = planLeft(g);
+  const gap = !out && RB.sel != null && !RB.slots[RB.sel]?.id ? RB.slots[RB.sel] : null, pos = out ? P[out].pos : gap ? gap.pos : "ALL";
+  const q = (RB.q || "").trim().toLowerCase(), open = p => slots.some(s => !s.id && s.pos === p);
+  const from = out || gap?.was, base = from ? xpFrom(from, g, H) : null;
+  const list = D.players.filter(p => !owned.has(p.id) && p.id !== out && p.ok !== false && (pos === "ALL" ? open(p.pos) : p.pos === pos)
+    && (RB.team === "ALL" || String(p.team) === String(RB.team)) && (!RB.aff || p.price <= bank + 1e-9)
+    && (!q || `${p.name} ${p.full || ""} ${T[p.team].short} ${T[p.team].name}`.toLowerCase().includes(q)))
+    .map(p => ({ p, v: xpFrom(p.id, g, H), x1: xpg(p.id, g) }))
+    .sort((a, b) => RB.sort === "price" ? a.p.price - b.p.price || b.v - a.v : RB.sort === "gw" ? b.x1 - a.x1 || b.v - a.v : b.v - a.v).slice(0, 40);
+  const clubs = Object.values(T).sort((a, b) => a.short.localeCompare(b.short)), byGw = RB.sort === "gw";
+  const opt = (v, l) => `<option value="${v}" ${RB.sort === v ? "selected" : ""}>${l}</option>`;
+  return `<div class="filters rb-filt"><input type="search" id="rbq" value="${esc(RB.q)}" placeholder="Search" aria-label="Search players">
+      <select id="rbteam" class="sel" aria-label="Club"><option value="ALL">All clubs</option>${clubs.map(c => `<option value="${c.id}" ${String(RB.team) === String(c.id) ? "selected" : ""}>${esc(c.short)}</option>`).join("")}</select>
+      <select id="rbsort" class="sel" aria-label="Sort by">${opt("xp", `${H}-GW xP`)}${opt("gw", `GW${g} xP`)}${opt("price", "Price")}</select></div>
+    <div class="rb-sub"><label class="rb-aff"><input type="checkbox" id="rbaff" ${RB.aff ? "checked" : ""}> Only players I can afford</label><span>${rbMoney(bank)} to spend</span></div>
+    <div class="rb-list">${list.map(({ p, v, x1 }) => {
+      const full = (cc[p.team] || 0) >= 3, short = p.price - bank;
+      return `<div class="rb-row" ${out ? `data-cand="${p.id}"` : ""}><div class="rb-who"><button type="button" class="pname linkish" data-p="${p.id}">${esc(p.name)}</button> <span class="muted">${T[p.team].short}${pos === "ALL" ? " · " + p.pos : ""}</span>${rbTag(p)}<small>${GWS.filter(x => x >= g).slice(0, 3).map(x => fxFor(p.team, x).map(oppTxt).join("+") || "–").join(", ")}</small></div>
+        <div class="rb-n"><b>${f1(byGw ? x1 : v)}</b><small>${byGw || base == null ? `${byGw ? `GW${g}` : `${H}-GW`} xP` : `<span class="${v > base ? "up" : "down"}">${sgn(v - base)}</span>`}</small></div>
+        <div class="rb-n"><b>${money(p.price)}</b><small class="${short > 0.001 ? "down" : ""}">${short > 0.001 ? `${money(short)} short` : `${money(Math.max(0, -short))} left`}</small></div>
+        <button type="button" class="btn sm" ${out ? `data-rbswap="${p.id}"` : `data-rbadd="${p.id}"`} ${full ? "disabled" : ""} aria-label="${full ? `You already have 3 from ${esc(T[p.team].name)}` : out ? `Swap in ${esc(p.name)} for ${esc(P[out].name)}` : `Add ${esc(p.name)}`}">${full ? "3 owned" : out ? "Swap in" : "Add"}</button></div>`;
+    }).join("") || `<p class="muted">No players match.</p>`}</div>`;
+}
+/* ---------- the draft on screen ---------- */
+// every gap filled: what you changed and, week by week, whether it beats the plan you have now
+function rbReview(g, diff) {
+  const nm = i => esc(P[i].name), cur = rbIds(), next = rbPlanned(), now = sandboxSummary(), legal = diff.valid, by = {};
+  RB.plan.filter(i => !cur.includes(i)).forEach(i => (by[P[i].pos] ||= []).push(i));
+  const pairs = cur.filter(i => !RB.plan.includes(i)).map(i => [by[P[i].pos]?.shift(), i]).filter(([o]) => o);
+  const list = `<div class="moves">${pairs.map(([o, i]) => `<div class="move"><span class="out">▼ ${nm(o)}</span><span class="in">▲ ${nm(i)}</span></div>`).join("")}</div>`;
+  if (!next) return `<div class="panel rb-side rb-review"><div class="bar"><h3>Your changes</h3></div>${list}</div>`;
+  const sc = scoreMoves(next.moves, null, next.chips), net = w => w.team.pts - 4 * w.hits, cls = x => x > 0.05 ? "up" : x < -0.05 ? "down" : "";
+  const gain = gainVsNone(sc, baseScore()) - now.gain;
+  const later = sc.weeks.filter(w => w.gw > g && (w.bank < 0 || w.over.length)).map(w => `GW${w.gw}: ${w.bank < 0 ? `over budget by ${money(-w.bank)}` : `more than 3 from ${w.over.join(", ")}`}`);
+  const table = `<table class="rb-tbl"><thead><tr><th>Team xP</th><th class="n">Now</th><th class="n">After</th><th class="n">Diff</th></tr></thead><tbody>${sc.weeks.map((w, k) => { const a = net(now.weeks[k]), b = net(w); return `<tr><td>GW${w.gw}</td><td class="n">${f1(a)}</td><td class="n"><b>${f1(b)}</b></td><td class="n ${cls(b - a)}">${sgn(b - a)}</td></tr>`; }).join("")}</tbody></table>`;
+  return `<div class="panel rb-side rb-review"><div class="bar"><h3>Your changes</h3></div>
+    ${legal ? `<p class="rb-gain"><b class="${cls(gain)}">${sgn(gain)}</b> <span class="muted">on ${SB.moves.length ? "your plan" : "keeping your team"} over ${PG.length} GWs, counting hits and banked transfers</span></p>` : ""}
+    ${list}
+    ${next.lost ? `<p class="rb-warn">${rbLost(next.lost)} will be dropped when you save.</p>` : ""}
+    ${legal && later.length ? `<p class="rb-warn">${later.join(". ")}. You can still save and fix that week later.</p>` : ""}
+    ${!legal ? "" : plPhone() ? `<details class="pe-fold"><summary>Week by week</summary>${table}</details>` : `<div class="rb-wk">${table}</div>`}
+    ${rbSwapsHTML(g, diff, { sc, gain, now: now.gain, legal })}</div>`;
+}
+// One more swap. For each player in the draft, the best replacement the money allows, scored as the whole plan is (hits
+// and banked transfers counted), so tapping Swap moves the gain by the figure shown. A swap that would cost a hit is
+// never suggested. Over budget or over 3 from a club: the swaps that put that right, with the gain you'd end up with.
+// Putting back a player you just took out isn't suggested: that's Undo.
+// Locked and "never pick" players are left alone, and only players with no flag are suggested.
+function rbSwapsHTML(g, diff, r) {
+  const ids = rbIds(), bank = diff.bank, H = planLeft(g), hits = sc => sc.weeks.find(w => w.gw === g).hits, used = new Set();
+  const fixClub = i => !diff.over.length || diff.over.includes(T[P[i].team].short);
+  const rows = ids.filter(o => !SB.rules.locked.includes(o) && fixClub(o)).flatMap(o => {
+    const room = bank + rbSellVal(o, g), i = D.players.filter(p => p.pos === P[o].pos && !ids.includes(p.id) && !RB.plan.includes(p.id) && p.ok !== false && p.status === "a"
+      && !SB.rules.banned.includes(p.id) && p.price <= room + 1e-9 && (diff.cc[p.team] || 0) - (P[o].team === p.team ? 1 : 0) < 3)
+      .sort((a, b) => xpFrom(b.id, g, H) - xpFrom(a.id, g, H))[0];
+    const plan = i && rbPlanned(ids.map(x => x === o ? i.id : x));
+    if (!plan) return [];
+    const sc = scoreMoves(plan.moves, null, plan.chips), gain = gainVsNone(sc, baseScore()) - r.now;
+    if (r.legal && (hits(sc) > hits(r.sc) || gain - r.gain <= 0.05)) return [];
+    return [{ o, i: i.id, v: r.legal ? gain - r.gain : gain, left: room - i.price }];
+  }).sort((a, b) => b.v - a.v).filter(x => !used.has(x.i) && used.add(x.i)).slice(0, r.legal ? 5 : 8);
+  const row = (who, sub, n, nsub, act) => `<div class="rb-row rb-sw"><div class="rb-who">${who}<small>${sub}</small></div><div class="rb-n">${n}<small>${nsub}</small></div>${act}</div>`;
+  const swaps = rows.length ? `<div class="rb-list">${rows.map(x => row(`${esc(P[x.o].name)} → <b>${esc(P[x.i].name)}</b>`, `${money(Math.max(0, x.left))} left`,
+    `<b class="${x.v > 0.05 ? "up" : x.v < -0.05 ? "down" : ""}">${sgn(x.v)}</b>`, r.legal ? "more" : "in total", `<button type="button" class="btn sm" data-rbpair="${x.o}:${x.i}" aria-label="Swap ${esc(P[x.o].name)} for ${esc(P[x.i].name)}">Swap</button>`)).join("")}</div>`
+    : `<p class="note" style="margin:0">${r.legal ? "No other single swap adds points without a hit." : "No single swap does it. Take two players out."}</p>`;
+  if (r.legal) return `<h4 class="rb-h4">Next best swaps</h4>${swaps}`;
+  const outs = ids.filter(fixClub).sort((a, b) => rbSellVal(b, g) - rbSellVal(a, g));
+  return `<div class="rb-fix"><h4 class="rb-h4">${diff.bank < -0.001 ? "Swaps that make it affordable" : "Swaps that put it right"}</h4>${swaps}
+    <h4 class="rb-h4">Or take someone out</h4><div class="rb-list">${outs.map(i => row(`${esc(P[i].name)} <span class="muted">${P[i].pos}</span>`, `${f1(xpFrom(i, g, H))} xP over ${H} GW${H === 1 ? "" : "s"}`,
+      `<b>${money(rbSellVal(i, g))}</b>`, "sells for", `<button type="button" class="btn sm" data-rbout="${i}" aria-label="Take out ${esc(P[i].name)}">Take out</button>`)).join("")}</div></div>`;
+}
+function plannerDraft() {
+  const g = SB.gw, wk = sandboxSummary().weeks.find(w => w.gw === g), diff = rbDiff(), busy = SOLVE.busy;
+  const { chip, free, hits } = rbWeek(wk, diff), known = Number.isInteger(D.manager.free_transfers);
+  const nm = i => esc(P[i].name), real = RB.view === "real";
+  // one main button, always the next step: fill the gaps, then save. The phone's bar has the same one in fewer words
+  const main = short => busy ? solveBusy()
+    : diff.empty ? `<button type="button" class="btn primary opt-go" data-rbfill="1">Fill ${diff.empty === 15 ? "the team" : `${diff.empty} gap${diff.empty === 1 ? "" : "s"}`}${short ? "" : " for me"}</button>`
+    : `<button type="button" class="btn primary opt-go" data-rbconfirm="1" ${diff.valid ? "" : "disabled"}>Save${short ? "" : " to my plan"}${hits ? ` (−${4 * hits})` : ""}</button>`;
+  const ask = `<span class="rb-ask">${diff.valid ? `<button type="button" class="btn sm" data-rbleave="save">Save</button>` : ""}<button type="button" class="btn sm" data-rbleave="drop">Throw away</button><button type="button" class="btn sm" data-rbleave="stay">Keep editing</button></span>`;
+  const why = diff.over.length ? `More than 3 players from ${diff.over.join(", ")}` : diff.bank < -0.001 ? `${money(-diff.bank)} over budget` : "";
+  const say = RB.ask ? `<b>GW${g} has unsaved changes.</b> <span class="rb-wideonly">${ask}</span>`
+    : busy ? "Finding the best players for the money. Usually 5 to 20 seconds."
+    : why ? `<b class="down">${why}.</b> ${RB.msg ? esc(RB.msg) : `Take someone else out, or pick ${diff.over.length ? "from another club" : "a cheaper player"}.`}`
+    : RB.msg ? esc(RB.msg)
+    : diff.empty ? "<b>Pick a player for each gap</b>, or let it fill them for you."
+    : `<b>Not saved yet.</b> ${TEAM.plan && !SB.auto ? "Saving replaces the plan you saved before. Undo brings it back." : "Your plan changes when you press Save."}`;
+  const kpi = (l, v, c = "") => `<span class="opt-k"><small>${l}</small><b class="${c}">${v}</b></span>`;
+  // no free-transfer count in the data: say so rather than show a hit that may not be there
+  const kpis = `<div class="opt-ks">${kpi("Bank", rbMoney(diff.bank), diff.bank < -0.001 ? "down" : "")}${kpi("Transfers", free ? `${diff.week} free` : `${diff.week} of ${known ? wk.ft : "?"}`)}${kpi("Hit", !known && !free ? "?" : hits ? `−${4 * hits}` : "None", hits ? "down" : "")}${kpi(`GW${g} xP`, diff.empty ? "–" : f1(rbXp(RB.slots, g, chip)))}</div>`;
+  const wc = RB.wc ? `<button type="button" class="btn sm" data-rbwc="1" aria-pressed="true">Don't play Wildcard</button>`
+    : hits && !SB.chips?.wildcard && chipWindow("wildcard", g) ? `<button type="button" class="btn sm" data-rbwc="1" aria-pressed="false">Play Wildcard instead</button>` : "";
+  // the phone's bar: what the draft gains sits beside Save, as "Your changes" is below the pitch there
+  const plan = diff.valid ? rbPlanned() : null, gain = plan && gainVsNone(scoreMoves(plan.moves, null, plan.chips), baseScore()) - sandboxSummary().gain;
+  const barKpis = plan ? kpis.replace(/<\/div>$/, `${kpi(`${PG.length}-GW gain`, sgn(gain), gain > 0.05 ? "up" : gain < -0.05 ? "down" : "")}</div>`) : kpis;
+  // the pitch: your draft, or the team you own on FPL with the players the draft sells marked OUT
+  const team = real ? bestXI(D.squad.map(s => s.id), g, {}) : null;
+  const src = real ? [...team.xi.map(id => ({ pos: P[id].pos, id, bench: false })), ...team.bench.map(id => ({ pos: P[id].pos, id, bench: true }))] : RB.slots;
+  const base = new Set(RB.base), ids = new Set(rbIds()), fresh = real ? new Set() : new Set([...ids].filter(i => !base.has(i)));
   const slots = benchSlots(src.filter(s => s.bench).map(s => ({ id: s.id, np: { pos: s.pos } })));
   const slot = ([s, i], k) => {
-    if (!s.id) return `<button type="button" class="rb-empty${RB.sel === i ? " on" : ""}" data-rbsel="${i}" aria-pressed="${RB.sel === i}" aria-label="Empty ${s.pos} slot, tap to pick a ${s.pos}"><span class="rb-plus" aria-hidden="true">+</span><span class="rb-plbl">${s.pos}</span></button>`;
-    const p = P[s.id], gone = real && !draftIds.has(s.id), val = money(rbSellVal(s.id, g));
-    return `<span class="rb-slot${gone ? " rb-gone" : ""}">${luCard({ ...projItem(s.id, g, { fresh, price: true }), bench: s.bench ? slots[k] : "", cls: s.bench ? "lu-bn" : "" })}${real ? (gone ? `<span class="rb-out">OUT</span>` : "")
-      : `<button type="button" class="rb-x" data-rbrem="${i}" aria-label="Take out ${esc(p.name)} (${val} to the bank)" title="Take out: ${val} to the bank"><span aria-hidden="true">✕</span></button>`}</span>`;
+    if (!s.id) return `<button type="button" class="rb-empty${RB.sel === i ? " on" : ""}" data-rbsel="${i}" aria-pressed="${RB.sel === i}" aria-label="Empty ${s.pos} slot${s.was ? `, ${nm(s.was)} out` : ""}: pick a ${s.pos}"><span class="rb-plus" aria-hidden="true">+</span><span>${s.pos}</span>${s.was ? `<small class="rb-was">${nm(s.was)} out</small>` : ""}</button>`;
+    const gone = real && !ids.has(s.id), val = money(rbSellVal(s.id, g));
+    return `<span class="rb-slot${gone ? " rb-gone" : ""}">${luCard({ ...projItem(s.id, g, { act: real ? undefined : "sbp", sel: SB.sel, fresh, price: true }), bench: s.bench ? slots[k] : "", cls: s.bench ? "lu-bn" : "" })}${real ? (gone ? `<span class="rb-out">OUT</span>` : "")
+      : `<button type="button" class="rb-x" data-rbrem="${i}" aria-label="Take out ${nm(s.id)} (${val} to the bank)" title="Take out: ${val} to the bank"><span aria-hidden="true">✕</span></button>`}</span>`;
   };
-  const at = f => src.map((s, i) => [s, i]).filter(([s]) => f(s));
-  const lines = ["GKP", "DEF", "MID", "FWD"].map(pos => at(s => !s.bench && s.pos === pos));
-  const most = Math.min(5, Math.max(3, ...lines.map(l => l.length)));
-
-  const warn = [];
-  if (diff.bank < -0.001) warn.push(`<b>Over budget by ${money(-diff.bank)}.</b> Swap someone for a cheaper player.`);
-  if (diff.over.length) warn.push(`<b>More than 3 players from ${diff.over.join(", ")}.</b>`);
-  const busy = SOLVE.busy;
-  // one main button, always the next step: fill the gaps, save the draft, or (nothing changed yet) optimise
-  const main = busy ? solveBusy()
-    : diff.empty ? `<button type="button" class="btn primary opt-go" data-rbfill="1">Fill ${diff.empty === 15 ? "the team" : `${diff.empty} gap${diff.empty === 1 ? "" : "s"}`}</button>`
-    : diff.movesCount ? `<button type="button" class="btn primary opt-go" data-rbconfirm="1" ${diff.valid ? "" : "disabled"}>Save to my plan${hits ? ` (−${4 * hits})` : ""}</button>`
-    : `<button type="button" class="btn primary opt-go" data-optimise="1">Optimise my team</button>`;
-  // Optimise pressed here: its progress and result (the draft then shows the new plan)
-  const ran = !diff.empty && !diff.movesCount && (busy || OPT.res?.key === optResKey() || SOLVE.key === optResKey());
-  const say = RB.msg ? esc(RB.msg) : ran ? optSay(sandboxSummary().gain) : diff.empty ? "Pick players from the list, or let the optimiser fill the gaps."
-    : diff.movesCount ? (TEAM.plan && !SB.auto ? "Saving replaces the plan you saved before. Undo brings it back." : "Your plan doesn't change until you save.")
-    : freeChip ? `${CHIP_NAME[wk.chip]} set: GW${g} transfers are free. Optimise finds the best 15.` : "Tap ✕ on a player to take him out, then fill the gap.";
-  const kpi = (l, v, cls = "") => `<span class="opt-k"><small>${l}</small><b class="${cls}">${v}</b></span>`;
-  return `<div class="gwsel" role="group" aria-label="Gameweek">${plGwButtons(g)}</div>
-  <section class="panel opt" aria-label="Build your team">
-    <div class="opt-top">${main}<p class="opt-say" role="status">${warn.length ? warn.join(" ") : say}</p></div>
-    <div class="opt-ks">${kpi(`GW${g} xP`, f1(rbXp(RB.slots, g, wk.chip)))}${kpi("Bank", money(diff.bank), diff.bank < -0.001 ? "down" : "")}${kpi("Transfers", freeChip ? `${diff.week} free` : `${diff.week} of ${wk.ft}`)}${kpi("Hit", hits ? `−${4 * hits}` : "None", hits ? "down" : "")}</div>
-    <div class="opt-tools">${quickChipBar(g)}<div class="rb-acts">
-      <button type="button" class="btn sm" data-rbundo="1" ${RB.history.length && !busy ? "" : "disabled"} aria-label="Undo draft change">Undo</button>
-      <button type="button" class="btn sm" data-rbredo="1" ${RB.future.length && !busy ? "" : "disabled"} aria-label="Redo draft change">Redo</button>
-      <button type="button" class="btn sm" data-rbreset="1" ${(diff.movesCount || diff.empty) && !busy ? "" : "disabled"}>Reset</button>
-      <button type="button" class="btn sm" data-rbclear="1" ${busy ? "disabled" : ""}>Clear all 15</button></div></div>
+  const at = f => src.map((s, i) => [s, i]).filter(([s]) => f(s)), lines = ["GKP", "DEF", "MID", "FWD"].map(pos => at(s => !s.bench && s.pos === pos));
+  const most = Math.min(5, Math.max(3, ...lines.map(l => l.length))), gap = RB.sel != null && !RB.slots[RB.sel]?.id ? RB.slots[RB.sel] : null;
+  const side = SB.sel ? `<div class="panel rb-side rb-sheet" id="candPanel">${selPanel()}</div>`
+    : diff.empty ? `<div class="panel rb-side ${gap ? "rb-sheet" : "rb-wideonly"}" id="rbMarket"><div class="bar"><h3 id="rbMarketH" tabindex="-1">${gap ? `Pick a ${gap.pos}` : "Players to bring in"}</h3>${gap ? `<button type="button" class="btn sm rb-close" data-rbclose="1">Close</button>` : ""}</div>${rbMarket(g)}</div>`
+    : rbReview(g, diff);
+  return `<section class="panel opt rb-opt" aria-label="Your changes">
+    <div class="opt-top"><span class="rb-main">${main()}</span><p class="opt-say" role="status">${say}</p></div>
+    <div class="rb-line2">${kpis}<div class="rb-acts">${wc}<button type="button" class="btn sm" data-rbundo="1" ${RB.history.length && !busy ? "" : "disabled"} aria-label="Undo the last change to this draft">Undo</button><button type="button" class="btn sm" data-rbredo="1" ${RB.future.length && !busy ? "" : "disabled"} aria-label="Redo the change to this draft">Redo</button><button type="button" class="btn sm" data-rbdrop="1" ${busy ? "disabled" : ""}>Cancel changes</button></div></div>
   </section>
+  <div class="gwsel" role="group" aria-label="Gameweek">${plGwButtons(g, true)}</div>
   <div class="grid2 lu-cols pl-cols">
     <div style="min-width:0;display:grid;gap:10px;align-content:start">
-      <div class="bar lu-bar"><div class="seg rb-view-seg" role="group" aria-label="Squad view">
+      <div class="bar lu-bar"><div class="seg rb-view-seg" role="group" aria-label="Team shown">
           <button type="button" data-rbview="draft" aria-pressed="${!real}">Draft</button>
           <button type="button" data-rbview="real" aria-pressed="${real}">My FPL team</button></div>${lineupToggle()}</div>
       <div class="pitchwrap lu lu-${S.lineup} lu-r${most} rb-wrap"><div class="pitch" role="group" aria-label="${real ? "Your FPL starting XI" : "Draft starting XI"}">${lines.map(l => `<div class="row">${l.map(slot).join("")}</div>`).join("")}</div>
         <div class="bench lu-bench" role="group" aria-label="${real ? "Your FPL bench" : "Draft bench"}"><span class="lbl">Bench</span>${at(s => s.bench).map(slot).join("")}</div></div>
       ${real ? `<p class="note" style="margin:0">The team you own on FPL today. OUT marks players your draft sells.</p>` : ""}
     </div>
-    <div class="panel rb-market-panel">${marketHTML(g)}</div>
-  </div>`;
+    ${side}
+  </div>
+  <div class="rb-bar${SB.sel || gap ? " rb-hid" : ""}">${RB.ask ? `<b>GW${g} isn't saved</b>${ask}` : `${barKpis}${why && !diff.empty && !busy ? `<b class="down">${why}</b>` : main(true)}`}</div>`;
 }
 function ptFold(k, label, html) {
   // the tool's own heading bar (<div class="bar"><h3>…</h3><span class="tag">…</span></div>) is replaced by the
@@ -759,14 +815,15 @@ const optResKey = () => `${sbKey()}|${JSON.stringify(completePlan())}|${JSON.str
 // while a solve runs: the elapsed seconds tick without redrawing the page
 function solveTick() {
   if (!SOLVE.busy) return;
-  const el = $("#solveSecs"); if (el) el.textContent = `${Math.round((performance.now() - SOLVE.at) / 1000)}s`;
+  document.querySelectorAll(".solve-secs").forEach(el => { el.textContent = `${Math.round((performance.now() - SOLVE.at) / 1000)}s`; });
   setTimeout(solveTick, 500);
 }
-const solveBusy = () => `<span class="opt-busy" role="status"><span class="opt-spin" aria-hidden="true"></span>Optimising… <span id="solveSecs">${Math.round((performance.now() - (SOLVE.at || performance.now())) / 1000)}s</span></span>${pool.off ? "" : `<button type="button" class="btn sm" data-optstop="1">Stop</button>`}`;
+const solveBusy = () => `<span class="opt-busy" role="status"><span class="opt-spin" aria-hidden="true"></span>Optimising… <span class="solve-secs">${Math.round((performance.now() - (SOLVE.at || performance.now())) / 1000)}s</span></span>${pool.off ? "" : `<button type="button" class="btn sm" data-optstop="1">Stop</button>`}`;
 function optSay(gain) {
   if (SOLVE.busy) return "Trying transfers, lineups and captains for every week. Usually 5 to 20 seconds.";
   if (SOLVE.key === optResKey() && /^Re-plan failed/.test(SOLVE.msg)) return `<b>${esc(SOLVE.msg.replace("Re-plan failed", "Couldn't optimise"))}</b>`;
   if (SOLVE.key === optResKey() && SOLVE.msg === "stopped") return "Stopped. Your plan hasn't changed.";
+  if (RB.msg) return esc(RB.msg);   // what became of your last edit: saved, or dropped and why
   const r = OPT.res?.key === optResKey() ? OPT.res : null, k = serverBest();
   if (r?.same && r.team) return `<b>Keep your team:</b> no transfer is worth making over these ${PG.length} gameweeks.`;
   if (r?.same) return "<b>Nothing to change:</b> this is already the best plan it can find.";
@@ -799,11 +856,13 @@ function optOptions() {
       <span class="lbl">Booked transfers</span>${bookedTransfersHTML()}
       <span class="lbl">Captains</span><div>${caps || '<span class="muted">Chosen for you</span>'}</div>
       <span class="lbl">Chips</span><div>${chipPinsHTML()}</div>
+      <span class="lbl">Start again</span><div><button type="button" class="btn sm" data-rbclear="1">Clear all 15</button> <span class="muted">Build GW${SB.gw} from an empty pitch. Nothing changes until you save.</span></div>
       <span class="lbl">Hits</span><div><select id="hitsSel" aria-label="Hits allowed" class="sel">${[["", "Only a necessary hit"], ["0", "No hits"]].map(([v, l]) => `<option value="${v}" ${String(R.maxHits ?? "") === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
     </div><p class="note" style="margin:12px 0 0">${pvRule()}</p>`;
 }
 /* ---------- My team: the plan on the pitch ---------- */
-const plGwButtons = g => sandboxSummary().weeks.map(w => `<button data-sbgw="${w.gw}" aria-pressed="${w.gw === g}">GW${w.gw}${w.chip ? ` <span class="tag">${CHIP_SHORT[w.chip]}</span>` : ""}<small>${f1(w.team.pts)} xP</small><small>${w.n} move${w.n === 1 ? "" : "s"}${w.hits ? ` (−${4 * w.hits})` : ""}</small></button>`).join("");
+// draft: the open gameweek has unsaved changes (its figures are still the plan's)
+const plGwButtons = (g, draft = false) => sandboxSummary().weeks.map(w => `<button data-sbgw="${w.gw}" aria-pressed="${w.gw === g}">GW${w.gw}${w.chip ? ` <span class="tag">${CHIP_SHORT[w.chip]}</span>` : ""}<small>${f1(w.team.pts)} xP</small><small>${draft && w.gw === g ? "unsaved" : `${w.n} move${w.n === 1 ? "" : "s"}${w.hits ? ` (−${4 * w.hits})` : ""}`}</small></button>`).join("");
 // Your FPL team is on screen: nothing planned here yet, or a plan you saved earlier one tap away
 function teamCard(sum) {
   const w = sum.weeks[0], t = TEAM.plan && !SB.auto ? TEAM.plan : null, n = t ? t.moves.length : 0;
@@ -853,6 +912,8 @@ function otherPlans() {
     <p class="note" style="margin:8px 0 0">Each is the best plan with that many moves in GW${g0}, against no transfers. ★ is what Optimise picks${serverBest() ? "" : ` over ${D.plans[keys[0]].weeks.length} GWs with no options set`}${D.plan_rules?.recommend_margin != null ? `: the fewest moves within ${D.plan_rules.recommend_margin} points of the best` : ""}.</p>`;
 }
 function plannerEditor() {
+  rbSync();
+  if (rbDirty() || RB.busy) return plannerDraft();
   const sum = sandboxSummary(), g = SB.gw, wk = sum.weeks.find(w => w.gw === g), t = wk.team;
   const fresh = new Set(SB.moves.filter(m => m.gw <= g).map(m => m.in));
   const problems = sum.weeks.filter(w => w.bank < 0 || w.over.length);
@@ -874,30 +935,28 @@ function plannerEditor() {
       ${lineupBehindNote(g, wk.sq)}
       ${pitch(t.xi, t.bench, g, { cap: t.cap, vice: t.vice, act: "sbp", sel: SB.sel, fresh, run: 3, keyFold: true })}
       <p class="pe-cap"><span>Captain: <b>${esc(P[t.cap]?.name || "–")}</b> · Vice: <b>${esc(P[t.vice]?.name || "–")}</b>${t.capMine ? " · your pick" : ""}</span><button class="linkish" data-pecap="1">All captains</button></p>
-      <details class="pe-fold" data-pefold="edit" ${PE.edit ? "open" : ""}><summary>Tap a player to change him <span class="pe-cur">how it works</span></summary><p class="note">Make him captain, bench or start him, lock him, or replace him. Anything you don't set is picked for the best projected score. You can also drag a starter onto a sub to swap them, a sub onto another sub to change the bench order, or a replacement from the list onto the player he replaces. On a phone, press and hold to drag.</p>${sp != null ? `<p class="note">Your GW${g} team: <b>±${f1(sp)}</b> ${term("spread", "vs " + fieldSample().label)}.</p>` : ""}</details>
+      <details class="pe-fold" data-pefold="edit" ${PE.edit ? "open" : ""}><summary>Tap a player to change him <span class="pe-cur">how it works</span></summary><p class="note">Make him captain, bench or start him, lock him, take him out, or swap him. Transfers are a draft until you save them. Anything you don't set is picked for the best projected score. You can also drag a starter onto a sub to swap them, a sub onto another sub to change the bench order, or a replacement from the list onto the player he replaces. On a phone, press and hold to drag.</p>${sp != null ? `<p class="note">Your GW${g} team: <b>±${f1(sp)}</b> ${term("spread", "vs " + fieldSample().label)}.</p>` : ""}</details>
     </div>
     <div class="pe-tools">
-      ${SB.sel ? `<div class="panel" id="candPanel">${selPanel()}</div>` : `${TEAM.on ? teamCard(sum) : planCard(sum)}
+      ${SB.sel ? `<div class="panel rb-side rb-sheet" id="candPanel">${selPanel()}</div>` : `${TEAM.on ? teamCard(sum) : planCard(sum)}
       ${flagged.length ? `<div class="panel"><h3>Flagged in your squad</h3><div class="moves">${flagged.map(i => `<div class="move"><button data-p="${i}" class="linkish"><b>${esc(P[i].name)}</b></button><span class="muted">${esc(P[i].news || "flagged")}</span><span class="mono">${f1(xpFrom(i, PG[0], PG.length))} xP / ${PG.length} GWs</span></div>`).join("")}</div></div>` : ""}
       ${PTOOLS.map(([k, l]) => ptFold(k, l, toolHTML[k]())).join("")}`}
     </div>
   </div>
   ${typeof squadRatingPanel === "function" ? squadRatingPanel() : ""}`;
 }
+// a player tapped: what you can do with him, then who could replace him. While you're editing, only Take out and the
+// swaps: captain, bench and lock belong to the plan, and the lineup is picked again when you save
 function selPanel() {
-  const g = SB.gw, id = SB.sel, p = P[id], t = scoreMoves(SB.moves).weeks.find(w => w.gw === g).team;
-  const ov = SB.ov[g] || {}, inXI = t.xi.includes(id), isCap = t.cap === id && t.capMine;
-  const locked = SB.rules.locked.includes(id);
-  return `<div class="bar"><h3 id="selHead" tabindex="-1">${esc(p.name)} · GW${g}</h3><button class="btn" data-cancel="1">Done</button></div>
-    <div class="acts">
-      ${inXI ? `<button class="btn ${isCap ? "primary" : ""}" data-act="cap">${isCap ? "Captain ✓" : "Make captain"}</button>` : ""}
-      ${inXI ? `<button class="btn ${(ov.vice === id) ? "primary" : ""}" data-act="vice">${ov.vice === id ? "Vice ✓" : "Make vice"}</button>` : ""}
-      <button class="btn ${(ov.bench || []).includes(id) || (ov.start || []).includes(id) ? "primary" : ""}" data-act="${inXI ? "bench" : "start"}">${inXI ? ((ov.start || []).includes(id) ? "Starting ✓ (tap to bench)" : "Bench him") : ((ov.bench || []).includes(id) ? "Benched ✓ (tap to start)" : "Start him")}</button>
-      <button class="btn ${locked ? "primary" : ""}" data-act="lock">${locked ? "Locked ✓" : "Lock in plan"}</button>
-      ${Object.keys(ov).some(k => k !== "start" && k !== "bench" || (ov[k] || []).length) ? `<button class="btn" data-act="reset">Reset GW${g} picks</button>` : ""}
-    </div>
-    <p class="note" style="margin:6px 0 10px">Captain, vice and bench choices apply to GW${g} only. Optimise keeps a locked player.</p>
-    ${candidates()}`;
+  const g = SB.gw, id = SB.sel, p = P[id], edit = rbDirty(), t = scoreMoves(SB.moves).weeks.find(w => w.gw === g).team;
+  const ov = SB.ov[g] || {}, inXI = t.xi.includes(id), isCap = t.cap === id && t.capMine, isVice = ov.vice === id;
+  const locked = SB.rules.locked.includes(id), set = (ov[inXI ? "start" : "bench"] || []).includes(id);
+  const act = (k, l, on) => `<button type="button" class="btn sm ${on ? "primary" : ""}" data-act="${k}" ${on == null ? "" : `aria-pressed="${!!on}"`}>${l}${on ? " ✓" : ""}</button>`;
+  const lineup = edit ? "" : `${inXI ? act("cap", "Captain", isCap) + act("vice", "Vice", isVice) : ""}${act(inXI ? "bench" : "start", inXI ? "Bench" : "Start")}${act("lock", locked ? "Locked" : "Lock", locked)}${Object.keys(ov).some(k => k !== "start" && k !== "bench" || (ov[k] || []).length) ? act("reset", `Reset GW${g} picks`) : ""}`;
+  return `<div class="bar"><h3 id="selHead" tabindex="-1">${esc(p.name)} <span class="muted">${T[p.team].short} · sells for ${money(rbSellVal(id, g))}</span></h3><button type="button" class="btn sm" data-cancel="1">Close</button></div>
+    <div class="acts rb-pacts"><button type="button" class="btn sm rb-take" data-rbout="${id}">Take out</button>${lineup}</div>
+    ${set ? `<p class="note rb-set">You chose to ${inXI ? "start" : "bench"} him in GW${g}.</p>` : ""}
+    <h4 class="rb-h4">Or swap him for</h4>${rbMarket(g, id)}`;
 }
 // Bookings are squad-scoped rules. Keep out-of-horizon bookings visible so the manager can edit them.
 function bookedTransfersHTML() {
@@ -1232,67 +1291,4 @@ async function runReplan() {
     SOLVE.key = optResKey();   // shown until something changes
   }
   SOLVE.busy = false; render();
-}
-// Replace a player: the eligible-player search (same position, affordable this week, at most 3 a club, not already
-// owned). Choosing a candidate opens a preview first; "Add <name> to plan" makes the move (makeTransfer, so Undo works
-// as for any edit). Drag-and-drop from the list still adds the move straight away, as before.
-// Figures, all over the rest of the plan from the move's week (GW g to the plan's last week, H gameweeks):
-//   - player forecast: the incoming player's projected points minus the outgoing player's (xpFrom over H weeks). The
-//     list used PG.length weeks from g, which ran past the plan's end for a later week; it now uses H, as the preview.
-//   - team change: the active plan's projected total after the move minus before (scoreMoves over the whole plan,
-//     after hits, with the plan's chips), so lineups, captains and the bench are re-picked the way they will be.
-//   - planning value: the same plus ftValue() for each free transfer banked at the end, the measure "vs no
-//     transfers" uses; shown separately because it isn't projected points.
-// Missing or ambiguous: a move FPL wouldn't allow (money, club limit) shows the reason and no Add button; a move that
-// leaves a later week over budget or over a club limit is allowed (as before) and the preview says which week.
-function replaceWith(g, out, inn) {
-  let mv = SB.moves.map(m => ({ ...m }));
-  const same = mv.find(m => m.gw === g && m.in === out);
-  if (same) { same.in = inn; if (same.in === same.out) mv = mv.filter(m => m !== same); }
-  else { mv = mv.filter(m => !(m.gw >= g && m.out === out)); mv.push({ gw: g, out, in: inn }); }
-  return cleanMoves(mv, SB.chips || {});
-}
-function replacePreview(g, out, inn) {
-  const pi = P[inn], po = P[out], why = canBuy(g, out, inn);
-  const H = planLeft(g), span = planSpan(g);
-  const head = `<div class="rp-h"><b>${esc(po.name)} → ${esc(pi.name)}</b><span class="muted">from GW${g}</span></div>`;
-  if (why) return `<div class="rp" role="region" aria-label="Preview: ${esc(pi.name)} for ${esc(po.name)}">${head}<p class="verdict" style="margin:0">${esc(why)}</p></div>`;
-  const before = scoreMoves(SB.moves), mv = replaceWith(g, out, inn), after = scoreMoves(mv, null, SB.chips || {});
-  const base = baseScore(), wk = after.weeks.find(w => w.gw === g);
-  const ind = xpFrom(inn, g, H) - xpFrom(out, g, H);
-  const team = after.tot - before.tot;
-  const hitsB = before.weeks.reduce((a, w) => a + w.hits, 0), hitsA = after.weeks.reduce((a, w) => a + w.hits, 0);
-  const value = gainVsNone(after, base) - gainVsNone(before, base);
-  // a later planned move of the same player is replaced by this one (makeTransfer's rule): say which, as it moves points
-  const gone = SB.moves.filter(m => !mv.some(x => x.gw === m.gw && x.out === m.out && x.in === m.in) && !(m.gw === g && m.in === out));
-  const later = after.weeks.filter(w => w.bank < 0 || w.over.length).map(w => `GW${w.gw}: ${w.bank < 0 ? `over budget by ${money(-w.bank)}` : `more than 3 from ${w.over.join(", ")}`}`);
-  const cls = x => x > 0.05 ? "up" : x < -0.05 ? "down" : "";
-  return `<div class="rp" role="region" aria-label="Preview: ${esc(pi.name)} for ${esc(po.name)}">${head}
-    <p class="rp-base">Compared with your active plan, ${span} (${H} GW${H === 1 ? "" : "s"}).</p>
-    <dl class="rp-g">
-      <div><dt>${esc(pi.name)} vs ${esc(po.name)}</dt><dd class="${cls(ind)}">${sgn(ind)}</dd><dd class="pe-s">player xP: ${f1(xpFrom(inn, g, H))} vs ${f1(xpFrom(out, g, H))}</dd></div>
-      <div><dt>Team projected points</dt><dd class="${cls(team)}">${sgn(team)}</dd><dd class="pe-s">plan total ${f1(before.tot)} → ${f1(after.tot)}, after hits</dd></div>
-      <div><dt>Hit cost</dt><dd class="${hitsA > hitsB ? "down" : ""}">${hitsA > hitsB ? "−" + 4 * (hitsA - hitsB) : "No hit"}</dd><dd class="pe-s">${hitsA > hitsB ? "included in team points" : `${Math.max(0, wk.ft - wk.n)} free transfer${wk.ft - wk.n === 1 ? "" : "s"} left in GW${g}`}</dd></div>
-      <div><dt>Bank after GW${g}</dt><dd class="${wk.bank < 0 ? "down" : ""}">${money(wk.bank)}</dd><dd class="pe-s">${wk.next} free transfer${wk.next === 1 ? "" : "s"} next week</dd></div>
-    </dl>
-    <p class="rp-val">Planning value ${sgn(value)}: ${ftScale() ? `team points plus banked free transfers at the end on a falling scale (${ftScale().map(f1).join("/")}; ${after.ftLeft} vs ${before.ftLeft})` : `team points plus ${f1(ftValue())} for each free transfer banked at the end (${after.ftLeft} vs ${before.ftLeft})`}. Not projected points.${SB.solved ? " The optimiser's own lineups are replaced by automatic picks once you edit, and that is counted in team points." : ""}</p>
-    ${Math.abs(ind - team) > 0.05 ? `<p class="rp-val">The team figure differs from the player figure because only starters and the captain score: ${esc(pi.name)} may not start every week, lineups and captains are re-picked${gone.length ? ", and the move it replaces no longer counts" : ""}.</p>` : ""}
-    ${gone.length ? `<p class="rp-warn">This replaces your planned ${gone.map(m => `GW${m.gw} move ${esc(P[m.out].name)} → ${esc(P[m.in].name)}`).join(" and ")}, which is counted in the team figure.</p>` : ""}
-    ${later.length ? `<p class="rp-warn">${later.join(". ")}. You can still add it and fix that week later.</p>` : ""}
-    <div class="acts"><button class="btn primary" data-pickadd="${inn}">Add ${esc(pi.name)} to plan</button><button class="btn" data-pickclose="1">Not now</button></div></div>`;
-}
-function candidates() {
-  const g = SB.gw, out = SB.sel, po = P[out];
-  const sq = squadAt(g);
-  const budget = bankAt(g) + (D.squad.some(s => s.id === out) && !SB.moves.some(m => m.in === out) ? sellPrice(out) : po.price);
-  const cc = clubCounts(sq.filter(i => i !== out));
-  const q = (SB.q || "").toLowerCase();
-  const H = PG.filter(x => x >= g).length;
-  const base = xpFrom(out, g, H);
-  const list = D.players.filter(p => p.pos === po.pos && !sq.includes(p.id) && p.ok !== false && p.price <= budget + 1e-9 && (cc[p.team] || 0) < 3 && (!q || (p.name + " " + p.full).toLowerCase().includes(q)))
-    .map(p => ({ p, v: xpFrom(p.id, g, H) })).sort((a, b) => b.v - a.v).slice(0, 30);
-  return `<div class="bar"><h3>Replace ${esc(po.name)} from GW${g}</h3><button class="btn" data-cancel="1">Cancel</button></div>
-    <p class="note" style="margin-top:0">Budget ${money(budget)} · ${esc(po.name)} projects ${f1(base)} over the rest of the plan (${H} GW${H === 1 ? "" : "s"}). Each row: the player's xP over the same weeks and the difference from ${esc(po.name)}. Choose one to preview the move.</p>
-    <div class="filters"><input type="search" id="candq" placeholder="Search ${po.pos}s" value="${esc(SB.q)}" aria-label="Search replacements"></div>
-    <div class="candlist">${list.map(({ p, v }) => `<button class="cand${SB.pick === p.id ? " on" : ""}" data-pick="${p.id}" aria-expanded="${SB.pick === p.id}"><span class="pname">${esc(p.name)} <span class="muted">${T[p.team].short} · ${money(p.price)}</span>${playerTags(p, 2)}</span><span class="${v > base ? "up" : "down"} mono">${sgn(v - base)}</span><b>${f1(v)}</b><span class="d">${GWS.filter(x => x >= g).slice(0, 4).map(x => `GW${x} ${fxFor(p.team, x).map(oppTxt).join("+") || "–"} ${xpCell(p.id, x)}`).join(" · ")}${p.status !== "a" ? ` · <span class="down">${esc(p.news)}</span>` : ""}</span></button>${SB.pick === p.id ? replacePreview(g, out, p.id) : ""}`).join("") || `<p class="muted">No affordable ${po.pos}s fit the budget and club limits.</p>`}</div>`;
 }

@@ -474,7 +474,7 @@ tr.is-rival td { background: var(--sel-bg); }
 /* FL-186: below 640px the tabs sit in an even grid (now three across: Plan, Edit, Compare), so all of them are always
    in view. As one sideways-scrolling row the last was cut off at 390px with no sign it was there. */
 @media (max-width: 640px) {
-  .pviews { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; margin: 0 -2px; width: calc(100% + 4px); }
+  .pviews { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; margin: 0 -2px; width: calc(100% + 4px); }
   .pviews button { min-width: 0; padding: 6px 2px; font-size: var(--fs-sm); text-align: center; }
 }
 .pvcmpbox { max-height: none; }
@@ -1501,7 +1501,7 @@ tr.is-rival td { background: var(--sel-bg); }
 .pe-active .lbl, .capwk-alts .lbl { font-size: var(--fs-label); font-weight: 500; color: var(--muted); }
 
 /* the selected week in one compact block, then the settings fold */
-.pe-s, .rp-g .pe-s { font-size: var(--fs-xs); color: var(--muted); }
+.pe-s { font-size: var(--fs-xs); color: var(--muted); }
 .pe-fold > summary { color: var(--fg); font-weight: 600; padding: 4px 0; }
 .pe-cur { margin-left: 6px; font-weight: 500; color: var(--muted); }
 .pe-cap { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0; font-size: var(--fs-sm); }
@@ -1515,20 +1515,6 @@ tr.is-rival td { background: var(--sel-bg); }
 .pe-tool .pt-body { padding-top: 12px; min-width: 0; }
 .pe-fold .note { margin: 6px 0 0; }
 
-
-/* replace a player: the list and the preview of the chosen candidate */
-@media (min-width: 1001px) { .candlist { max-height: 560px; overflow: auto; overscroll-behavior: contain; } }
-.cand.on { background: var(--sel-bg); }
-.rp { display: grid; gap: 12px; margin: 6px 0 12px; padding: 12px; background: var(--surface); border: 1.5px solid var(--sel-line); border-radius: var(--r-sm); }
-.rp-h { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; align-items: baseline; }
-.rp-base, .rp-val { margin: 0; font-size: var(--fs-xs); color: var(--muted); }
-.rp-g { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; margin: 0; }
-.rp-g > div { display: grid; gap: 1px; min-width: 0; }
-.rp-g dt { font-size: var(--fs-xs); font-weight: 600; color: var(--fg); overflow-wrap: anywhere; }
-.rp-g dd { margin: 0; }
-.rp-g dd:not(.pe-s) { font-family: var(--display); font-size: 22px; font-weight: 700; line-height: 1.1; }
-.rp-g dd.up { color: var(--good); }
-.rp-g dd.down { color: var(--bad); }
 
 /* captain planner: one card a gameweek */
 .capwks { display: grid; gap: 12px; }
@@ -1558,7 +1544,6 @@ tr.is-rival td { background: var(--sel-bg); }
 .dr-sub { font-weight: 400; letter-spacing: 0; }
 .dr-on { font-size: var(--fs-xs); font-weight: 650; color: var(--fg); }
 .dr-acts { white-space: nowrap; }
-.rp-warn { margin: 0; padding: 6px 12px; font-size: var(--fs-xs); color: var(--fg); background: var(--sunk); border-left: 3px solid var(--warn); border-radius: 0 var(--r-sm) var(--r-sm) 0; }
 
 /* drafts: one card a plan (the active plan first) */
 .drcards { display: grid; gap: 12px; }
@@ -1907,7 +1892,7 @@ h4.rv-h { font-size: 18px; }
 .sty-q, .sty-ax { font-size: 14.5px; fill: var(--muted); }
 .sty-table { margin-top: 8px; }
 
-/* Planner: Optimise (My team) and the Build tab's bar. One main button, one line of words, the rest behind Options */
+/* Planner: Optimise, and the bar while you edit. One main button, one line of words, the rest behind Options */
 .opt { display: grid; gap: 12px; margin: 0; }
 .opt-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .opt-go { justify-content: center; min-height: 48px; padding: 0 24px; font-size: var(--fs-md); font-weight: 700; }
@@ -1921,7 +1906,6 @@ h4.rv-h { font-size: 18px; }
 .opt-k { display: grid; gap: 1px; }
 .opt-k small { font-size: var(--fs-xs); color: var(--muted); }
 .opt-k b { font-family: var(--display); font-size: 24px; line-height: 1.05; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.opt-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 
 @media (prefers-reduced-motion: no-preference) {
   .opt-spin { animation: opt-spin .8s linear infinite; }
@@ -1940,24 +1924,38 @@ h4.rv-h { font-size: 18px; }
 
 @media (hover: hover) and (pointer: fine) { .pl-del:hover { background: var(--raised); color: var(--bad); } }
 
-/* Build: the same player cards as every other pitch, each with a button to take him out, and open slots to fill */
-.pe-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.pe-chips .seg button small { margin-left: 3px; font-weight: 500; }
+/* Editing My team: the same player cards as every other pitch, each with a button to take him out, and gaps to fill */
 .rb-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .rb-slot { position: relative; display: flex; }
 .rb-slot, .rb-empty { flex: 0 1 var(--lu-w, 120px); min-width: 0; box-sizing: border-box; }
 .rb-wrap .lu-bench :is(.rb-slot, .rb-empty) { flex: 0 1 min(96px, var(--card-max), calc((100% - 56px) / 5)); }
 .lu-kits.rb-wrap .lu-bn .lu-box { padding-right: 24px; }   /* the number clears the take-out button */
+
+/* room for the slot, shirt, number and that button in a line: two rows of two where the pitch is narrow */
+@media (min-width: 641px) {
+  .lu-kits.rb-wrap .lu-bench :is(.rb-slot, .rb-empty) { flex-basis: min(130px, calc((100% - 56px) / 4)); }
+}
+
+@media (min-width: 1001px) and (max-width: 1239px) {
+  .lu-kits.rb-wrap .lu-bench { display: grid; grid-template-columns: auto repeat(2, minmax(0, 130px)); justify-content: center; }
+  .lu-kits.rb-wrap .lu-bench .lbl { grid-row: 1 / 3; align-self: center; }
+}
+
 .rb-wrap .rb-slot > .lu-pc.lu-pc { flex: 1 1 100%; width: 100%; }
 .pe-tools { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.rb-market-panel { min-width: 0; }
 
-/* side by side, both columns end level: the folds share out the spare height, and the market list scrolls to the pitch's foot */
+/* side by side, both columns end level: the folds share out the spare height, and the player list scrolls to the pitch's foot */
 @media (min-width: 1001px) {
   .grid2.pl-cols { align-items: stretch; }
   .pe-tools > .pe-tool { display: grid; flex: 1 0 auto; align-content: center; }
-  .rb-market-panel { display: flex; flex-direction: column; }
-  .rb-market-panel .rb-list { flex: 1 1 460px; max-height: none; min-height: 0; }
+  .rb-side { height: 0; min-height: 100%; }   /* as tall as the pitch, whatever the list's length */
+  .rb-side .rb-list { flex: 1 1 0; min-height: 0; }
+  .rb-close { display: none; }
+  .rb-review .rb-list { flex: 0 1 auto; }
+  .rb-wk { flex: 1 0 auto; }
+  .rb-fix { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }   /* two lists, one scroll */
+  .rb-fix .rb-list { overflow: visible; }
+  .rb-wk .rb-tbl { height: 100%; }
 }
 .rb-x { position: absolute; z-index: 2; top: -4px; right: -4px; display: grid; place-items: start end; width: 40px; height: 40px; padding: 0; border: 0; background: none; color: #fff; font-size: 12px; font-weight: 700; line-height: 1; cursor: pointer; }
 .rb-x span { display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid #fff; border-radius: 50%; background: #b3261e; }
@@ -1967,20 +1965,79 @@ h4.rv-h { font-size: 18px; }
 .rb-out { position: absolute; z-index: 2; top: 4px; right: 4px; padding: 0 5px; border-radius: 4px; background: #b3261e; color: #fff; font-size: 11px; font-weight: 700; line-height: 17px; }
 
 @media (hover: hover) and (pointer: fine) { .rb-x:hover span { background: #8c1d18; } }
-.rb-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 112px; padding: 4px; border-radius: var(--r-sm); border: 2px dashed var(--on-turf-line); background: var(--on-turf-glass); color: var(--on-turf); font-size: var(--fs-xs); font-weight: 700; cursor: pointer; }
+.rb-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 112px; padding: 4px 1px; border-radius: var(--r-sm); border: 2px dashed var(--on-turf-line); background: var(--on-turf-glass); color: var(--on-turf); font-size: var(--fs-xs); font-weight: 700; cursor: pointer; }
 .rb-empty.on { border-color: var(--hi); box-shadow: 0 0 0 2px var(--hi); }
 .lu-bench .rb-empty { border-color: var(--line-strong); background: var(--raised); color: var(--fg); }
 .rb-plus { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 999px; background: var(--accent); color: var(--accent-fg); font-size: 16px; line-height: 1; }
-.rb-pos { margin-bottom: 8px; flex-wrap: wrap; }
-.rb-filt { margin: 0 0 8px; gap: 6px; }
-.rb-filt input[type="search"] { flex: 1 1 160px; min-width: 0; }
-.rb-subbar { margin: 0 0 8px; font-size: var(--fs-xs); }
+.rb-was { overflow: hidden; max-width: 100%; text-overflow: ellipsis; font-size: 11px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.2; }
+
+/* the panel beside the pitch: a player's actions and who could replace him, who fits a gap, or what you've changed */
+.rb-side { display: flex; flex-direction: column; min-width: 0; margin: 0; }
+.rb-side h3 .muted { font-family: var(--font); font-size: var(--fs-sm); font-weight: 500; }
+.rb-side h3 { outline: 0; }
+.rb-h4 { margin: 16px 0 8px; font-size: var(--fs-md); }
+.rb-pacts { gap: 6px; }
+.rb-pacts .btn { min-height: 36px; padding-inline: 9px; }
+.rb-take { border-color: #b3261e; }
+.rb-set { margin: 8px 0 0; }
+.rb-filt { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; margin: 0; }
+.rb-filt > * { min-width: 0; }
+.rb-sub { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; margin: 8px 0; font-size: var(--fs-sm); color: var(--muted); }
 .rb-aff { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); cursor: pointer; }
-.rb-list { max-height: 460px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
-.rb-row-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); }
-.rb-ri-main { min-width: 0; font-size: var(--fs-sm); }
-.rb-ri-meta { font-size: var(--fs-xs); color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 2px; }
-.rb-ri-act { display: flex; align-items: center; gap: 8px; flex: none; font-size: var(--fs-xs); font-weight: 600; }
+.rb-list { overflow-y: auto; overscroll-behavior: contain; }
+.rb-row { display: grid; grid-template-columns: minmax(0, 1fr) 44px 74px 78px; align-items: center; gap: 8px; padding: 8px 4px 8px 0; border-top: 1px solid var(--line); }
+.rb-row.rb-sw { grid-template-columns: minmax(0, 1fr) 60px 84px; }
+.rb-row .btn { justify-content: center; padding-inline: 6px; white-space: nowrap; }
+.rb-row small { display: block; font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; }
+.rb-row :is(small, b, span).up { color: var(--good); }
+.rb-row :is(small, b, span).down { color: var(--bad); }
+.rb-who { min-width: 0; font-size: var(--fs-sm); }
+.rb-n { text-align: right; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.rb-gain { margin: 0 0 8px; font-size: var(--fs-sm); }
+.rb-gain b { font-family: var(--display); font-size: 28px; }
+.rb-tbl { width: 100%; margin-top: 12px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.rb-tbl :is(th, td) { padding: 8px 0; border-top: 1px solid var(--line); }
+.rb-warn { margin: 8px 0 0; padding: 6px 12px; font-size: var(--fs-xs); color: var(--fg); background: var(--sunk); border-left: 3px solid var(--warn); border-radius: 0 var(--r-sm) var(--r-sm) 0; }
+
+/* above the pitch: the money, transfers and hit, and the draft's own Undo; the phone has the numbers in a bar below */
+.rb-line2 { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.rb-line2 .opt-ks { padding: 0; border: 0; }
+.rb-main { display: inline-flex; align-items: center; gap: 10px; }
+.rb-ask { display: inline-flex; flex-wrap: wrap; gap: 8px; margin-left: 8px; }
+.rb-bar { display: none; }
+
+/* one column (plPhone in planner.js uses the same width): the player lists are a sheet over the foot of the page, and
+   the numbers and the main button stay in a bar above the bottom navigation */
+@media (max-width: 1000px) {
+  .rb-wideonly, .rb-opt .rb-main, .rb-opt .opt-ks { display: none; }
+  .rb-line2 { padding-top: 0; border-top: 0; }
+  .rb-pacts .btn { min-height: 40px; }
+  .rb-aff { min-height: 40px; margin-left: -14px; padding-left: 14px; }   /* a finger-sized target round the small box */
+  .rb-sheet { position: fixed; z-index: 40; right: 0; bottom: 0; left: 0; height: min(58dvh, 560px); padding: 14px 16px 0; border-width: 1px 0 0; border-radius: var(--r-lg) var(--r-lg) 0 0; background: var(--surface); box-shadow: 0 -8px 32px rgb(0 0 0 / 45%); }
+  .rb-sheet .rb-list { flex: 1 1 0; min-height: 0; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+  .rb-sheet .rb-h4 { margin: 12px 0 8px; }
+  .rb-bar { position: fixed; z-index: 19; right: 0; bottom: 0; left: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 16px; border-top: 1px solid var(--line-strong); background: var(--surface); font-size: var(--fs-sm); }
+  .rb-bar .opt-ks { flex: 0 1 auto; grid-template-columns: repeat(4, auto); gap: 4px 16px; padding: 0; border: 0; }
+  .rb-bar .opt-k:nth-child(4), .rb-bar.rb-hid { display: none; }
+  .rb-bar .opt-k b { font-size: 18px; }
+  .rb-bar .opt-k b.up { color: var(--good); }
+  .rb-bar .opt-go { width: auto; min-height: 44px; padding: 0 14px; font-size: var(--fs-sm); }
+  .rb-bar .opt-busy { min-height: 44px; font-size: var(--fs-sm); }
+  .rb-bar .btn { white-space: nowrap; }
+  .rb-bar .rb-ask { margin: 0; }
+  #pvpanel:has(.rb-bar) { padding-bottom: 90px; }
+  body.rb-open { padding-bottom: 60dvh; }
+}
+
+@media (max-width: 899px) { .rb-bar { bottom: calc(64px + env(safe-area-inset-bottom)); } }
+
+@media (max-width: 360px) {
+  .rb-filt { grid-template-columns: 1fr 1fr; }
+  .rb-filt input { grid-column: 1 / -1; }
+  .rb-pacts .btn { padding-inline: 7px; }
+  .rb-bar .opt-ks { gap: 4px 12px; }
+  .rb-bar .opt-k:nth-child(3):not(:nth-last-child(2)) { display: none; }   /* no room beside the gain: Save shows the hit */
+}
 
 @media (max-width: 900px) {
   .tm-slot-grid, .sty-grid { grid-template-columns: 1fr; }
@@ -2016,7 +2073,6 @@ h4.rv-h { font-size: 18px; }
   .tm-bars { gap: 14px; }
   .pl-del { min-width: 40px; min-height: 40px; }
   .rb-aff { min-height: 40px; }
-  .rb-row-item { padding: 10px; }
   .filters select, .filters input, .sel, .search-box input, .st-ce-row input[type="search"], input:not([type="checkbox"], [type="radio"]), select, textarea { font-size: 16px; }
 }
 

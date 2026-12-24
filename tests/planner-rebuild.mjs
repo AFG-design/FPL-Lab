@@ -1,4 +1,4 @@
-// Multi-player squad rebuild (fpl.team / official FPL style) in the Planner:
+// Editing My team in the Planner (fpl.team / official FPL style; the Build tab until FL-368):
 // empty pitch slots credit real selling value to the live bank, allowing multi-move funding upgrades,
 // Clear all 15, Auto-fill empty, and one atomic Confirm with full Undo.
 import assert from "node:assert/strict";
@@ -76,7 +76,7 @@ test("multi-move rebuild credits real selling prices to live bank and confirms a
   assert.equal(run(`rbBank()`), 0.8);
   assert.equal(run(`rbDiff().valid`), true);
 
-  // Confirm commits both moves atomically into SB.moves and refreshes RB on the Rebuild tab
+  // Confirm commits both moves atomically into SB.moves and restarts the draft from the saved plan
   assert.equal(run(`rbConfirm()`), 2);
   assert.equal(run(`RB.active`), true);
   assert.equal(run(`rbDiff().movesCount`), 0);
@@ -161,10 +161,10 @@ test("a draft restarts from the plan when the plan changes elsewhere, and says s
   const run = app();
   run(`sandboxSummary = () => scoreMoves(SB.moves)`);
   run(`startRebuild(12); rbRemoveSlot(0); setPlan([{ gw: 12, out: 10, in: 25 }], "custom")`);
-  run(`SB.gw = 12; try { plannerRebuild() } catch (e) { /* the page's drawing helpers aren't loaded here */ }`);
+  run(`SB.gw = 12; rbSync()`);
   assert.equal(run(`rbDiff().empty`), 0);
   assert.ok(run(`RB.slots.some(s => s.id === 25)`));
-  assert.match(run(`RB.msg`), /restarted/);
+  assert.match(run(`RB.msg`), /unsaved GW12 changes were dropped/);
 });
 
 test("Fill asks the solver to keep the draft, never buys back who you took out, and plans a Wildcard as one", () => {
@@ -186,4 +186,84 @@ test("Fill asks the solver to keep the draft, never buys back who you took out, 
   assert.deepEqual([s.rules.locked, s.rules.banned, s.chips.wildcard, s.fewest], [[], [], undefined, true], "all cleared, no chip: the best plan your free transfers allow");
   assert.equal(spec("wildcard").chips.wildcard, 12);
   assert.deepEqual(spec("freehit").gws, [12], "a Free Hit squad lasts one week");
+});
+
+// FL-368: My team turns into the draft while it differs from the plan, and back when it doesn't
+test("a swap is one undoable step, needs the same position, a new player and room at his club, and may go over budget", () => {
+  const run = app();
+  run(`startRebuild(12)`);
+  assert.equal(run(`rbDirty()`), false);
+  assert.match(run(`rbSwap(14, 25)`), /is a MID/);
+  assert.match(run(`rbSwap(14, 13)`), /already in your team/);
+  assert.match(run(`rbSwap(29, 30)`), /isn't in the team/);
+  assert.equal(run(`RB.history.length`), 0, "a refused swap changes nothing");
+  assert.equal(run(`rbSwap(14, 29)`), "");
+  assert.equal(run(`rbBank()`), -3, "0.5 + 7.0 - 10.5: over budget is shown, not blocked");
+  assert.equal(run(`rbDiff().valid`), false);
+  assert.equal(run(`rbConfirm()`), false, "but it can't be saved");
+  assert.equal(run(`SB.moves.length`), 0);
+  assert.equal(run(`rbDirty()`), true);
+  assert.equal(run(`rbUndo()`), true);
+  assert.equal(run(`rbDirty()`), false, "one Undo takes the whole swap back");
+  run(`P[29].team = 1; P[1].team = P[2].team = P[3].team = 1`);
+  assert.match(run(`rbSwap(14, 29)`), /4 players from Team 1: FPL allows 3/);
+});
+
+test("a gap remembers the player who left, not a signing tried in between", () => {
+  const run = app();
+  run(`startRebuild(12); rbSwap(10, 25); rbRemoveSlot(RB.slots.findIndex(s => s.id === 25))`);
+  assert.equal(run(`RB.slots.find(s => !s.id).was`), 10);
+});
+
+test("the gain shown before saving is the gain after saving, hits and later moves included", () => {
+  const run = app();
+  run(`setPlan([{ gw: 13, out: 10, in: 25 }], "custom"); SB.gw = 12; startRebuild(12)`);
+  run(`rbSwap(10, 26); rbSwap(11, 27); rbSwap(9, 24)`);   // 3 transfers on 2 free; the GW13 sale of #10 can't happen now
+  const p = JSON.parse(run(`JSON.stringify((() => { const p = rbPlanned(), sc = scoreMoves(p.moves, null, p.chips); return { lost: p.lost, hits: sc.weeks[0].hits, gain: gainVsNone(sc, baseScore()) }; })())`));
+  assert.equal(p.lost, 1);
+  assert.equal(p.hits, 1);
+  assert.equal(run(`rbConfirm()`), 3);
+  assert.ok(Math.abs(run(`gainVsNone(scoreMoves(SB.moves), baseScore())`) - p.gain) < 1e-9);
+  assert.match(run(`RB.msg`), /1 later move no longer fits, so it was dropped/);
+});
+
+test("Play Wildcard instead changes nothing until the draft is saved, then plays it in place of the week's chip; Undo takes both back", () => {
+  const run = app();
+  run(`D.chips.push({ key: "bboost", available: true, from: 2, to: 19 }); setChipPin("bboost", 12); startRebuild(12)`);
+  run(`rbSwap(10, 25); rbSwap(11, 26); rbSwap(12, 27); RB.wc = true`);
+  assert.deepEqual(JSON.parse(run(`JSON.stringify(SB.chips)`)), { bboost: 12 }, "the plan keeps its chip while you edit");
+  assert.deepEqual(JSON.parse(run(`JSON.stringify(rbWeek(scoreMoves(SB.moves).weeks[0], rbDiff()))`)), { chip: "wildcard", free: true, hits: 0 });
+  assert.equal(run(`rbConfirm()`), 3);
+  assert.deepEqual(JSON.parse(run(`JSON.stringify(SB.chips)`)), { wildcard: 12 });
+  assert.equal(run(`scoreMoves(SB.moves).weeks[0].hits`), 0);
+  run(`undoPlan()`);
+  assert.deepEqual(JSON.parse(run(`JSON.stringify([SB.moves.length, SB.chips])`)), [0, { bboost: 12 }]);
+});
+
+test("unsaved changes survive a redraw and a data refresh, and are dropped out loud when the week, the squad or a player goes", () => {
+  const run = app();
+  const edit = () => run(`SB.gw = 12; startRebuild(12); rbSwap(10, 25); rbSync()`);
+  edit();
+  assert.equal(run(`RB.slots.some(s => s.id === 25)`), true);
+  assert.equal(run(`RB.msg`), "");
+  run(`SB.gw = 13; rbSync()`);
+  assert.match(run(`RB.msg`), /unsaved GW12 changes were dropped/);
+  edit(); run(`D.meta.next_gw = 13; rbSync()`);
+  assert.match(run(`RB.msg`), /dropped/, "a new gameweek's data");
+  run(`D.meta.next_gw = 12`); edit(); run(`delete P[25]; rbSync()`);
+  assert.match(run(`RB.msg`), /dropped/, "his signing left the data");
+  assert.equal(run(`rbDirty()`), false);
+});
+
+test("suggested swaps never cost a hit you haven't been told about, and leave locked and never-pick players alone", () => {
+  const run = app();
+  run(`startRebuild(12)`);
+  const pairs = () => [...run(`(() => { const diff = rbDiff(), p = rbPlanned(), sc = scoreMoves(p.moves, null, p.chips), now = sandboxSummary().gain;
+    return rbSwapsHTML(12, diff, { sc, now, gain: gainVsNone(sc, baseScore()) - now, legal: diff.valid }); })()`).matchAll(/data-rbpair="(\d+):(\d+)"/g)].map(m => [+m[1], +m[2]]);
+  run(`D.players.forEach(p => { p.status = "a"; }); rbSwap(10, 25)`);
+  assert.ok(pairs().length > 0, "one of two free transfers left: there is a swap to offer");
+  run(`SB.rules.locked = [1, 2, 3, 4, 5, 6, 7]; SB.rules.banned = [29]`);
+  assert.ok(pairs().every(([o, i]) => o > 7 && i !== 29), JSON.stringify(pairs()));
+  run(`SB.rules.locked = []; rbSwap(11, 26)`);
+  assert.ok(pairs().every(([o]) => o === 25 || o === 26), "both free transfers used: only this week's signings can change");
 });

@@ -12,7 +12,8 @@ VIEWS (site/js/core/state.js, so new screens are covered without editing this fi
   - the starters on one pitch are all the same size, card and shirt, whatever the formation (FL-366).
 It saves a full-page screenshot of every view and width, so a reviewer can look without running anything.
 Views with more than one state behind a remembered switch are also opened in each state (VARIANTS: the Planner's Transfer paths, the Kits lineup style and the homepage's
-Current GW view), as "<view>-<state>".
+Current GW view), as "<view>-<state>". The Planner is also opened while you edit your team (DRAFT_VARIANTS: a player tapped, a gap, over
+budget, ready to save), here and in tap_check.py and contrast_check.py.
 The Players screen is also checked with its Columns picker open ("players-columns"), since a popover can push the page sideways.
 
 Missing input fails loudly: no site/data.json or site/data-extra.json, or VIEWS not found in state.js, exits 2 before any check runs.
@@ -29,6 +30,33 @@ SITE = ROOT / "site"
 WIDTHS = {"phone": (390, 844), "desktop": (1280, 900), "wide": (1440, 900)}  # wide: FL-203, big monitors
 # extra states to open, set through localStorage before the page loads: (view, name, localStorage key, value)
 VARIANTS = [("week", "current", "fpl.home", "current"), ("planner", "paths", "fpl.pview", "compare"), ("week", "kits", "fpl.lineup", "kits")]
+# FL-368: My team while you edit it, opened by code because a draft is never saved: as VARIANTS, then the JavaScript
+DRAFT_VARIANTS = [
+    ("planner", "tapped", "fpl.pview", "edit", """document.querySelectorAll('[data-sbp]')[4].click()"""),
+    ("planner", "gap", "fpl.pview", "edit", """document.querySelectorAll('[data-sbp]')[4].click(); document.querySelector('[data-rbout]').click();
+        document.querySelector('.rb-empty').click(); document.querySelector('.rb-empty.on') || document.querySelector('.rb-empty').click()"""),
+    ("planner", "over-budget", "fpl.pview", "edit", """startRebuild(SB.gw); const o = rbIds().find(i => P[i].pos === 'MID' && !rbSwap(i,
+        D.players.filter(p => p.pos === 'MID' && !rbIds().includes(p.id)).sort((a, b) => b.price - a.price)[0].id)); render()"""),
+    ("planner", "ready", "fpl.pview", "edit", """startRebuild(SB.gw); rbIds().find(i => { const n = D.players.find(p => p.pos === P[i].pos && p.ok !== false
+        && !rbIds().includes(p.id) && p.price <= P[i].price - 0.5); return n && !rbSwap(i, n.id); }); render()"""),
+]
+DRAFT_VARIANTS.append(("planner", "ready-kits", *DRAFT_VARIANTS[-1][2:]))
+DRAFT_STATE = {
+    "tapped": "!!SB.sel && !!document.querySelector('.rb-sheet .rb-row')",
+    "gap": "rbDiff().empty === 1 && !!document.querySelector('.rb-sheet .rb-row')",
+    "over-budget": "rbDiff().bank < 0 && !!document.querySelector('.rb-fix')",
+    "ready": "rbDiff().valid && !!document.querySelector('.rb-gain')",
+}
+
+
+def open_draft(page, var):
+    """Put My team into a draft state and raise if it didn't get there, so a check can't pass on the wrong screen."""
+    page.evaluate("() => { S.lineup = '" + ("kits" if var[1].endswith("-kits") else "cards") + "'; render(); " + var[4] + " }")
+    page.wait_for_timeout(300)
+    if not page.evaluate(DRAFT_STATE[var[1].removesuffix("-kits")]):
+        raise RuntimeError(f"planner-{var[1]}: My team didn't open in this state, so it wasn't checked")
+
+
 # FL-241: synthetic live-matchday states tested by contrast_check.py and tap_check.py even between gameweeks
 LIVE_VARIANTS = [("week", "live-matchday", "fpl.home", "current"), ("xptable", "live-matchday", "fpl.xlive", False)]
 # FL-245: synthetic flagged-squad states tested by contrast_check.py even when no squad player is flagged live
@@ -166,7 +194,7 @@ def main():
         browser = p.chromium.launch()
         for size, (w, h) in WIDTHS.items():
             ctx = browser.new_context(viewport={"width": w, "height": h}, service_workers="block")
-            for v, var in [(v, None) for v in vs] + [(x[0], x) for x in VARIANTS if x[0] in vs]:
+            for v, var in [(v, None) for v in vs] + [(x[0], x) for x in VARIANTS + DRAFT_VARIANTS if x[0] in vs]:
                 page = ctx.new_page()
                 if var:
                     page.add_init_script(f"localStorage.setItem({var[2]!r}, JSON.stringify({var[3]!r}))")
@@ -190,6 +218,8 @@ def main():
                 except Exception:
                     errs.append("view never rendered (.view-%s missing after 20 s)" % v)
                 page.wait_for_timeout(800)   # late renders: kit images, extra data for some views
+                if var and len(var) > 4:
+                    open_draft(page, var)
                 if page.locator(".state.error").count():
                     errs.append("error card shown: " + page.locator(".state.error h2").first.inner_text())
                 sw, cw = page.evaluate("[document.documentElement.scrollWidth, document.documentElement.clientWidth]")

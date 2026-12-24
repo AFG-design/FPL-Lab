@@ -24,8 +24,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from layout_check import (  # noqa: E402
-    FLAG_VARIANTS, LIVE_VARIANTS, SITE, VARIANTS,
-    check_flagged_view, check_live_view, flagged_squad_variant, live_matchday_variant, serve, views,
+    DRAFT_VARIANTS, FLAG_VARIANTS, LIVE_VARIANTS, SITE, VARIANTS,
+    check_flagged_view, check_live_view, flagged_squad_variant, live_matchday_variant, open_draft, serve, views,
 )
 from playwright.sync_api import sync_playwright  # noqa: E402
 
@@ -138,7 +138,7 @@ def main():
         browser = p.chromium.launch()
         blank = browser.new_page()
         targets = ([(v, None, None) for v in vs]
-                   + [(x[0], x, None) for x in VARIANTS if x[0] in vs]
+                   + [(x[0], x, None) for x in VARIANTS + DRAFT_VARIANTS if x[0] in vs]
                    + [(x[0], x, "live") for x in LIVE_VARIANTS if x[0] in vs]
                    + [(x[0], x, "flag") for x in FLAG_VARIANTS if x[0] in vs])
         for theme in THEMES:
@@ -167,6 +167,8 @@ def main():
                     elif mode == "flag":
                         check_flagged_view(page, v)
                     page.wait_for_timeout(800)
+                    if var and len(var) > 4:
+                        open_draft(page, var)
                     # one tall viewport, measured and photographed as it is: a full-page screenshot re-lays the page
                     # out (fixed bars move), so the boxes measured before it wouldn't line up with its pixels
                     tall = min(16000, page.evaluate("document.documentElement.scrollHeight"))

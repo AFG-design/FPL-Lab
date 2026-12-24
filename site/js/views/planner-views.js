@@ -1,12 +1,12 @@
-// Planner page: three tabs (FL-363; Plan and Edit were two views of the same team, and are one now).
+// Planner page: two tabs (FL-368: Build, a second pitch with its own way of making transfers, is now part of My team).
 //   My team   the squad you own on FPL (FL-365, core/plan.js teamFirst), with one Optimise button that finds the best plan
 //             and puts it there; a switch goes back to your FPL team, or to a plan saved on an earlier visit
 //             (views/planner.js optimiseTeam). Its options, other move counts, suggestions, captains and drafts are folds,
 //             and the full Squad rating (components/rating.js; Home shows it in one line) is at the foot.
-//   Build     a draft of one gameweek's squad: take players out, pick others, or let the optimiser fill the gaps. Nothing
-//             changes in your plan until you save it.
+//             Take a player out or swap him and it becomes a draft of that gameweek's squad (planner.js plannerDraft):
+//             gaps to fill yourself or with the optimiser, and nothing changes in your plan until you save it.
 //   Compare   every path (Hold, the build's plan, your saved paths) in one table (views/tpaths.js)
-// S.pview keeps "edit" (My team), "rebuild" or "compare"; every older value opens My team (pvView).
+// S.pview keeps "edit" (My team) or "compare"; every older value opens My team (pvView).
 //
 // Missing or ambiguous data, and what each tab does about it:
 //   - No plans from the build: Optimise solves in the browser instead, and Other plans says there are none.
@@ -14,7 +14,7 @@
 //   - Projections resting on assumptions (no return date, no chance given): the pitch marks them as before
 //     (dotted xP, "Assumed — no official data").
 
-const PVIEWS = [["edit", "My team"], ["rebuild", "Build"], ["compare", "Compare"]];
+const PVIEWS = [["edit", "My team"], ["compare", "Compare"]];
 const PV_MODES = ["balanced"];
 const PV_VARIANTS = ["roll", "one", "two", "three", "best"];
 const PV_VAR_LABEL = { roll: "Roll", one: "1 move", two: "2 moves", three: "3 moves", best: "Optimal" };
@@ -103,14 +103,14 @@ function pvStrat(mode = "balanced") {
   return res;
 }
 
-// the open tab: older builds stored "plan", "mine", "suggest" or a strategy name; all of those open My team now
-const pvView = () => (["rebuild", "compare"].includes(S.pview) ? S.pview : "edit");
+// the open tab: older builds stored "plan", "mine", "suggest", "rebuild" or a strategy name; all of those open My team now
+const pvView = () => (S.pview === "compare" ? "compare" : "edit");
 function pvTabs() {
   const pv = pvView();
   return `<div class="seg pviews" role="tablist" aria-label="Planner views">${PVIEWS.map(([k, l]) => {
     let tag = "";
-    if (k === "edit" && !TEAM.on) { const x = sandboxSummary().gain; tag = `<small class="${x > 0.05 ? "up" : x < -0.05 ? "down" : ""}" title="vs no transfers over ${PG.length} GWs, ${GAIN_NOTE()}">${sgn(x)}</small>`; }
-    if (k === "rebuild" && RB.active && RB.gw === SB.gw) { const d = rbDiff(); tag = d.empty ? `<small>${d.empty} open</small>` : d.movesCount ? "<small>unsaved</small>" : ""; }
+    if (k === "edit" && rbDirty()) tag = "<small>unsaved</small>";
+    else if (k === "edit" && !TEAM.on) { const x = sandboxSummary().gain; tag = `<small class="${x > 0.05 ? "up" : x < -0.05 ? "down" : ""}" title="vs no transfers over ${PG.length} GWs, ${GAIN_NOTE()}">${sgn(x)}</small>`; }
     // FL-124: tabs say which is selected with aria-selected only (aria-pressed is for toggle buttons), as Home's do
     return `<button type="button" role="tab" id="pvtab-${k}" data-pview="${k}" aria-selected="${pv === k}" aria-controls="pvpanel" tabindex="${pv === k ? 0 : -1}">${l}${tag}</button>`;
   }).join("")}</div>`;
@@ -167,7 +167,7 @@ function pvCompare() {
 function vPlanner() {
   if (seasonOver()) return `<header class="page-title"><h1>Planner</h1></header>${seasonOverView("plan")}`;
   const pv = pvView();
-  const body = pv === "rebuild" ? plannerRebuild() : pv === "compare" ? vTpaths() : plannerEditor();
+  const body = pv === "compare" ? vTpaths() : plannerEditor();
   return `
   <header class="page-title"><h1>Planner</h1><p>Your moves for the next ${PG.length} gameweeks.</p></header>
   <div class="pvhead">${pvTabs()}</div>
@@ -182,7 +182,7 @@ function bindPlannerViews() {
   on("[data-pview]", b => {
     let v = b.dataset.pview;
     if (PV_MODES.includes(v)) { S.pstrat = v; store.set("fpl.pstrat", v); v = "edit"; }
-    S.pview = v; store.set("fpl.pview", v); if (v !== "edit") SB.sel = null; render(); window.scrollTo({ top: 0 });
+    S.pview = v; store.set("fpl.pview", v); if (v !== "edit") { SB.sel = null; RB.sel = null; } render(); window.scrollTo({ top: 0 });
   });
   // arrow keys, Home and End move along the tabs, as on Home (the selected tab is the only one in the Tab order)
   const tabs = [...document.querySelectorAll('.pviews [role="tab"]')];

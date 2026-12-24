@@ -1,9 +1,10 @@
 # One My team tab for the Planner (FL-368, mock-up)
 
 Throwaway. The question: is one tab that changes while you edit clearer than My team plus Build? Nothing on the site loads
-this folder. Waiting for the owner's verdict (24 Dec 2026).
+this folder. Verdict (owner, 24 Dec 2026): build it, and keep the switch to your real FPL team while you edit.
 
 - `planner-one-tab-laptop.png`, `planner-one-tab-phone.png`: before and after, step by step.
+- `built-laptop.png`, `built-phone.png`: before and after on the real site, as built.
 - `proto-one-tab.js`, `proto-one-tab.css`: overrides for the real Planner. Money, hits, Fill and Save are the site's own.
 
 To try it, work on a copy of `site/` that has `data.json` and `data-extra.json` (see "Run locally" in the README). Put the

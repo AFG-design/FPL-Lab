@@ -19,23 +19,13 @@ function makeTransfer(g, out, inn) {
     if (same) { same.in = inn; if (same.in === same.out) SB.moves = SB.moves.filter(m => m !== same); }  // swap a signing made this week: still one transfer
     else { SB.moves = SB.moves.filter(m => !(m.gw >= g && m.out === out)); SB.moves.push({ gw: g, out, in: inn }); }
   });
-  SB.sel = null; SB.pick = null;
-}
-function canBuy(g, out, inn) {
-  const po = P[out], pi = P[inn], sq = squadAt(g);
-  if (po.pos !== pi.pos) return `${pi.name} is a ${pi.pos}; drop him on a ${pi.pos}.`;
-  if (sq.includes(inn)) return `${pi.name} is already in your squad.`;
-  const budget = bankAt(g) + (D.squad.some(s => s.id === out) && !SB.moves.some(m => m.in === out) ? sellPrice(out) : po.price);
-  if (pi.price > budget + 1e-9) return `Not enough money: ${money(pi.price)} needed, ${money(budget)} available.`;
-  const cc = clubCounts(sq.filter(i => i !== out));
-  if ((cc[pi.team] || 0) >= 3) return `You'd have ${(cc[pi.team] || 0) + 1} players from ${T[pi.team].name}: FPL allows 3.`;
-  return "";
+  SB.sel = null;
 }
 function dropOn(src, kind, dst) {
   const g = SB.gw, t = scoreMoves(SB.moves).weeks.find(w => w.gw === g).team;
   if (kind === "cand") {
-    const why = canBuy(g, dst, src); if (why) return toast(why);
-    makeTransfer(g, dst, src); render(); return toast(`${P[dst].name} → ${P[src].name} from GW${g}.`);
+    const why = rbSwap(dst, src); if (why) return toast(why);
+    SB.sel = null; render(); return toast(`${P[dst].name} → ${P[src].name}. Not saved yet.`);
   }
   if (src === dst) return;
   const aXI = t.xi.includes(src), bXI = t.xi.includes(dst);
@@ -79,7 +69,7 @@ function dragTarget(x, y) {
 function dragStart(x, y) {
   DRAG.active = true; document.body.classList.add("dragging"); DRAG.el.classList.add("drag-src");
   const r = DRAG.el.getBoundingClientRect(), gh = DRAG.el.cloneNode(true);
-  gh.className += " drag-ghost"; gh.removeAttribute("data-sbp"); gh.removeAttribute("data-pick"); gh.setAttribute("aria-hidden", "true");
+  gh.className += " drag-ghost"; gh.removeAttribute("data-sbp"); gh.removeAttribute("data-cand"); gh.setAttribute("aria-hidden", "true");
   Object.assign(gh.style, { width: r.width + "px", left: 0, top: 0 });
   DRAG.dx = x - r.left; DRAG.dy = y - r.top; document.body.appendChild(gh); DRAG.ghost = gh; dragMove(x, y);
   if (navigator.vibrate && DRAG.type !== "mouse") navigator.vibrate(15);
@@ -103,9 +93,10 @@ function dragMove(x, y) {
 }
 document.addEventListener("pointerdown", e => {
   if (S.view !== "planner" || e.button > 0 || !D) return;
-  const el = e.target.closest("#app [data-sbp], #app .cand[data-pick]"); if (!el) return;
+  const el = e.target.closest("#app [data-sbp], #app .rb-row[data-cand]"); if (!el) return;
+  if (el.dataset.sbp && rbDirty()) return;   // starters and subs are the plan's: save the draft, then swap them
   dragEnd();
-  Object.assign(DRAG, { el, id: +(el.dataset.sbp || el.dataset.pick), kind: el.dataset.sbp ? "squad" : "cand", x0: e.clientX, y0: e.clientY, type: e.pointerType, active: false });
+  Object.assign(DRAG, { el, id: +(el.dataset.sbp || el.dataset.cand), kind: el.dataset.sbp ? "squad" : "cand", x0: e.clientX, y0: e.clientY, type: e.pointerType, active: false });
   if (e.pointerType === "mouse") e.preventDefault();   // no text selection or native image drag
   else DRAG.timer = setTimeout(() => { if (DRAG.el) dragStart(DRAG.lx ?? DRAG.x0, DRAG.ly ?? DRAG.y0); }, 380);
 });

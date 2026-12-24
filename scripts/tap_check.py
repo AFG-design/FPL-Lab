@@ -20,7 +20,7 @@ from collections import defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from layout_check import LIVE_VARIANTS, SITE, VARIANTS, check_live_view, live_matchday_variant, serve, views  # noqa: E402
+from layout_check import DRAFT_VARIANTS, LIVE_VARIANTS, SITE, VARIANTS, check_live_view, live_matchday_variant, open_draft, serve, views  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 MIN_PX = 40
@@ -56,7 +56,11 @@ PROBE = r"""([sel, min]) => {
       // scroll only as far as needed: centring a cell in a sideways-scrolling table can park it under the table's
       // sticky first column, which a person scrolling the table never does
       e.scrollIntoView({ block: "center", inline: "nearest" });
-      const b = e.getBoundingClientRect(), cx = b.left + b.width / 2, cy = b.top + b.height / 2, half = min / 2 - 1;
+      let b = e.getBoundingClientRect();
+      // behind a sheet over the foot of the page (My team, FL-368): scroll it into the clear, as a person would
+      const over = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+      if (over?.closest(".rb-sheet") && !e.closest(".rb-sheet")) { scrollBy({ top: b.top - 120, behavior: "instant" }); b = e.getBoundingClientRect(); }
+      const cx = b.left + b.width / 2, cy = b.top + b.height / 2, half = min / 2 - 1;
       // its own <label> counts: tapping a label works the control (the compare checkboxes are wrapped in one)
       const own = [e, ...(e.labels || [])];
       const hits = (x, y) => { const t = document.elementFromPoint(x, y); return !!t && own.some(o => t === o || o.contains(t)); };
@@ -84,7 +88,7 @@ def main():
     httpd, url = serve()
     small, nested, pressed, zoom, covered = defaultdict(set), defaultdict(set), defaultdict(set), defaultdict(set), set()
     targets = ([(v, None, False) for v in vs]
-               + [(x[0], x, False) for x in VARIANTS if x[0] in vs]
+               + [(x[0], x, False) for x in VARIANTS + DRAFT_VARIANTS if x[0] in vs]
                + [(x[0], x, True) for x in LIVE_VARIANTS if x[0] in vs])
     with sync_playwright() as p:
         browser = p.chromium.launch()
@@ -106,6 +110,8 @@ def main():
             if use_live:
                 check_live_view(page, v)
             page.wait_for_timeout(800)
+            if var and len(var) > 4:
+                open_draft(page, var)
             if not page.evaluate("matchMedia('(pointer: coarse)').matches"):
                 print("tap_check: the phone emulation doesn't report a coarse pointer, so touch styles weren't tested")
                 sys.exit(2)
