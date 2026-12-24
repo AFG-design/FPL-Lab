@@ -70,9 +70,28 @@ every 30 minutes in the 6 hours before a deadline and every 10 minutes during ma
   (`status`, `news`, `chance`, the price threshold), not a proxy.
 - Every number shown is labelled for what it is (xP for next GW vs over N GWs, start chance vs real starts,
   projected vs actual).
-- Check the page at ~390px and ~1280px wide, in both dark and light mode. The screen checks (`scripts/*_check.py`,
+- Look at every changed screen before showing it: rule 6 of Look and feel. The screen checks (`scripts/*_check.py`,
   run by `npm run layout`, `npm run players`, `npm run rivals`, and on every PR with screenshots kept) say in their
   docstrings what they check. `scripts/screenshots.py` is for the README shots.
+
+## Look and feel
+The owner's design corrections, 24 Dec 2026 (their words in quotes). They apply to every screen.
+1. **Flat colour on cards, pitches and panels, never a blend.** "remove the gradients": flat looks sharper and closer to
+   the official FPL app. Hard-edged stripes (`repeating-linear-gradient`) are fine. Checked by stylelint (`npm test`).
+2. **Neighbouring cards always have a gap of at least 8px or a dividing line.** "theres no seperation between the
+   cards": without one they merge into a block.
+3. **Panels in a row end at the same height, with no blank areas inside.** "I dont want any spaces in the modules on the
+   page it doesnt look right".
+4. **Each panel shows its answer, one short table and one button; the rest goes behind "Details".** "its looking quite
+   information dense there we dont want to overwhelem people".
+5. **Shirts and cards grow with the pitch; never enlarge the pitch alone.** "pich looks too big compared to players".
+   Size them as a share of the pitch (`--lu-w`, `--kit-w` in `views.css`), not in fixed pixels.
+6. **Look at every changed screen at 320, 390, 768, 1280, 1440, 1920 and 2560px, in dark and light, before showing it.**
+   "check your own work i cant keep calling it out", "make sure it works at all screen sizes".
+7. **No cartoon-style artwork; the official kits stay until the owner approves a realistic replacement.** "its looks like
+   a cartoon i dont want that": it makes the site look less serious (FL-353).
+8. **Show every visual change as before and after pictures. Before a redesign, look at the official FPL app and
+   competitors:** take ideas, don't copy. "let me see before and after", "we dont need to directly" copy.
 
 ## Checks before a PR
 - Run the verify skill (`.claude/skills/verify/SKILL.md`; `npm run verify` runs the same steps) and put its PASS/FAIL

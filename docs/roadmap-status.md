@@ -8,6 +8,11 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 24 Dec 2026: FL-361, the owner's design rules written down
+Eight rules from the owner's corrections to FL-350 to FL-359 are now in CLAUDE.md (Look and feel), so later sessions start from
+them. The owner approved all eight. The no-gradients rule is also a stylelint check; two exemptions remain, the loading shimmer
+and the fade under a pop-up's drag handle. Screens are now looked at from 320px to 2560px, not only 390px and 1280px.
+
 ## 24 Dec 2026: FL-359, Home is one board
 Both Home views are one frame of panels fitted edge to edge, after studying Football Manager's home screen. Each panel shows its
 answer first (the call, one short table, one button); sums, tie-breakers and the pitch key open from "Details". The pitch keeps its
