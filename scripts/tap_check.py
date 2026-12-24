@@ -1,5 +1,6 @@
 """Tap targets and two ARIA patterns on a touch screen (FL-124): opens every screen at 390px as a phone (touch, coarse
-pointer) and fails on a control smaller than MIN_PX, a control nested inside a <summary>, or aria-pressed on a tab.
+pointer) and fails on a control smaller than MIN_PX, a control nested inside a <summary>, aria-pressed on a tab, or a
+text field or list under 16px, which an iPhone zooms the page into and doesn't zoom back out (FL-360).
 
     python3 scripts/tap_check.py          # needs site/data.json and site/data-extra.json, like layout_check.py
     python3 scripts/tap_check.py --all    # list every failing element, not just a sample per kind
@@ -31,9 +32,14 @@ PROBE = r"""([sel, min]) => {
   const label = e => { const p = e.parentElement, pc = p ? name(p) : "";
     return (pc ? "." + pc.split(/\s+/)[0] + " > " : "") + e.tagName.toLowerCase() + (name(e) ? "." + name(e).split(/\s+/).join(".") : ""); };
   const txt = e => (e.getAttribute("aria-label") || e.textContent || "").trim().replace(/\s+/g, " ").slice(0, 30);
-  const out = { small: [], nested: [], pressedTab: [] };
+  const out = { small: [], nested: [], pressedTab: [], zoom: [] };
   for (const e of document.querySelectorAll("summary button, summary a[href], summary select, summary input, summary [role=button]"))
     out.nested.push({ sel: label(e), text: txt(e) });
+  // iOS zooms the page into a focused field whose text is under 16px, and doesn't zoom back out
+  for (const e of document.querySelectorAll("input:not([type=checkbox], [type=radio], [type=range], [type=hidden]), select, textarea")) {
+    const px = parseFloat(getComputedStyle(e).fontSize);
+    if (px < 16 && e.getClientRects().length) out.zoom.push({ sel: label(e), text: txt(e) || e.id, px });
+  }
   for (const e of document.querySelectorAll('[role=tab][aria-pressed]')) out.pressedTab.push({ sel: label(e), text: txt(e) });
   for (const e of document.querySelectorAll(sel)) {
     if (e.closest("[disabled],[aria-disabled=true],[hidden],[inert]") || e.matches(":disabled")) continue;
@@ -76,7 +82,7 @@ def main():
     vs = views()
     live_body = json.dumps(live_matchday_variant(json.loads((SITE / "data.json").read_text())))
     httpd, url = serve()
-    small, nested, pressed, covered = defaultdict(set), defaultdict(set), defaultdict(set), set()
+    small, nested, pressed, zoom, covered = defaultdict(set), defaultdict(set), defaultdict(set), defaultdict(set), set()
     targets = ([(v, None, False) for v in vs]
                + [(x[0], x, False) for x in VARIANTS if x[0] in vs]
                + [(x[0], x, True) for x in LIVE_VARIANTS if x[0] in vs])
@@ -112,6 +118,8 @@ def main():
                 nested[x["sel"]].add((x["text"], name))
             for x in r["pressedTab"]:
                 pressed[x["sel"]].add((x["text"], name))
+            for x in r["zoom"]:
+                zoom[f"{x['sel']} ({x['px']}px)"].add((x["text"], name))
             page.close()
         browser.close()
     httpd.shutdown()
@@ -126,12 +134,14 @@ def main():
     bad = show(f"Under {MIN_PX}x{MIN_PX}px on touch", small)
     bad += show("Controls inside a <summary>", nested)
     bad += show("aria-pressed on role=tab", pressed)
+    bad += show("Fields under 16px (an iPhone zooms the page into them)", zoom)
     if covered:
         print(f"({len(covered)} of these are covered at their centre by another element, so only their own box was "
               f"measured, e.g. {sorted(covered)[0]})")
     if bad:
         sys.exit(1)
-    print(f"Every control is at least {MIN_PX}x{MIN_PX}px on touch, none sits inside a <summary>, and no tab carries aria-pressed.")
+    print(f"Every control is at least {MIN_PX}x{MIN_PX}px on touch, none sits inside a <summary>, no tab carries "
+          "aria-pressed, and every field is at least 16px.")
 
 
 if __name__ == "__main__":

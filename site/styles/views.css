@@ -199,7 +199,7 @@ tr.mine td.sticky-col { box-shadow: inset 3px 0 0 var(--hi-text); }
 
 /* FL-156: player details beside the table, from 1280px wide (players.js SIDE_MIN) */
 .pl-split { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
-.pl-side { position: sticky; top: 108px; max-height: calc(100vh - 124px); overflow: auto; padding: 16px; }
+.pl-side { position: sticky; top: 108px; max-height: calc(100dvh - 124px); overflow: auto; padding: 16px; }
 .pl-side .bar { margin-bottom: 4px; }
 .pls-stats { grid-template-columns: 1fr 1fr; }
 .pls-h { margin: 16px 0 6px; font-size: var(--fs-sm); color: var(--muted); font-weight: 600; }
@@ -1916,13 +1916,18 @@ h4.rv-h { font-size: 18px; }
   .rb-x { min-width: 40px; min-height: 40px; }
   .rb-aff { min-height: 40px; }
   .rb-row-item { padding: 10px; }
-  .filters select, .filters input, .sel, .search-box input, input:not([type="checkbox"], [type="radio"]), select, textarea { font-size: 16px; }
+  .filters select, .filters input, .sel, .search-box input, .st-ce-row input[type="search"], input:not([type="checkbox"], [type="radio"]), select, textarea { font-size: 16px; }
 }
 
 /* Press feedback: a control shrinks slightly while pressed, so a tap visibly lands. No transition, so it never lags a
    quick tap; off with reduced motion. (Hover lifts on .pc give way to this while pressed.) */
 @media (prefers-reduced-motion: no-preference) {
   .btn:active, .seg button:active, .chipbtn:active, .searchbtn:active, .theme-toggle:active, .pl-chip:active,
-  .rs-btn:active, .tm-chip:active, .tm-slot:active, .rb-x:active, .pc:active, .sheetbody button:active, .bottomnav button:active, #sidenav button:active { transform: scale(.97); }
+  .rs-btn:active, .tm-chip:active, .tm-slot:active, .rb-x:active, .pc:active, .vm-dot:active, .xstar:active, .sheetbody button:active, .bottomnav button:active, #sidenav button:active { transform: scale(.97); }
   .pfold > summary:active { transform: scale(.99); }   /* a full-width row: 3% of it would be a lurch */
 }
+
+/* Text links, list rows and fold headings dim instead: shrinking a word or a full-width row looks like a jump. Colour
+   only, so it stays on with reduced motion. */
+.linkish:active, button.pname:active, .term:active, a[href]:not(.btn, .skip):active, summary:active, .dcc:active, .pvalt:active,
+.st-when:active, .stat.deadline[data-godl]:active { opacity: .6; }
