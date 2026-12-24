@@ -36,7 +36,7 @@ function fxShort(p, g) {
 const luTag = (o, p, cls) => p.np
   ? `<span class="${cls} lu-np" role="group" style="--club:${clubCol(p)}" aria-label="${esc(o.label)}">`
   : `<button type="button" class="${cls}" data-${o.act || "p"}="${o.id}" style="--club:${clubCol(p)}" aria-label="${esc(o.label)}">`;
-const luShirt = p => p.np ? "" : `<img class="shirt" src="${shirtURL(p)}" srcset="${shirtSet(p)}" sizes="74px" alt="" loading="lazy" onerror="this.remove()">`;
+const luShirt = p => p.np ? "" : `<img class="shirt" src="${shirtURL(p)}" srcset="${shirtSet(p)}" sizes="90px" alt="" loading="lazy" onerror="this.remove()">`;
 function luCard(o) {
   const p = P[o.id] || (o.np ? { ...o.np, status: "a", np: true } : null); if (!p) return "";
   const end = p.np ? "</span>" : "</button>";
@@ -142,23 +142,15 @@ const photoURL = p => `${PHOTO_BASE}/${p.tmp ? "placeholder" : p.code}.png`;
 // x: { r (live row), st (match state), played, pts (what counts, armband applied), mult, counts, role, note }.
 // The number already includes the armband (FPL's convention for actual points), so it is never doubled again; the
 // card says "C ×2" and the key says so too. "–" for a player whose matches haven't started.
-// his matches this gameweek so far, his team's score first: "W 2–1 HUL" ("hul" away, as on the fixture chips), one per
-// match in a double. Not started, or no score from FPL: left out, so the match state is all that shows.
-function liveResults(tid) {
-  return (D.live?.fixtures || []).filter(f => f.started && (f.h === tid || f.a === tid) && f.hs != null && f.as != null).map(f => {
-    const home = f.h === tid, us = home ? f.hs : f.as, them = home ? f.as : f.hs, opp = T[home ? f.a : f.h].short;
-    return `${f.done ? (us > them ? "W " : us < them ? "L " : "D ") : ""}${us}–${them} ${home ? opp : opp.toLowerCase()}`;
-  });
-}
 function liveItem(x) {
   const p = P[x.r.id]; if (!p) return null;
   const big = x.st.key === "toplay" && !x.played ? "–" : String(x.pts);
   const sub = x.note || (x.mult > 1 ? `${x.st.label} · C ×${x.mult}` : x.st.label);
   const role = x.role === "capvice" ? "capvice" : x.role;
   const label = `${p.name}, ${T[p.team].name}, ${x.st.label}${big === "–" ? "" : `, ${x.pts} actual point${x.pts === 1 ? "" : "s"}${x.mult > 1 ? ` including the ×${x.mult} armband` : ""}`}${x.counts === false ? ", not counted (bench)" : ""}${x.note ? ", " + x.note : ""}${role === "cap" ? ", captain" : role === "capvice" ? ", vice-captain wearing the armband" : role === "vice" ? ", vice-captain" : ""}${p.status !== "a" ? `, ${p.news || "flagged"}` : ""}. Opens player details`;
-  // Cards (FL-351): the result of his match, plus the state when it adds something (a finished match needs no word for it). A bench player who doesn't count says so in words, or that he didn't play. "C ×2" beside the number marks the
+  // Cards (FL-351): the match state, only when it adds something (a finished match needs no word for it). A bench player who doesn't count says so in words, or that he didn't play. "C ×2" beside the number marks the
   // armband (the key says it's included). The screen-reader label always gives the state in full.
-  const state = x.counts === false && !x.note && x.st.key !== "dnp" ? "Not counted" : [x.st.key === "done" ? "" : x.st.label, ...(x.st.key === "dnp" ? [] : liveResults(p.team))].filter(Boolean).join(" · ");
+  const state = x.counts === false && !x.note && x.st.key !== "dnp" ? "Not counted" : x.st.key === "done" ? "" : x.st.label;
   const foot = [];
   if (x.note) foot.push(esc(x.note));
   return { id: x.r.id, big, sub, role, label, cls: `lvc lvc-${x.st.key}${x.counts === false ? " lvc-nocount" : x.pts >= 10 && big !== "–" ? " haul" : ""}`,

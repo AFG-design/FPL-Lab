@@ -934,8 +934,9 @@ tr.is-rival td { background: var(--sel-bg); }
    Under the number: the fixture as a full-width difficulty bar, or the match result; then a footer for what the screen
    adds (the next-3 run and Sell/Buy price, or a note). The tile is the same in both themes, as the turf is.
    Tiles in a row share one height: the last bar stretches to fill. */
-.lu-cards .pitch, .pitch:has(.pc.past) { gap: 10px; padding: 16px 10px 14px; background: repeating-linear-gradient(180deg, var(--turf) 0 56px, var(--turf-2) 56px 112px); }
-.lu-cards .pitch::before, .lu-cards .pitch::after { opacity: .55; }
+.lu-cards .pitch, .pitch:has(.pc.past) { --turf: #1b6f43; --turf-2: #1f7849; --chalk: rgb(255 255 255 / 45%);
+
+  gap: 12px; padding: 16px 10px 14px; background: repeating-linear-gradient(180deg, var(--turf) 0 56px, var(--turf-2) 56px 112px); }
 .lu-cards { --lu-gap: 8px; }
 .lu-cards .row { gap: var(--lu-gap); align-items: stretch; }
 .lu-cards .luc { flex: 0 1 var(--lu-w, 120px); width: auto; container-type: inline-size; }
@@ -951,17 +952,23 @@ tr.is-rival td { background: var(--sel-bg); }
   --accent-text: #4fcf8a;
   --accent-fg: #04140b;
   --line: rgb(255 255 255 / 12%);
-  --kit-w: 74px;
-  --kit-h: 70px;
+  --kit-w: 88px;
+  --kit-h: 92px;
 
-  min-width: 0; padding: 0; border: 0; border-radius: 6px; background: rgb(0 0 0 / 24%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 14%); color: var(--fg); text-align: center;
+  /* the 2px frame keeps both bars inside the tile */
+  min-width: 0; padding: 2px; border: 0; border-radius: 6px; background: rgb(0 0 0 / 24%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 16%); color: var(--fg); text-align: center;
 }
-.bench :is(.luc, .pc.past) { background: color-mix(in srgb, var(--turf) 70%, #000); }
+.bench :is(.luc, .pc.past) { background: #1a5c3a; }
 
 @media (hover: hover) and (pointer: fine) { :is(.lu-cards .luc, .pc.past):hover { background: rgb(0 0 0 / 40%); } }
 .lu-cards .luc:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .lu-cards .luc.sel { outline: 2px solid var(--hi); outline-offset: 1px; border-color: var(--hi); }
 .lu-cards .lu-box { position: relative; display: flex; flex-direction: column; box-sizing: border-box; height: 100%; }
+
+/* each line spreads across the pitch like a formation instead of huddling in the middle; capped so it holds on wide screens */
+:is(.lu-cards .pitch, .pitch:has(.pc.past)) .row { justify-content: space-evenly; width: 100%; max-width: 800px; margin-inline: auto; }
+
+@media (min-width: 641px) { :is(.lu-cards .pitch, .pitch:has(.pc.past)) { gap: 18px; padding: 22px 14px 20px; } }
 
 /* badges: in the tile's top corners, stacked when there are two */
 .lu-cards .lu-bdg { position: absolute; z-index: 1; top: 4px; display: flex; flex-direction: column; gap: 3px; }
@@ -979,26 +986,26 @@ tr.is-rival td { background: var(--sel-bg); }
 .lu-cards .lu-kit { display: block; width: var(--kit-w); max-width: 100%; height: var(--kit-h); margin: 0 auto; padding-top: 5px; box-sizing: border-box; overflow: hidden; }
 .lu-cards .shirt { display: block; width: 100%; height: 100%; margin: 0; object-fit: cover; object-position: top; }
 .pc.past .shirt { width: var(--kit-w); max-width: 100%; height: var(--kit-h); margin: 0 auto; padding-top: 5px; box-sizing: border-box; object-fit: cover; object-position: top; }
-.lu-cards .nm, .pc.past .nm { display: block; max-width: none; overflow: hidden; padding: 3px 3px 2px; background: #fff; color: #18191b; font-family: var(--display); font-size: 16px; font-weight: 700; letter-spacing: .01em; line-height: 18px; white-space: nowrap; text-overflow: ellipsis; }
+.lu-cards .nm, .pc.past .nm { display: block; max-width: none; overflow: hidden; padding: 2px 3px 1px; border-radius: 4px 4px 0 0; background: #fff; color: #18191b; font-family: var(--display); font-size: 16px; font-weight: 700; letter-spacing: .01em; line-height: 18px; white-space: nowrap; text-overflow: ellipsis; }
 .lu-cards .lu-long .nm { font-size: 15px; }
 .lu-cards .lu-xlong .nm { font-size: 13.5px; letter-spacing: 0; }
 
 /* 2 the number on the dark bar, then the fixture or his match */
 .lu-cards :is(.lu-pts, .lu-asm, .lu-sub, .lu-foot), .pc.past :is(.xp, .pc-meta, .subtag) { display: block; background: var(--bar); }
-.lu-cards .lu-box > :last-child { flex-grow: 1; border-radius: 0 0 6px 6px; }
-.lu-cards .lu-pts { display: flex; align-items: baseline; justify-content: center; gap: 3px; padding: 4px 2px 3px; line-height: 1; }
-.lu-cards .xp, .pc.past .xp { font-family: var(--display); font-size: 25px; font-weight: 700; line-height: 1; letter-spacing: .01em; }
+.lu-cards .lu-box > :last-child { flex-grow: 1; border-radius: 0 0 4px 4px; }
+.lu-cards .lu-pts { display: flex; align-items: baseline; justify-content: center; gap: 3px; padding: 2px; line-height: 1; }
+.lu-cards .xp, .pc.past .xp { font-family: var(--display); font-size: 21px; font-weight: 700; line-height: 1; letter-spacing: .01em; }
 .lu-cards .xp.asm { color: var(--fg); text-decoration: underline dotted var(--muted) 1.5px; text-underline-offset: 3px; }
 .lu-cards .lu-unit { font-size: 11px; font-weight: 600; color: var(--muted); }
 .lu-cards .lu-mult { font-size: 11px; font-weight: 800; color: var(--hi-text); }
 .lu-cards .lu-asm { font-size: 11px; font-style: italic; color: var(--muted); line-height: 1.2; }
-.lu-cards .lu-sub { padding: 0 2px 5px; font-size: 11px; line-height: 1.25; color: var(--muted); }
+.lu-cards .lu-sub { padding: 0 2px 3px; font-size: 11px; line-height: 1.25; color: var(--muted); }
 .lu-cards .lu-sub:has(.fdr) { display: flex; gap: 1px; padding: 0; overflow: hidden; }
-.lu-cards .lu-sub .fdr { flex: 1 1 0; justify-content: center; min-width: 0; padding: 3px 1px; border-radius: 0; font-size: 12px; line-height: 14px; }
+.lu-cards .lu-sub .fdr { flex: 1 1 0; justify-content: center; min-width: 0; padding: 2px 1px; border-radius: 0; font-size: 12px; line-height: 14px; }
 .lu-cards .lu-sub .fdr .eudot { display: none; }
 
 /* 3 footer */
-.lu-cards .lu-foot { display: grid; align-content: center; gap: 2px; justify-items: center; padding: 5px 3px; font-size: 11px; line-height: 1.25; color: var(--muted); }
+.lu-cards .lu-foot { display: grid; align-content: center; gap: 2px; justify-items: center; padding: 3px; font-size: 11px; line-height: 1.25; color: var(--muted); }
 .lu-cards .lu-fl { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 5px; max-width: 100%; }
 .lu-cards .lu-fk { white-space: nowrap; }
 .lu-cards .lu-price { font-weight: 650; color: var(--fg); }
@@ -1013,10 +1020,10 @@ tr.is-rival td { background: var(--sel-bg); }
 
 /* Review's past teams */
 .pc.past { display: flex; flex-direction: column; flex-basis: 116px; }
-.pc.past .xp { padding: 4px 2px 3px; }
-.pc.past .pc-meta { display: flex; padding: 0 2px 5px; }
+.pc.past .xp { padding: 2px; }
+.pc.past .pc-meta { display: flex; padding: 0 2px 3px; }
 .pc.past .subtag { padding-bottom: 5px; }
-.pc.past > :last-child { flex-grow: 1; align-content: flex-start; border-radius: 0 0 6px 6px; }
+.pc.past > :last-child { flex-grow: 1; align-content: flex-start; border-radius: 0 0 4px 4px; }
 .pc.past .badge { top: 4px; right: 4px; }
 
 /* every card in a lineup takes the width its busiest row allows (up to 120px), so a three-card row matches the rest */
@@ -1029,34 +1036,34 @@ tr.is-rival td { background: var(--sel-bg); }
 
 /* narrow tiles (busy rows on smaller screens): smaller faces, the run without its words (the key and label say it) */
 @container (max-width: 100px) {
-  .lu-cards .lu-box { --kit-w: 60px; --kit-h: 56px; }
+  .lu-cards .lu-box { --kit-w: 68px; --kit-h: 70px; }
   .lu-cards .lu-bdg { top: 3px; }
   .lu-cards .lu-bdg.l { left: 3px; }
   .lu-cards .lu-bdg.r { right: 3px; }
   .lu-cards .nm { font-size: 14px; line-height: 16px; }
   .lu-cards .lu-long .nm { font-size: 13px; }
   .lu-cards .lu-xlong .nm { font-size: 11.5px; }
-  .lu-cards .xp { font-size: 22px; }
+  .lu-cards .xp { font-size: 20px; }
   .lu-cards .lu-fk { display: none; }
 }
 
 @container (max-width: 74px) {
-  .lu-cards .lu-box { --kit-w: 50px; --kit-h: 46px; }
+  .lu-cards .lu-box { --kit-w: 56px; --kit-h: 58px; }
   .lu-cards .lu-role { width: 15px; height: 15px; }
   .lu-cards .flag { height: 14px; padding: 0 3px; line-height: 14px; }
-  .lu-cards .nm { padding-inline: 1px; font-size: 13px; letter-spacing: 0; }
-  .lu-cards .lu-long .nm { font-size: 11.5px; }
-  .lu-cards .lu-xlong .nm { font-size: 11px; }
-  .lu-cards .xp { font-size: 20px; }
+  .lu-cards .luc { padding: 1px; }
+  .lu-cards .nm { padding-inline: 0; font-size: 13px; letter-spacing: 0; }
+  .lu-cards .lu-long .nm { font-size: 11px; letter-spacing: -.02em; }
+  .lu-cards .lu-xlong .nm { font-size: 11px; letter-spacing: -.03em; }
+  .lu-cards .xp { font-size: 19px; }
   .lu-cards .lu-unit { display: none; }
   .lu-cards .lu-sub .fdr { font-size: 11px; }
-  .lu-cards .lvc .lu-sub { padding-inline: 0; letter-spacing: -.025em; }   /* "W 3–2 MUN" on one line */
 }
 
 @media (max-width: 640px) {
-  .pc.past { --kit-w: 50px; --kit-h: 46px; flex-basis: 68px; }
-  .pc.past .nm { padding-inline: 1px; font-size: 12px; letter-spacing: 0; line-height: 16px; }
-  .pc.past .xp { font-size: 20px; }
+  .pc.past { --kit-w: 56px; --kit-h: 58px; flex-basis: 68px; padding: 1px; }
+  .pc.past .nm { padding-inline: 0; font-size: 11.5px; letter-spacing: -.02em; line-height: 16px; }
+  .pc.past .xp { font-size: 19px; }
 }
 
 @media (max-width: 640px) {

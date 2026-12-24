@@ -11,7 +11,7 @@ sheet and went stale. Git history has them.
 ## 24 Dec 2026: FL-351, pitch cards built like the official FPL pitch
 The owner disliked the pitch cards, then a version with a club-colour fade, and asked for the official FPL look. Each card
 is now a see-through tile filled by the shirt, a white name bar and a dark points bar, in FPL LAB's own colours. The
-fixture is a full-width difficulty bar, and Current GW adds his match result. Gone: the club-colour stripe from FL-344,
+fixture is a full-width difficulty bar. The pitch is a brighter flat green and each line spreads across it. Gone: the club-colour stripe from FL-344,
 "Finished" and "Armband included" on every card. No gradients on the cards or their pitch. The Kits style is unchanged.
 Competitor sites couldn't be opened from the build session, so only the official site was used as a reference.
 
