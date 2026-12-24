@@ -8,7 +8,8 @@ VIEWS (site/js/core/state.js, so new screens are covered without editing this fi
   - no JavaScript errors (uncaught exceptions or console.error);
   - no "This section couldn't be drawn" error card (the per-view error boundary in nav.js);
   - no sideways scroll of the whole page (wide tables scroll inside their own box, which is fine);
-  - every file the page loads from this site exists (a 404 on a script, stylesheet or data file fails).
+  - every file the page loads from this site exists (a 404 on a script, stylesheet or data file fails);
+  - the starters on one pitch are all the same size, card and shirt, whatever the formation (FL-366).
 It saves a full-page screenshot of every view and width, so a reviewer can look without running anything.
 Views with more than one state behind a remembered switch are also opened in each state (VARIANTS: the Planner's Transfer paths, the Kits lineup style and the homepage's
 Current GW view), as "<view>-<state>".
@@ -109,6 +110,15 @@ def live_matchday_variant(data):
     return d
 
 
+# FL-366: every pitch whose starters differ in width, card or shirt (a line of five used to shrink its players only)
+UNEVEN = """() => [...document.querySelectorAll('.pitchwrap .pitch')].filter(p => p.offsetWidth).flatMap(p => {
+  const name = p.getAttribute('aria-label'), spread = sel => {
+    const w = [...p.querySelectorAll(sel)].map(e => e.getBoundingClientRect().width);
+    return w.length && Math.max(...w) - Math.min(...w) > 1 ? `${Math.round(Math.min(...w))} to ${Math.round(Math.max(...w))}px` : ''; };
+  const card = spread('.pc'), shirt = spread('img.shirt');
+  return [card && `${name}: cards are ${card} wide`, shirt && `${name}: shirts are ${shirt} wide`].filter(Boolean); })"""
+
+
 def check_live_view(page, view):
     # Fail if the page loaded but the live controls we intended to measure are missing.
     selector = {"week": ".live-panel .lv-bench .lv-toplay", "xptable": 'button[data-xlive="1"]'}[view]
@@ -188,6 +198,7 @@ def main():
                         .filter(e => e.getBoundingClientRect().right > cw + 1 && !e.closest('.tablebox'))
                         .slice(0, 3).map(e => e.tagName.toLowerCase() + (e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\\s+/).join('.') : ''))""", cw)
                     errs.append(f"page scrolls sideways: {sw}px content in a {cw}px window (widest: {', '.join(wide) or 'outside #app'})")
+                errs += page.evaluate(UNEVEN)
                 page.screenshot(path=str(out / f"{name}-{size}.png"), full_page=True)
                 if v == "players" and not var:
                     # The Columns picker is a popover, closed by default: open it and check again, as "players-columns".
