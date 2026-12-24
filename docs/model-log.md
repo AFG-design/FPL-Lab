@@ -163,45 +163,25 @@ from odds/archive/ since PR #24, 31 Oct 2026).
 - **Kind, confirmed by the owner on 24 Dec after seeing the results:** known-error fix, because the model broke a published league rule. The backlog row, written first, called it an accuracy change, and the choice decides the result: the accuracy test reads the coming gameweek's squared miss, which this can't move, so as an accuracy change it would be Don't adopt.
 - **Variants:** two versions were run. The first was corrected before the official run: a check of predicted against real bans showed it predicted too many (15.0% v 10.5% for players on 4 or 9 cards). Cause: one card from a ban, players are booked less than their record says (14.4% of appearances v 20.7% expected, `n = 631`, the same way in all three seasons), while players on 3 cards are booked as expected (18.6% v 18.2%). `CAREFUL = 0.7` applies that. It is measured from booking counts, not tuned on points, but it was added after seeing the first version's results and on the same seasons as the results below, so they flatter it a little.
 
+  Measured on the code as merged. A first run had FL-352 (one XI per club, not in this change) switched on in both arms and gave the
+  same answer: pooled 5-GW picks −0.029 [−0.111, +0.047], squared miss on the changed player-weeks −0.0421 [−0.0864, +0.0045].
+
   | | `ban_risk` on v off |
   |---|---|
-  | Pooled 5-GW picks (deciding) | −0.029 [−0.111, +0.047] ~0 |
-  | 5-GW picks 2024/25 · 2025/26 · now | +0.02 · −0.08 · −0.12 (all ~0) |
+  | Pooled 5-GW picks (deciding) | −0.014 [−0.076, +0.051] ~0 |
+  | 5-GW picks 2024/25 · 2025/26 · now | −0.05 · +0.02 · −0.10 (all ~0) |
   | Pooled squared miss, 1-GW picks, part scores | exactly 0: they judge the coming gameweek only |
   | No-harm failures | none |
   | `--compare` flags (now / now+log / past) | none |
-  | Predicted v real bans, players on 4 or 9 cards | 11.4% v 10.5% (`n = 2,166`) |
-  | xP of every player-week it changes (1 to 4 GWs after the coming one) | 2.99 → 2.80, real points 2.75 (`n = 5,935`) |
-  | Squared miss on those player-weeks | −0.0421 [−0.0864, +0.0045]; better in each season, range just includes zero |
+  | Predicted v real bans, players on 4 or 9 cards | 11.4% v 10.5% (`n = 2,169`) |
+  | xP of every player-week it changes (1 to 4 GWs after the coming one) | 3.00 → 2.82, real points 2.74 (`n = 5,996`) |
+  | Squared miss on those player-weeks | −0.0485 [−0.0927, −0.0020]; better in each season |
 
-- **Size:** on 24 Dec it takes about 0.3 to 0.4 points a gameweek off De Cuyper, Groß, Tavernier and Thiago (all on 4 cards) for GW18–20, and nothing after that. It matters for transfers between close players, not for the coming gameweek.
+- **Size:** on 24 Dec it takes about 0.2 to 0.4 points a gameweek off De Cuyper, Groß, Tavernier and Thiago (all on 4 cards) for GW18–20, and nothing after that. It matters for transfers between close players, not for the coming gameweek.
 - **Missing or odd data:** live card counts are FPL's own season total (missing: the build fails, never taken as none). Match numbers follow kick-off dates; if a club has an undated fixture they follow gameweeks. A postponed match with no gameweek isn't counted until it has one.
 - **Planner replay:** not required for a known-error fix; not run.
 - **Tests changed:** seven test files and `test_return_date.py` gained FPL's `yellow_cards` field in their made-up players (the live build now needs it; no assertion changed). `test_xmins_sell_shadow` runs with `ban_risk` off, because fewer minutes next week now also means a slightly smaller chance of a ban later.
 - **Decision row:** known-error fix, picks interval includes zero → **Adopt as Marginal.** Re-check at season end against `{"ban_risk": false}`.
-
-## 24 Dec 2026 — FL-352: one XI per club (`xi_w = 1.0`) (accuracy change; planner replay pending, not decided)
-
-- **Log check:** searched `docs/model-log.md` for `eleven`, `990`, `sum to 11`, `normalis`, `start squeeze`, `line-up competition`, `rotation`, `goal-sum`. Nothing has tested start chances adding up per club. Nearest: FL-237 (goal-sum fix, Don't adopt: scaled goals to team totals) and FL-329 (next man up, Don't adopt: moved an absentee's *goals* to team-mates). This moves *start chances*, never goals per 90.
-- **What was wrong:** the minutes model judges each player alone. In the saved GW10–17 deadline snapshots a club's start chances added up to anything from 8.5 to 11.6, not 11. At clubs more than one outfield starter short, fit players given 3–30% to start did so 26.7% of the time against 14.0% projected (`n = 146`, GW10–16).
-- **Change:** in every projected gameweek each club's chances move on the log-odds scale until they add up to 1 keeper and 10 outfield (`fplmodel.one_xi`). Only players with no doubt over them move: FPL's own chance is never overruled, and players who are out stay out.
-- **Kind and variants (fixed before the official run):** accuracy change. V1 club totals, full strength; V2 by position (club's DEF/MID/FWD split over its last 5 games), half strength; V3 by position, full strength. Disclosure: rough versions of all three were tried first in a scratch script on the same seasons, so the intervals are a little flattering.
-
-  | | V1 | V2 | V3 |
-  |---|---|---|---|
-  | Pooled 5-GW picks | +0.065 [−0.039, +0.161] | +0.042 [−0.039, +0.130] | −0.012 [−0.134, +0.113] |
-  | **Pooled squared miss (deciding)** | **−0.0103 [−0.0153, −0.0053]** | −0.0063 [−0.0114, −0.0011] | −0.0039 [−0.0143, +0.0069] |
-  | Pooled start-chance Brier | +0.00012 [−0.00001, +0.00026] | +0.00034 worse | +0.00216 worse |
-  | Pooled 60+ minutes Brier | −0.00022 [−0.00041, −0.00004] | −0.00020 ~0 | +0.00072 worse |
-  | 5-GW picks 2024/25 · 2025/26 · now | +0.01 · +0.12 · +0.19 | +0.06 · +0.02 · +0.22 | −0.03 · +0.00 · +0.29 |
-  | 1-GW picks 2024/25 · 2025/26 · now | +0.02 · +0.02 · +0.03 | +0.02 · +0.04 · −0.04 | −0.02 · +0.03 · −0.01 |
-  | No-harm failures | none | none | none |
-  | `--compare` flags (now / now+log / past) | none | none | 1 (2024/25 FWD 0–2 xP) |
-
-- **This season with the status log (as the live build runs), V1:** correlation `0.4168 → 0.4197`, start-chance Brier `−0.00118 [−0.00186, −0.00051]` better, 60+ minutes `−0.00104 [−0.00151, −0.00051]` better, DefCon better. The start-chance gain only shows here because the past seasons have no injury flags.
-- **Size:** small. Knowing every line-up in advance would cut this season's live squared miss by about 0.335 (GW8–16), so this collects only a few per cent of that.
-- **Missing or odd data:** a club with too few fit players for a group keeps the minutes model's own chances, and `validate.check_one_xi` warns on the Health page.
-- **Planner replay:** running (`tools/replay_compare.py --params '{"xi_w": 1.0}'`, seeds 0–4). Decision waits for it.
 
 ## 23 Dec 2026 — FL-295: earlier planner settings re-checked on five seeds (none reverted)
 
