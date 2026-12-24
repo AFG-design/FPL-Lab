@@ -8,6 +8,14 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 24 Dec 2026: FL-363, one Optimise button and a Build tab that counts transfers properly
+The owner liked how fpl.team and FPL Copilot optimise a team with one button and felt ours didn't work well. It didn't: the
+Rebuild tab added its moves on top of the week's planned ones (7 transfers and a −12 hit from one press), its "Best 15
+(Wildcard)" never played the chip, the page froze for about 5 seconds, and Re-plan could answer differently from the
+recommended plan. The Planner is now My team (one Optimise button, options folded), Build and Compare. Dropped: the separate
+Plan and Edit tabs, and Rebuild's six optimise modes ("Use 1 FT", "Use all FT"), because they forced moves the planner's own
+rule rejects; Other plans still shows the best plan for each number of moves.
+
 ## 24 Dec 2026: FL-362, smaller pitches and separate Home panels
 The owner found the pitch huge and Home "like one block". On a laptop the pitch filled 80 to 89% of the screen's height; it is now
 about 60 to 70%, with shirts and cards shrunk to match, and no pitch is wider than its players fill. The bench stands beside the pitch

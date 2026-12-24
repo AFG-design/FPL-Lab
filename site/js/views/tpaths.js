@@ -165,7 +165,7 @@ function vTpaths() {
         <span class="lbl">Never pick</span><div>${SB.rules.banned.length ? SB.rules.banned.map(i => `<button class="btn sm" data-unrule="banned:${i}" aria-label="Remove ${esc(P[i]?.name)}">${esc(P[i]?.name || "?")} ✕</button>`).join(" ") : '<span class="muted">none: ban a player from his info panel</span>'}</div>
         <span class="lbl">Hits</span><div><select id="hitsSel" aria-label="Hits allowed" class="sel">${[["", "Only a necessary hit"], ["0", "No hits"]].map(([v, l]) => `<option value="${v}" ${String(SB.rules.maxHits ?? "") === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
       </div>
-      <p class="note">Locks, bans and the hit limit are the same ones Re-plan with my rules uses in Edit. Captains you fixed in a path are kept when it's optimised.</p></div>` : "";
+      <p class="note">Locks, bans and the hit limit are the ones under Optimise → Options in My team. Captains you fixed in a path are kept when it's optimised.</p></div>` : "";
 
   const form = TP.form ? `<form class="tp-panel tp-form" id="tpForm">
       <label>Name <input id="tpName" maxlength="24" required value="${esc(`Path ${nDrafts + 1}`)}"></label>

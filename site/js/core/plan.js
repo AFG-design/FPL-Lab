@@ -142,7 +142,7 @@ function setPlan(moves, source, solved = null) {
 }
 function editPlan(fn) { rememberPlan(); fn(); SB.source = "custom"; SB.solved = null; sanitize(); saveSandbox(); }
 function planName() {
-  if (SB.source.startsWith("replan:")) return "Re-planned";
+  if (SB.source.startsWith("replan:")) return "Optimised plan";
   if (SB.source.startsWith("plan:")) { const k = SB.source.slice(5); if (D.plans[k] && sameMoves(planMoves(D.plans[k]), SB.moves)) return planLabel(k) + " plan"; }
   return SB.moves.length ? "Your plan" : "No transfers";
 }
@@ -152,7 +152,7 @@ function planName() {
 // (FPL since 2024/25); a Free Hit week's moves last that week only, then the squad and bank go back; Bench Boost adds
 // the bench's points; Triple Captain counts the captain three times. Missing or ambiguous: a pin for a chip you've
 // already used, outside its window (D.chips from/to) or outside the plan's weeks, or a second chip on the same week,
-// is dropped when the plan loads (cleanChips) and the Re-plan panel says why; nothing is pinned for you. Server plans
+// is dropped when the plan loads (cleanChips) and the Optimise options say why; nothing is pinned for you. Server plans
 // (D.plans) carry no chips.
 const CHIP_NAME = { wildcard: "Wildcard", freehit: "Free Hit", bboost: "Bench Boost", "3xc": "Triple Captain" };
 const CHIP_SHORT = { wildcard: "WC", freehit: "FH", bboost: "BB", "3xc": "TC" };

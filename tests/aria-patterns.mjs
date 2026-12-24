@@ -30,7 +30,7 @@ function app() {
     P = Object.fromEntries(players.map(p => [p.id, p])); T = D.teams; GWS = PG = [10, 11];
     S.mode = "balanced"; SB = null; loadSandbox();
     // the Planner's tab bodies aren't under test here: only the tabs and the panel that wraps them
-    pvPlan = vTpaths = plannerEditor = plannerRebuild = () => "<p>body</p>";
+    vTpaths = plannerEditor = plannerRebuild = () => "<p>body</p>";
   `, ctx);
   return expr => vm.runInContext(expr, ctx);
 }
@@ -42,13 +42,13 @@ test("an AFG row's summary holds no control; the player button is in the expande
   assert.match(html.split("</summary>")[1], /<button[^>]*data-p="1"[^>]*>Player 1: player details<\/button>/);
 });
 
-// four tabs (Plan, Edit, Rebuild, Compare); the older stored values "mine" and "suggest" open Plan
-for (const [view, tab] of [["plan", "plan"], ["edit", "edit"], ["rebuild", "rebuild"], ["compare", "compare"], ["mine", "plan"], ["suggest", "plan"]]) {
+// three tabs (My team, Build, Compare); the older stored values "plan", "mine" and "suggest" open My team
+for (const [view, tab] of [["plan", "edit"], ["edit", "edit"], ["rebuild", "rebuild"], ["compare", "compare"], ["mine", "edit"], ["suggest", "edit"]]) {
   test(`Planner tabs are a tablist with ${view} selected: aria-selected, one tab in the Tab order, a tabpanel`, () => {
     const run = app();
     run(`S.pview = ${JSON.stringify(view)}`);
     const tabs = [...run("pvTabs()").matchAll(/<button[^>]*role="tab"[^>]*>/g)].map(m => m[0]);
-    assert.equal(tabs.length, 4);
+    assert.equal(tabs.length, 3);
     for (const t of tabs) {
       assert.doesNotMatch(t, /aria-pressed/, "tabs carry aria-selected, not aria-pressed");
       assert.match(t, /aria-controls="pvpanel"/);

@@ -52,7 +52,7 @@ Tag every finding (the only severity scale; AGENTS.md points here):
   silent default is **Important** (CLAUDE.md, Missing data). The PR must say what happens when the input is missing.
 
 ## 4. Planner and server parity, and FPL's rules
-- `optimise.py` (server plans) and `site/plan-solver.js` (Re-plan) must solve the same problem with the same settings
+- `optimise.py` (server plans) and `site/plan-solver.js` (Optimise and Fill in the Planner) must solve the same problem with the same settings
   (`plan_rules`, FL-075). A constraint added to one and not the other is **Important**. So is a planner setting copied
   into the browser instead of read from `plan_rules`. `tests/test_planner_parity.py` checks the plan value only, so
   read both diffs.
