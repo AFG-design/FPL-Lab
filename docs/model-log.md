@@ -2,7 +2,7 @@
 
 ## On probation (Adopt as Marginal): re-check list
 Re-run each with `bench.py` at the stated time, candidate = the old value against main. Revert if the gain has gone.
-- **ban_risk (FL-355)** (proposed 24 Dec 2026, entry below; owner to confirm). Known-error fix. Re-check at season end against
+- **ban_risk (FL-355)** (adopted 24 Dec 2026, entry below). Known-error fix. Re-check at season end against
   `{"ban_risk": false}`: predicted against real bans for players on 4 or 9 cards (11.4% v 10.5%), and `CAREFUL` (0.7) with
   the full season's booking counts. The bench's 1-GW lines can't move, so don't judge it on them.
 - **foreign_priors (`understat/foreign_priors.json`, FL-334)** (adopted 21 Dec 2026, entry below). Targeted newcomer
@@ -155,12 +155,12 @@ What has been tested on the projection model, with results, so ideas aren't re-t
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
 
-## 24 Dec 2026 — FL-355: bans from yellow cards (`ban_risk = True`) (proposed: Adopt as Marginal, if the owner agrees it is a known-error fix)
+## 24 Dec 2026 — FL-355: bans from yellow cards (`ban_risk = True`) (known-error fix, Adopt as Marginal)
 
 - **Log check:** searched `docs/model-log.md` for `yellow`, `ban`, `suspen`, `booking`, `tightrope`, `card`. Cards had only been scored (−1 each); nothing had tested the ban they lead to.
 - **What was wrong (recorded in the backlog as FL-355 before any code):** the league bans a player for one match when he reaches 5 yellow cards by his club's 19th match, two for 10 by the 32nd, three for 15 by the 38th. The model ignored it, so every later gameweek was projected as if no ban could come. Over 2024/25, 2025/26 and 2026/27, **0 of 76** players who reached 5 by match 19 played the next match; 144 of 152 who reached 5 after that did.
 - **Change:** each player's card count is followed match by match (`fplmodel.ban_step`), using the yellow-card rate the model already has, and his start and sub chances in later gameweeks are cut by the chance he is banned. The coming gameweek is never touched: FPL's own flag covers a ban already earned. Team-mates' chances are left alone (each would gain about 0.01).
-- **Kind, for the owner to confirm:** logged as a known-error fix, because the model broke a published league rule. The backlog row, written first, called it an accuracy change, and the choice decides the result: the accuracy test reads the coming gameweek's squared miss, which this can't move, so as an accuracy change it would be Don't adopt.
+- **Kind, confirmed by the owner on 24 Dec after seeing the results:** known-error fix, because the model broke a published league rule. The backlog row, written first, called it an accuracy change, and the choice decides the result: the accuracy test reads the coming gameweek's squared miss, which this can't move, so as an accuracy change it would be Don't adopt.
 - **Variants:** two versions were run. The first was corrected before the official run: a check of predicted against real bans showed it predicted too many (15.0% v 10.5% for players on 4 or 9 cards). Cause: one card from a ban, players are booked less than their record says (14.4% of appearances v 20.7% expected, `n = 631`, the same way in all three seasons), while players on 3 cards are booked as expected (18.6% v 18.2%). `CAREFUL = 0.7` applies that. It is measured from booking counts, not tuned on points, but it was added after seeing the first version's results and on the same seasons as the results below, so they flatter it a little.
 
   | | `ban_risk` on v off |
@@ -178,7 +178,7 @@ from odds/archive/ since PR #24, 31 Oct 2026).
 - **Missing or odd data:** live card counts are FPL's own season total (missing: the build fails, never taken as none). Match numbers follow kick-off dates; if a club has an undated fixture they follow gameweeks. A postponed match with no gameweek isn't counted until it has one.
 - **Planner replay:** not required for a known-error fix; not run.
 - **Tests changed:** seven test files and `test_return_date.py` gained FPL's `yellow_cards` field in their made-up players (the live build now needs it; no assertion changed). `test_xmins_sell_shadow` runs with `ban_risk` off, because fewer minutes next week now also means a slightly smaller chance of a ban later.
-- **Decision row:** known-error fix, picks interval includes zero → **Adopt as Marginal, waiting for the owner to confirm the kind.** Re-check at season end against `{"ban_risk": false}`.
+- **Decision row:** known-error fix, picks interval includes zero → **Adopt as Marginal.** Re-check at season end against `{"ban_risk": false}`.
 
 ## 24 Dec 2026 — FL-352: one XI per club (`xi_w = 1.0`) (accuracy change; planner replay pending, not decided)
 
