@@ -10,11 +10,11 @@ def _make_ctx(status_log=None):
         ],
         "elements": [
             {"id": 1, "web_name": "FitStarter", "element_type": 3, "team": 1, "now_cost": 80,
-             "status": "a", "chance_of_playing_next_round": None, "news": "", "penalties_order": None},
+             "status": "a", "yellow_cards": 0, "chance_of_playing_next_round": None, "news": "", "penalties_order": None},
             {"id": 2, "web_name": "Doubtful", "element_type": 3, "team": 1, "now_cost": 80,
-             "status": "d", "chance_of_playing_next_round": 75, "news": "Knock - 75% chance", "penalties_order": None},
+             "status": "d", "yellow_cards": 0, "chance_of_playing_next_round": 75, "news": "Knock - 75% chance", "penalties_order": None},
             {"id": 3, "web_name": "MissingFromLog", "element_type": 3, "team": 2, "now_cost": 65,
-             "status": "a", "chance_of_playing_next_round": 100, "news": "", "penalties_order": None},
+             "status": "a", "yellow_cards": 0, "chance_of_playing_next_round": 100, "news": "", "penalties_order": None},
         ],
         "game_config": {"scoring": {
             "short_play": 1, "long_play": 2, "assists": 3, "saves": 1,

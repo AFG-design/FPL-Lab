@@ -31,16 +31,16 @@ def _make_ctx():
              {"id": 2, "short_name": "BRE", "name": "Brentford"}]
     elements = [
         # pid 1: has 3 GWs of history (must be untouched by FL-175)
-        {"id": 1, "element_type": 2, "team": 1, "web_name": "Regular", "status": "a",
+        {"id": 1, "element_type": 2, "team": 1, "web_name": "Regular", "status": "a", "yellow_cards": 0,
          "chance_of_playing_next_round": None, "now_cost": 60, "penalties_order": None},
         # pid 2: zero history rows, has prior with start_rate 0.05 (unused backup)
-        {"id": 2, "element_type": 2, "team": 1, "web_name": "BackupPrior", "status": "a",
+        {"id": 2, "element_type": 2, "team": 1, "web_name": "BackupPrior", "status": "a", "yellow_cards": 0,
          "chance_of_playing_next_round": None, "now_cost": 45, "penalties_order": None},
         # pid 3: zero history rows, no prior (cheap arrival -> ARRIVAL_START 0.07)
-        {"id": 3, "element_type": 3, "team": 2, "web_name": "CheapArrival", "status": "a",
+        {"id": 3, "element_type": 3, "team": 2, "web_name": "CheapArrival", "status": "a", "yellow_cards": 0,
          "chance_of_playing_next_round": None, "now_cost": 45, "penalties_order": None},
         # pid 4: has 3 history rows, all excluded as out-weeks (wsum == 0, prior start_rate 0.6)
-        {"id": 4, "element_type": 3, "team": 2, "web_name": "AllOutHistory", "status": "a",
+        {"id": 4, "element_type": 3, "team": 2, "web_name": "AllOutHistory", "status": "a", "yellow_cards": 0,
          "chance_of_playing_next_round": None, "now_cost": 65, "penalties_order": None},
     ]
     fixtures = [

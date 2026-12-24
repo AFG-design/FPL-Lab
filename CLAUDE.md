@@ -8,6 +8,10 @@ Static site on GitHub Pages (`site/`). `build.py` rebuilds `site/data.json` hour
 every 30 minutes in the 6 hours before a deadline and every 10 minutes during matches (Refresh workflow), then
 `validate.py` gates the publish. UK spelling, £, metric. Keep the existing design.
 
+## North star
+Help the owner and everyone else who uses the app finish as high in overall rank as possible. xP as close to real points
+as we can get it is how we get there. Choose and order work by what should gain the most rank (owner, 24 Dec 2026).
+
 ## How to work
 - The backlog sheet "FPL Lab feature backlog" (Google Drive) says what's next and holds every item's FL ID. Add or
   claim the item's row before starting work, and start the PR title with its FL ID.

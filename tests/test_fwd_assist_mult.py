@@ -10,12 +10,12 @@ import fplmodel
 def _make_ctx():
     teams = [{"id": 1, "short_name": "T1"}, {"id": 2, "short_name": "T2"}]
     elements = [
-        {"id": 1, "element_type": 1, "team": 1, "web_name": "GKP1", "status": "a", "chance_of_playing_next_round": None, "now_cost": 45, "penalties_order": None},
-        {"id": 2, "element_type": 2, "team": 1, "web_name": "DEF1", "status": "a", "chance_of_playing_next_round": None, "now_cost": 50, "penalties_order": None},
-        {"id": 3, "element_type": 3, "team": 1, "web_name": "MID1", "status": "a", "chance_of_playing_next_round": None, "now_cost": 80, "penalties_order": None},
-        {"id": 4, "element_type": 4, "team": 1, "web_name": "FWD1", "status": "a", "chance_of_playing_next_round": None, "now_cost": 90, "penalties_order": None},
-        {"id": 5, "element_type": 3, "team": 2, "web_name": "MID2", "status": "a", "chance_of_playing_next_round": None, "now_cost": 70, "penalties_order": None},
-        {"id": 6, "element_type": 4, "team": 2, "web_name": "FWD2", "status": "a", "chance_of_playing_next_round": None, "now_cost": 75, "penalties_order": None},
+        {"id": 1, "element_type": 1, "team": 1, "web_name": "GKP1", "status": "a", "yellow_cards": 0, "chance_of_playing_next_round": None, "now_cost": 45, "penalties_order": None},
+        {"id": 2, "element_type": 2, "team": 1, "web_name": "DEF1", "status": "a", "yellow_cards": 0, "chance_of_playing_next_round": None, "now_cost": 50, "penalties_order": None},
+        {"id": 3, "element_type": 3, "team": 1, "web_name": "MID1", "status": "a", "yellow_cards": 0, "chance_of_playing_next_round": None, "now_cost": 80, "penalties_order": None},
+        {"id": 4, "element_type": 4, "team": 1, "web_name": "FWD1", "status": "a", "yellow_cards": 0, "chance_of_playing_next_round": None, "now_cost": 90, "penalties_order": None},
+        {"id": 5, "element_type": 3, "team": 2, "web_name": "MID2", "status": "a", "yellow_cards": 0, "chance_of_playing_next_round": None, "now_cost": 70, "penalties_order": None},
+        {"id": 6, "element_type": 4, "team": 2, "web_name": "FWD2", "status": "a", "yellow_cards": 0, "chance_of_playing_next_round": None, "now_cost": 75, "penalties_order": None},
     ]
     fixtures = [
         {"id": g, "event": g, "team_h": 1 if g % 2 else 2, "team_a": 2 if g % 2 else 1,
