@@ -137,3 +137,64 @@ test("the same signings and sales paired up differently count as the same plan",
   assert.equal(run("OPT.res.same"), true);
   assert.equal(run("JSON.stringify(SB.prev)"), prev);
 });
+
+// FL-365: My team opens on the squad you own on FPL; the plan waits beside it until you optimise or make a move.
+const REC = `D.plans = { best: { weeks: [{ gw: 10, in: [16], out: [9] }, { gw: 11, in: [], out: [] }] } }; D.recommended = { balanced: "best" };`;
+const go = (run, view) => run(`S.view = "${view}"; S.pview = "edit"; teamFirst()`);
+function opened(saved) {
+  const run = planner();
+  run(REC);
+  run("planScore = (pl, moves) => scoreMoves(moves, null)");   // these plans carry moves only, no lineups
+  if (saved) run(`store.set(sbKey(), ${JSON.stringify(saved)})`);
+  run("TEAM.on = true; loadSandbox()");
+  return run;
+}
+
+test("My team opens on your FPL squad, while every other page still reads the recommended plan", () => {
+  const run = opened();
+  go(run, "week"); assert.equal(run("SB.moves.length"), 1);
+  go(run, "planner");
+  assert.equal(run("SB.moves.length"), 0);
+  assert.equal(run("squadAt(10).join() === D.squad.map(s => s.id).join()"), true);
+  run("S.pview = 'compare'; teamFirst()"); assert.equal(run("SB.moves.length"), 1, "Compare reads the plan");
+  go(run, "planner"); go(run, "week");
+  assert.equal(run("mvKey(SB.moves)"), "10:9>16");
+  assert.equal(run("SB.source"), "plan:best");
+});
+
+test("Optimise from your FPL team makes it the plan; Undo shows your FPL team again and keeps following the build", async () => {
+  const run = opened(); go(run, "planner");
+  await run("optimiseTeam()"); run("teamFirst()");
+  assert.equal(run("mvKey(SB.moves)"), "10:9>16");
+  assert.equal(run("TEAM.on"), false);
+  assert.match(run("optSay(0)"), /on keeping your team as it is/);
+  run("undoPlan(); teamFirst()");
+  assert.equal(run("SB.moves.length"), 0);
+  assert.equal(run("store.get(sbKey()).auto"), true);
+  run(`D.plans.best.weeks[0] = { gw: 10, in: [17], out: [3] }; loadSandbox()`);
+  go(run, "week"); assert.equal(run("mvKey(SB.moves)"), "10:3>17", "a new build's recommendation replaces the old one");
+});
+
+test("a saved plan is set aside, not lost: options, saves and sync keep it, and Undo restores it", () => {
+  const saved = { moves: [{ gw: 11, out: 3, in: 17 }], source: "custom", ov: {}, updated: 5 };
+  const run = opened(saved); go(run, "planner");
+  assert.equal(run("SB.moves.length"), 0);
+  assert.equal(run("SB.auto"), false);
+  run("SB.rules.locked = [1]; setOv(10, o => { o.cap = 5; })");   // a lock and a captain set on the FPL team
+  const kept = run("store.get(sbKey())");
+  assert.equal(kept.moves.length, 1); assert.equal(kept.moves[0].in, 17); assert.equal(kept.ov[10].cap, 5);
+  run("editPlan(() => { SB.moves = [{ gw: 10, out: 9, in: 16 }]; }); teamFirst()");   // a transfer from the FPL team
+  assert.equal(run("mvKey(SB.moves)"), "10:9>16");
+  run("undoPlan(); teamFirst()");
+  assert.equal(run("SB.moves.length"), 0, "back on the FPL team");
+  go(run, "week"); assert.equal(run("mvKey(SB.moves)"), "11:3>17");
+});
+
+test("optimising to no moves still replaces a saved plan, and Undo brings it back", async () => {
+  const run = opened({ moves: [{ gw: 11, out: 3, in: 17 }], source: "custom", ov: {}, updated: 5 });
+  run("SB.rules.banned = [16, 17]"); go(run, "planner");
+  await run("runReplan()");
+  assert.match(run("optSay(0)"), /Keep your team/);
+  go(run, "week"); assert.equal(run("SB.moves.length"), 0);
+  run("undoPlan()"); assert.equal(run("mvKey(SB.moves)"), "11:3>17");
+});

@@ -327,7 +327,7 @@ function bindTpaths() {
   on("[data-tpedit]", b => {
     const [key, gw] = b.dataset.tpedit.split("|"), r = tpFind(key); if (!r) return;
     if (!r.active) { tpActivate(r); toast(`${r.name} is now your active plan. Undo is in Your moves.`); }
-    SB.gw = +gw; SB.sel = null; S.pview = "edit"; store.set("fpl.pview", "edit"); render(); window.scrollTo({ top: 0 });
+    TEAM.on = false; SB.gw = +gw; SB.sel = null; S.pview = "edit"; store.set("fpl.pview", "edit"); render(); window.scrollTo({ top: 0 });
   });
   on("[data-tpren]", () => {
     const k = tpDraftIdx(TP.sel), v = ($("#tpRename")?.value || "").trim(); if (k < 0 || !v) return;

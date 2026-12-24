@@ -19,7 +19,7 @@ function bind() {
   const ps = $("#plSide"); if (ps) ps.onkeydown = e => { if (e.key === "Escape") sideClose(); };
   on("[data-side-star]", b => { const id = +b.dataset.sideStar; keepBox(() => { toggleStar(id); render(); }); $(`[data-side-star="${id}"]`)?.focus(); });
   on("[data-try]", b => openTry(+b.dataset.try));
-  on("[data-plan-replace]", b => { const d = $("#dlg"); if (d?.open) d.close(); SB.sel = +b.dataset.planReplace; SB.gw = PG[0]; SB.q = ""; S.pview = "edit"; S.side = null; setView("planner"); });
+  on("[data-plan-replace]", b => { const d = $("#dlg"); if (d?.open) d.close(); TEAM.on = false; SB.sel = +b.dataset.planReplace; SB.gw = PG[0]; SB.q = ""; S.pview = "edit"; S.side = null; setView("planner"); });
   on("[data-side-cmp]", b => { const id = +b.dataset.sideCmp; if (!S.cmp.includes(id)) { if (S.cmp.length >= 4) S.cmp.shift(); S.cmp.push(id); } render(); $("#cmpPanel")?.scrollIntoView({ behavior: "smooth", block: "start" }); });
   // lineup style (components/pitch.js): a display preference only; keeps the toggle where it was on screen
   on("[data-lineup]", b => {
@@ -143,7 +143,7 @@ function bind() {
   on("[data-plmore]", () => { const n = S.plShow || PL_PAGE; S.plShow = n + PL_PAGE; render(); document.querySelectorAll(".explorer tbody .pname")[n]?.focus({ preventScroll: true }); });
   document.querySelectorAll("[data-pefold]").forEach(d => { d.ontoggle = () => { PE[d.dataset.pefold] = d.open; }; });
   // the editor's tool folds: remember which are open this visit, and the last one opened
-  document.querySelectorAll("[data-ptool]").forEach(d => { d.ontoggle = () => { const k = d.dataset.ptool; PT[k] = d.open; if (d.open) { S.ptab = k; } }; });
+  document.querySelectorAll("[data-ptool]").forEach(d => { d.ontoggle = () => { const k = d.dataset.ptool; if (d.dataset.auto && d.open) { delete d.dataset.auto; return; } PT[k] = d.open; if (d.open) { S.ptab = k; } }; });
   on("[data-missgw]", b => { S.missGw = +b.dataset.missgw; render(); });
   on("[data-rateplan]", b => { const [o, i] = b.dataset.rateplan.split(":").map(Number); makeTransfer(D.meta.next_gw, o, i); toast(`${P[o].name} → ${P[i].name} added to your GW${D.meta.next_gw} plan.`); render(); });
   on("[data-revgw]", b => { S.revGw = +b.dataset.revgw; render(); });
@@ -166,6 +166,8 @@ function bind() {
     $(`[data-sbp="${inn}"]`)?.focus();
     toast(`${P[inn].name} is in for ${P[out].name} from GW${g}. Undo is in Your moves.`);
   });
+  // My team: your FPL team or your plan (FL-365)
+  on("[data-teamview]", b => { TEAM.on = b.dataset.teamview === "fpl"; SB.sel = null; SB.pick = null; render(); $(`[data-teamview="${TEAM.on ? "fpl" : "plan"}"]`)?.focus({ preventScroll: true }); });
   on("[data-undo]", b => { editPlan(() => SB.moves.splice(+b.dataset.undo, 1)); render(); });
   on("[data-reset]", () => { setPlan([], "custom"); render(); });
   // Quick GW chip toggle and the Build tab's controls (Fill, Save, Undo/Redo, Draft | My FPL team, the market)
