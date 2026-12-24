@@ -16,6 +16,7 @@ from collections import Counter, defaultdict
 
 from fplmodel import prepare, project, POS, DEFAULTS, unfinished_team_weeks, returning, euro_window
 from backtest import evaluate, baseline, evaluate_horizons, band, head_to_head
+import chip_coach
 import optimise
 import squad_state
 import fpl_score
@@ -900,6 +901,22 @@ def list_chips_and_gameweeks():
             gw_info.append({"gw": g, "bench_xp": round(sum(players[i]["xp"].get(g, 0) for i in wk["bench"]), 1),
                             "tc_player": wk["captain"], "tc_xp": players[wk["captain"]]["xp"].get(g, 0),
                             "squad_playing": sum(1 for i in squad_ids if upcoming[players[i]["team"]].get(g))})
+
+
+def coach_chips():
+    """FL-364: play or hold each chip this gameweek, and the Wildcard or Free Hit team (chip_coach.py). None when there's
+    no next gameweek or no squad. No plan this build: the advice says so and is never made up. Saved in the deadline
+    snapshot, so it can be marked once the gameweek is over."""
+    global chip_advice
+    chip_advice = None
+    if not next_gw or not squad_ids:
+        return
+    base = plans.get((recommended or {}).get("balanced")) or plans.get("roll")
+    chip_advice = chip_coach.advise(next_gw, chips, opt_players if base else {}, squad_ids, sell, bank, min(ft, 5), base,
+                                    season_gws, max(fh_events, default=None))
+    keep_extra.update(i for r in chip_advice["rows"] if r.get("team") for i in r["team"]["xi"] + r["team"]["bench"])
+    if dt.datetime.now(dt.timezone.utc) < dt.datetime.fromisoformat(next_ev["deadline_time"].replace("Z", "+00:00")):
+        deadline_snapshot.add(HIST, next_gw, "chip_coach", chip_advice)
 
 
 def build_live_gameweek():
@@ -2027,7 +2044,7 @@ def assemble_output():
                        **optimise.planner_settings(len(proj_gws[:PLAN_GWS]))},
         "accuracy": accuracy,
         "crowd": crowd_out, "watch": watch_out, "prices": price_out, "rating": rating, "template": template, "news": news_feed, "review": review, "vs_model": vs_model, "journal": journal, "setpieces": setpieces,
-        "chips": chips, "chip_ledger": chip_ledger, "gw_info": gw_info, "season_gws": season_gws, "cup_blanks": CB, "live": live_gw, "teams": team_out, "afg": afg_out,
+        "chips": chips, "chip_ledger": chip_ledger, "gw_info": gw_info, "season_gws": season_gws, "cup_blanks": CB, "chip_coach": chip_advice, "live": live_gw, "teams": team_out, "afg": afg_out,
         "players": [players[i] for i in sorted(keep, key=lambda i: -players[i]["xp5"])],
     }
 
@@ -2323,7 +2340,7 @@ def write_output():
 
 STEPS = (fetch_fpl, load_sources, prepare_context, project_players, read_squad, build_player_stats, make_plans,
          measure_accuracy, log_weekly_accuracy, score_head_to_head, check_absence_rule, find_biggest_misses,
-         list_chips_and_gameweeks, build_live_gameweek, build_field_and_leagues, build_league_odds, build_weekly_review,
+         list_chips_and_gameweeks, coach_chips, build_live_gameweek, build_field_and_leagues, build_league_odds, build_weekly_review,
          build_chip_ledger, score_decisions, define_log_helpers, track_template, build_season_ledger,
          score_you_vs_model, build_decision_journal, track_set_pieces, build_team_trends, build_afg_suggestion,
          log_news_history, keep_returners, track_prices, rate_squad, fetch_watch_teams, assemble_output,

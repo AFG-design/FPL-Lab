@@ -14,6 +14,7 @@ deadline passed, so they're kept here, rewritten each build until the deadline (
   - recommended: {strategy: plan key} the build recommended (optimise.recommended, FL-108), so the journal and You vs
     the model judge the plan Home showed. Snapshots saved before FL-108 have no such field and are never rewritten;
     fpl_score.recommended_suggestion applies the same rule to their saved plans instead
+  - chip_coach: the Chip Coach's advice as shown (FL-364, chip_coach.advise). Snapshots from before it have no such field
 
 Missing / late / ambiguous input (nothing is made up; each gap is recorded in "missing"):
   - no odds file, or no odds yet for a plan-gameweek fixture (football-data lists the next round late in the week):
@@ -75,6 +76,16 @@ def write(hist_dir, snap):
     with open(path, "w") as f:
         json.dump(snap, f, separators=(",", ":"))
     return path
+
+
+def add(hist_dir, gw, key, value):
+    """Add one more part to the snapshot write() saved this build, for something worked out after it (chip_coach, FL-364).
+    No snapshot for that gameweek raises: the caller checks the deadline first, as for write()."""
+    path = os.path.join(hist_dir, f"deadline_gw{gw}.json")
+    with open(path) as f:
+        snap = json.load(f)
+    snap[key] = value
+    return write(hist_dir, snap)
 
 
 def absence_snapshot_due(path, gw, next_ev, now=None):

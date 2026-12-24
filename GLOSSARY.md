@@ -87,6 +87,11 @@ The points you would expect from saving a chip for a better week later in its **
 **chip week** when playing beats the hold value; otherwise not using the chip wins.
 _Avoid_: threshold, bar
 
+**Chip Coach**:
+The Chips page's play or hold advice for this gameweek: each open chip's projected gain against its **hold value**, one chip
+a week at most (`chip_coach.py`, the same rules the **replay** plays).
+_Avoid_: chip planner, chip optimiser
+
 ## Strategies
 
 **Risk**:
