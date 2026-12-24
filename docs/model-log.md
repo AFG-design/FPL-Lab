@@ -158,6 +158,31 @@ What has been tested on the projection model, with results, so ideas aren't re-t
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
 
+## 24 Dec 2026 — FL-367: an earlier Wildcard, and the Bench Boost straight after it (listed before running)
+
+**Kind:** chip rules only; no model or transfer-planner change. **Log check:** searched for `wildcard`, `wc_bb`, `hold`,
+`bench boost`, `chip`. FL-157: fitted hold values didn't carry between seasons; `horizon` `+5.9`. FL-253: a Bench Boost fired
+the week after every Wildcard tied with a stronger Wildcard bench alone (`−2.1 [−12.3, +8.1]`), with the Wildcard's week
+unchanged. FL-298: searching for chip weeks lost 72 points. None moved the Wildcard earlier or valued the two chips as a pair.
+
+**Why:** in FL-364's ten replays the Wildcard was played in GW34 or later 7 times. Bench Boost averaged 19 points the week
+after a Wildcard (4 runs) and 9 otherwise (6 runs). Those runs (seeds 0–4) suggested the idea, so they can't judge it.
+
+**Variants (3, `--chip-plan`), no fitted numbers:**
+- V1 `fade`: the Wildcard's hold value falls in a straight line from today's value when it is first considered (19.8 in GW22)
+  to 0 in the last gameweek with a full five-week plan after it (GW34).
+- V2 `pair`: while both are open the Bench Boost waits for the Wildcard, and the Wildcard is also played when the new team with
+  a Bench Boost in the best later week of its plan beats both hold values added up. The Bench Boost then goes in the week with
+  the best projected bench of that stretch.
+- V3 `fade+pair`: both.
+
+**Test:** today's rules against each variant, `--chips solver`, Balanced, `--pick app`, sim 150, fresh seeds 5–9, three chip
+windows: 2024/25 GW20–38, 2025/26 GW20–38 and 2025/26 GW1–19.
+
+**Pass mark (set now):** the likely range (95%, over seeds) of the three windows summed is wholly above zero, and at least two of
+the three windows average above zero. If more than one passes, the highest average goes on. It must then average zero or better
+on 2023/24 GW20–38, a season not used for any chip rule. Anything else: don't adopt.
+
 ## 24 Dec 2026 — FL-364: Chip Coach, the replay's chip rules on the live site (no model change; one replay fix)
 - **What:** `strategy_replay.choose_chip`'s default rules (`--chips solver`) moved to `chip_coach.py`, which the build now uses too.
   Hold values unchanged. Moved code against the old code, seeds 0–1, both seasons: identical JSON.

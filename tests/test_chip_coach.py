@@ -133,6 +133,49 @@ class Advice(unittest.TestCase):
         self.assertEqual((row(a, "freehit")["state"], a["play"]), ("no_team", None))
 
 
+class PairAndFade(unittest.TestCase):
+    """FL-367's test rules (off by default): the Wildcard's falling hold value, and the Wildcard + Bench Boost pair."""
+    CHIPS = {"WC": (20, 38), "BB": (20, 38)}
+
+    def weigh(self, k=24, chips=None, rules=("pair",), wc_value=10.0, pair_value=40.0, last=None, benches=(8, 8, 8, 8, 8), dgw=None):
+        pl = {i: {"xp": {k + w: b for w, b in enumerate(benches)}} for i in (1,)}
+        base = {"value": 100.0, "xp_total": 100.0, "weeks": [{"gw": k + w, "bench": [1], "xi": [], "captain": 1, "xp": 50.0,
+                                                              "hits": 0} for w in range(5)]}
+        plan = lambda v: {"xp_total": 100.0 + v, "weeks": base["weeks"]}   # noqa: E731
+        self.pairs = {j: plan(pair_value - abs(j - 2)) for j in range(1, 5)}
+        rows = cc.weigh(chips or self.CHIPS, k, pl, base, 0, dgw or {}, {}, lambda: plan(wc_value), lambda: None,
+                        kind_of=lambda c: c, rules=frozenset(rules), wildcard_bb=self.pairs.get, last_wildcard=last)
+        return {r["id"]: r for r in rows}
+
+    def test_fade_falls_from_todays_value_to_zero(self):
+        self.assertAlmostEqual(cc.fade_value(22, 20, 38), cc.hold_value("WC", 16))
+        self.assertAlmostEqual(cc.fade_value(28, 20, 38), cc.hold_value("WC", 16) / 2)
+        self.assertEqual([cc.fade_value(g, 20, 38) for g in (34, 38)], [0.0, 0.0])
+        self.assertEqual(self.weigh(k=34, rules=("fade",))["WC"]["hold"], 0.0)
+
+    def test_pair_beating_both_hold_values_plays_the_wildcard_and_holds_the_bench_boost(self):
+        r = self.weigh()
+        self.assertEqual(cc.pick(r.values())["id"], "WC")
+        self.assertIs(r["WC"]["plan"], self.pairs[2])   # the best Bench Boost week
+        self.assertAlmostEqual(r["WC"]["hold"], cc.hold_value("WC", 14) + cc.hold_value("BB", 14))
+        self.assertIsNone(cc.pick(self.weigh(pair_value=30.0, benches=(30,) * 5).values()))   # a good bench alone waits
+
+    def test_only_doubles_after_the_plan_raise_the_pairs_hold_value(self):
+        self.assertAlmostEqual(self.weigh(dgw={26: 6})["WC"]["hold"], cc.hold_value("WC", 14) + cc.hold_value("BB", 14))
+        self.assertAlmostEqual(self.weigh(dgw={33: 6})["WC"]["hold"], cc.hold_value("WC", 14) + 20.0)
+
+    def test_after_the_wildcard_the_bench_boost_takes_the_best_week_left(self):
+        only = {"BB": (20, 38)}
+        self.assertIsNone(cc.pick(self.weigh(chips=only, last=23, benches=(8, 9, 8, 8, 30)).values()))   # GW25 is better
+        self.assertEqual(cc.pick(self.weigh(chips=only, last=23, benches=(9, 8, 8, 8, 30)).values())["id"], "BB")   # GW28 is past it
+        self.assertIsNone(cc.pick(self.weigh(chips=only, last=23, benches=(9, 8, 8, 8, 8), dgw={33: 6}).values()))
+        self.assertIsNone(cc.pick(self.weigh(chips=only, last=None).values()))
+
+    def test_a_bench_boost_about_to_expire_is_still_played(self):
+        r = self.weigh(k=38, chips={"BB": (20, 38)}, last=30)
+        self.assertEqual(cc.pick(r.values())["id"], "BB")
+
+
 class Validate(unittest.TestCase):
     def data(self):
         pl = players()

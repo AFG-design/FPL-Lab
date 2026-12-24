@@ -31,6 +31,7 @@ HOLD = {"TC": {"big": 13.0, "some": 10.5, "base": 7.0, "per_week": 0.15},
         "FH": {"big": 22.0, "some": 16.0, "base": 10.0, "per_week": 0.30},
         "WC": {"big": None, "some": None, "base": 15.0, "per_week": 0.30}}
 WC_WAIT = 2   # gameweeks into its window before a Wildcard is considered
+RULES = frozenset(("fade", "pair"))   # FL-367 test rules, off by default: see fade_value and pair_rules
 
 
 def hold_value(kind, weeks_left, big=False, some=False):
@@ -41,6 +42,15 @@ def hold_value(kind, weeks_left, big=False, some=False):
     if some and h["some"] is not None:
         return h["some"]
     return h["base"] + h["per_week"] * weeks_left
+
+
+def fade_value(k, lo, hi, plan_gws=5):
+    """FL-367 "fade": the Wildcard's hold value, falling in a straight line from today's value when it is first
+    considered to 0 in the last gameweek that still has a full plan after it. Later than that it stays 0."""
+    first, last = lo + WC_WAIT, hi - plan_gws + 1
+    if last <= first:
+        return 0.0
+    return hold_value("WC", hi - first) * min(1.0, max(0.0, (last - k) / (last - first)))
 
 
 def later(kind, k, hi, dgw, bgw):
@@ -76,10 +86,50 @@ def free_hit_team(pl, squad, sell, bank, gw, **kw):
     return new_team(pl, squad, sell, bank, [gw], **kw)
 
 
-def weigh(chips, k, pl, base_plan, ft, dgw, bgw, wildcard, free_hit, kind_of=KIND.get, hold=None, skip=None):
+def bench_xp(pl, week):
+    return sum(pl[i]["xp"].get(week["gw"], 0.0) for i in week["bench"])
+
+
+def pair_rules(rows, chips, k, pl, base_plan, ft, dgw, bgw, wildcard_bb, last_wildcard, kind_of):
+    """FL-367 "pair": the Wildcard and Bench Boost weighed as one move. Changes rows in place.
+    - Both open: the Bench Boost waits for the Wildcard (unless it would be lost). The Wildcard's team is built with a
+      Bench Boost in the best later week of the plan, and is also played when that pair beats both hold values added up.
+      A confirmed double inside the plan is already in the pair's gain, so only doubles after it raise the hold value.
+    - Wildcard played within the plan's length: the Bench Boost goes in the week with the best projected bench of the
+      gameweeks left in that stretch, unless a big double is confirmed after them.
+    wildcard_bb(j): the Wildcard team with a Bench Boost in plan week j, or None."""
+    n, gws = len(base_plan["weeks"]), [w["gw"] for w in base_plan["weeks"]]
+    wc = next((r for r in rows if r["kind"] == "WC"), None)
+    bb = next((r for r in rows if r["kind"] == "BB"), None)
+    if bb is None or bb["forced"]:
+        return
+    hi_bb = chips[bb["id"]][1]
+    if any(kind_of(c) == "WC" and lo <= hi_bb and hi >= k for c, (lo, hi) in chips.items()):
+        bb["hold"] = float("inf")
+        if wc is None or wc["early"]:
+            return
+        plans = [p for p in (wildcard_bb(j) for j in range(1, n)) if p]
+        if not plans:
+            return
+        both = max(plans, key=lambda p: p["xp_total"])
+        gain = both["xp_total"] + optimise.ft_bonus(min(5, ft)) - base_plan["value"]
+        bar = 0.0 if wc["forced"] else wc["hold"] + hold_value("BB", hi_bb - k, *later("BB", gws[-1], hi_bb, dgw, bgw))
+        if wc["gain"] is None or gain - bar > wc["gain"] - wc["hold"]:
+            wc["gain"], wc["hold"] = gain, bar
+        wc["plan"] = both
+        return
+    if last_wildcard is not None and k <= last_wildcard + n - 1:
+        left = [w for w in base_plan["weeks"] if w["gw"] <= min(last_wildcard + n - 1, hi_bb)]
+        if not later("BB", left[-1]["gw"], hi_bb, dgw, bgw)[0]:
+            bb["hold"] = 0.0 if bb["gain"] >= max(bench_xp(pl, w) for w in left) else float("inf")
+
+
+def weigh(chips, k, pl, base_plan, ft, dgw, bgw, wildcard, free_hit, kind_of=KIND.get, hold=None, skip=None,
+          rules=frozenset(), wildcard_bb=None, last_wildcard=None):
     """One row per chip open in GW k: {id, kind, forced, early, gain, hold, plan}.
     chips: {id: (first gw, last gw)} still unplayed. wildcard / free_hit: functions giving that team's plan or None.
-    hold(kind, weeks_left, big, some) and skip(id, kind, forced): the replay's variants."""
+    hold(kind, weeks_left, big, some) and skip(id, kind, forced): the replay's variants. rules: FL-367's, off by
+    default; "pair" needs wildcard_bb and the gameweek the last Wildcard was played (None: not yet)."""
     w0, rows = base_plan["weeks"][0], []
     for cid, (lo, hi) in chips.items():
         if not lo <= k <= hi:
@@ -95,7 +145,7 @@ def weigh(chips, k, pl, base_plan, ft, dgw, bgw, wildcard, free_hit, kind_of=KIN
         if kind == "TC":
             row["plan"], row["gain"] = base_plan, pl[w0["captain"]]["xp"].get(k, 0.0)
         elif kind == "BB":
-            row["plan"], row["gain"] = base_plan, sum(pl[i]["xp"].get(k, 0.0) for i in w0["bench"])
+            row["plan"], row["gain"] = base_plan, bench_xp(pl, dict(w0, gw=k))
         elif kind == "FH":
             row["plan"] = free_hit()
             if row["plan"]:
@@ -105,6 +155,10 @@ def weigh(chips, k, pl, base_plan, ft, dgw, bgw, wildcard, free_hit, kind_of=KIN
             if row["plan"]:
                 row["gain"] = row["plan"]["xp_total"] + optimise.ft_bonus(min(5, ft)) - base_plan["value"]
         row["hold"] = 0.0 if must else (hold or hold_value)(kind, hi - k, *later(kind, k, hi, dgw, bgw))
+        if "fade" in rules and kind == "WC" and not must:
+            row["hold"] = fade_value(k, lo, hi)
+    if "pair" in rules:
+        pair_rules(rows, chips, k, pl, base_plan, ft, dgw, bgw, wildcard_bb, last_wildcard, kind_of)
     return rows
 
 
