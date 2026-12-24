@@ -903,6 +903,37 @@ def _check_slot_window(where, sl, pids, errors):
     return True
 
 
+def check_cup_blanks(D, errors, warnings):
+    """FL-358: the Chips page's cup-weekend forecast (cup_blanks.py). Errors: a chance outside 0-1, an unknown club,
+    or club chances that don't add up to the clubs in that round (2 finalists, 4 semi-finalists; rounding aside).
+    Warnings: file unreadable, last update failed, forecast over 4 days old, or a weekend left out. Not collected yet or
+    an older build: nothing to check (the page says so)."""
+    c = D.get("cup_blanks") or {}
+    if c.get("ok") is False:
+        warnings.append("cup_blanks/forecast.json was unreadable: the Chips page shows no cup forecast")
+    if not c.get("ok"):
+        return
+    m = c.get("meta") or {}
+    if m.get("error"):
+        warnings.append(f"Cup forecast didn't update ({m['error'].get('message')}): the last one is shown")
+    built, now = m.get("built"), (D.get("meta") or {}).get("built")
+    if built and now:
+        age = dt.datetime.fromisoformat(now.replace("Z", "+00:00")) - dt.datetime.fromisoformat(built)
+        if age.days >= 4:
+            warnings.append(f"Cup forecast is {age.days} days old")
+    warnings += [f"Cup forecast leaves out the {x}" for x in m.get("missing") or []]
+    teams = {str(t) for t in D.get("teams") or {}}
+    for w in c.get("weekends") or []:
+        want = {"league_cup_final": 2, "fa_cup_semis": 4}.get(w.get("key"))
+        ps = list(w["clubs"].values()) + [x["p"] for x in w["matches"]]
+        if want is None or any(not 0 <= p <= 1 for p in ps) or not 1 <= w["gw"] <= 38:
+            errors.append(f"cup_blanks {w.get('key')}: unknown weekend, or a chance or gameweek out of range")
+        elif abs(sum(w["clubs"].values()) + w["other"] - want) > 0.02:
+            errors.append(f"cup_blanks {w['key']}: club chances add up to {sum(w['clubs'].values()) + w['other']:.2f}, not {want}")
+        if not {str(x[s]) for x in w["matches"] for s in "ha"} | set(w["clubs"]) <= teams:
+            errors.append(f"cup_blanks {w.get('key')}: a club id that isn't in teams")
+
+
 def check_slot_minutes(D, errors, warnings):
     """Slot minutes (slot_minutes.py -> team.slots): verify minute sums, share percentages, starts, utility splits
     and FPL player ids for the Season window and the Last 5 window (slots.last5).
@@ -1553,6 +1584,7 @@ def main(path):
     check_season_end(D["meta"], errors, warnings)
     check_setpieces(D, errors, warnings)
     check_slot_minutes(D, errors, warnings)
+    check_cup_blanks(D, errors, warnings)
     check_picks_sections(D, warnings)
     # Planner strategy tabs (views/planner.js): each tab shows one optimiser plan per strategy. Every plan must name
     # players we list and field a legal XI; a strategy with no plans (build.py drops Play safe and Chase rank when the

@@ -79,6 +79,7 @@ jobs:
             understat/
             odds/
             slot_minutes/
+            cup_blanks/
             ${{ runner.temp }}/refresh-attempt-*.tar.gz
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
