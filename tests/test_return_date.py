@@ -5,7 +5,7 @@ from fplmodel import return_date, availability_info
 
 class ReturnDateTests(unittest.TestCase):
     def player(self, news, added='2026-01-10T10:00:00Z'):
-        return {'id':1, 'status':'i', 'chance_of_playing_next_round':0,
+        return {'id':1, 'status':'i', 'yellow_cards':0, 'chance_of_playing_next_round':0,
                 'news':news, 'news_added':added}
 
     def test_invalid_dates_warn_and_use_assumed_unknown_return(self):

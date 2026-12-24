@@ -8,6 +8,10 @@ Static site on GitHub Pages (`site/`). `build.py` rebuilds `site/data.json` hour
 every 30 minutes in the 6 hours before a deadline and every 10 minutes during matches (Refresh workflow), then
 `validate.py` gates the publish. UK spelling, £, metric. Keep the existing design.
 
+## North star
+Help the owner and everyone else who uses the app finish as high in overall rank as possible. xP as close to real points
+as we can get it is how we get there. Choose and order work by what should gain the most rank (owner, 24 Dec 2026).
+
 ## How to work
 - The backlog sheet "FPL Lab feature backlog" (Google Drive) says what's next and holds every item's FL ID. Add or
   claim the item's row before starting work, and start the PR title with its FL ID.
@@ -26,11 +30,12 @@ every 30 minutes in the 6 hours before a deadline and every 10 minutes during ma
 - Sources in use (add a new one here in the PR that starts using it): the public FPL API; PitchAPI (free key,
   `PITCHAPI_KEY`, primary shot-level xG, chances created and PPDA collector, `pitchapi.py`); Understat (fallback
   shot/PPDA collector, `understat.py`); football-data.co.uk odds; The Odds API (free key, `ODDS_API_KEY`); ESPN's
-  public Premier League API (formations and pitch-slot minutes, `slot_minutes.py`); BBC and Guardian RSS
+  public Premier League API (formations and pitch-slot minutes, `slot_minutes.py`) and its FA Cup and League Cup
+  scoreboards (`cup_blanks.py`); football-data.co.uk results for all four divisions (`cup_blanks.py`); BBC and Guardian RSS
   (`team_news.py`); UEFA and openfootball (European fixtures); vaastav's FPL archive on GitHub (past seasons).
 - ESPN's API is public but undocumented, so it can change or go away without notice. `slot_minutes.py` keeps the last
-  cached matches if a request fails. It feeds the Team tab, role shifts and style profiles, never the model or the
-  planner.
+  cached matches, and `cup_blanks.py` the last forecast, if a request fails. It feeds the Team tab, role shifts, style
+  profiles and the Chips page's cup forecast, never the model or the planner.
 - FPL Review is the owner's personal subscription: manual CSV exports for his own use only. Never scrape it, commit
   its data to the repo or publish it on the site.
 - `history/` is write-once: never commit it from a local build (the PR rules check flags any change).

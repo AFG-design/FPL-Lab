@@ -2,6 +2,9 @@
 
 ## On probation (Adopt as Marginal): re-check list
 Re-run each with `bench.py` at the stated time, candidate = the old value against main. Revert if the gain has gone.
+- **ban_risk (FL-355)** (adopted 24 Dec 2026, entry below). Known-error fix. Re-check at season end against
+  `{"ban_risk": false}`: predicted against real bans for players on 4 or 9 cards (11.4% v 10.5%), and `CAREFUL` (0.7) with
+  the full season's booking counts. The bench's 1-GW lines can't move, so don't judge it on them.
 - **foreign_priors (`understat/foreign_priors.json`, FL-334)** (adopted 21 Dec 2026, entry below). Targeted newcomer
   change (`xg`, `xa`, `dc` only for players with no PL prior in `priors.json`). Re-check at season end against
   `foreign_priors = None`: `2026/27` DefCon Brier `−0.00017 [−0.00031, −0.00002]` all (`−0.00091 [−0.00166, −0.00012]`
@@ -151,6 +154,34 @@ this list and the log for the parameter or part; quote the earlier result in the
 What has been tested on the projection model, with results, so ideas aren't re-tried blindly.
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
+
+## 24 Dec 2026 — FL-355: bans from yellow cards (`ban_risk = True`) (known-error fix, Adopt as Marginal)
+
+- **Log check:** searched `docs/model-log.md` for `yellow`, `ban`, `suspen`, `booking`, `tightrope`, `card`. Cards had only been scored (−1 each); nothing had tested the ban they lead to.
+- **What was wrong (recorded in the backlog as FL-355 before any code):** the league bans a player for one match when he reaches 5 yellow cards by his club's 19th match, two for 10 by the 32nd, three for 15 by the 38th. The model ignored it, so every later gameweek was projected as if no ban could come. Over 2024/25, 2025/26 and 2026/27, **0 of 76** players who reached 5 by match 19 played the next match; 144 of 152 who reached 5 after that did.
+- **Change:** each player's card count is followed match by match (`fplmodel.ban_step`), using the yellow-card rate the model already has, and his start and sub chances in later gameweeks are cut by the chance he is banned. The coming gameweek is never touched: FPL's own flag covers a ban already earned. Team-mates' chances are left alone (each would gain about 0.01).
+- **Kind, confirmed by the owner on 24 Dec after seeing the results:** known-error fix, because the model broke a published league rule. The backlog row, written first, called it an accuracy change, and the choice decides the result: the accuracy test reads the coming gameweek's squared miss, which this can't move, so as an accuracy change it would be Don't adopt.
+- **Variants:** two versions were run. The first was corrected before the official run: a check of predicted against real bans showed it predicted too many (15.0% v 10.5% for players on 4 or 9 cards). Cause: one card from a ban, players are booked less than their record says (14.4% of appearances v 20.7% expected, `n = 631`, the same way in all three seasons), while players on 3 cards are booked as expected (18.6% v 18.2%). `CAREFUL = 0.7` applies that. It is measured from booking counts, not tuned on points, but it was added after seeing the first version's results and on the same seasons as the results below, so they flatter it a little.
+
+  Measured on the code as merged. A first run had FL-352 (one XI per club, not in this change) switched on in both arms and gave the
+  same answer: pooled 5-GW picks −0.029 [−0.111, +0.047], squared miss on the changed player-weeks −0.0421 [−0.0864, +0.0045].
+
+  | | `ban_risk` on v off |
+  |---|---|
+  | Pooled 5-GW picks (deciding) | −0.014 [−0.076, +0.051] ~0 |
+  | 5-GW picks 2024/25 · 2025/26 · now | −0.05 · +0.02 · −0.10 (all ~0) |
+  | Pooled squared miss, 1-GW picks, part scores | exactly 0: they judge the coming gameweek only |
+  | No-harm failures | none |
+  | `--compare` flags (now / now+log / past) | none |
+  | Predicted v real bans, players on 4 or 9 cards | 11.4% v 10.5% (`n = 2,169`) |
+  | xP of every player-week it changes (1 to 4 GWs after the coming one) | 3.00 → 2.82, real points 2.74 (`n = 5,996`) |
+  | Squared miss on those player-weeks | −0.0485 [−0.0927, −0.0020]; better in each season |
+
+- **Size:** on 24 Dec it takes about 0.2 to 0.4 points a gameweek off De Cuyper, Groß, Tavernier and Thiago (all on 4 cards) for GW18–20, and nothing after that. It matters for transfers between close players, not for the coming gameweek.
+- **Missing or odd data:** live card counts are FPL's own season total (missing: the build fails, never taken as none). Match numbers follow kick-off dates; if a club has an undated fixture they follow gameweeks. A postponed match with no gameweek isn't counted until it has one.
+- **Planner replay:** not required for a known-error fix; not run.
+- **Tests changed:** seven test files and `test_return_date.py` gained FPL's `yellow_cards` field in their made-up players (the live build now needs it; no assertion changed). `test_xmins_sell_shadow` runs with `ban_risk` off, because fewer minutes next week now also means a slightly smaller chance of a ban later.
+- **Decision row:** known-error fix, picks interval includes zero → **Adopt as Marginal.** Re-check at season end against `{"ban_risk": false}`.
 
 ## 23 Dec 2026 — FL-295: earlier planner settings re-checked on five seeds (none reverted)
 

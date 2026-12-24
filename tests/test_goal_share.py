@@ -10,11 +10,11 @@ def _make_ctx(future_xg="0.00"):
         ],
         "elements": [
             {"id": 1, "web_name": "FocalStriker", "element_type": 4, "team": 1, "now_cost": 120,
-             "status": "a", "chance_of_playing_next_round": None, "news": "", "penalties_order": 1},
+             "status": "a", "yellow_cards": 0, "chance_of_playing_next_round": None, "news": "", "penalties_order": 1},
             {"id": 2, "web_name": "SupportMid", "element_type": 3, "team": 1, "now_cost": 65,
-             "status": "a", "chance_of_playing_next_round": None, "news": "", "penalties_order": None},
+             "status": "a", "yellow_cards": 0, "chance_of_playing_next_round": None, "news": "", "penalties_order": None},
             {"id": 3, "web_name": "NewSigning", "element_type": 4, "team": 2, "now_cost": 70,
-             "status": "a", "chance_of_playing_next_round": None, "news": "", "penalties_order": None},
+             "status": "a", "yellow_cards": 0, "chance_of_playing_next_round": None, "news": "", "penalties_order": None},
         ],
         "game_config": {"scoring": {
             "short_play": 1, "long_play": 2, "assists": 3, "saves": 1,

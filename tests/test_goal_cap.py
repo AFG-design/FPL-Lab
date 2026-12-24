@@ -21,13 +21,13 @@ def _make_ctx(double_gw=False):
     ]
     elements = [
         # Team 1: 4 high-xG attackers so sum(eg) > mu_f
-        {"id": 1, "team": 1, "element_type": 4, "now_cost": 80, "status": "a", "news": "", "chance_of_playing_next_round": 100},
-        {"id": 2, "team": 1, "element_type": 3, "now_cost": 75, "status": "a", "news": "", "chance_of_playing_next_round": 100},
-        {"id": 3, "team": 1, "element_type": 3, "now_cost": 70, "status": "a", "news": "", "chance_of_playing_next_round": 100},
-        {"id": 4, "team": 1, "element_type": 2, "now_cost": 50, "status": "a", "news": "", "chance_of_playing_next_round": 100},
+        {"id": 1, "team": 1, "element_type": 4, "now_cost": 80, "status": "a", "yellow_cards": 0, "news": "", "chance_of_playing_next_round": 100},
+        {"id": 2, "team": 1, "element_type": 3, "now_cost": 75, "status": "a", "yellow_cards": 0, "news": "", "chance_of_playing_next_round": 100},
+        {"id": 3, "team": 1, "element_type": 3, "now_cost": 70, "status": "a", "yellow_cards": 0, "news": "", "chance_of_playing_next_round": 100},
+        {"id": 4, "team": 1, "element_type": 2, "now_cost": 50, "status": "a", "yellow_cards": 0, "news": "", "chance_of_playing_next_round": 100},
         # Team 2: 2 low-xG players so sum(eg) < mu_f
-        {"id": 5, "team": 2, "element_type": 4, "now_cost": 55, "status": "a", "news": "", "chance_of_playing_next_round": 100},
-        {"id": 6, "team": 2, "element_type": 1, "now_cost": 45, "status": "a", "news": "", "chance_of_playing_next_round": 100},
+        {"id": 5, "team": 2, "element_type": 4, "now_cost": 55, "status": "a", "yellow_cards": 0, "news": "", "chance_of_playing_next_round": 100},
+        {"id": 6, "team": 2, "element_type": 1, "now_cost": 45, "status": "a", "yellow_cards": 0, "news": "", "chance_of_playing_next_round": 100},
     ]
     boot = {"teams": teams, "elements": elements, "game_config": {"scoring": scoring}}
     fixtures = []

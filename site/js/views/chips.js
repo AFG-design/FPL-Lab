@@ -23,11 +23,38 @@ function vChips() {
     <div class="panel chips-panel"><h2 style="margin-bottom:12px">Chip planner</h2><p class="verdict">${adv.join("<br><br>")}</p></div>
     <div class="chips">${chips}</div>
     ${doneLine}
+    ${cupBlanks(g)}
     ${benchBoostCompare()}
     ${chipNowVsBest(g)}
     ${chipLedger()}
     <div class="panel chips-panel"><h3>Your squad, next ${(D.gw_info || []).length} gameweeks</h3><div class="tablebox"><table><thead><tr><th>GW</th><th class="n">Playing</th><th class="n">Bench xP</th><th>Best captain</th><th class="n">TC xP</th></tr></thead><tbody>${rows}</tbody></table></div>
     <p class="note">${dgw.length ? `Known blanks/doubles: ${dgw.map(r => `GW${r.gw}${r.doubles.length ? " double: " + r.doubles.join(", ") : ""}${r.blanks.length ? " blank: " + r.blanks.join(", ") : ""}`).join("; ")}.` : "No blank or double gameweeks are scheduled yet. This updates automatically when the fixture list changes."}</p></div>`;
+}
+
+/* FL-358: chances that a cup weekend moves a league match (cup_blanks.py): a forecast, never the fixture list. Only
+   weekends still to come. Your players = your current squad. Missing: not collected, unreadable, a failed update (the
+   last forecast is shown with its date) and a weekend that can't be worked out yet are each said. Once FPL moves the
+   matches itself, that weekend drops out here and shows under "Known blanks/doubles". */
+const CUP_MIN = 0.05;
+function cupBlanks(g) {
+  const C = D.cup_blanks || {}, M = C.meta || {}, W = (C.weekends || []).filter(w => w.gw >= g && w.matches.some(m => m.p >= CUP_MIN));
+  const mine = m => (D.squad || []).map(s => P[s.id]).filter(p => p && (p.team === m.h || p.team === m.a)).map(p => esc(p.name)).join(", ");
+  const pct = p => p >= 0.995 ? "Certain" : `${Math.min(99, Math.round(p * 100))}%`;
+  const week = w => {
+    const rows = w.matches.filter(m => m.p >= CUP_MIN).map(m => `<tr><td class="cup-match">${esc(D.teams[m.h].name)} v ${esc(D.teams[m.a].name)}${mine(m) ? `<br><small class="muted">Your players: ${mine(m)}</small>` : ""}</td><td class="n"><b>${pct(m.p)}</b></td></tr>`).join("");
+    return `<h4>GW${w.gw}: ${esc(w.name)}, ${new Date(`${w.date}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}</h4>
+      <div class="tablebox"><table><thead><tr><th>League match</th><th class="n">Chance it moves</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  };
+  const gone = !C.meta || C.ok == null ? "Not collected yet." : C.ok === false ? "The forecast couldn't be read, so none is shown." : "";
+  const notes = [
+    ...(M.missing || []).map(m => `Not included: ${esc(m)}.`),
+    M.error ? `The last update failed, so this is the forecast from ${M.built ? ukTime(M.built) : "an earlier run"}.` : "",
+  ].filter(Boolean).join(" ");
+  if (!gone && !W.length && !notes) return "";
+  return `<div class="panel chips-panel"><h3>Likely blanks before FPL confirms them (forecast)</h3>
+    ${gone ? `<p class="note">${gone}</p>` : W.map(week).join("")}
+    ${notes ? `<p class="note">${notes}</p>` : ""}
+    ${W.length ? `<p class="note">If a club is in that weekend's cup match, its league match moves: both clubs blank that gameweek and double in another. FPL hasn't said which. In 2024/25 and 2025/26, the matches moved for the FA Cup semi-finals went to the gameweek before. The chances come from club strength and the cup draws so far. FA Cup chances are rough until the quarter-final draw. Projected points and your plan don't use this.</p>` : ""}</div>`;
 }
 
 /* FL-143: use now v best week, for each chip still available this half. Projected points only (xP from the Roll plan's
