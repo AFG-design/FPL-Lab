@@ -301,6 +301,26 @@ def check_club_then(meta, warnings):
                         f"{'…' if len(amb) > 5 else ''}): that xG counts for no team and his opponent adjustment is off")
 
 
+def check_kits(D, warnings, src=None):
+    """FL-353: every club in the data needs a shirt drawn in site/js/components/kits.js. One without (a newly promoted
+    side) shows a grey shirt with a "?" on the page; warn with the clubs so it gets drawn. If the file can't be read,
+    or no shirts are found in it, warn too: the check couldn't run."""
+    try:
+        if src is None:
+            with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "site/js/components/kits.js")) as f:
+                src = f.read()
+    except OSError as e:
+        warnings.append(f"Club shirts not checked: kits.js can't be read ({e})")
+        return
+    kits = set(re.findall(r"^  ([A-Z]{3}): \{ base:", src, re.M))
+    if not kits:
+        warnings.append("Club shirts not checked: none found in kits.js")
+        return
+    missing = sorted(str(t.get("short")) for t in (D.get("teams") or {}).values() if t.get("short") not in kits)
+    if missing:
+        warnings.append(f"No shirt drawn for {', '.join(missing)}: the page shows a grey shirt with a ? (add to kits.js)")
+
+
 def check_model_inputs(meta, errors, warnings):
     """The status log and europe.json (FL-072): build.py runs on without either, so these are the only sign.
 
@@ -1533,6 +1553,7 @@ def main(path):
     check_logs(D, warnings)
     check_model_inputs(D["meta"], errors, warnings)
     check_club_then(D["meta"], warnings)
+    check_kits(D, warnings)
     check_school(D, warnings)
     check_model_track(D, errors, warnings)
     check_season_end(D["meta"], errors, warnings)

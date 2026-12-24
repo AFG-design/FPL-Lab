@@ -936,7 +936,10 @@ tr.is-rival td { background: var(--sel-bg); }
    Tiles in a row share one height: the last bar stretches to fill. */
 .lu-cards .pitch, .pitch:has(.pc.past) { --turf: #1b6f43; --turf-2: #1f7849; --chalk: rgb(255 255 255 / 45%);
 
-  gap: 12px; padding: 16px 10px 14px; background: repeating-linear-gradient(180deg, var(--turf) 0 56px, var(--turf-2) 56px 112px); }
+  gap: 12px; padding: 16px 10px 14px; background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 122' fill='none' stroke='%23fff' stroke-opacity='.45' stroke-width='1.5'%3E%3Cpath d='M20 0V92H380V0M130 0V36H270V0M150 92Q200 142 250 92'/%3E%3C/svg%3E") center 8px / min(62%, 460px) auto no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 72' fill='none' stroke='%23fff' stroke-opacity='.45' stroke-width='1.5'%3E%3Cpath d='M1 72a89 71 0 0 1 178 0'/%3E%3C/svg%3E") center calc(100% - 8px) / min(34%, 200px) auto no-repeat,
+    repeating-linear-gradient(180deg, var(--turf) 0 56px, var(--turf-2) 56px 112px); }
 .lu-cards { --lu-gap: 8px; }
 .lu-cards .row { gap: var(--lu-gap); align-items: stretch; }
 .lu-cards .luc { flex: 0 1 var(--lu-w, 120px); width: auto; container-type: inline-size; }
@@ -970,6 +973,8 @@ tr.is-rival td { background: var(--sel-bg); }
 
 @media (min-width: 641px) { :is(.lu-cards .pitch, .pitch:has(.pc.past)) { gap: 18px; padding: 22px 14px 20px; } }
 
+:is(.lu-cards .pitch, .pitch:has(.pc.past))::after { display: none; }   /* the penalty box is part of the drawn markings above */
+
 /* badges: in the tile's top corners, stacked when there are two */
 .lu-cards .lu-bdg { position: absolute; z-index: 1; top: 4px; display: flex; flex-direction: column; gap: 3px; }
 .lu-cards .lu-bdg.l { left: 4px; align-items: flex-start; }
@@ -986,7 +991,7 @@ tr.is-rival td { background: var(--sel-bg); }
 .lu-cards .lu-kit { display: block; width: var(--kit-w); max-width: 100%; height: var(--kit-h); margin: 0 auto; padding-top: 5px; box-sizing: border-box; overflow: hidden; }
 .lu-cards .shirt { display: block; width: 100%; height: 100%; margin: 0; object-fit: cover; object-position: top; }
 .pc.past .shirt { width: var(--kit-w); max-width: 100%; height: var(--kit-h); margin: 0 auto; padding-top: 5px; box-sizing: border-box; object-fit: cover; object-position: top; }
-.lu-cards .nm, .pc.past .nm { display: block; max-width: none; overflow: hidden; padding: 2px 3px 1px; border-radius: 4px 4px 0 0; background: #fff; color: #18191b; font-family: var(--display); font-size: 16px; font-weight: 700; letter-spacing: .01em; line-height: 18px; white-space: nowrap; text-overflow: ellipsis; }
+.lu-cards .nm, .pc.past .nm { display: block; max-width: none; overflow: hidden; padding: 2px 3px 1px; border-radius: 4px 4px 0 0; background: #fff; box-shadow: 0 -1px 0 rgb(0 0 0 / 22%); color: #18191b; font-family: var(--display); font-size: 16px; font-weight: 700; letter-spacing: .01em; line-height: 18px; white-space: nowrap; text-overflow: ellipsis; }
 .lu-cards .lu-long .nm { font-size: 15px; }
 .lu-cards .lu-xlong .nm { font-size: 13.5px; letter-spacing: 0; }
 
