@@ -210,7 +210,7 @@ function vNext() {
   // rotation "clear" line. The count is the plan problems plus the traps, as the two panels counted before.
   // Missing: no price projection -> no price line; role-shift or style data that didn't load says so (fillDeadlineRadar).
   const att = c.risks.filter(r => r[0] === "bad" || r[0] === "warn").sort((a, b) => (a[0] === "bad" ? 0 : 1) - (b[0] === "bad" ? 0 : 1));
-  if (c.chipNow) att.push(["info", `Consider Triple Captain on <b>${esc(P[c.bestTc.id].name)}</b> (${f1(c.bestTc.x)} xP). It expires after GW${c.tc.to}.`]);
+  if (c.chipPlay) att.push(["info", `Chip Coach: play your <b>${esc(D.chips.find(x => x.key === c.chipPlay.key).name)}</b> this week (${sgn(c.chipPlay.gain)} projected). See Chips.`]);
   const traps = squadTrapsItems(me, w0);
   const stars = Object.keys(STARS.ids).map(Number).filter(i => P[i]);
   const sqSet = new Set(w0.sq), watchOnly = stars.filter(i => !sqSet.has(i)), tracked = [...w0.sq, ...watchOnly];

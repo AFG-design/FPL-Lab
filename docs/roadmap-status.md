@@ -14,6 +14,14 @@ about 60 to 70%, with shirts and cards shrunk to match, and no pitch is wider th
 on tablets. Home's edge-to-edge frame from FL-359 is gone: each panel has its own border and a 16px gap. Dropped: a colour for each
 kind of panel (tinted panels, coloured title bars, coloured titles were drawn; the owner liked none).
 
+## 24 Dec 2026: FL-364, Chip Coach: play or hold each chip
+The Chips page now gives one answer each gameweek: play this chip, or hold them all, with each chip's projected gain against what
+it is worth waiting for, and the full 15 for a Wildcard or Free Hit. Home says so when there is a chip to play. The rules are the
+season replay's own, moved into `chip_coach.py` so the site and the replay can't drift apart; no new timing rule was made, because
+three cleverer ones have failed (FL-157, FL-298, FL-358). Over GW20-38 of the last two seasons they added 69 points a season
+against playing no chips at all. Managers who already play their chips will gain less. It works from the recommended plan of the
+team the site is built for. The old text and the "Use now or wait?" card, which couldn't judge a Wildcard or Free Hit, are gone.
+
 ## 24 Dec 2026: FL-361, the owner's design rules written down
 Eight rules from the owner's corrections to FL-350 to FL-359 are now in CLAUDE.md (Look and feel), so later sessions start from
 them. The owner approved all eight. The no-gradients rule is also a stylelint check; two exemptions remain, the loading shimmer

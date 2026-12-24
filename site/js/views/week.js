@@ -36,10 +36,8 @@ function weekCalls() {
   // No field ownership (capEO null): no tag, never a guess.
   const cV = { ...verdict(capGap, ...CUT_WEEK), tag: capEO != null && capEO >= 50 ? "Field's pick" : null };
   // chip
-  const tc = D.chips.find(c => c.key === "3xc" && c.available && c.to <= 19);
-  const tcWeeks = me.score.weeks.map(w => ({ gw: w.gw, id: w.team.cap, x: xpg(w.team.cap, w.gw) }));
-  const bestTc = tcWeeks.reduce((a, r) => (!a || r.x > a.x) ? r : a, null);
-  const chipNow = !!(tc && bestTc && bestTc.gw === g && bestTc.x >= 6.5);
+  // the Chip Coach's pick for this gameweek (FL-364, build.py coach_chips); null: hold, or no advice this update
+  const chipPlay = D.chip_coach?.gw === g ? D.chip_coach.rows.find(r => r.state === "play") || null : null;
   // risks: [class, html], worst first as found
   const risks = [];
   w0.sq.forEach(i => {
@@ -57,7 +55,7 @@ function weekCalls() {
   threats(2).forEach(r => risks.push(["warn", `<b>${esc(P[r.id].name)}</b> is in ${r.own.toFixed(0)}% of top-10k teams and ${w0.sq.includes(r.id) ? "on your bench" : "not in yours"}. If he hauls, you lose ground (${sgn(r.impact)} projected).`]));
   moves0.forEach(m => { const pr = P[m.in].price_proj?.[0]; if (priceRising(pr)) risks.push(["good", priceTonight(pr) ? `<b>${esc(P[m.in].name)}</b> may rise tonight. Buy before the next price update.` : `<b>${esc(P[m.in].name)}</b> is ${priceMove(pr)}.`]); });
   return { g, me, w0, ft, moves0, later, roll, ptsVsRoll, ftValue: ftBank, vsRoll, tV, starts, benches, benchFirst, weakest, benchGap, lV,
-    capOpts, alt, capGap, capEO, capSample, cV, tc, bestTc, chipNow, risks };
+    capOpts, alt, capGap, capEO, capSample, cV, chipPlay, risks };
 }
 // the homepage route: two views (views/home.js)
 function vWeek() { return vHome(); }

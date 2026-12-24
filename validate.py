@@ -960,6 +960,47 @@ def check_cup_blanks(D, errors, warnings):
             errors.append(f"cup_blanks {w.get('key')}: a club id that isn't in teams")
 
 
+def check_chip_coach(D, errors, warnings):
+    """FL-364: the Chips page's play / hold advice (chip_coach.py). Errors: advice for another gameweek; a chip advised that
+    isn't open and unplayed; more than one chip advised; "play" below its hold value; a Wildcard or Free Hit team that
+    isn't a legal 15 (2-5-5-3, 11 starting, 3 a club), costs more than your squad's selling prices and bank, or has a
+    player the page doesn't know. Warnings: no plan to advise from, or no team found. No squad or no next gameweek, and
+    builds from before it: nothing to check."""
+    c = D.get("chip_coach")
+    if not c:
+        return
+    if c["missing"]:
+        warnings.append(f"Chip Coach: no advice ({c['missing']})")
+        return
+    g, bad = c["gw"], lambda t: errors.append(f"chip_coach: {t}")
+    if g != D["meta"]["next_gw"]:
+        bad(f"advice is for GW{g}, not GW{D['meta']['next_gw']}")
+    if [r["key"] for r in c["rows"] if r["state"] == "play"] != ([c["play"]] if c["play"] else []):
+        bad("the chip to play doesn't match its rows")
+    P, sell = {p["id"]: p for p in D["players"]}, {s["id"]: s["sell"] for s in D["squad"]}
+    opened = {(x["key"], x["from"]) for x in D["chips"] if x["available"]}
+    budget = sum(sell.values()) + D["manager"]["bank"]
+    for r in c["rows"]:
+        if (r["key"], r["from"]) not in opened:
+            bad(f"{r['key']} is already played or expired")
+        if r["state"] == "play" and not (r["from"] <= g <= r["to"] and (r["forced"] or r["gain"] >= r["hold"])):
+            bad(f"{r['key']} is advised outside its window or below its hold value")
+        if r["state"] == "no_team":
+            warnings.append(f"Chip Coach: no team found for {r['key']}")
+        t = r.get("team")
+        if not t:
+            continue
+        ids = t["xi"] + t["bench"]
+        if len(t["xi"]) != 11 or len(set(ids)) != 15 or not set(ids) <= set(P):
+            bad(f"{r['key']} team isn't 11 and 4 different known players")
+            continue
+        shape, clubs = Counter(P[i]["pos"] for i in ids), Counter(P[i]["team"] for i in ids)
+        if shape != {"GKP": 2, "DEF": 5, "MID": 5, "FWD": 3} or max(clubs.values()) > 3:
+            bad(f"{r['key']} team breaks the squad or club limit")
+        if sum(sell.get(i, P[i]["price"]) for i in ids) > budget + 0.05:
+            bad(f"{r['key']} team costs more than you have")
+
+
 def check_slot_minutes(D, errors, warnings):
     """Slot minutes (slot_minutes.py -> team.slots): verify minute sums, share percentages, starts, utility splits
     and FPL player ids for the Season window and the Last 5 window (slots.last5).
@@ -1612,6 +1653,7 @@ def main(path):
     check_setpieces(D, errors, warnings)
     check_slot_minutes(D, errors, warnings)
     check_cup_blanks(D, errors, warnings)
+    check_chip_coach(D, errors, warnings)
     check_picks_sections(D, warnings)
     # Planner strategy tabs (views/planner.js): each tab shows one optimiser plan per strategy. Every plan must name
     # players we list and field a legal XI; a strategy with no plans (build.py drops Play safe and Chase rank when the

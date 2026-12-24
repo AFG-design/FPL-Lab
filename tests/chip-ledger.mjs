@@ -1,4 +1,4 @@
-// FL-143: the chip ledger (actual), the GW20 divider and the use-now v best-week card (projected).
+// FL-143: the chip ledger (actual), the GW20 divider and the best-week table in the Chip Coach's Details (projected).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -35,17 +35,17 @@ test('ledger shows actual earned figures, explains a missing one, and the GW20 d
   assert.match(html, /Chips renew at GW20/);
 });
 
-test('use-now card is projected, picks the best week, and says Free Hit is not projected', () => {
-  const html = setup(D).chipNowVsBest(11);
+test('best-week table is projected and picks the best week of an open Bench Boost or Triple Captain', () => {
+  const html = setup(D).chipBestWeeks(11);
   assert.match(html, /\(projected\)/);
   assert.match(html, /Triple Captain<\/td><td class="n">7\.1<br><small class="muted">Haaland<\/small><\/td><td class="n">9\.3 in GW12<br><small class="muted">Haaland/);
-  assert.match(html, /Free Hit<\/td><td colspan="2" class="muted">Not projected here/);
+  assert.doesNotMatch(html, /Free Hit/);   // a whole new team: chip_coach.py works that out
   assert.doesNotMatch(html, /<td>Bench Boost<\/td>/);   // used this half; the second-half one isn't open yet
 });
 
 test('chip cards split by the GW20 divider', () => {
   const ctx = setup(D);
-  ctx.chipNowVsBest = () => ''; ctx.chipLedger = () => '';
+  ctx.chipLedger = () => '';
   const html = vm.runInContext('benchBoostCompare = () => ""; vChips()', ctx);
   assert.match(html, /Triple Captain[\s\S]*Chips renew at GW20[\s\S]*GW20–38/);
 });

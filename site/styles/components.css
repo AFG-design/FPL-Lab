@@ -361,6 +361,29 @@ tr.mine td:first-child { box-shadow: inset 3px 0 0 var(--hi-text); } /* FL-181: 
 .chips-done { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0; font-size: var(--fs-sm); color: var(--muted); }
 .chips-done dd { margin: 0; }
 .chips-done b { font-weight: 600; color: var(--fg); }
+
+/* FL-364: Chip Coach */
+.coach-say { margin: 4px 0; font-family: var(--display); font-size: 28px; font-weight: 700; line-height: 1.15; }
+.coach .verdict { margin-bottom: 12px; }
+.coach-h { margin: 16px 0 8px; }
+.coach td:first-child { width: 100%; white-space: normal; }
+.coach td small { display: block; }
+.coach .btn.primary, .coach-more { margin-top: 12px; }
+.coach-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.coach-cols > * { min-width: 0; }
+.coach-cols .note { margin: 0 0 8px; }
+.coach .coach-moves td { width: 50%; }
+
+@media (min-width: 1101px) {
+  .coach-cols { grid-template-columns: minmax(0, 1fr) minmax(0, var(--pitch-max)); }
+  .coach-cols > :first-child { display: flex; flex-direction: column; }
+  .coach-cols .btn { align-self: flex-start; }
+  .coach-cols .tablebox:has(.coach-moves) { display: grid; flex: 1; }
+  .coach-cols > :last-child, .coach-cols .pitchwrap { display: flex; flex: 1; flex-direction: column; }   /* the pitch ends level with the moves beside it */
+  .coach-cols .pitch { flex: 1; align-content: space-evenly; }
+}
+
+.coach-team { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
 .chips-panel td.cup-match { white-space: normal; }   /* a long "Your players" list wraps, so the chance stays in view */
 
 /* FL-143: the GW20 renewal between first- and second-half chips */

@@ -71,6 +71,7 @@ from datetime import datetime, timedelta
 
 import archive
 import bench
+import chip_coach
 import optimise
 from fplmodel import project, POS, DEFAULTS
 
@@ -724,42 +725,23 @@ def choose_chip(chip_mode, k, pl, gws, squad, sell, bank, ft, base_plan,
     if not in_window:
         return None, None
 
-    w0 = base_plan["weeks"][0]
-    tot_budget = round(bank + sum(sell[i] for i in squad), 1)
+    # FL-364: the squad and its selling prices decide the new team (a player you keep costs his selling price)
+    team_key = (round(bank, 1), tuple(sorted((i, sell[i]) for i in squad)))
 
-    def _rebase_plan(plan, cur_squad):
-        """Convert a fresh-squad plan (built from []) into in/out diffs against cur_squad."""
-        if not plan:
-            return None
-        p = copy.deepcopy(plan)
-        w = p["weeks"][0]
-        new_sq = set(w["xi"]) | set(w["bench"])
-        cur_set = set(cur_squad)
-        w["in"] = sorted(new_sq - cur_set)
-        w["out"] = sorted(cur_set - new_sq)
-        return p
+    def _cached(cache, key, solve):
+        if cache is None:
+            return solve()
+        if key not in cache:
+            cache[key] = solve()
+        return copy.deepcopy(cache[key])
 
     def solve_wc():
-        key = (k, tot_budget, wc_bench_w)
-        if wc_cache is not None and key in wc_cache:
-            return _rebase_plan(wc_cache[key], squad)
-        raw = optimise.solve(pl, [], {}, tot_budget, 1, gws, hit=0, ft_value=0, ft_scale=None,
-                             max_moves_week=15, freeze_after=1, wc_week=0, wc_bench_w=wc_bench_w,
-                             time_limit=time_limit)
-        if wc_cache is not None:
-            wc_cache[key] = raw
-        return _rebase_plan(raw, squad)
+        return _cached(wc_cache, (k, team_key, wc_bench_w), lambda: chip_coach.wildcard_team(
+            pl, squad, sell, bank, gws, bench_w=wc_bench_w, time_limit=time_limit))
 
     def solve_fh(target_gw=k):
-        key = (k, target_gw, tot_budget)
-        if fh_cache is not None and key in fh_cache:
-            raw = fh_cache[key]
-        else:
-            raw = optimise.solve(pl, [], {}, tot_budget, 1, [target_gw], hit=0, ft_value=0, ft_scale=None,
-                                 max_moves_week=15, time_limit=time_limit)
-            if fh_cache is not None:
-                fh_cache[key] = raw
-        return _rebase_plan(raw, squad) if target_gw == k else raw
+        return _cached(fh_cache, (k, target_gw, team_key), lambda: chip_coach.free_hit_team(
+            pl, squad, sell, bank, target_gw, time_limit=time_limit))
 
     # Group by window end `hi` to detect forced expiry (n_expiring >= remaining weeks in half)
     by_hi = defaultdict(list)
@@ -895,83 +877,26 @@ def choose_chip(chip_mode, k, pl, gws, squad, sell, bank, ft, base_plan,
                     if g == k and cid in in_window and cid in plans_k:
                         return _ret(cid, plans_k[cid])
 
-    # chip_mode == "solver": evaluate remaining available chips using GW k projections and causal calendar only
+    # chip_mode == "solver": the live site's rules (chip_coach.py), with the FL-157 / FL-298 variants on top
     hv = hold_values_for(season or "2024-25", hold_fit) if "hold" in parts else None
-    candidates = []   # (forced_flag, margin_over_thr, cid, plan, raw_gain)
 
-    for cid, (lo, hi) in in_window.items():
-        if cid in horizon_handled:
-            continue
-        kind = chip_kind(cid)
-        if "search" in parts and kind in ("BB", "TC"):
-            continue
-        weeks_left = hi - k
-        forced = len(by_hi[hi]) >= (weeks_left + 1)
+    def _fitted(kind, weeks_left, big, some):
+        c = hv[kind]
+        if kind != "WC" and (big or some):
+            return c["dgw_big"] if big else c["dgw_any"]
+        return c["base"] + c["slope"] * weeks_left
+
+    def _skip(cid, kind, forced):
         # FL-157 Part C (conflict): avoid playing FH immediately after a WC unless forced by expiry
-        if "conflict" in parts and kind == "FH" and not forced and prev_wc_gw is not None and k == prev_wc_gw + 1:
-            continue
-        f_dgw_big = any(dgw.get(g, 0) >= 4 for g in range(k + 1, hi + 1))
-        f_dgw_any = any(dgw.get(g, 0) >= 2 for g in range(k + 1, hi + 1))
-        f_bgw_big = any(bgw.get(g, 0) >= 4 for g in range(k + 1, hi + 1))
-        f_bgw_any = any(bgw.get(g, 0) >= 2 for g in range(k + 1, hi + 1))
+        return (cid in horizon_handled or ("search" in parts and kind in ("BB", "TC"))
+                or ("conflict" in parts and kind == "FH" and not forced
+                    and prev_wc_gw is not None and k == prev_wc_gw + 1))
 
-        if kind == "TC":
-            gain = pl[w0["captain"]]["xp"].get(k, 0.0)
-            if forced:
-                thr = 0.0
-            elif hv is not None:
-                c = hv["TC"]
-                thr = c["dgw_big"] if f_dgw_big else (c["dgw_any"] if f_dgw_any else c["base"] + c["slope"] * weeks_left)
-            else:
-                thr = 13.0 if f_dgw_big else (10.5 if f_dgw_any else 7.0 + 0.15 * weeks_left)
-            candidates.append((forced, gain - thr, cid, base_plan, gain))
-        elif kind == "BB":
-            gain = sum(pl[i]["xp"].get(k, 0.0) for i in w0["bench"])
-            if forced:
-                thr = 0.0
-            elif hv is not None:
-                c = hv["BB"]
-                thr = c["dgw_big"] if f_dgw_big else (c["dgw_any"] if f_dgw_any else c["base"] + c["slope"] * weeks_left)
-            else:
-                thr = 20.0 if f_dgw_big else (16.0 if f_dgw_any else 11.0 + 0.25 * weeks_left)
-            candidates.append((forced, gain - thr, cid, base_plan, gain))
-        elif kind == "FH":
-            fh = solve_fh(k)
-            if fh:
-                gain = fh["weeks"][0]["xp"] - (w0["xp"] - 4 * w0["hits"])
-                if forced:
-                    thr = 0.0
-                elif hv is not None:
-                    c = hv["FH"]
-                    thr = c["dgw_big"] if f_bgw_big else (c["dgw_any"] if f_bgw_any else c["base"] + c["slope"] * weeks_left)
-                else:
-                    thr = 22.0 if f_bgw_big else (16.0 if f_bgw_any else 10.0 + 0.30 * weeks_left)
-                candidates.append((forced, gain - thr, cid, fh, gain))
-        elif kind == "WC":
-            if k < lo + 2 and not forced:
-                continue
-            wc = solve_wc()
-            if wc:
-                wc_val = wc["xp_total"] + optimise.ft_bonus(min(5, ft))
-                gain = wc_val - base_plan["value"]
-                if forced:
-                    thr = 0.0
-                elif hv is not None:
-                    c = hv["WC"]
-                    thr = c["base"] + c["slope"] * weeks_left
-                else:
-                    thr = 15.0 + 0.30 * weeks_left
-                candidates.append((forced, gain - thr, cid, wc, gain))
-
-    key_fn = (lambda c: c[4]) if "conflict" in parts else (lambda c: c[1])
-    forced_cands = [c for c in candidates if c[0]]
-    if forced_cands:
-        best = max(forced_cands, key=key_fn)
-        return _ret(best[2], best[3])
-    clearing = [c for c in candidates if c[1] > 0]
-    if clearing:
-        best = max(clearing, key=key_fn)
-        return _ret(best[2], best[3])
+    rows = chip_coach.weigh(in_window, k, pl, base_plan, ft, dgw, bgw, solve_wc, solve_fh, kind_of=chip_kind,
+                            hold=_fitted if hv is not None else None, skip=_skip)
+    best = chip_coach.pick(rows, **({"key": lambda r: r["gain"]} if "conflict" in parts else {}))
+    if best:
+        return _ret(best["id"], best["plan"])
     if "search" in parts:
         return search_chip_weeks(k, pl, gws, avail_chips, dgw, dgw_teams or {}, chip_search, _is_forced, _ret)
     return None, None

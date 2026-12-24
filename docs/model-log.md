@@ -158,6 +158,22 @@ What has been tested on the projection model, with results, so ideas aren't re-t
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
 
+## 24 Dec 2026 — FL-364: Chip Coach, the replay's chip rules on the live site (no model change; one replay fix)
+- **What:** `strategy_replay.choose_chip`'s default rules (`--chips solver`) moved to `chip_coach.py`, which the build now uses too.
+  Hold values unchanged. Moved code against the old code, seeds 0–1, both seasons: identical JSON.
+- **Known-error fix:** Wildcard and Free Hit teams were priced as if every player were bought new, so a player you keep cost his
+  current price, not his selling price. FPL charges nothing to keep him. Fixed in `chip_coach.new_team`.
+- **Replay** (GW20–38, Balanced, `--pick app`, seeds 0–4, no hits, no time stops), points a season:
+
+| | 2024/25 | 2025/26 | Mean |
+|---|---|---|---|
+| With chips v no chips | +89, +174, +51, +47, +107 | +90, +55, +38, +37, 0 | **+68.8** |
+| Selling-price fix v before | −6, 0, 0, −22, 0 | +13, +9, +3, +9, 0 | +0.6 |
+
+- **Read it as:** the value of playing chips by these rules, not of the coach over a manager who already plays them. The replay
+  has no injury news and only two seasons, so the size is rough. The selling-price fix is neutral on points.
+- **Later:** each deadline snapshot (`history/deadline_gw{N}.json`, `chip_coach`) now keeps the advice, so it can be marked.
+
 ## 24 Dec 2026 — FL-355: bans from yellow cards (`ban_risk = True`) (known-error fix, Adopt as Marginal)
 
 - **Log check:** searched `docs/model-log.md` for `yellow`, `ban`, `suspen`, `booking`, `tightrope`, `card`. Cards had only been scored (−1 each); nothing had tested the ban they lead to.

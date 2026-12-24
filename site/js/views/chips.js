@@ -11,21 +11,12 @@ function vChips() {
   const chips = (done1 ? "" : half1.map(chipCard).join("")) + (!done1 && half1.length && half2.length ? `<div class="chip-divider" role="separator"><span>Chips renew at GW20</span></div>` : "") + half2.map(chipCard).join("");
   const rows = (D.gw_info || []).map(r => `<tr><td>GW${r.gw}</td><td class="n">${r.squad_playing}/15</td><td class="n">${f1(r.bench_xp)}</td><td>${esc(P[r.tc_player]?.name || "–")}</td><td class="n">${f1(r.tc_xp * 3)}</td></tr>`).join("");
   const dgw = D.season_gws.filter(r => r.gw >= g && (r.doubles.length || r.blanks.length));
-  const tc1 = D.chips.find(c => c.key === "3xc" && c.to <= 19);
-  const bestTc = (D.gw_info || []).reduce((a, r) => (!a || r.tc_xp > a.tc_xp) ? r : a, null);
-  // No feasible roll plan means no gameweek projections: keep chip dates/statuses and say so.
-  const tcProjection = bestTc ? ` In view now: <b>GW${bestTc.gw}</b> (${esc(P[bestTc.tc_player]?.name)}, ${f1(bestTc.tc_xp * 3)} pts with TC).` : "";
-  const adv = [];
-  if (tc1 && tc1.available) adv.push(`Your first-half <b>Triple Captain</b> must be played by GW${tc1.to}. ${dgw.some(r => r.gw <= tc1.to && r.doubles.length) ? "A double gameweek falls before then, which is the best spot." : `No doubles are scheduled before then, so aim it at the best single fixture.${tcProjection}`}`);
-  if (!bestTc) adv.push("No projection for the best week yet");
-  adv.push("The second set of chips unlocks in GW20. Save Bench Boost and Free Hit for the doubles and blanks, which usually get announced around the cup rounds.");
   return `<header class="page-title"><h1>Chips</h1><p>When to play each chip, and what yours earned.</p></header>
-    <div class="panel chips-panel"><h2 style="margin-bottom:12px">Chip planner</h2><p class="verdict">${adv.join("<br><br>")}</p></div>
+    ${chipCoach(g)}
     <div class="chips">${chips}</div>
     ${doneLine}
     ${cupBlanks(g)}
     ${benchBoostCompare()}
-    ${chipNowVsBest(g)}
     ${chipLedger()}
     <div class="panel chips-panel"><h3>Your squad, next ${(D.gw_info || []).length} gameweeks</h3><div class="tablebox"><table><thead><tr><th>GW</th><th class="n">Playing</th><th class="n">Bench xP</th><th>Best captain</th><th class="n">TC xP</th></tr></thead><tbody>${rows}</tbody></table></div>
     <p class="note">${dgw.length ? `Known blanks/doubles: ${dgw.map(r => `GW${r.gw}${r.doubles.length ? " double: " + r.doubles.join(", ") : ""}${r.blanks.length ? " blank: " + r.blanks.join(", ") : ""}`).join("; ")}.` : "No blank or double gameweeks are scheduled yet. This updates automatically when the fixture list changes."}</p></div>`;
@@ -57,26 +48,69 @@ function cupBlanks(g) {
     ${W.length ? `<p class="note">If a club is in that weekend's cup match, its league match moves: both clubs blank that gameweek and double in another. FPL hasn't said which. In 2024/25 and 2025/26, the matches moved for the FA Cup semi-finals went to the gameweek before. The chances come from club strength and the cup draws so far. FA Cup chances are rough until the quarter-final draw. Projected points and your plan don't use this.</p>` : ""}</div>`;
 }
 
-/* FL-143: use now v best week, for each chip still available this half. Projected points only (xP from the Roll plan's
-   weeks, D.gw_info): Bench Boost = your bench's xP that week; Triple Captain = the extra captain xP (one more helping).
-   Free Hit and Wildcard need a whole new team solved, so they aren't projected here and the card says so.
-   Missing: no plan weeks (no feasible Roll plan) -> the card says there's no projection. */
-function chipNowVsBest(g) {
+/* FL-364: the Chip Coach (chip_coach.py, D.chip_coach): play or hold each chip in GW g, one chip a week at most. "Gain now"
+   is the chip's projected gain this week, "Wait for" the hold value it has to beat; both come from the build and
+   start from the recommended plan, not from changes you make in the Planner. Missing: no squad or next gameweek, no plan,
+   or no team found for a Wildcard or Free Hit is said, never filled in. */
+const COACH_GAIN = { wildcard: "your new squad over the plan, against the plan without it", freehit: "a one-week team, against your team this week",
+  bboost: "your bench's projected points", "3xc": "your captain's points once more" };
+const COACH_LATER = { big: "4 or more", some: "2 or 3" };
+const coachName = r => (D.chips.find(c => c.key === r.key) || {}).name || r.key;
+function coachWhy(r, g) {
+  const n = r.to - g;
+  if (r.state === "locked") return `Unlocks in GW${r.from}.`;
+  if (r.state === "early") return `Weighed from GW${r.opens}: a new set of chips gets two weeks before its Wildcard.`;
+  if (r.state === "blocked") return "You played a Free Hit last gameweek, and FPL doesn't allow two in a row.";
+  if (r.state === "no_team") return "No team could be worked out in this update, so there's no advice.";
+  if (r.forced) return r.state === "play" ? `Use it now or lose a chip: they expire after GW${r.to}.` : `Another chip comes first. Expires after GW${r.to}.`;
+  if (r.later) return `${COACH_LATER[r.later]} clubs have a ${r.key === "freehit" ? "blank" : "double"} confirmed later.`;
+  return n ? "" : "Last gameweek for this chip.";
+}
+// the chip's team beside what goes in "lead"; moves are paired by position (a legal 15 always swaps like for like)
+function coachTeam(r, g, lead = "") {
+  const t = r.team, by = ids => ["GKP", "DEF", "MID", "FWD"].flatMap(p => ids.filter(i => P[i]?.pos === p)), ins = by(t.in), outs = by(t.out);
+  const moves = outs.map((o, k) => `<tr><td>${esc(P[o].name)}</td><td><b>${esc(P[ins[k]].name)}</b></td></tr>`).join("");
+  return `<div class="coach-cols"><div>${lead}
+      <p class="note"><b>${f1(t.xp)} xP</b> in GW${g}, with ${money(t.bank)} left in the bank.${moves ? "" : " It's the squad you already have."}</p>
+      ${moves ? `<div class="tablebox"><table class="coach-moves"><thead><tr><th>Out (${outs.length})</th><th>In</th></tr></thead><tbody>${moves}</tbody></table></div>` : ""}</div>
+    <div>${pitch(t.xi, t.bench, g, { cap: t.captain, vice: t.vice, fresh: new Set(t.in), keyFold: true })}</div></div>`;
+}
+function chipCoach(g) {
+  const C = D.chip_coach, noWeeks = !(D.gw_info || []).length;
+  const panel = (title, body) => `<section class="panel chips-panel coach"><div class="bar"><h2>Chip Coach</h2>${g ? `<span class="tag">GW${g}</span>` : ""}</div><p class="coach-say">${title}</p>${body}</section>`;
+  if (!C) return panel("No advice yet", `<p class="note">There's no squad or no next gameweek to work from.</p>`);
+  if (C.missing || noWeeks) return panel("No advice this update", `<p class="note">No projection for the best week yet: ${esc(C.missing || "no plan for the next gameweeks")}. It comes back once a plan can be worked out.</p>`);
+  const open = C.rows.filter(r => r.state !== "locked"), locked = C.rows.filter(r => r.state === "locked"), play = open.find(r => r.state === "play");
+  if (!open.length) return panel("No chip to play this week", `<p class="note">${locked.length ? `Your next ${locked.length} unlock in GW${Math.min(...locked.map(r => r.from))}. From then on, each one is weighed here before every deadline.` : "You've played every chip this season."}</p>`);
+  const row = r => `<tr${r === play ? ' class="on"' : ""}><td><b>${coachName(r)}</b> <span class="pill ${r === play ? "good" : "mut"}">${r === play ? "Play" : "Hold"}</span>${coachWhy(r, g) ? `<small class="muted">${coachWhy(r, g)}</small>` : ""}</td><td class="n">${r.gain == null ? "–" : `<b>${sgn(r.gain)}</b>`}</td><td class="n">${r.hold == null ? "–" : r.forced ? "Expires" : f1(r.hold)}</td></tr>`;
+  const left = Math.min(...open.map(r => r.to)) - g;
+  const say = play ? `Play your ${coachName(play)} in GW${g}` : `Hold your chip${open.length === 1 ? "" : "s"} this week`;
+  const sub = play ? (play.forced ? `Projected gain: ${sgn(play.gain)} points. ${coachWhy(play, g)}` : `Projected gain: ${sgn(play.gain)} points, more than the ${f1(play.hold)} worth waiting for.`) : `None gains enough yet to beat waiting for a better week${left > 0 ? `: ${left} more gameweek${left === 1 ? "" : "s"} to use ${open.length === 1 ? "it" : "them"}` : ""}.`;
+  const teams = open.filter(r => r.team && r !== play).map(r => `<details class="coach-team"><summary>Best ${coachName(r)} team if you played it now</summary>${coachTeam(r, g)}</details>`).join("");
+  const lead = `<p class="verdict">${sub}</p>
+    <div class="tablebox"><table><thead><tr><th>Chip</th><th class="n">Gain now</th><th class="n">Wait for</th></tr></thead><tbody>${open.map(row).join("")}</tbody></table></div>
+    ${play ? `<button class="btn primary" data-chipplan="${play.key}:${g}">Open it in the Planner</button>` : ""}`;
+  return panel(say, `${play?.team ? coachTeam(play, g, `${lead}<h3 class="coach-h">Your ${coachName(play)} team</h3>`) : lead}
+    <details class="coach-more"><summary>Details</summary>${chipBestWeeks(g)}${teams}
+      <ul class="note">${open.map(r => `<li>${coachName(r)}: ${COACH_GAIN[r.key]}.</li>`).join("")}</ul>
+      <p class="note">All points are projected. "Wait for" is the gain a chip needs before playing it beats keeping it. Waiting is worth more while more gameweeks are left, or when FPL has confirmed a big double or blank; the cup forecast below isn't used. Replaying GW20–38 of the last two seasons, these rules added about 69 points a season over playing no chips at all. It starts from the recommended plan for this team, so changes you make in the Planner don't move it.</p></details>`);
+}
+
+/* FL-143: Bench Boost and Triple Captain, this week v the best week in the plan (xP from the Roll plan's weeks,
+   D.gw_info): the bench's xP, or the extra captain xP. Neither open this half, or no plan weeks before it expires: nothing. */
+function chipBestWeeks(g) {
   const W = D.gw_info || [];
-  const avail = D.chips.filter(c => c.available && c.from <= g && g <= c.to);
-  if (!avail.length) return "";
-  const rows = avail.map(c => {
-    const inHalf = W.filter(w => w.gw >= c.from && w.gw <= c.to);
-    const val = c.key === "bboost" ? w => w.bench_xp : c.key === "3xc" ? w => w.tc_xp : null;
-    if (!val) return `<tr><td>${c.name}</td><td colspan="2" class="muted">Not projected here: it needs a whole new team worked out.</td></tr>`;
-    if (!inHalf.length) return `<tr><td>${c.name}</td><td colspan="2" class="muted">No projection: no plan weeks before it expires.</td></tr>`;
+  const rows = D.chips.filter(c => c.available && c.from <= g && g <= c.to && (c.key === "bboost" || c.key === "3xc")).map(c => {
+    const inHalf = W.filter(w => w.gw >= c.from && w.gw <= c.to), val = c.key === "bboost" ? w => w.bench_xp : w => w.tc_xp;
+    if (!inHalf.length) return "";
     const now = inHalf.find(w => w.gw === g), best = inHalf.reduce((a, w) => val(w) > val(a) ? w : a);
     const who = w => c.key === "3xc" ? `<br><small class="muted">${esc(P[w.tc_player]?.name || "–")}</small>` : "";
     const planBtn = typeof PG !== "undefined" && PG.includes(best.gw) ? `<br><button class="btn" style="margin-top:4px" data-chipplan="${c.key}:${best.gw}">Plan for GW${best.gw}</button>` : "";
     return `<tr><td>${c.name}</td><td class="n">${now ? `${f1(val(now))}${who(now)}` : "–"}</td><td class="n">${f1(val(best))} in GW${best.gw}${who(best)}${planBtn}</td></tr>`;
   }).join("");
-  return `<div class="panel"><h3>Use now or wait? (projected)</h3><div class="tablebox"><table><thead><tr><th>Chip</th><th class="n">GW${g}</th><th class="n">Best week</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="note">Bench Boost shows projected bench xP, not extra points after possible autosubs without the chip. Triple Captain shows the extra captain xP. Only the ${W.length} gameweeks the plan covers are compared. "Plan for GW…" pins the chip in the Planner and optimises your transfers around it.</p></div>`;
+  if (!rows) return "";
+  return `<h4>Best week in the plan (projected)</h4><div class="tablebox"><table><thead><tr><th>Chip</th><th class="n">GW${g}</th><th class="n">Best week</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="note">With no transfers, over the ${W.length} gameweeks the plan covers. "Plan for GW…" pins the chip in the Planner and works out your transfers around it.</p>`;
 }
 
 /* FL-143: what each chip you've played actually earned (actual points, finished gameweeks; build.py chip_ledger). */
