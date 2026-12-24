@@ -93,7 +93,7 @@ function chipCoach(g) {
   return panel(say, `${play?.team ? coachTeam(play, g, `${lead}<h3 class="coach-h">Your ${coachName(play)} team</h3>`) : lead}
     <details class="coach-more"><summary>Details</summary>${chipBestWeeks(g)}${teams}
       <ul class="note">${open.map(r => `<li>${coachName(r)}: ${COACH_GAIN[r.key]}.</li>`).join("")}</ul>
-      <p class="note">All points are projected. "Wait for" is the gain a chip needs before playing it beats keeping it. Waiting is worth more while more gameweeks are left, or when FPL has confirmed a big double or blank; the cup forecast below isn't used. Replaying GW20–38 of the last two seasons, these rules added about 69 points a season over playing no chips at all. It starts from the recommended plan for this team, so changes you make in the Planner don't move it.</p></details>`);
+      <p class="note">All points are projected. "Wait for" is the gain a chip needs before playing it beats keeping it. Waiting is worth more while more gameweeks are left, or when FPL has confirmed a big double or blank; the cup forecast below isn't used. Replaying GW20–38 of the last two seasons, these rules added about 69 points a season over playing no chips at all. It starts from the recommended plan for this team, so changes you make in the Planner don't move it. The Planner works a new team out again and can also plan later moves, so a player or two may differ.</p></details>`);
 }
 
 /* FL-143: Bench Boost and Triple Captain, this week v the best week in the plan (xP from the Roll plan's weeks,
