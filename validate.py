@@ -80,6 +80,35 @@ def fit_start(p_start, fit_div=FIT_DIV):
     fit-player adjustment applies. 0 stays 0 (the model doesn't adjust a player it gives no start chance)."""
     return max(p_start, min(0.98, p_start / fit_div)) if p_start > 0 else 0.0
 
+
+XI_TOL = 0.3   # rounding of ~25 start chances to 2 decimals, plus the 0.98 cap
+
+
+def start_ceiling(p):
+    """The highest next-GW start chance the forecast can give this player. FL-352: a fit player's chance also rises when
+    club-mates are out (fplmodel.one_xi), up to the model's 0.98; a doubtful one keeps FPL's chance, so the old limit
+    (fit_start) still holds for him. check_one_xi is what tests that the rises add up to a real line-up."""
+    ps = p.get("p_start") or 0
+    fit = p.get("chance") == 100 or (p.get("chance") is None and p.get("status") == "a")
+    return max(fit_start(ps), 0.98) if MODEL_DEFAULTS["xi_w"] and fit and ps > 0 else fit_start(ps)
+
+
+def check_one_xi(players, warnings, xi_w=MODEL_DEFAULTS["xi_w"]):
+    """FL-352: each club's next-GW start chances add up to 1 keeper and 10 outfield players. Off by more than XI_TOL is
+    a warning, not an error: it happens when a club has too few fit players on FPL's list to fill the group, and those
+    chances are then left as the minutes model gave them. A club with no match (every start chance missing) is skipped."""
+    if xi_w != 1:
+        return
+    tot = {}
+    for p in players:
+        if p.get("start_next") is not None:
+            t = tot.setdefault(p["team"], [0.0, 0.0])
+            t[p["pos"] != "GKP"] += p["start_next"]
+    bad = [t for t, (gk, out) in tot.items() if abs(gk - 1) > XI_TOL or abs(out - 10) > XI_TOL]
+    if bad:
+        warnings.append(f"Start chances don't add up to a line-up for {len(bad)} club(s) (team ids {', '.join(map(str, sorted(bad)))}): "
+                        "too few fit players listed, so their chances are the minutes model's own")
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -1207,7 +1236,6 @@ def main(path):
             # The allowance is the larger of the two, because the adjustment doesn't apply to every player (no plain
             # xMins prediction, or selling-informed values) and then the start chance stays at most p_start.
             row_ = {p_["id"]: p_ for p_ in D["players"]}
-            fit_div_ = FIT_DIV
             wrong, none_ = [], []
             for k_, m_ in sp_.get("mins", {}).items():
                 p_ = row_.get(int(k_))
@@ -1217,7 +1245,7 @@ def main(path):
                 if s_ is None:
                     if (sp_.get("xp", {}).get(k_) or [0])[0] > 0:
                         none_.append(k_)
-                elif not 0 <= s_ <= 1 or s_ > fit_start(p_.get("p_start") or 0, fit_div_) + 0.011 or (p_.get("chance") is not None and s_ > p_["chance"] / 100 + 0.011):
+                elif not 0 <= s_ <= 1 or s_ > start_ceiling(p_) + 0.011 or (p_.get("chance") is not None and s_ > p_["chance"] / 100 + 0.011):
                     wrong.append(p_["name"])
             if wrong:
                 warnings.append(f"Pre-deadline snapshot for GW{g}: start chance above the flag or the model's own for {', '.join(wrong[:5])}")
@@ -1577,6 +1605,7 @@ def main(path):
     check_logs(D, warnings)
     check_model_inputs(D["meta"], errors, warnings)
     check_club_then(D["meta"], warnings)
+    check_one_xi(D["players"], warnings)
     check_school(D, warnings)
     check_model_track(D, errors, warnings)
     check_season_end(D["meta"], errors, warnings)
