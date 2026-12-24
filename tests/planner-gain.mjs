@@ -59,6 +59,7 @@ for (const ftv of [1.5, 2]) {
 
 test("the My team tab is labelled as vs no transfers", () => {
   const run = app({ ft_value: 1.5, tie: 0.1, min_profit: 1 });
-  const html = run("pvTabs()");
+  assert.doesNotMatch(run("pvTabs()"), /vs no transfers/, "no gain beside your FPL team, which has no moves (FL-365)");
+  const html = run("TEAM.on = false; pvTabs()");
   assert.match(html, /title="vs no transfers over 2 GWs, after hits, with each free transfer banked at the end worth 1\.5">\+10\.5</);
 });

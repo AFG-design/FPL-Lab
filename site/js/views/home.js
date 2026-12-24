@@ -436,7 +436,7 @@ function bindHome() {
   on("[data-plgo]", b => {
     const [v, t] = b.dataset.plgo.split(":");
     S.pview = v; store.set("fpl.pview", v);
-    if (t) { S.ptab = t; PT[t] = true; }
+    if (t) { S.ptab = t; PT[t] = true; TEAM.on = false; }   // a tool opens on the plan this page was showing
     setView("planner");
   });
   on("[data-sqrgo]", () => {

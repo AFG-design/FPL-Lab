@@ -56,7 +56,34 @@ const planSpan = g => { const w = PG.filter(x => x >= g); return w.length > 1 ? 
 
 /* ---------- your plan: one source of truth for every tab ---------- */
 function sbKey() { return `fpl.sb.${D.meta.team_id}.${D.meta.next_gw}.${D.squad.map(s => s.id).join("-")}`; }
+// FL-365: the Planner's My team and Build open on the squad you own on FPL (TEAM.on), not on a plan. While they do,
+// SB holds your FPL team with no moves, and TEAM.plan keeps the plan's moves aside; every other page still reads the
+// plan (teamFirst swaps them as you move about). Your captains, lineups, chips and rules are the same in both. The
+// first change to the moves this visit (Optimise, a transfer, a saved path) becomes the plan and turns TEAM.on off;
+// Undo puts back the plan you had and your FPL team on screen. Reloading the page opens on your FPL team again.
+// SB.auto: the plan is still the build's recommendation, never changed by you, so it follows each new build. Missing
+// (saved before FL-365): treated as a plan of yours, so nothing you saved is replaced.
+const TEAM = { on: true, plan: null };
+function teamFirst() {
+  const want = TEAM.on && S.view === "planner" && S.pview !== "compare";
+  if (want && !TEAM.plan && SB.moves.length) {
+    TEAM.plan = { moves: SB.moves, solved: SB.solved, source: SB.source, chips: JSON.stringify(SB.chips) };
+    SB.moves = []; SB.solved = null; SB.source = "team";
+  } else if (!want && TEAM.plan) {
+    const t = TEAM.plan; TEAM.plan = null;
+    SB.moves = cleanMoves(t.moves); SB.source = t.source;
+    SB.solved = t.chips === JSON.stringify(SB.chips) ? t.solved : null;   // solved around other chips: pick again
+  } else return;
+  if (SB.sel && !squadAt(SB.gw).includes(SB.sel)) SB.sel = null;
+}
+// the plan as every other page sees it, whichever team is on screen
+function fullPlan() {
+  const t = TEAM.plan;
+  return t ? completePlan({ ...SB, moves: cleanMoves(t.moves), solved: t.chips === JSON.stringify(SB.chips) ? t.solved : null }) : completePlan();
+}
+const planSource = () => TEAM.plan ? TEAM.plan.source : SB.source;
 function loadSandbox() {
+  TEAM.plan = null;
   const keepGw = SB && PG.includes(SB.gw) ? SB.gw : PG[0], keepSel = SB?.sel ?? null;
   const scope = sbKey(), sameSquad = SB?.scope === scope;
   if (!sameSquad) TP.undo = null;
@@ -68,7 +95,7 @@ function loadSandbox() {
   } else {
     const rec = recommendedPlan();
     SB.moves = rec ? planMoves(D.plans[rec]) : [];
-    SB.source = rec ? "plan:" + rec : "custom";
+    SB.source = rec ? "plan:" + rec : "custom"; SB.auto = true;
   }
   sanitize();
 }
@@ -79,7 +106,7 @@ function completePlan(src = SB) {
     solved: src.solved || null, mode: "balanced", chips: src.chips || {} }));
 }
 function applyPlan(src, source) {
-  const plan = completePlan(src);
+  const plan = completePlan(src); TEAM.plan = null;
   SB.chips = cleanChips(plan.chips);
   SB.moves = cleanMoves(plan.moves.filter(m => P[m.in] && P[m.out] && GWS.includes(m.gw)));
   SB.ov = Object.fromEntries(Object.entries(plan.ov).filter(([g]) => GWS.includes(+g)));
@@ -87,16 +114,18 @@ function applyPlan(src, source) {
   S.mode = "balanced";
 }
 function rememberPlan() {
-  SB.prev = { ...completePlan(), source: SB.source, scope: sbKey(), editing: tpEditing() };
+  SB.prev = { ...fullPlan(), source: planSource(), scope: sbKey(), editing: tpEditing(), team: TEAM.on, auto: SB.auto };
 }
 function undoPlan() {
   const prev = SB.prev; SB.prev = null;
   if (!prev || prev.scope !== sbKey()) return;
-  applyPlan(prev, prev.source); tpEditing(prev.editing || null); saveSandbox();
+  applyPlan(prev, prev.source); SB.auto = !!prev.auto; TEAM.on = !!prev.team; tpEditing(prev.editing || null); saveSandbox();
 }
-function sbState() { return { ...completePlan(), source: SB.source, updated: SB.updated, rules: SB.rules, drafts: store.get(sbKey() + ".drafts") || [] }; }
+function sbState() { return { ...fullPlan(), source: planSource(), auto: !!SB.auto, updated: SB.updated, rules: SB.rules, drafts: store.get(sbKey() + ".drafts") || [] }; }
 function applyExtras(src) {
-  applyPlan(src, src.source);
+  const rec = src.auto ? recommendedPlan() : null;   // still the recommendation: take this build's one
+  applyPlan(rec ? { ...src, moves: planMoves(D.plans[rec]), solved: null } : src, rec ? "plan:" + rec : src.source);
+  SB.auto = !!rec;
   SB.rules = Object.assign({ locked: [], banned: [], maxHits: null, bookings: [] }, src.rules || {});
   SB.rules.bookings = (Array.isArray(SB.rules.bookings) ? SB.rules.bookings : []).filter(m =>
     m && [m.gw, m.out, m.in].every(Number.isSafeInteger));
@@ -135,12 +164,12 @@ function lineupBehindNote(g, sq) {
 // solved: the optimiser's own lineup and captain per week ({gw: {sq, xi, cap}}), kept with the moves it chose them
 // for (Re-plan). Anything else that sets or edits the plan clears it, so a lineup never outlives its squad.
 function activatePlan(plan, source, editing = null) {
-  rememberPlan(); applyPlan(plan, source); tpEditing(editing); saveSandbox();
+  rememberPlan(); applyPlan(plan, source); SB.auto = false; TEAM.on = false; tpEditing(editing); saveSandbox();
 }
 function setPlan(moves, source, solved = null) {
   activatePlan({ moves, solved, ov: SB.ov, chips: SB.chips }, source, tpEditing());
 }
-function editPlan(fn) { rememberPlan(); fn(); SB.source = "custom"; SB.solved = null; sanitize(); saveSandbox(); }
+function editPlan(fn) { rememberPlan(); TEAM.on = false; TEAM.plan = null; SB.auto = false; fn(); SB.source = "custom"; SB.solved = null; sanitize(); saveSandbox(); }
 function planName() {
   if (SB.source.startsWith("replan:")) return "Optimised plan";
   if (SB.source.startsWith("plan:")) { const k = SB.source.slice(5); if (D.plans[k] && sameMoves(planMoves(D.plans[k]), SB.moves)) return planLabel(k) + " plan"; }
