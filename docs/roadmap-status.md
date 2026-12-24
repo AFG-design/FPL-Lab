@@ -8,6 +8,12 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 24 Dec 2026: FL-367, Wildcard and Bench Boost weighed as a pair
+The Chip Coach now holds the Bench Boost for the Wildcard, builds the Wildcard's team with a playing bench, and then plays the
+Bench Boost in the best week soon after. On average it beat the old rules in all three half-seasons tested, and by 31 points in 2023/24, a
+season kept aside for the check: about 14 points a season over three second halves. The other idea, playing the Wildcard
+earlier, clearly lost points (98 over the three half-seasons) and is dropped. Details in `docs/model-log.md`.
+
 ## 24 Dec 2026: FL-365, the Planner opens on your real FPL team
 Owner: "when i go on my team, i need it to be my actual team first and then i optimise". My team and Build used to open with the
 recommended transfers already made. They now open on the squad you own on FPL; Optimise, or a transfer you make, turns it into your

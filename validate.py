@@ -962,7 +962,8 @@ def check_cup_blanks(D, errors, warnings):
 
 def check_chip_coach(D, errors, warnings):
     """FL-364: the Chips page's play / hold advice (chip_coach.py). Errors: advice for another gameweek; a chip advised that
-    isn't open and unplayed; more than one chip advised; "play" below its hold value; a Wildcard or Free Hit team that
+    isn't open and unplayed; more than one chip advised; "play" below its hold value; a chip on hold with no reason,
+    or waiting for a week outside its window (FL-367); a Wildcard or Free Hit team that
     isn't a legal 15 (2-5-5-3, 11 starting, 3 a club), costs more than your squad's selling prices and bank, or has a
     player the page doesn't know. Warnings: no plan to advise from, or no team found. No squad or no next gameweek, and
     builds from before it: nothing to check."""
@@ -983,8 +984,12 @@ def check_chip_coach(D, errors, warnings):
     for r in c["rows"]:
         if (r["key"], r["from"]) not in opened:
             bad(f"{r['key']} is already played or expired")
-        if r["state"] == "play" and not (r["from"] <= g <= r["to"] and (r["forced"] or r["gain"] >= r["hold"])):
+        if r["state"] == "play" and not (r["from"] <= g <= r["to"] and (r["forced"] or (r["hold"] is not None and r["gain"] >= r["hold"]))):
             bad(f"{r['key']} is advised outside its window or below its hold value")
+        if r["state"] == "hold" and r["hold"] is None and not (r.get("waits") or r.get("best_gw")):
+            bad(f"{r['key']} is on hold without a reason")
+        if any(not g <= r[x] <= r["to"] for x in ("bb_gw", "best_gw") if r.get(x)):
+            bad(f"{r['key']} points to a gameweek outside its window")
         if r["state"] == "no_team":
             warnings.append(f"Chip Coach: no team found for {r['key']}")
         t = r.get("team")

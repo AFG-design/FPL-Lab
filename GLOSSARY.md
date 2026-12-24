@@ -89,7 +89,8 @@ _Avoid_: threshold, bar
 
 **Chip Coach**:
 The Chips page's play or hold advice for this gameweek: each open chip's projected gain against its **hold value**, one chip
-a week at most (`chip_coach.py`, the same rules the **replay** plays).
+a week at most, with the Wildcard and Bench Boost weighed as a pair (`chip_coach.py`; the **replay** plays the same rules with
+`--chip-plan pair`).
 _Avoid_: chip planner, chip optimiser
 
 ## Strategies
