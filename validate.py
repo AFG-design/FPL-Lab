@@ -147,6 +147,18 @@ def check_rival_subs(D, errors):
                               f"his picks (starter off, bench player on, each once)")
 
 
+def check_live_defcon(D, errors):
+    """Current GW's DefCon view (FL-356): each live row's defensive contributions (dc) and the points they earned (dc_pts)
+    are None (not in FPL's feed: the page shows a dash) or a whole number from 0, and the points come in twos (2 a match).
+    Data from before FL-356 has neither key and passes."""
+    for r in (D.get("live") or {}).get("rows") or []:
+        for k in ("dc", "dc_pts"):
+            v = r.get(k)
+            if v is not None and (type(v) is not int or v < 0 or (k == "dc_pts" and v % 2)):
+                errors.append(f"live: player {r.get('id')} has {k} {v!r}, not a whole number from 0"
+                              + (" in twos" if k == "dc_pts" else ""))
+
+
 def check_rival_past(D, errors):
     """FL-254: each past season on a mini-league row is [season_name ('YYYY/YY'), total_points (int), rank (int >= 1)]
     with no duplicate season names for the same manager. Missing past (None, or crowd sample from before FL-254) is
@@ -1495,6 +1507,7 @@ def main(path):
                           f"chance {pl.get('chance')}, minutes {pl.get('mins')}, news {pl.get('news')!r} don't support it")
     check_arrivals(D, errors)
     check_rival_subs(D, errors)
+    check_live_defcon(D, errors)
     check_rival_past(D, errors)
     check_league_odds(D, errors, warnings)
     check_awards(D, errors, warnings)
