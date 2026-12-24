@@ -10,9 +10,9 @@
   "gw": 17,
   "deadline": "2026-12-26T11:00:00Z",
   "first_recorded_at": "2026-12-21T12:07:25Z",
-  "recorded_at": "2026-12-23T11:01:43Z",
-  "odds_snapshot_label": "72",
-  "odds_snapshot_built": "2026-12-23T11:01:12+00:00",
+  "recorded_at": "2026-12-24T11:02:01Z",
+  "odds_snapshot_label": "daily-2026-12-24",
+  "odds_snapshot_built": "2026-12-24T11:01:30+00:00",
   "odds_source": "history/fixture_odds_gw17.json",
   "missing_odds": 0,
   "rows": [
@@ -28,11 +28,11 @@
       "is_strong": false,
       "has_odds": true,
       "mu_rating": 1.35825,
-      "lam_mkt": 1.475,
-      "base_mu": 1.45749,
-      "cand_mu": 1.45749,
-      "base_p_cs": 0.26935,
-      "cand_p_cs": 0.26935
+      "lam_mkt": 1.491,
+      "base_mu": 1.47109,
+      "cand_mu": 1.47109,
+      "base_p_cs": 0.26607,
+      "cand_p_cs": 0.26607
     },
     {
       "gw": 17,
@@ -46,11 +46,11 @@
       "is_strong": false,
       "has_odds": true,
       "mu_rating": 1.371,
-      "lam_mkt": 1.172,
-      "base_mu": 1.20185,
-      "cand_mu": 1.20185,
-      "base_p_cs": 0.33903,
-      "cand_p_cs": 0.33903
+      "lam_mkt": 1.169,
+      "base_mu": 1.1993,
+      "cand_mu": 1.1993,
+      "base_p_cs": 0.33981,
+      "cand_p_cs": 0.33981
     },
     {
       "gw": 17,
@@ -64,11 +64,11 @@
       "is_strong": false,
       "has_odds": true,
       "mu_rating": 1.41927,
-      "lam_mkt": 1.544,
-      "base_mu": 1.52529,
-      "cand_mu": 1.52529,
-      "base_p_cs": 0.25341,
-      "cand_p_cs": 0.25341
+      "lam_mkt": 1.525,
+      "base_mu": 1.50914,
+      "cand_mu": 1.50914,
+      "base_p_cs": 0.25712,
+      "cand_p_cs": 0.25712
     },
     {
       "gw": 17,
@@ -82,11 +82,11 @@
       "is_strong": false,
       "has_odds": true,
       "mu_rating": 1.1587,
-      "lam_mkt": 0.916,
-      "base_mu": 0.9524,
-      "cand_mu": 0.9524,
-      "base_p_cs": 0.42436,
-      "cand_p_cs": 0.42436
+      "lam_mkt": 0.913,
+      "base_mu": 0.94985,
+      "cand_mu": 0.94985,
+      "base_p_cs": 0.42534,
+      "cand_p_cs": 0.42534
     },
     {
       "gw": 17,
@@ -100,11 +100,11 @@
       "is_strong": false,
       "has_odds": true,
       "mu_rating": 1.1776,
-      "lam_mkt": 1.103,
-      "base_mu": 1.11419,
-      "cand_mu": 1.11419,
-      "base_p_cs": 0.36686,
-      "cand_p_cs": 0.36686
+      "lam_mkt": 1.084,
+      "base_mu": 1.09804,
+      "cand_mu": 1.09804,
+      "base_p_cs": 0.37223,
+      "cand_p_cs": 0.37223
     },
     {
       "gw": 17,
@@ -118,11 +118,11 @@
       "is_strong": true,
       "has_odds": true,
       "mu_rating": 1.69753,
-      "lam_mkt": 1.666,
-      "base_mu": 1.67073,
-      "cand_mu": 1.67704,
-      "base_p_cs": 0.22232,
-      "cand_p_cs": 0.22106
+      "lam_mkt": 1.669,
+      "base_mu": 1.67328,
+      "cand_mu": 1.67899,
+      "base_p_cs": 0.22181,
+      "cand_p_cs": 0.22067
     },
     {
       "gw": 17,
@@ -136,11 +136,11 @@
       "is_strong": false,
       "has_odds": true,
       "mu_rating": 1.19765,
-      "lam_mkt": 1.103,
-      "base_mu": 1.1172,
-      "cand_mu": 1.1172,
-      "base_p_cs": 0.36587,
-      "cand_p_cs": 0.36587
+      "lam_mkt": 1.112,
+      "base_mu": 1.12485,
+      "cand_mu": 1.12485,
+      "base_p_cs": 0.36336,
+      "cand_p_cs": 0.36336
     },
     {
       "gw": 17,
@@ -172,11 +172,11 @@
       "is_strong": false,
       "has_odds": true,
       "mu_rating": 1.4411,
-      "lam_mkt": 1.55,
-      "base_mu": 1.53366,
-      "cand_mu": 1.53366,
-      "base_p_cs": 0.2515,
-      "cand_p_cs": 0.2515
+      "lam_mkt": 1.537,
+      "base_mu": 1.52261,
+      "cand_mu": 1.52261,
+      "base_p_cs": 0.25402,
+      "cand_p_cs": 0.25402
     },
     {
       "gw": 17,
@@ -190,11 +190,11 @@
       "is_strong": false,
       "has_odds": true,
       "mu_rating": 1.31952,
-      "lam_mkt": 1.278,
-      "base_mu": 1.28423,
-      "cand_mu": 1.28423,
-      "base_p_cs": 0.3148,
-      "cand_p_cs": 0.3148
+      "lam_mkt": 1.284,
+      "base_mu": 1.28933,
+      "cand_mu": 1.28933,
+      "base_p_cs": 0.31336,
+      "cand_p_cs": 0.31336
     },
     {
       "gw": 17,
@@ -208,11 +208,11 @@
       "is_strong": false,
       "has_odds": true,
       "mu_rating": 1.00131,
-      "lam_mkt": 1.003,
-      "base_mu": 1.00275,
-      "cand_mu": 1.00275,
-      "base_p_cs": 0.40557,
-      "cand_p_cs": 0.40557
+      "lam_mkt": 1.006,
+      "base_mu": 1.0053,
+      "cand_mu": 1.0053,
+      "base_p_cs": 0.40464,
+      "cand_p_cs": 0.40464
     },
     {
       "gw": 17,
@@ -226,11 +226,11 @@
       "is_strong": true,
       "has_odds": true,
       "mu_rating": 1.97504,
-      "lam_mkt": 2.084,
-      "base_mu": 2.06766,
-      "cand_mu": 2.04586,
-      "base_p_cs": 0.15553,
-      "cand_p_cs": 0.15861
+      "lam_mkt": 2.072,
+      "base_mu": 2.05746,
+      "cand_mu": 2.03806,
+      "base_p_cs": 0.15697,
+      "cand_p_cs": 0.15973
     },
     {
       "gw": 17,
@@ -244,11 +244,11 @@
       "is_strong": false,
       "has_odds": true,
       "mu_rating": 1.28656,
-      "lam_mkt": 1.159,
-      "base_mu": 1.17813,
-      "cand_mu": 1.17813,
-      "base_p_cs": 0.34634,
-      "cand_p_cs": 0.34634
+      "lam_mkt": 1.144,
+      "base_mu": 1.16538,
+      "cand_mu": 1.16538,
+      "base_p_cs": 0.35034,
+      "cand_p_cs": 0.35034
     },
     {
       "gw": 17,
@@ -262,11 +262,11 @@
       "is_strong": true,
       "has_odds": true,
       "mu_rating": 1.90577,
-      "lam_mkt": 1.759,
-      "base_mu": 1.78102,
-      "cand_mu": 1.81037,
-      "base_p_cs": 0.20131,
-      "cand_p_cs": 0.19606
+      "lam_mkt": 1.731,
+      "base_mu": 1.75722,
+      "cand_mu": 1.79217,
+      "base_p_cs": 0.20567,
+      "cand_p_cs": 0.1993
     },
     {
       "gw": 17,
@@ -316,11 +316,11 @@
       "is_strong": true,
       "has_odds": true,
       "mu_rating": 1.61295,
-      "lam_mkt": 1.653,
-      "base_mu": 1.64699,
-      "cand_mu": 1.63898,
-      "base_p_cs": 0.22712,
-      "cand_p_cs": 0.22876
+      "lam_mkt": 1.712,
+      "base_mu": 1.69714,
+      "cand_mu": 1.67733,
+      "base_p_cs": 0.21709,
+      "cand_p_cs": 0.221
     },
     {
       "gw": 17,
@@ -352,11 +352,11 @@
       "is_strong": false,
       "has_odds": true,
       "mu_rating": 0.9727,
-      "lam_mkt": 0.925,
-      "base_mu": 0.93216,
-      "cand_mu": 0.93216,
-      "base_p_cs": 0.43217,
-      "cand_p_cs": 0.43217
+      "lam_mkt": 0.931,
+      "base_mu": 0.93726,
+      "cand_mu": 0.93726,
+      "base_p_cs": 0.43019,
+      "cand_p_cs": 0.43019
     },
     {
       "gw": 17,
@@ -370,11 +370,11 @@
       "is_strong": true,
       "has_odds": true,
       "mu_rating": 2.13803,
-      "lam_mkt": 2.2,
-      "base_mu": 2.1907,
-      "cand_mu": 2.17831,
-      "base_p_cs": 0.13923,
-      "cand_p_cs": 0.14079
+      "lam_mkt": 2.206,
+      "base_mu": 2.1958,
+      "cand_mu": 2.18221,
+      "base_p_cs": 0.13859,
+      "cand_p_cs": 0.1403
     }
   ]
 }
