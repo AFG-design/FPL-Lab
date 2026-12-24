@@ -1019,7 +1019,7 @@ tr.is-rival td { background: var(--sel-bg); }
 /* Kits: the shirt straight on the grass above the same white name bar and dark number bar as Cards, but smaller */
 .lu-kits .pitch .lu-pc { --muted: #a9adb3; --good: #4fcf8a; --bad: #ff8a80; --accent-fg: #04140b;
 
-  flex: 0 1 112px; background: none; border-color: transparent; box-shadow: none; color: #ececee; }
+  flex: 0 1 var(--lu-w, 112px); background: none; border-color: transparent; box-shadow: none; color: #ececee; }
 .lu-kits .pitch .lu-box { display: flex; flex-direction: column; align-items: center; min-height: 0; padding: 2px 0; }
 .lu-kits .pitch .lu-kit { width: 44px; height: 42px; }
 .lu-kits .pitch .shirt { object-fit: cover; object-position: top; }
@@ -1036,7 +1036,14 @@ tr.is-rival td { background: var(--sel-bg); }
 
 @container (max-width: 84px) {
   .lu-kits .pitch .lu-txt { min-width: 0; width: 100%; }
-  .lu-kits .pitch .nm { display: -webkit-box; padding-inline: 2px; font-size: 13px; white-space: normal; overflow-wrap: normal; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .lu-kits .pitch .nm { padding-inline: 1px; font-size: 13px; letter-spacing: 0; }
+  .lu-kits .pitch .lu-line { gap: 0 3px; padding-inline: 1px; }
+  .lu-kits .pitch .lu-long .nm { font-size: 11px; letter-spacing: -.03em; line-height: 14px; }
+}
+
+/* phones: the IN badge sits beside the shirt, as on Cards, so the name keeps the whole bar */
+@media (max-width: 640px) {
+  .lu-kits .pitch .nm .lu-in { position: absolute; z-index: 1; top: 20px; left: 0; margin: 0; }
 }
 
 /* bench: a compact strip in both styles, keeper first, then subs 1, 2, 3 in order */
@@ -1161,6 +1168,12 @@ tr.is-rival td { background: var(--sel-bg); }
 .lu-cards.lu-r4 .pitch :is(.luc, .rb-slot, .rb-empty) { --lu-w: min(120px, calc((100cqw - 3 * var(--lu-gap)) / 4)); }
 .lu-cards.lu-r5 .pitch :is(.luc, .rb-slot, .rb-empty) { --lu-w: min(120px, calc((100cqw - 4 * var(--lu-gap)) / 5)); }
 
+/* Kits the same: the shirt scales with its card, so cards of different widths would mean shirts of different sizes */
+.lu-kits { --lu-gap: 6px; --lu-max: 112px; }
+.lu-kits.rb-wrap { --lu-max: 156px; }
+.lu-kits .pitch :is(.lu-pc, .rb-slot, .rb-empty) { --lu-w: min(var(--lu-max), calc((100cqw - 3 * var(--lu-gap)) / 4)); }
+.lu-kits.lu-r5 .pitch :is(.lu-pc, .rb-slot, .rb-empty) { --lu-w: min(var(--lu-max), calc((100cqw - 4 * var(--lu-gap)) / 5)); }
+
 /* a tablet or a half-width window: the bench stands beside the pitch */
 @media (min-width: 641px) and (max-width: 1100px) {
   .hub .home-pitch > .lu-cards, .lu.lu-cards { display: grid; grid-template-columns: minmax(0, var(--pitch-max)) minmax(120px, 1fr); }
@@ -1202,7 +1215,10 @@ tr.is-rival td { background: var(--sel-bg); }
 }
 
 @media (max-width: 640px) {
-  .pc.past { --kit-w: 56px; --kit-h: 58px; flex-basis: 68px; padding: 1px; }
+  .pc.past { --kit-w: 56px; --kit-h: 58px; flex-basis: min(68px, calc((100% - 16px) / 5)); padding: 1px; }   /* a fifth of the line, bench too: one size */
+  .pitch:has(.pc.past), .bench:has(.pc.past) { padding-inline: 4px; }
+  .bench:has(.pc.past) .lbl { display: none; }
+  .pc.past .pc-meta { gap: 0 3px; letter-spacing: -.02em; }
   .pc.past .nm { padding-inline: 0; font-size: 11.5px; letter-spacing: -.02em; line-height: 16px; }
   .pc.past .xp { font-size: 19px; }
 }
@@ -1251,20 +1267,33 @@ tr.is-rival td { background: var(--sel-bg); }
   .rev-team > .panel:last-child > .tablebox { display: grid; flex: 1; }   /* its rows share the height of the pitch beside it */
 }
 
-/* the smallest phones: rows of up to four have room for wider cards, so long names fit */
+/* the smallest phones: a lineup with no line of five has room for wider cards, so long names fit. With a line of five every
+   card takes a fifth, so the players stay one size */
 @media (max-width: 345px) {
   .gwsel button { padding: 6px 4px; }
   .gwsel button small { font-size: 11px; letter-spacing: -.02em; }
-  .lu-cards .row:not(:has(> :nth-child(5))) > :is(.lu-pc.lu-pc, .rb-slot, .rb-empty) { flex-basis: 66px; }
+  .lu-cards.lu-r4 .row > :is(.lu-pc.lu-pc, .rb-slot, .rb-empty) { flex-basis: min(66px, calc((100% - 12px) / 4)); }
   .lu.lu-kits .pitch .nm { font-size: 11.5px; letter-spacing: -.02em; }
-  .lu.lu-cards .lu-bench .lu-bn { flex-basis: min(66px, calc((100% - 12px) / 4)); }
-  .pitch:has(.pc.past) { padding-inline: 3px; }
-  .pitch:has(.pc.past) .row { gap: 2px; }
+  .lu.lu-kits .pitch .lu-long .nm, .lu.lu-cards :is(.lu-long, .lu-xlong) .nm { font-size: 11px; letter-spacing: -.045em; }
+  .lu.lu-r5 { --lu-gap: 2px; }
+  .lu-kits.lu-r5 .row { gap: 2px; }
+  .lu-kits.lu-r5 .pitch .nm.nm { padding-inline: 0; }
+  .lu-cards.lu-r5 .luc { padding: 1px; }
+  .lu.lu-cards.lu-r5 .lu-bench { gap: 2px; }
+  .lu.lu-cards.lu-r5 .lu-bench .lu-bn, .rb-wrap.lu-r5 .lu-bench :is(.rb-slot, .rb-empty) { flex-basis: calc((100% - 8px) / 5); }
+  .lu.lu-cards.lu-r5 .nm { padding-inline: 0; font-size: 12px; letter-spacing: -.02em; }
+  .lu.lu-cards.lu-r5 :is(.lu-long, .lu-xlong) .nm { font-size: 11px; letter-spacing: -.045em; }
+  .lu.lu-cards.lu-r4 .lu-bench :is(.lu-bn, .rb-slot, .rb-empty) { flex-basis: min(66px, calc((100% - 12px) / 4)); }
+  .pc.past { flex-basis: calc((100% - 8px) / 5); }
+  .pitch:has(.pc.past), .bench:has(.pc.past) { padding-inline: 3px; }
+  .pitch:has(.pc.past) .row, .bench:has(.pc.past) { gap: 2px; }
+  .pc.past .pc-meta { flex-flow: column nowrap; align-items: center; }   /* no card has room for both on one line, so all of them take two */
   .pc.past .nm { font-size: 11px; letter-spacing: -.045em; }
 }
 
 @media (max-width: 640px) {
   .lu .pitch { padding: 12px 4px 10px; gap: 6px; }
+  .lu-kits { --lu-gap: 4px; }
   .lu-kits .row, .lu-kits .lu-bench { gap: 4px; }
   .lu-kits .lu-bench { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 6px 4px; }
   .lu-kits .lu-bn { max-width: none; }
@@ -1278,6 +1307,10 @@ tr.is-rival td { background: var(--sel-bg); }
   .lu-cards .lu-bench { gap: 4px; padding: 6px 4px; }
   .lu-cards .lu-bench .lbl { display: none; }
   .lu-head .tag { display: none; }
+}
+
+@media (max-width: 380px) {
+  .pitchwrap:has(.pc.past) { margin-inline: -12px; }   /* into the panel's own padding, so five names fit across */
 }
 
 /* Home Transfers card: one-line reason per move (U2) */
@@ -1915,7 +1948,6 @@ h4.rv-h { font-size: 18px; }
 .rb-slot, .rb-empty { flex: 0 1 var(--lu-w, 120px); min-width: 0; box-sizing: border-box; }
 .rb-wrap .lu-bench :is(.rb-slot, .rb-empty) { flex: 0 1 min(96px, var(--card-max), calc((100% - 56px) / 5)); }
 .lu-kits.rb-wrap .lu-bn .lu-box { padding-right: 24px; }   /* the number clears the take-out button */
-.lu-kits.rb-wrap .pitch :is(.rb-slot, .rb-empty) { flex-basis: 156px; }
 .rb-wrap .rb-slot > .lu-pc.lu-pc { flex: 1 1 100%; width: 100%; }
 .pe-tools { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .rb-market-panel { min-width: 0; }
@@ -1966,7 +1998,7 @@ h4.rv-h { font-size: 18px; }
   .tm-sl-name { font-size: 11px; }
   .tm-sl-pct { font-size: 16px; }
   .opt-go { width: 100%; }
-  .rb-wrap .lu-bench :is(.rb-slot, .rb-empty) { flex: 0 1 74px; }
+  .rb-wrap .lu-bench :is(.rb-slot, .rb-empty) { flex: 0 1 min(74px, calc((100% - 16px) / 5)); }
   .lu-kits.rb-wrap .lu-bench :is(.rb-slot, .rb-empty) { min-height: 0; }
   .opt-ks { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
   .opt-k b { font-size: 20px; }
