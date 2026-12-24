@@ -57,26 +57,37 @@ function squadRatingData() {
   RATE.key = key; RATE.res = { score, mine, best, field, gws, pos, links, tmpl, budget: R.budget, plan };
   return RATE.res;
 }
+// The panel (FL-357): one score on one 0-100 scale (you, your plan, the top-10k average, the best squad), then the four
+// positions, then single transfers. Missing or thin inputs: no top-10k figure -> no 50 mark, and the text compares with
+// the best squad only; no moves planned -> no plan line; a transfer worth under RATE_MIN_GAIN points isn't offered (the
+// panel says when none is left); one the plan already makes says so instead of offering it again.
+const RATE_MIN_GAIN = 1;
 function squadRatingPanel() {
   const r = squadRatingData(); if (!r) return "";
-  const word = ratingWord(r.score);
-  const n = i => esc(P[i]?.name || "?");
-  return `<div class="panel rating" id="squad-rating"><div class="bar"><h3>${term("rating", "Squad rating")}</h3><span class="muted">GW${r.gws[0]}–${r.gws[r.gws.length - 1]}, no transfers</span></div>
-    <div class="rate-top">
-      <div class="rate-badge" role="img" aria-label="Squad rating ${r.score} out of 100, ${word}"><div class="rate-score" style="--p:${r.score}"><b>${r.score}</b><span>/100</span></div><small>${word}</small></div>
-      <div class="kpis">
-        <div class="kpi"><span class="lbl">Your squad</span><b>${f1(r.mine)}</b><span class="delta muted">projected points</span></div>
-        ${r.field != null ? `<div class="kpi"><span class="lbl">Top-10k average</span><b>${f1(r.field)}</b><span class="delta ${r.mine >= r.field ? "up" : "down"}">you're ${f1(Math.abs(r.mine - r.field))} ${r.mine >= r.field ? "ahead" : "behind"}</span></div>` : ""}
-        <div class="kpi"><span class="lbl">Best for ${money(r.budget)}</span><b>${f1(r.best)}</b><span class="delta muted">${f1(r.best - r.mine)} more than yours</span></div>
-        <div class="kpi"><span class="lbl">With ${esc(r.plan.name)}</span><b>${r.plan.score}<small>/100</small></b><span class="delta ${r.plan.pts - r.mine > 0.05 ? "up" : "muted"}">${r.plan.moves.length
-          ? `${sgn(r.plan.pts - r.mine)} pts${r.plan.hits ? ` after ${r.plan.hits} hit${r.plan.hits > 1 ? "s" : ""}` : ""}`
-          : "no moves planned"}</span></div>
-      </div>
+  const word = ratingWord(r.score), span = `GW${r.gws[0]}–${r.gws[r.gws.length - 1]}`;
+  const n = i => esc(P[i]?.name || "?"), d = r.field != null ? r.mine - r.field : null, short = r.best - r.mine;
+  const plan = r.plan.moves.length ? r.plan : null, dp = plan ? plan.pts - r.mine : 0;
+  const bought = new Set(r.plan.moves.map(m => m.in)), sold = new Set(r.plan.moves.map(m => m.out));
+  const links = r.links.filter(l => l.gain >= RATE_MIN_GAIN);
+  const act = l => bought.has(l.in) ? `<span class="muted rl-in">${n(l.in)} is in your plan</span>` : sold.has(l.out) ? `<span class="muted rl-in">Sold in your plan</span>`
+    : `<button class="btn sm" data-rateplan="${l.out}:${l.in}">Add to plan</button>`;
+  return `<div class="panel rating" id="squad-rating"><div class="bar"><h3>${term("rating", "Squad rating")}</h3><span class="muted">${span}, no transfers</span></div>
+    <div class="rate-head"><p class="rate-num"><b>${r.score}</b><span>/100</span></p>
+      <div><b class="rate-word">${word}</b><p>${f1(r.mine)} projected points${d != null ? `, <span class="${d >= 0 ? "up" : "down"}">${f1(Math.abs(d))} ${d >= 0 ? "ahead" : "behind"}</span>${d >= 0 ? " of" : ""} the average top-10k team` : ""}${short > 0.05 ? `${d != null ? " and" : ","} ${f1(short)} short of the best squad for ${money(r.budget)}` : ""}.</p></div></div>
+    <div class="rate-scale" role="img" aria-label="On a scale of 0 to 100: your squad ${r.score}${plan ? `, with ${esc(plan.name)} ${plan.score}` : ""}${r.field != null ? ", the average top-10k team 50" : ""}, the best squad for ${money(r.budget)} 100">
+      <div class="rate-track">${plan && plan.score > r.score ? `<i class="rate-plan" style="width:${plan.score}%"></i>` : ""}<i class="rate-you" style="width:${r.score}%"></i>${r.field != null ? '<i class="rate-mid"></i>' : ""}</div>
+      <div class="rate-ends" aria-hidden="true"><span>0</span>${r.field != null ? `<span class="rate-avg"><b>50</b> Top-10k average<span class="rate-p"> · ${f1(r.field)} pts</span></span>` : ""}<span><b>100</b> Best squad<span class="rate-p"> · ${f1(r.best)} pts</span></span></div>
     </div>
-    ${r.plan.moves.length ? `<p class="rate-uplift"><span class="lbl">${r.score} → ${r.plan.score} with ${esc(r.plan.name)}</span> ${r.plan.moves.map(m => `<span class="rl-move">GW${m.gw}: <button data-p="${m.out}" class="linkish">${n(m.out)}</button> <span class="muted">→</span> <button data-p="${m.in}" class="linkish">${n(m.in)}</button></span>`).join(" · ")}</p>` : ""}
-    <div class="rate-pos">${r.pos.map(p => `<div><span class="grade g-${p.grade}">${p.grade}</span><span><b>${p.name}</b><small>${Math.round(p.pct * 100)}% of the best</small></span></div>`).join("")}</div>
-    ${r.links.length ? `<span class="lbl">Weakest links</span><ul class="rate-links">${r.links.map(l => `<li><span class="rl-move"><button data-p="${l.out}" class="pname linkish">${n(l.out)}</button> <span class="muted">→</span> <button data-p="${l.in}" class="linkish">${n(l.in)}</button> <span class="muted">${money(P[l.in].price)}</span></span><span class="rl-gain up">+${f1(l.gain)}<small> over ${r.gws.length} GWs</small></span><button class="btn sm" data-rateplan="${l.out}:${l.in}">Add to plan</button></li>`).join("")}</ul>` : ""}
-    <p class="note">50 = the average top-10k team (from their last published teams), 100 = the best 15 you could buy for the same money and hold for these weeks, 0 = 30% fewer projected points than the top-10k average. Best XI and captain each week. "With ${esc(r.plan.name)}" scores the squad after its moves the same way, minus 4 a hit.${r.tmpl != null ? ` Your XI's average top-10k ownership is ${r.tmpl.toFixed(0)}%${r.tmpl > 55 ? ": quite template" : r.tmpl < 30 ? ": lots of differentials" : ""}.` : ""}</p></div>`;
+    ${plan ? `<p class="rate-uplift"><i class="${plan.score > r.score ? "rate-key" : ""}" aria-hidden="true"></i><b>${r.score} → ${plan.score}</b> with ${esc(plan.name)} <span class="${dp > 0.05 ? "up" : dp < -0.05 ? "down" : "muted"}">${sgn(dp)} pts${plan.hits ? ` after ${plan.hits} hit${plan.hits > 1 ? "s" : ""}` : ""}</span></p>` : ""}
+    <div class="rate-cols">
+      <section><h4>By position</h4><p class="muted rate-sub">Your best starters' points against the best squad's</p>
+        <ul class="rate-pos">${r.pos.map(p => `<li><b>${p.name}</b><span class="rate-bar"><i class="rb-${p.grade}" style="width:${Math.min(100, Math.round(p.pct * 100))}%"></i></span><span class="n">${Math.round(p.pct * 100)}%</span><span class="grade g-${p.grade}">${p.grade}</span></li>`).join("")}</ul></section>
+      <section><h4>Best single transfers</h4><p class="muted rate-sub">Extra points over ${span}, from the squad you have now</p>
+        ${links.length ? `<ul class="rate-links">${links.map(l => `<li><span class="rl-move"><button data-p="${l.out}" class="linkish">${n(l.out)}</button> <span class="muted">→</span> <button data-p="${l.in}" class="pname linkish">${n(l.in)}</button> <span class="muted">${money(P[l.in].price)}</span></span><span class="rl-gain up">+${f1(l.gain)}</span>${act(l)}</li>`).join("")}</ul>`
+          : `<p class="rate-none">No single transfer adds a point or more over these weeks.</p>`}
+        ${r.tmpl != null ? `<p class="rate-own"><b>${r.tmpl.toFixed(0)}%</b> average top-10k ownership of your XI${r.tmpl > 55 ? ": quite template" : r.tmpl < 30 ? ": lots of differentials" : ""}</p>` : ""}</section>
+    </div>
+    <details class="rate-how"><summary>How it's scored</summary><p class="note">50 = the average top-10k team (from their last published teams), 100 = the best 15 you could buy for the same money and hold for these weeks, 0 = 30% fewer projected points than the top-10k average. Best XI and captain each week.${plan ? ` "With ${esc(plan.name)}" scores the squad after its moves the same way, minus 4 a hit.` : ""} Transfers worth under ${RATE_MIN_GAIN} point aren't listed.</p></details></div>`;
 }
 
 // Home: the rating in one line, linking to the full panel on Planner → Plan (#squad-rating). No rating (no data): nothing.

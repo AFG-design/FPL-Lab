@@ -142,10 +142,38 @@ const photoURL = p => `${PHOTO_BASE}/${p.tmp ? "placeholder" : p.code}.png`;
 // x: { r (live row), st (match state), played, pts (what counts, armband applied), mult, counts, role, note }.
 // The number already includes the armband (FPL's convention for actual points), so it is never doubled again; the
 // card says "C ×2" and the key says so too. "–" for a player whose matches haven't started.
+// The number can be switched (FL-356, S.liveNum, localStorage "fpl.livenum"): points, bonus, or defensive contributions.
+// Bonus and defensive contributions are the player's own, before the armband, and the card says what they are. Missing:
+// a player yet to play, or with no figure in FPL's feed, shows "–"; when nobody has defensive figures (data built before
+// FL-356) that choice isn't offered and a saved one falls back to points.
+S.liveNum = store.get("fpl.livenum") || "pts";
+const liveNums = () => [["pts", "Points"], ["bonus", "Bonus"], ...((D.live?.rows || []).some(r => r.dc != null) ? [["dc", "DefCon"]] : [])];
+const liveNum = () => liveNums().some(([k]) => k === S.liveNum) ? S.liveNum : "pts";
+function liveNumToggle() {
+  const now = liveNum();
+  return `<div class="seg lu-toggle" role="group" aria-label="Number on the cards">${liveNums().map(([k, l]) =>
+    `<button type="button" data-livenum="${k}" aria-pressed="${now === k}">${l}</button>`).join("")}</div>`;
+}
+const LIVE_KEY = {
+  bonus: "Big number: his own bonus points, before the armband. Under it: his score in the bonus points system (BPS)",
+  dc: "Big number: his own defensive contributions this gameweek. Under it: the points they earned, before the armband. Keepers can't earn them",
+};
+function liveStat(x, p) {
+  const r = x.r, off = x.st.key === "toplay" && !x.played;
+  if (liveNum() === "bonus") {
+    const v = r.bonus || r.prov || 0;
+    return { big: off ? "–" : String(v), unit: "bonus", sub: off ? x.st.label : `${r.bps} BPS${!r.bonus && r.prov ? ", provisional" : ""}`, hot: !off && v > 0,
+      say: off ? "" : `, ${v} bonus point${v === 1 ? "" : "s"}${!r.bonus && r.prov ? " (provisional)" : ""}, ${r.bps} in the bonus points system` };
+  }
+  const none = off || r.dc == null || p.pos === "GKP";
+  return { big: none ? "–" : String(r.dc), unit: "DefCon", sub: off ? x.st.label : none ? (p.pos === "GKP" ? "Keeper" : "No data") : r.dc_pts ? `+${r.dc_pts} pts` : "No points", hot: !none && r.dc_pts > 0,
+    say: none ? "" : `, ${r.dc} defensive contributions, ${r.dc_pts || 0} points from them` };
+}
 function liveItem(x) {
   const p = P[x.r.id]; if (!p) return null;
   const big = x.st.key === "toplay" && !x.played ? "–" : String(x.pts);
-  const sub = x.note || (x.mult > 1 ? `${x.st.label} · C ×${x.mult}` : x.st.label);
+  const word = x.st.key === "done" ? "" : x.st.label;   // a finished match needs no word for it
+  const sub = x.note || [word, x.mult > 1 ? `C ×${x.mult}` : ""].filter(Boolean).join(" · ");
   const role = x.role === "capvice" ? "capvice" : x.role;
   const label = `${p.name}, ${T[p.team].name}, ${x.st.label}${big === "–" ? "" : `, ${x.pts} actual point${x.pts === 1 ? "" : "s"}${x.mult > 1 ? ` including the ×${x.mult} armband` : ""}`}${x.counts === false ? ", not counted (bench)" : ""}${x.note ? ", " + x.note : ""}${role === "cap" ? ", captain" : role === "capvice" ? ", vice-captain wearing the armband" : role === "vice" ? ", vice-captain" : ""}${p.status !== "a" ? `, ${p.news || "flagged"}` : ""}. Opens player details`;
   // Cards (FL-351): the match state, only when it adds something (a finished match needs no word for it). A bench player who doesn't count says so in words, or that he didn't play. "C ×2" beside the number marks the
@@ -153,6 +181,10 @@ function liveItem(x) {
   const state = x.counts === false && !x.note && x.st.key !== "dnp" ? "Not counted" : x.st.key === "done" ? "" : x.st.label;
   const foot = [];
   if (x.note) foot.push(esc(x.note));
+  if (liveNum() !== "pts") {
+    const m = liveStat(x, p), say = label.replace(/\. Opens player details$/, `${m.say}. Opens player details`);
+    return { id: x.r.id, big: m.big, sub: m.sub, role, label: say, cls: `lvc${m.hot ? " haul" : ""}`, c: { unit: m.unit, sub: m.sub, foot } };
+  }
   return { id: x.r.id, big, sub, role, label, cls: `lvc lvc-${x.st.key}${x.counts === false ? " lvc-nocount" : x.pts >= 10 && big !== "–" ? " haul" : ""}`,
     c: { unit: big === "1" ? "pt" : "pts", x2: x.mult > 1 ? `C ×${x.mult}` : "", sub: state, foot } };
 }

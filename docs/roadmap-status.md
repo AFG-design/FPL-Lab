@@ -8,6 +8,11 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 24 Dec 2026: FL-356 and FL-357, number switch and a new Squad rating panel
+Current GW's cards can show points, bonus or defensive contributions. The Squad rating panel is now one score on one scale; transfers
+worth under a point over the weeks aren't offered, and ones already in the plan say so. The Kits style now shares the Cards pitch and
+name bars, and the pitch is about a fifth shorter on desktop. Left out on purpose: tilted pitches, rows of event icons.
+
 ## 24 Dec 2026: FL-353 on hold, the official kits stay
 FPL LAB's own plain club shirts were drawn and tried on every page. The owner found them too cartoonish, so the official kits
 stay. The drawings are kept in `prototypes/club-shirts/` to revisit; they were never live.
@@ -16,7 +21,7 @@ stay. The drawings are kept in `prototypes/club-shirts/` to revisit; they were n
 The owner disliked the pitch cards, then a version with a club-colour fade, and asked for the official FPL look. Each card
 is now a see-through tile filled by the shirt, a white name bar and a dark points bar, in FPL LAB's own colours. The
 fixture is a full-width difficulty bar. The pitch is a brighter flat green and each line spreads across it. Gone: the club-colour stripe from FL-344,
-"Finished" and "Armband included" on every card. No gradients on the cards or their pitch. The Kits style is unchanged.
+"Finished" and "Armband included" on every card. No gradients on the cards or their pitch.
 Later compared with Fantasy Football Fix's pitch and the App Store pictures of Scout, LiveFPL and Hub: all use flat name and
 number labels, so the structure stayed. Taken from them: fuller pitch markings.
 
