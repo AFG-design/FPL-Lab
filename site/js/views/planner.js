@@ -1032,9 +1032,9 @@ function chipPinsHTML() {
   });
   return `<div class="chip-pins">${rows.join("")}</div><p class="note" style="margin:4px 0 0">Optimise builds around these; it never adds one itself. Wildcard and Free Hit weeks' moves are free and keep your banked transfers; a Free Hit's moves last that week only.</p>`;
 }
-function setChipPin(k, g) {
+function setChipPin(k, g, also = {}) {   // also: more chips to pin in the same step ({key: gw}), so Undo takes them back together
   rememberPlan();
-  const c = { ...(SB.chips || {}) };
+  const c = { ...(SB.chips || {}), ...also };
   if (g) c[k] = +g; else delete c[k];
   SB.chips = cleanChips(c); SB.solved = null; SB.source = SB.moves.length ? "custom" : SB.source;
   sanitize(); saveSandbox();

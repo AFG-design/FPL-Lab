@@ -138,7 +138,7 @@ function bind() {
   on("[data-undoplan]", () => { undoPlan(); render(); });
   on("[data-v-go]", b => setView(b.dataset.vGo));
   document.querySelectorAll("[data-chippin]").forEach(el => { el.onchange = e => { setChipPin(el.dataset.chippin, e.target.value); render(); }; });
-  on("[data-chipplan]", b => { const [chip, gw] = b.dataset.chipplan.split(":"); setChipPin(chip, +gw); setView("planner"); runReplan(); });
+  on("[data-chipplan]", b => { const [[chip, gw], ...also] = b.dataset.chipplan.split(",").map(x => x.split(":")); setChipPin(chip, +gw, Object.fromEntries(also.map(([k, w]) => [k, +w]))); setView("planner"); runReplan(); });
   on("[data-sbgw]", b => {
     const g = +b.dataset.sbgw;
     SB.sel = null; RB.sel = null;

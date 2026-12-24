@@ -49,7 +49,8 @@ function cupBlanks(g) {
 }
 
 /* FL-364: the Chip Coach (chip_coach.py, D.chip_coach): play or hold each chip in GW g, one chip a week at most. "Gain now"
-   is the chip's projected gain this week, "Wait for" the hold value it has to beat; both come from the build and
+   is the chip's projected gain this week, "Wait for" the hold value it has to beat (FL-367: or the Wildcard or
+   gameweek a Bench Boost goes with); both come from the build and
    start from the recommended plan, not from changes you make in the Planner. Missing: no squad or next gameweek, no plan,
    or no team found for a Wildcard or Free Hit is said, never filled in. */
 const COACH_GAIN = { wildcard: "your new squad over the plan, against the plan without it", freehit: "a one-week team, against your team this week",
@@ -63,6 +64,10 @@ function coachWhy(r, g) {
   if (r.state === "blocked") return "You played a Free Hit last gameweek, and FPL doesn't allow two in a row.";
   if (r.state === "no_team") return "No team could be worked out in this update, so there's no advice.";
   if (r.forced) return r.state === "play" ? `Use it now or lose a chip: they expire after GW${r.to}.` : `Another chip comes first. Expires after GW${r.to}.`;
+  if (r.waits) return "Goes with your Wildcard, which builds a bench for it.";
+  if (r.best_gw) return r.state === "play" ? "Your bench is at its best this week." : `Your bench looks better in GW${r.best_gw}.`;
+  if (r.bb_gw && r.state === "play") return `${r.pair ? "Counted together with" : "Followed by"} your Bench Boost in GW${r.bb_gw}.`;
+  if (r.pair) return `Counted with a Bench Boost in GW${r.bb_gw}.`;
   if (r.later) return `${COACH_LATER[r.later]} clubs have a ${r.key === "freehit" ? "blank" : "double"} confirmed later.`;
   return n ? "" : "Last gameweek for this chip.";
 }
@@ -82,18 +87,18 @@ function chipCoach(g) {
   if (C.missing || noWeeks) return panel("No advice this update", `<p class="note">No projection for the best week yet: ${esc(C.missing || "no plan for the next gameweeks")}. It comes back once a plan can be worked out.</p>`);
   const open = C.rows.filter(r => r.state !== "locked"), locked = C.rows.filter(r => r.state === "locked"), play = open.find(r => r.state === "play");
   if (!open.length) return panel("No chip to play this week", `<p class="note">${locked.length ? `Your next ${locked.length} unlock in GW${Math.min(...locked.map(r => r.from))}. From then on, each one is weighed here before every deadline.` : "You've played every chip this season."}</p>`);
-  const row = r => `<tr${r === play ? ' class="on"' : ""}><td><b>${coachName(r)}</b> <span class="pill ${r === play ? "good" : "mut"}">${r === play ? "Play" : "Hold"}</span>${coachWhy(r, g) ? `<small class="muted">${coachWhy(r, g)}</small>` : ""}</td><td class="n">${r.gain == null ? "–" : `<b>${sgn(r.gain)}</b>`}</td><td class="n">${r.hold == null ? "–" : r.forced ? "Expires" : f1(r.hold)}</td></tr>`;
+  const row = r => `<tr${r === play ? ' class="on"' : ""}><td><b>${coachName(r)}</b> <span class="pill ${r === play ? "good" : "mut"}">${r === play ? "Play" : "Hold"}</span>${coachWhy(r, g) ? `<small class="muted">${coachWhy(r, g)}</small>` : ""}</td><td class="n">${r.gain == null ? "–" : `<b>${sgn(r.gain)}</b>`}</td><td class="n">${r.waits ? "Wildcard" : r.best_gw ? (r.state === "play" ? "–" : `GW${r.best_gw}`) : r.hold == null ? "–" : r.forced ? "Expires" : f1(r.hold)}</td></tr>`;
   const left = Math.min(...open.map(r => r.to)) - g;
   const say = play ? `Play your ${coachName(play)} in GW${g}` : `Hold your chip${open.length === 1 ? "" : "s"} this week`;
-  const sub = play ? (play.forced ? `Projected gain: ${sgn(play.gain)} points. ${coachWhy(play, g)}` : `Projected gain: ${sgn(play.gain)} points, more than the ${f1(play.hold)} worth waiting for.`) : `None gains enough yet to beat waiting for a better week${left > 0 ? `: ${left} more gameweek${left === 1 ? "" : "s"} to use ${open.length === 1 ? "it" : "them"}` : ""}.`;
+  const sub = play ? (play.forced ? `Projected gain: ${sgn(play.gain)} points. ${coachWhy(play, g)}` : play.best_gw ? `Projected gain: ${sgn(play.gain)} points. ${coachWhy(play, g)}` : `Projected gain: ${sgn(play.gain)} points, more than the ${f1(play.hold)} worth waiting for.${play.bb_gw ? ` ${coachWhy(play, g)}` : ""}`) : `None gains enough yet to beat waiting for a better week${left > 0 ? `: ${left} more gameweek${left === 1 ? "" : "s"} to use ${open.length === 1 ? "it" : "them"}` : ""}.`;
   const teams = open.filter(r => r.team && r !== play).map(r => `<details class="coach-team"><summary>Best ${coachName(r)} team if you played it now</summary>${coachTeam(r, g)}</details>`).join("");
   const lead = `<p class="verdict">${sub}</p>
     <div class="tablebox"><table><thead><tr><th>Chip</th><th class="n">Gain now</th><th class="n">Wait for</th></tr></thead><tbody>${open.map(row).join("")}</tbody></table></div>
-    ${play ? `<button class="btn primary" data-chipplan="${play.key}:${g}">Open it in the Planner</button>` : ""}`;
+    ${play ? `<button class="btn primary" data-chipplan="${play.key}:${g}${play.bb_gw ? `,bboost:${play.bb_gw}` : ""}">Open it in the Planner</button>` : ""}`;
   return panel(say, `${play?.team ? coachTeam(play, g, `${lead}<h3 class="coach-h">Your ${coachName(play)} team</h3>`) : lead}
     <details class="coach-more"><summary>Details</summary>${chipBestWeeks(g)}${teams}
       <ul class="note">${open.map(r => `<li>${coachName(r)}: ${COACH_GAIN[r.key]}.</li>`).join("")}</ul>
-      <p class="note">All points are projected. "Wait for" is the gain a chip needs before playing it beats keeping it. Waiting is worth more while more gameweeks are left, or when FPL has confirmed a big double or blank; the cup forecast below isn't used. Replaying GW20–38 of the last two seasons, these rules added about 69 points a season over playing no chips at all. It starts from the recommended plan for this team, so changes you make in the Planner don't move it. The Planner works a new team out again and can also plan later moves, so a player or two may differ.</p></details>`);
+      <p class="note">All points are projected. "Wait for" is the gain a chip needs before playing it beats keeping it, or for a Bench Boost, the Wildcard or gameweek it goes with. Waiting is worth more while more gameweeks are left, or when FPL has confirmed a big double or blank; the cup forecast below isn't used. Replaying GW20–38 of the last two seasons, chip rules like these added about 69 points a season over playing no chips at all. Playing the Bench Boost soon after the Wildcard, as here, added about 14 more a season, over the last three. It starts from the recommended plan for this team, so changes you make in the Planner don't move it. The Planner works a new team out again and can also plan later moves, so a player or two may differ.</p></details>`);
 }
 
 /* FL-143: Bench Boost and Triple Captain, this week v the best week in the plan (xP from the Roll plan's weeks,

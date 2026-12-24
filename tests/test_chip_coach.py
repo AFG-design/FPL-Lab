@@ -117,6 +117,15 @@ class Advice(unittest.TestCase):
         self.assertEqual(t["bank"], 0.0)
         self.assertEqual(pl[8]["price"], 7.0)   # the caller's players aren't changed
 
+    def test_bench_boost_goes_with_the_wildcard(self):
+        a = advise(chip_rows=chips("wildcard", "bboost"))
+        self.assertEqual((a["play"], row(a, "bboost")["waits"], row(a, "bboost")["hold"]), ("wildcard", True, None))
+        self.assertIn(row(a, "wildcard")["bb_gw"], range(23, 27))
+        used = [dict(chips("wildcard")[0], used=21, available=False)] + chips("bboost")
+        a = advise(chip_rows=used)
+        self.assertEqual((a["play"], row(a, "bboost")["best_gw"]), ("bboost", 22))   # the same bench every week: play now
+        json.dumps(a, allow_nan=False)
+
     def test_states_without_a_gain(self):
         a = advise(k=20, chip_rows=chips("wildcard", "freehit"), last_fh=19)
         self.assertEqual((row(a, "wildcard")["state"], row(a, "wildcard")["opens"]), ("early", 22))
@@ -131,6 +140,43 @@ class Advice(unittest.TestCase):
         a = advise(chip_rows=chips("freehit"), sell={i: 1.0 for i in SQUAD},
                    pl={i: dict(p, ok=False) if i > 15 else p for i, p in players().items() if i > 3})
         self.assertEqual((row(a, "freehit")["state"], a["play"]), ("no_team", None))
+
+
+class Pair(unittest.TestCase):
+    """FL-367: the Wildcard and Bench Boost weighed as one move."""
+    CHIPS = {"WC": (20, 38), "BB": (20, 38)}
+
+    def weigh(self, k=24, chips=None, wc_value=10.0, pair_value=40.0, last=None, benches=(8, 8, 8, 8, 8), dgw=None):
+        pl = {i: {"xp": {k + w: b for w, b in enumerate(benches)}} for i in (1,)}
+        base = {"value": 100.0, "xp_total": 100.0, "weeks": [{"gw": k + w, "bench": [1], "xi": [], "captain": 1, "xp": 50.0,
+                                                              "hits": 0} for w in range(5)]}
+        plan = lambda v: {"xp_total": 100.0 + v, "weeks": base["weeks"]}   # noqa: E731
+        self.pairs = {j: plan(pair_value - abs(j - 2)) for j in range(1, 5)}
+        rows = cc.weigh(chips or self.CHIPS, k, pl, base, 0, dgw or {}, {}, lambda: plan(wc_value), lambda: None,
+                        kind_of=lambda c: c, rules=cc.LIVE, wildcard_bb=self.pairs.get, last_wildcard=last)
+        return {r["id"]: r for r in rows}
+
+    def test_pair_beating_both_hold_values_plays_the_wildcard_and_holds_the_bench_boost(self):
+        r = self.weigh()
+        self.assertEqual(cc.pick(r.values())["id"], "WC")
+        self.assertIs(r["WC"]["plan"], self.pairs[2])   # the best Bench Boost week
+        self.assertAlmostEqual(r["WC"]["hold"], cc.hold_value("WC", 14) + cc.hold_value("BB", 14))
+        self.assertIsNone(cc.pick(self.weigh(pair_value=30.0, benches=(30,) * 5).values()))   # a good bench alone waits
+
+    def test_only_doubles_after_the_plan_raise_the_pairs_hold_value(self):
+        self.assertAlmostEqual(self.weigh(dgw={26: 6})["WC"]["hold"], cc.hold_value("WC", 14) + cc.hold_value("BB", 14))
+        self.assertAlmostEqual(self.weigh(dgw={33: 6})["WC"]["hold"], cc.hold_value("WC", 14) + 20.0)
+
+    def test_after_the_wildcard_the_bench_boost_takes_the_best_week_left(self):
+        only = {"BB": (20, 38)}
+        self.assertIsNone(cc.pick(self.weigh(chips=only, last=23, benches=(8, 9, 8, 8, 30)).values()))   # GW25 is better
+        self.assertEqual(cc.pick(self.weigh(chips=only, last=23, benches=(9, 8, 8, 8, 30)).values())["id"], "BB")   # GW28 is past it
+        self.assertIsNone(cc.pick(self.weigh(chips=only, last=23, benches=(9, 8, 8, 8, 8), dgw={33: 6}).values()))
+        self.assertIsNone(cc.pick(self.weigh(chips=only, last=None).values()))
+
+    def test_a_bench_boost_about_to_expire_is_still_played(self):
+        r = self.weigh(k=38, chips={"BB": (20, 38)}, last=30)
+        self.assertEqual(cc.pick(r.values())["id"], "BB")
 
 
 class Validate(unittest.TestCase):
@@ -159,6 +205,8 @@ class Validate(unittest.TestCase):
             "already played": lambda d: d["chips"][0].update(available=False),
             "two at once": two,
             "below its hold value": lambda d: d["chip_coach"]["rows"][0].update(gain=1.0),
+            "on hold for no reason": lambda d: d["chip_coach"]["rows"][1].update(state="hold", hold=None, waits=False, best_gw=None),
+            "waits for a week past its window": lambda d: d["chip_coach"]["rows"][0].update(bb_gw=39),
             "fourteen players": lambda d: d["chip_coach"]["rows"][0]["team"]["bench"].pop(),
             "over budget": lambda d: [p.update(price=6.0) for p in d["players"]],
             "four from a club": lambda d: [p.update(team=1) for p in d["players"]],
