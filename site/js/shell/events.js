@@ -45,7 +45,9 @@ function bind() {
   on("[data-sync]", () => openSync());
   on("[data-bbweek]", b => { BB_COMPARE[b.dataset.bbweek] = +b.value; render(); document.querySelector(`[data-bbweek="${b.dataset.bbweek}"]`)?.focus(); }, "onchange");
   bindBookedTransfers();
-  on("[data-replan]", () => runReplan());
+  on("[data-optimise]", () => optimiseTeam());
+  on("[data-optstop]", () => stopSolve());
+  const ok = $("#optKeep"); if (ok) ok.onchange = () => { OPT.keep = ok.checked; render(); $("#optKeep")?.focus({ preventScroll: true }); };
   on("[data-setcap]", b => { const [g, id] = b.dataset.setcap.split(":").map(Number); setOv(g, o => { o.cap = id || null; }); render(); });
   on("[data-horizon]", b => { setHorizon(+b.dataset.horizon); render(); });
   on("[data-pair]", b => {
@@ -135,13 +137,13 @@ function bind() {
     if (r && (r.top < 60 || r.bottom > innerHeight - (innerWidth < 900 ? 80 : 0))) $("#candPanel")?.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "start" });
     head?.focus({ preventScroll: true });
   });
-  on("[data-pecap]", () => { SB.sel = null; S.ptab = "captains"; PT.captains = true; store.set("fpl.ptab", "captains"); render(); $("#pt-captains")?.scrollIntoView({ block: "start" }); $("#pt-captains summary")?.focus({ preventScroll: true }); });
+  on("[data-pecap]", () => { SB.sel = null; S.ptab = "captains"; PT.captains = true; render(); $("#pt-captains")?.scrollIntoView({ block: "start" }); $("#pt-captains summary")?.focus({ preventScroll: true }); });
   // FL-341: folded panels; a chart inside is sized when it's first shown
   document.querySelectorAll("[data-pfold]").forEach(d => { d.ontoggle = () => { FOLDS[d.dataset.pfold] = d.open; if (d.open) fitCharts(); }; });
   on("[data-plmore]", () => { const n = S.plShow || PL_PAGE; S.plShow = n + PL_PAGE; render(); document.querySelectorAll(".explorer tbody .pname")[n]?.focus({ preventScroll: true }); });
   document.querySelectorAll("[data-pefold]").forEach(d => { d.ontoggle = () => { PE[d.dataset.pefold] = d.open; }; });
-  // the editor's tool folds: remember which are open this visit, and the last one opened (opens first next time)
-  document.querySelectorAll("[data-ptool]").forEach(d => { d.ontoggle = () => { const k = d.dataset.ptool; PT[k] = d.open; if (d.open) { S.ptab = k; store.set("fpl.ptab", k); } }; });
+  // the editor's tool folds: remember which are open this visit, and the last one opened
+  document.querySelectorAll("[data-ptool]").forEach(d => { d.ontoggle = () => { const k = d.dataset.ptool; PT[k] = d.open; if (d.open) { S.ptab = k; } }; });
   on("[data-missgw]", b => { S.missGw = +b.dataset.missgw; render(); });
   on("[data-rateplan]", b => { const [o, i] = b.dataset.rateplan.split(":").map(Number); makeTransfer(D.meta.next_gw, o, i); toast(`${P[o].name} → ${P[i].name} added to your GW${D.meta.next_gw} plan.`); render(); });
   on("[data-revgw]", b => { S.revGw = +b.dataset.revgw; render(); });
@@ -166,17 +168,17 @@ function bind() {
   });
   on("[data-undo]", b => { editPlan(() => SB.moves.splice(+b.dataset.undo, 1)); render(); });
   on("[data-reset]", () => { setPlan([], "custom"); render(); });
-  // Quick GW chip toggle and dedicated Rebuild tab controls (Optimise, Undo/Redo, Draft | My real team, Market)
+  // Quick GW chip toggle and the Build tab's controls (Fill, Save, Undo/Redo, Draft | My FPL team, the market)
   on("[data-qchip]", b => { const k = b.dataset.qchip, g = SB.gw; setChipPin(k, SB.chips?.[k] === g ? "" : g); render(); $(`[data-qchip="${k}"]`)?.focus({ preventScroll: true }); });
   on("[data-rbview]", b => { RB.view = b.dataset.rbview === "real" ? "real" : "draft"; render(); $(`[data-rbview="${RB.view}"]`)?.focus({ preventScroll: true }); });
-  on("[data-rbopt]", () => { rbOptimise(); });
+  on("[data-rbfill]", () => { rbFill(); });
   on("[data-rbundo]", () => { if (rbUndo()) { render(); $("[data-rbundo]")?.focus({ preventScroll: true }); } });
   on("[data-rbredo]", () => { if (rbRedo()) { render(); $("[data-rbredo]")?.focus({ preventScroll: true }); } });
   on("[data-rbclear]", () => { rbClearAll(); render(); $("[data-rbsel=\"0\"]")?.focus({ preventScroll: true }); });
   on("[data-rbreset]", () => { rbReset(); render(); });
   on("[data-rbconfirm]", () => {
     const g = SB.gw, n = rbConfirm();
-    if (n) { render(); toast(`${n} transfer${n === 1 ? "" : "s"} added to your GW${g} plan. Undo is in Edit → Your moves.`); }
+    if (n !== false) { render(); toast(`Saved to your plan: ${n || "no"} transfer${n === 1 ? "" : "s"} in GW${g}. Undo is in My team, under Your moves.`); }
   });
   on("[data-rbrem]", b => { const idx = +b.dataset.rbrem; rbRemoveSlot(idx); render(); $(`[data-rbsel="${idx}"]`)?.focus({ preventScroll: true }); });
   on("[data-rbsel]", b => {
@@ -189,12 +191,11 @@ function bind() {
   on("[data-rbpos]", b => { RB.pos = b.dataset.rbpos; render(); $(`[data-rbpos="${RB.pos}"]`)?.focus({ preventScroll: true }); });
   on("[data-rbadd]", b => {
     const pid = +b.dataset.rbadd;
-    if (rbAddPlayer(pid)) { render(); toast(`${P[pid].name} added to your rebuild draft.`); }
+    if (rbAddPlayer(pid)) { render(); toast(`${P[pid].name} added to your draft.`); }
   });
   const rbt = $("#rbteam"); if (rbt) rbt.onchange = () => { RB.team = rbt.value; render(); $("#rbteam")?.focus({ preventScroll: true }); };
   const rbs = $("#rbsort"); if (rbs) rbs.onchange = () => { RB.sort = rbs.value; render(); $("#rbsort")?.focus({ preventScroll: true }); };
   const rba = $("#rbaff"); if (rba) rba.onchange = () => { RB.aff = rba.checked; render(); $("#rbaff")?.focus({ preventScroll: true }); };
-  const rbo = $("#rboptmode"); if (rbo) rbo.onchange = () => { RB.optMode = rbo.value; render(); $("#rboptmode")?.focus({ preventScroll: true }); };
   on("th[data-sort]", th => { const k = th.dataset.sort; if (S.sort === k) S.dir *= -1; else { S.sort = k; S.dir = ["name", "team", "pos"].includes(k) ? 1 : -1; } render(); });
   on("[data-stsort]", th => { S.stSort = th.dataset.stsort; render(); });
   on("[data-stab]", b => { S.stab = b.dataset.stab; store.set("fpl.stab", S.stab); render(); });

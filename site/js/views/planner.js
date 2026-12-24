@@ -185,7 +185,7 @@ function suggestionsHTML(g) {
       <button class="btn sg-add" data-sugg="${gm.out}:${gm.in}">Add to plan</button></div>`;
   return `<div class="bar"><h3>Transfer suggestions · GW${g}</h3><span class="tag">${freeLeft} free left</span></div>
     <p class="note" style="margin-top:0">The top 3 single moves on top of your current plan, judged on your whole squad's projected points over the rest of the plan.</p>
-    ${rows || `<p class="muted">No single move improves your plan from GW${g}. Try another gameweek or Re-plan with my rules.</p>`}
+    ${rows || `<p class="muted">No single move improves your plan from GW${g}. Try another gameweek, or Optimise.</p>`}
     ${gambleHTML}
     ${pairsHTML(g)}`;
 }
@@ -244,7 +244,7 @@ function captainsHTML() {
     const capX = xpg(t.cap, g);
     if (tc && g <= tc.to && (!bestTc || capX > bestTc.x)) bestTc = { g, id: t.cap, x: capX };
     const gap = opts.length > 1 ? capX - Math.max(...opts.filter(i => i !== t.cap).map(i => xpg(i, g))) : 0;
-    const src = t.capMine ? "Your pick" : t.fromPlan ? "Re-plan's pick" : "Auto pick";
+    const src = t.capMine ? "Your pick" : t.fromPlan ? "Optimiser's pick" : "Auto pick";
     const conf = { ...verdict(gap, ...CUT_WEEK), tag: F && (F.cap[t.cap] || 0) >= 50 ? "Field's pick" : null };
     const alts = opts.filter(i => i !== t.cap).slice(0, 2).map(i => `<div class="capalt"><span><b>${esc(P[i].name)}</b><span class="muted"> ${fxText(P[i], g)} · ${f1(xpg(i, g))} xP${F ? ` · ${(F.cap[i] || 0).toFixed(0)}% field C` : ""}</span></span><button class="btn" data-setcap="${g}:${i}" aria-label="Make ${esc(P[i].name)} captain in GW${g} only">Make captain</button></div>`).join("");
     return `<section class="capwk${t.capMine ? " mine" : ""}" aria-labelledby="capwk-${g}"><div class="capwk-h"><h4 id="capwk-${g}">GW${g}${w.chip ? ` <span class="tag" title="${CHIP_NAME[w.chip]}">${CHIP_SHORT[w.chip]}</span>` : ""}</h4><span class="pill mut">${src}</span></div>
@@ -256,7 +256,7 @@ function captainsHTML() {
       ${t.capMine ? `<button class="btn" data-setcap="${g}:0" aria-label="Back to the automatic captain in GW${g}">Back to auto</button>` : ""}</section>`;
   }).join("");
   return `<div class="bar"><h3>Captain planner</h3><span class="tag">${MODES[S.mode]}</span></div>
-    <p class="note" style="margin-top:0">Your captain for each gameweek of the plan, from the team your plan has that week. A choice applies to that gameweek only; This week and Re-plan follow it. ${sample ? `"Field C" = share of ${sample.label} who captained him in GW${sample.gw}.` : "Captaincy sample unavailable: neither managers near your rank nor the top 10k has a usable sample."} Confidence is how far the captain is ahead of the next best: Strong at 2+ xP, Marginal at 1.5–2 (one-week gaps smaller than that came off barely more than half the time).</p>
+    <p class="note" style="margin-top:0">Your captain for each gameweek of the plan, from the team your plan has that week. A choice applies to that gameweek only; This week and Optimise follow it. ${sample ? `"Field C" = share of ${sample.label} who captained him in GW${sample.gw}.` : "Captaincy sample unavailable: neither managers near your rank nor the top 10k has a usable sample."} Confidence is how far the captain is ahead of the next best: Strong at 2+ xP, Marginal at 1.5–2 (one-week gaps smaller than that came off barely more than half the time).</p>
     <p class="note" style="margin-top:0">"For your rank": a safe captain (your most-owned starter) protects your rank if he hauls; a gamble captain (owned by under ${GAMBLE_CAP_OWN}%) can climb it. Each shows what it costs in projected points; ownership is the share of all FPL managers. Over a season neither beats the plan on points, so take one only when your rank calls for it: safe to protect a lead, gamble when you need to catch up.</p>
     <div class="capwks">${cards}</div>
     ${tc ? `<p class="verdict" style="margin-top:12px">${bestTc ? `Best Triple Captain week in view: <b>GW${bestTc.g}</b>, ${esc(P[bestTc.id].name)} (${f1(bestTc.x)} xP, so about +${f1(bestTc.x)} from the chip).` : ""} Your first-half Triple Captain expires after GW${tc.to}. It's worth most in a double gameweek, when the captain plays twice.</p>` : ""}`;
@@ -319,27 +319,31 @@ function draftsHTML() {
       </section>`;
     }).join("")}</div>`;
 }
-// Edit tab: the full editor (moves, pitch, and the suggestions, captains, Re-plan and drafts folds). The page shell and the view tabs
-// live in vPlanner (views/planner-views.js); in this tab the plan length sits with the strategy under Planning settings.
-// Phone order: which plan is active, a compact summary of the selected week (xP, bank, free transfers, gain over the
-// plan), the settings (collapsed, current choices in their summary), then the gameweek, the squad and its lineup tools.
-// The detailed week-by-week forecast is collapsed under the pitch. Nothing is computed differently: every figure is
-// the one the old KPI row and table showed (sandboxSummary).
-const PE = { set: false, weeks: false, edit: false, more: false };   // which folds are open (this visit only; more is on Plan)
-// The editor's tools (Transfer suggestions, Captains, Re-plan with my rules, Drafts) are folds under the pitch. A fold is
-// open if you opened it this visit (PT), else if it's the remembered tool (S.ptab, which shortcuts like Home's
+// My team tab: Optimise, your moves, the pitch, and the other plans, suggestions, captains and drafts folds. The page shell and the view tabs
+// live in vPlanner (views/planner-views.js).
+// Order: Optimise with its options folded, the gameweeks, the squad, then your moves with the gain. Every figure is
+// sandboxSummary's, the one Home and Compare use.
+const PE = { weeks: false, edit: false };   // which folds are open (this visit only)
+// The editor's tools (Other plans, Transfer suggestions, Captains, Drafts; Optimise's Options is one too) are folds beside the pitch. A fold is
+// open if you opened it this visit (PT), else if a link asked for it (S.ptab, which shortcuts like Home's
 // "Compare captains" set). Each tool keeps its own panel; its heading tag moves into the fold's summary (ptFold).
 const PT = {};
-const PTOOLS = [["suggest", "Transfer suggestions"], ["captains", "Captains"], ["rules", "Re-plan with my rules"], ["drafts", "Drafts"]];
+const PTOOLS = [["others", "Other plans"], ["suggest", "Transfer suggestions"], ["captains", "Captains"], ["drafts", "Drafts"]];
 
-// Dedicated Rebuild tab (fpl.team / official FPL style): empty pitch slots, real selling value credited
-// immediately to the live bank, "Clear 15", HiGHS "Optimise", multi-step Undo/Redo, "Draft | My real team"
-// comparison toggle, and one atomic Confirm (with Undo in Your moves).
-// In-memory only until confirmed, so SB.moves, Drafts, This week and Rivals stay untouched until you confirm.
+// Build tab (fpl.team / official FPL style): empty pitch slots, real selling value credited
+// immediately to the live bank, Fill for the gaps, multi-step Undo/Redo, "Draft | My FPL team", and one Save (with
+// Undo in Your moves). In memory only until saved, so SB.moves, Drafts, This week and Rivals stay untouched until then.
 const RB = {
   active: false, gw: null, base: [], slots: [], history: [], future: [],
-  view: "draft", sel: null, pos: "ALL", team: "ALL", q: "", sort: "xp", aff: false, optMode: "allft", busy: false, msg: "",
+  view: "draft", sel: null, pos: "ALL", team: "ALL", q: "", sort: "xp", aff: false, busy: false, msg: "", bank0: 0, plan: [], key: "",
 };
+// Build (the draft): RB.base is the squad and RB.bank0 the bank you start gameweek RB.gw with, BEFORE that week's
+// planned transfers; the draft opens on the squad after them. So the transfer count, hits and bank are the whole week's,
+// not the draft's own moves on top of the plan's (FL-363: Optimise used to add 4 moves to a week that already had 3).
+// RB.plan is the active plan's squad that week, RB.key the plan it came from: when the plan changes elsewhere
+// (Optimise, Undo, another tab) the draft restarts from it, and says so if you had unsaved changes.
+const rbKey = () => mvKey(SB.moves);
+const rbOther = g => SB.moves.filter(m => m.gw !== g);
 const rbSnap = () => RB.slots.map(s => ({ ...s }));
 function rbPush() {
   RB.history.push(rbSnap());
@@ -347,15 +351,18 @@ function rbPush() {
   RB.future = [];
 }
 function rbSellVal(id, g) {
-  const isOrig = D.squad.some(s => s.id === id) && !movesFor(g, SB.moves, SB.chips).some(m => m.in === id);
-  return isOrig ? sellPrice(id) : P[id].price;
+  const own = RB.base.includes(id) && D.squad.some(s => s.id === id) && !movesFor(g, rbOther(g), SB.chips || {}).some(m => m.in === id);
+  return own ? sellPrice(id) : P[id].price;
 }
 function startRebuild(g) {
   const wk = scoreMoves(SB.moves).weeks.find(w => w.gw === g);
   if (!wk) return;
   RB.active = true;
   RB.gw = g;
-  RB.base = wk.sq.slice();
+  RB.base = squadAt(g, rbOther(g), SB.chips || {});
+  RB.bank0 = bankAt(g, rbOther(g), SB.chips || {});
+  RB.plan = wk.sq.slice();
+  RB.key = rbKey();
   RB.slots = [
     ...wk.team.xi.map(id => ({ pos: P[id].pos, id, bench: false })),
     ...wk.team.bench.map(id => ({ pos: P[id].pos, id, bench: true })),
@@ -401,7 +408,7 @@ function rbBank() {
   const baseSet = new Set(RB.base);
   const curIds = RB.slots.map(s => s.id).filter(Boolean);
   const curSet = new Set(curIds);
-  let b = bankAt(g);
+  let b = RB.bank0;
   RB.base.forEach(id => { if (!curSet.has(id)) b += rbSellVal(id, g); });
   curIds.forEach(id => { if (!baseSet.has(id)) b -= P[id].price; });
   return Math.round(b * 10) / 10;
@@ -416,8 +423,11 @@ function rbDiff() {
   const cc = clubCounts(curIds);
   const over = Object.entries(cc).filter(([, n]) => n > 3).map(([tid]) => T[tid].short);
   const bank = rbBank();
-  const valid = empty === 0 && bank >= -0.001 && over.length === 0 && outs.length > 0 && outs.length === ins.length;
-  return { outs, ins, empty, cc, over, bank, valid, movesCount: Math.max(outs.length, ins.length) };
+  // week: every transfer this gameweek (what FPL counts); movesCount: how far the draft is from your active plan
+  const planSet = new Set(RB.plan);
+  const movesCount = Math.max(RB.plan.filter(id => !curSet.has(id)).length, curIds.filter(id => !planSet.has(id)).length);
+  const valid = empty === 0 && bank >= -0.001 && over.length === 0 && outs.length === ins.length && movesCount > 0;
+  return { outs, ins, empty, cc, over, bank, valid, movesCount, week: Math.max(outs.length, ins.length) };
 }
 function rbXp(slots, g, chip) {
   const filled = slots.map(s => s.id).filter(Boolean);
@@ -499,125 +509,70 @@ function rbAutoFill(push = true) {
   RB.sel = null;
   RB.view = "draft";
 }
-function rbOptOptions(wk) {
-  const ft = Math.max(0, wk?.ft || 0);
-  const freeChip = wk?.chip === "wildcard" || wk?.chip === "freehit";
-  if (freeChip) return [["wc15", `${CHIP_NAME[wk.chip]} (best 15)`]];
-  const opts = [];
-  if (ft > 0) {
-    opts.push(["allft", ft === 1 ? "Use 1 FT" : `Use all ${ft} FT`]);
-    for (let k = 1; k < ft; k++) opts.push([String(k), `Use ${k} FT`]);
-  }
-  opts.push(["auto", "Best plan (may roll)"]);
-  opts.push(["wc15", "Best 15 (Wildcard)"]);
-  return opts;
+// What the solver is asked for when a draft has open slots (Fill): the players still in the draft are kept and the ones
+// you took out aren't bought back. All 15 cleared: nothing is kept or barred, so it's the best team your free transfers
+// (or a Wildcard or Free Hit) allow. More changes than free transfers: solved as free moves, because you chose to make
+// them; the hits are counted and shown before you save. A Free Hit lasts one week, so only that week is planned.
+function rbFillSpec(wk, g) {
+  const kept = RB.slots.map(s => s.id).filter(Boolean), base = new Set(RB.base), all = !kept.length;
+  const removed = all ? [] : RB.plan.filter(id => !kept.includes(id));   // the plan's signings too; a player the plan sold may come back
+  const week = 15 - kept.filter(id => base.has(id)).length;
+  const freeChip = wk.chip === "wildcard" || wk.chip === "freehit";
+  const free = freeChip || (!all && week > wk.ft);
+  const chips = Object.fromEntries(Object.entries(SB.chips || {}).filter(([k, x]) => x !== g || !free));
+  if (free) { delete chips.freehit; chips.wildcard = g; }
+  return {
+    rules: { ...SB.rules, bookings: [], locked: [...new Set([...SB.rules.locked.filter(i => !removed.includes(i)), ...kept])],
+      banned: [...new Set([...SB.rules.banned.filter(i => !kept.includes(i)), ...removed])] },
+    chips, gws: wk.chip === "freehit" ? [g] : PG.filter(x => x >= g), ft0: wk.ft,
+    maxMovesWeek: all ? null : Math.max(D.plan_rules?.max_moves_week ?? 0, week), skipProfitRule: !all, fewest: all, poolExtra: kept,
+  };
 }
-function rbOptSpec(mode, wk, g) {
-  const ft = Math.max(0, wk?.ft || 0);
-  const freeChip = wk?.chip === "wildcard" || wk?.chip === "freehit";
-  if (freeChip || mode === "wc15") {
-    return {
-      kind: "wc15",
-      chips: freeChip ? (SB.chips || {}) : { ...(SB.chips || {}), wildcard: g },
-      week1Moves: null,
-      maxMovesWeek: null,
-      skipProfitRule: true,
-      label: freeChip ? CHIP_NAME[wk.chip] : "Best 15 (Wildcard)",
-    };
-  }
-  if (mode === "auto" || ft === 0) {
-    return { kind: "auto", chips: SB.chips || {}, week1Moves: null, maxMovesWeek: null, skipProfitRule: false, label: "Best plan (may roll)" };
-  }
-  const k = mode === "allft" ? ft : Math.max(1, Math.min(ft, +mode || ft));
-  return { kind: "ft", k, chips: SB.chips || {}, week1Moves: k, maxMovesWeek: Math.max(3, k), skipProfitRule: true, label: `Use ${k} FT` };
-}
-async function rbOptimise() {
-  if (RB.busy) return;
+async function rbFill() {
+  if (RB.busy || SOLVE.busy) return;
   if (!RB.active || RB.gw !== SB.gw) startRebuild(SB.gw);
-  const g = RB.gw;
-  const wk = scoreMoves(SB.moves).weeks.find(w => w.gw === g);
-  const diff = rbDiff();
-  const partial = diff.empty > 0 && diff.empty < 15;
-  const opts = rbOptOptions(wk);
-  if (!opts.some(([v]) => v === RB.optMode)) RB.optMode = opts[0][0];
-  const spec = rbOptSpec(RB.optMode, wk, g);
-  const sq0 = RB.base.slice();
-  const sell0 = Object.fromEntries(sq0.map(id => [id, rbSellVal(id, g)]));
-  const bank0 = bankAt(g);
-  const gws0 = PG.filter(x => x >= g);
-  RB.busy = true;
-  RB.msg = `Running solver (${partial ? `fill ${diff.empty} open` : spec.label})…`;
-  render();
+  const g = RB.gw, wk = scoreMoves(SB.moves).weeks.find(w => w.gw === g), gaps = rbDiff().empty;
+  if (!gaps) return;
+  const sq0 = RB.base.slice(), draft = JSON.stringify(rbSnap()), scope = sbKey();
+  RB.busy = SOLVE.busy = true; SOLVE.at = performance.now(); RB.msg = ""; render(); setTimeout(solveTick, 500);
+  const word = `${gaps} open slot${gaps === 1 ? "" : "s"}`;
   try {
-    const kept = RB.slots.map(s => s.id).filter(Boolean);
-    const rules = partial
-      ? { ...SB.rules, locked: [...new Set([...(SB.rules.locked || []), ...kept])] }
-      : SB.rules;
-    const solveOpts = {
-      ov: SB.ov, rules, poolExtra: kept,
-      squad: sq0, sell: sell0, bank: bank0, ft0: wk?.ft ?? Math.min(5, D.manager.free_transfers), gws: gws0,
-      chips: partial ? (SB.chips || {}) : spec.chips,
-      week1Moves: partial ? diff.empty : spec.week1Moves,
-      maxMovesWeek: partial ? Math.max(3, diff.empty) : spec.maxMovesWeek,
-      skipProfitRule: partial ? true : spec.skipProfitRule,
-      status: m => { RB.msg = m; render(); },
-    };
-    const res = await optimiseMoves(S.mode, solveOpts);
-    const nextSq = sq0.slice();
-    res.moves.filter(m => m.gw === g).forEach(m => {
-      const i = nextSq.indexOf(m.out);
-      if (i >= 0) nextSq[i] = m.in;
-    });
-    const team = bestXI(nextSq, g, {});
+    const res = await optimiseMoves("balanced", { ...rbFillSpec(wk, g), squad: sq0, sell: Object.fromEntries(sq0.map(id => [id, rbSellVal(id, g)])), bank: RB.bank0, status: m => { SOLVE.msg = m; } });
+    if (scope !== sbKey() || draft !== JSON.stringify(rbSnap())) throw new Error("the draft changed meanwhile");
+    const next = sq0.slice();
+    res.moves.filter(m => m.gw === g).forEach(m => { const i = next.indexOf(m.out); if (i >= 0) next[i] = m.in; });
+    const team = bestXI(next, g, {});
     rbPush();
-    RB.slots = [
-      ...team.xi.map(id => ({ pos: P[id].pos, id, bench: false })),
-      ...team.bench.map(id => ({ pos: P[id].pos, id, bench: true })),
-    ];
-    RB.sel = null;
-    RB.view = "draft";
-    const after = rbDiff();
-    RB.msg = after.outs.length
-      ? `${partial ? `Filled ${diff.empty} open slot${diff.empty === 1 ? "" : "s"}` : spec.label}: ${after.outs.length} transfer${after.outs.length === 1 ? "" : "s"} in draft for GW${g}. Use Undo/Redo or “My real team” to compare, then Confirm.`
-      : `${spec.label}: solver kept your current GW${g} squad.`;
+    RB.slots = [...team.xi.map(id => ({ pos: P[id].pos, id, bench: false })), ...team.bench.map(id => ({ pos: P[id].pos, id, bench: true }))];
+    RB.sel = null; RB.view = "draft";
+    RB.msg = `Filled ${word} with the best players for the money over ${planSpan(g)}.`;
   } catch (e) {
-    if (partial) {
+    if (e.message === "stopped") RB.msg = "Stopped. The draft hasn't changed.";
+    else if (/draft changed/.test(e.message)) RB.msg = "You changed the draft while it was working, so nothing was filled. Try again.";
+    else {
+      // no legal answer from the solver (or it failed): say so, and fill by projected points instead
       rbAutoFill(true);
-      RB.msg = `Filled ${diff.empty} empty slot${diff.empty === 1 ? "" : "s"} by best ${planLeft(g)}-GW xP (solver note: ${e.message || e}). Use Undo anytime.`;
-    } else {
-      RB.msg = `Optimise stopped: ${e.message || e}.`;
+      RB.msg = `The optimiser couldn't complete this draft (${e.message || e}), so ${word} went to the highest projected players who fit. Check it before you save.`;
     }
   }
-  RB.busy = false;
-  render();
+  RB.busy = SOLVE.busy = false; SOLVE.msg = ""; render();
 }
+// Save the draft: this gameweek's transfers become exactly the draft's (none, if you put everyone back). Later moves in
+// the plan stay when they still work and are dropped when they don't. Returns how many transfers the week now has, or
+// false when the draft can't be saved.
 function rbConfirm() {
   if (!RB.active) return false;
   const diff = rbDiff();
   if (!diff.valid) return false;
-  const g = RB.gw;
-  const outsByPos = {};
+  const g = RB.gw, outsByPos = {};
   diff.outs.forEach(id => { (outsByPos[P[id].pos] ||= []).push(id); });
-  const pairs = [];
-  diff.ins.forEach(inn => {
-    const out = outsByPos[P[inn].pos]?.shift();
-    if (out) pairs.push([out, inn]);
-  });
-  if (!pairs.length) return false;
-  editPlan(() => {
-    pairs.forEach(([out, inn]) => {
-      const same = SB.moves.find(m => m.gw === g && m.in === out);
-      if (same) {
-        same.in = inn;
-        if (same.in === same.out) SB.moves = SB.moves.filter(m => m !== same);
-      } else {
-        SB.moves = SB.moves.filter(m => !(m.gw >= g && m.out === out));
-        SB.moves.push({ gw: g, out, in: inn });
-      }
-    });
-  });
+  const pairs = diff.ins.map(inn => ({ gw: g, out: outsByPos[P[inn].pos]?.shift(), in: inn }));
+  if (pairs.some(m => !m.out)) return false;
+  const later = SB.moves.filter(m => m.gw > g).length;
+  editPlan(() => { SB.moves = [...rbOther(g), ...pairs]; });
+  const lost = later - SB.moves.filter(m => m.gw > g).length;
   startRebuild(g);
-  RB.msg = `Confirmed ${pairs.length} transfer${pairs.length === 1 ? "" : "s"} into your GW${g} active plan.`;
+  RB.msg = `Saved: ${pairs.length || "no"} transfer${pairs.length === 1 ? "" : "s"} in GW${g}.${lost ? ` ${lost} later move${lost === 1 ? "" : "s"} no longer fit${lost === 1 ? "s" : ""}, so ${lost === 1 ? "it was" : "they were"} dropped.` : ""}`;
   return pairs.length;
 }
 function quickChipBar(g) {
@@ -685,104 +640,67 @@ function marketHTML(g) {
     }).join("") || `<p class="muted">No players match these filters.</p>`}</div>`;
 }
 function plannerRebuild() {
-  const sum = sandboxSummary();
-  const g = SB.gw, wk = sum.weeks.find(w => w.gw === g);
+  const g = SB.gw;
   if (!RB.active || RB.gw !== g) startRebuild(g);
-  const diff = rbDiff();
+  else if (RB.key !== rbKey()) {
+    const had = rbDiff().movesCount || rbDiff().empty;
+    startRebuild(g);
+    if (had) RB.msg = "Your plan changed, so this draft restarted from it.";
+  }
+  const wk = sandboxSummary().weeks.find(w => w.gw === g), diff = rbDiff();
   const freeChip = wk.chip === "wildcard" || wk.chip === "freehit";
-  const pendingHits = freeChip ? 0 : Math.max(0, wk.n + diff.movesCount - wk.ft);
-  const realIds = D.squad.map(s => s.id);
-  const realTeam = bestXI(realIds, g, {});
-  const realSlots = [
-    ...realTeam.xi.map(id => ({ pos: P[id].pos, id, bench: false })),
-    ...realTeam.bench.map(id => ({ pos: P[id].pos, id, bench: true })),
-  ];
-  const draftXp = rbXp(RB.slots, g, wk.chip);
-  const realXp = rbXp(realSlots, g, wk.chip);
-  const xpDelta = draftXp - realXp;
-  const gwButtons = sum.weeks.map(w => `<button data-sbgw="${w.gw}" aria-pressed="${w.gw === g}">GW${w.gw}${w.chip ? ` <span class="tag">${CHIP_SHORT[w.chip]}</span>` : ""}<small>${f1(w.team.pts)} xP</small><small>${w.n} move${w.n === 1 ? "" : "s"}${w.hits ? ` (−${4 * w.hits})` : ""}</small></button>`).join("");
-  const showingReal = RB.view === "real";
-  const srcSlots = showingReal ? realSlots : RB.slots;
-  const baseSet = new Set(RB.base);
-  const draftIds = new Set(RB.slots.map(s => s.id).filter(Boolean));
-
-  const renderSlot = (s, idx) => {
-    if (!s.id) {
-      const active = RB.sel === idx;
-      return `<button type="button" class="rb-empty${active ? " on" : ""}" data-rbsel="${idx}" aria-pressed="${active}" aria-label="Empty ${s.pos} slot, tap to pick a ${s.pos}">
-        <span class="rb-plus" aria-hidden="true">+</span><span class="rb-plbl">Pick ${s.pos}</span></button>`;
-    }
-    const p = P[s.id];
-    const isNew = !showingReal && !baseSet.has(s.id);
-    const isOut = showingReal && !draftIds.has(s.id);
-    const val = rbSellVal(s.id, g);
-    const priceTxt = isNew ? `Buy ${money(p.price)}` : `Sell ${money(val)}`;
-    return `<div class="rb-card${isNew ? " newin" : ""}${isOut ? " rb-out" : ""}" style="--club:${clubCol(p)}">
-      <div class="rb-top"><span class="rb-nm" title="${esc(p.name)}">${esc(p.name)}</span>
-        ${showingReal
-          ? (isOut ? `<span class="pill bad rb-tag">OUT</span>` : "")
-          : `<button type="button" class="rb-x" data-rbrem="${idx}" aria-label="Remove ${esc(p.name)} (${priceTxt} to bank)" title="Remove ${esc(p.name)} (+${money(val)} to bank)">✕</button>`}</div>
-      <div class="rb-mid"><span class="muted">${T[p.team].short}</span><b>${f1(xpg(p.id, g))} xP</b></div>
-      <div class="rb-bot">${fxChipsGw(p, g)}<span class="mono">${priceTxt}</span></div>
-    </div>`;
+  const hits = freeChip ? 0 : Math.max(0, diff.week - wk.ft);
+  const realTeam = bestXI(D.squad.map(s => s.id), g, {});
+  const realSlots = [...realTeam.xi.map(id => ({ pos: P[id].pos, id, bench: false })), ...realTeam.bench.map(id => ({ pos: P[id].pos, id, bench: true }))];
+  const real = RB.view === "real", src = real ? realSlots : RB.slots;
+  const base = new Set(RB.base), draftIds = new Set(RB.slots.map(s => s.id).filter(Boolean));
+  const fresh = real ? new Set() : new Set([...draftIds].filter(id => !base.has(id)));
+  const slots = benchSlots(src.filter(s => s.bench).map(s => ({ id: s.id, np: { pos: s.pos } })));
+  const slot = ([s, i], k) => {
+    if (!s.id) return `<button type="button" class="rb-empty${RB.sel === i ? " on" : ""}" data-rbsel="${i}" aria-pressed="${RB.sel === i}" aria-label="Empty ${s.pos} slot, tap to pick a ${s.pos}"><span class="rb-plus" aria-hidden="true">+</span><span class="rb-plbl">${s.pos}</span></button>`;
+    const p = P[s.id], gone = real && !draftIds.has(s.id), val = money(rbSellVal(s.id, g));
+    return `<span class="rb-slot${gone ? " rb-gone" : ""}">${luCard({ ...projItem(s.id, g, { fresh, price: true }), bench: s.bench ? slots[k] : "", cls: s.bench ? "lu-bn" : "" })}${real ? (gone ? `<span class="rb-out">OUT</span>` : "")
+      : `<button type="button" class="rb-x" data-rbrem="${i}" aria-label="Take out ${esc(p.name)} (${val} to the bank)" title="Take out: ${val} to the bank"><span aria-hidden="true">✕</span></button>`}</span>`;
   };
-
-  const rows = ["GKP", "DEF", "MID", "FWD"].map(pos => {
-    const items = srcSlots.map((s, i) => [s, i]).filter(([s]) => !s.bench && s.pos === pos);
-    return `<div class="row rb-row">${items.map(([s, i]) => renderSlot(s, i)).join("")}</div>`;
-  }).join("");
-  const benchItems = srcSlots.map((s, i) => [s, i]).filter(([s]) => s.bench);
+  const at = f => src.map((s, i) => [s, i]).filter(([s]) => f(s));
+  const lines = ["GKP", "DEF", "MID", "FWD"].map(pos => at(s => !s.bench && s.pos === pos));
+  const most = Math.min(5, Math.max(3, ...lines.map(l => l.length)));
 
   const warn = [];
-  if (RB.msg) warn.push(esc(RB.msg));
-  if (diff.empty) warn.push(`<b>${diff.empty} empty slot${diff.empty === 1 ? "" : "s"}</b> — tap a slot, click <b>+ Add</b> on the right, or hit <b>Optimise</b>.`);
-  if (diff.bank < -0.001) warn.push(`<b>Over budget by ${money(-diff.bank)}</b> — downgrade a player or clear another slot.`);
-  if (diff.over.length) warn.push(`<b>More than 3 players from ${diff.over.join(", ")}</b>.`);
-  const confirmLbl = diff.valid
-    ? `Confirm (${diff.ins.length})${pendingHits ? ` −${4 * pendingHits}` : ""}`
-    : "Confirm";
-  const cls = x => x > 0.05 ? "up" : x < -0.05 ? "down" : "";
-
-  const optOpts = rbOptOptions(wk);
-  if (!optOpts.some(([v]) => v === RB.optMode)) RB.optMode = optOpts[0][0];
-  const optSel = `<select id="rboptmode" class="sel rb-opt-sel" aria-label="Optimise mode" ${RB.busy ? "disabled" : ""}>${optOpts.map(([v, l]) => `<option value="${v}" ${RB.optMode === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
-
-  return `<div class="gwsel" role="group" aria-label="Gameweek">${gwButtons}</div>
-  <div class="panel rb-head">
-    ${quickChipBar(g)}
-    <dl class="pe-sum rb-kpis">
-      <div class="pe-k"><dt>GW${g} xP</dt><dd>${f1(draftXp)}</dd><dd class="pe-s ${cls(xpDelta)}">${sgn(xpDelta)} vs real team</dd></div>
-      <div class="pe-k"><dt>Bank</dt><dd class="${diff.bank < -0.001 ? "down" : "up"}">${money(diff.bank)}</dd><dd class="pe-s">${diff.empty ? `${diff.empty} open slot${diff.empty === 1 ? "" : "s"}` : "remaining"}</dd></div>
-      <div class="pe-k"><dt>Transfers</dt><dd>${freeChip ? `${diff.movesCount} (Free)` : `${diff.movesCount} / ${wk.ft} FT`}</dd><dd class="pe-s ${pendingHits ? "down" : ""}">${pendingHits ? `${pendingHits} hit (−${4 * pendingHits})` : freeChip ? CHIP_NAME[wk.chip] : "0 hits"}</dd></div>
-      <div class="pe-k"><dt>Squad</dt><dd class="${diff.empty || diff.over.length ? "down" : "up"}">${15 - diff.empty} / 15</dd><dd class="pe-s">${diff.over.length ? `>3 ${diff.over.join(", ")}` : diff.empty ? "incomplete" : "complete & valid"}</dd></div>
-    </dl>
-  </div>
-  ${warn.length ? `<p class="verdict rb-warn" role="status" style="margin:0">${warn.join(" ")}</p>` : ""}
-  <div class="grid2 lu-cols">
+  if (diff.bank < -0.001) warn.push(`<b>Over budget by ${money(-diff.bank)}.</b> Swap someone for a cheaper player.`);
+  if (diff.over.length) warn.push(`<b>More than 3 players from ${diff.over.join(", ")}.</b>`);
+  const busy = SOLVE.busy;
+  // one main button, always the next step: fill the gaps, save the draft, or (nothing changed yet) optimise
+  const main = busy ? solveBusy()
+    : diff.empty ? `<button type="button" class="btn primary opt-go" data-rbfill="1">Fill ${diff.empty === 15 ? "the team" : `${diff.empty} gap${diff.empty === 1 ? "" : "s"}`}</button>`
+    : diff.movesCount ? `<button type="button" class="btn primary opt-go" data-rbconfirm="1" ${diff.valid ? "" : "disabled"}>Save to my plan${hits ? ` (−${4 * hits})` : ""}</button>`
+    : `<button type="button" class="btn primary opt-go" data-optimise="1">Optimise my team</button>`;
+  // Optimise pressed here: its progress and result (the draft then shows the new plan)
+  const ran = !diff.empty && !diff.movesCount && (busy || OPT.res?.key === optResKey() || SOLVE.key === optResKey());
+  const say = RB.msg ? esc(RB.msg) : ran ? optSay(sandboxSummary().gain) : diff.empty ? "Pick players from the list, or let the optimiser fill the gaps."
+    : diff.movesCount ? "Your plan doesn't change until you save."
+    : freeChip ? `${CHIP_NAME[wk.chip]} set: GW${g} transfers are free. Optimise finds the best 15.` : "Tap ✕ on a player to take him out, then fill the gap.";
+  const kpi = (l, v, cls = "") => `<span class="opt-k"><small>${l}</small><b class="${cls}">${v}</b></span>`;
+  return `<div class="gwsel" role="group" aria-label="Gameweek">${plGwButtons(g)}</div>
+  <section class="panel opt" aria-label="Build your team">
+    <div class="opt-top">${main}<p class="opt-say" role="status">${warn.length ? warn.join(" ") : say}</p></div>
+    <div class="opt-ks">${kpi(`GW${g} xP`, f1(rbXp(RB.slots, g, wk.chip)))}${kpi("Bank", money(diff.bank), diff.bank < -0.001 ? "down" : "")}${kpi("Transfers", freeChip ? `${diff.week} free` : `${diff.week} of ${wk.ft}`)}${kpi("Hit", hits ? `−${4 * hits}` : "None", hits ? "down" : "")}</div>
+    <div class="opt-tools">${quickChipBar(g)}<div class="rb-acts">
+      <button type="button" class="btn sm" data-rbundo="1" ${RB.history.length && !busy ? "" : "disabled"} aria-label="Undo draft change">Undo</button>
+      <button type="button" class="btn sm" data-rbredo="1" ${RB.future.length && !busy ? "" : "disabled"} aria-label="Redo draft change">Redo</button>
+      <button type="button" class="btn sm" data-rbreset="1" ${(diff.movesCount || diff.empty) && !busy ? "" : "disabled"}>Reset</button>
+      <button type="button" class="btn sm" data-rbclear="1" ${busy ? "disabled" : ""}>Clear all 15</button></div></div>
+  </section>
+  <div class="grid2 lu-cols pl-cols">
     <div style="min-width:0;display:grid;gap:10px;align-content:start">
-      <div class="rb-bar">
-        <div class="seg rb-view-seg" role="group" aria-label="Squad view">
-          <button type="button" data-rbview="draft" aria-pressed="${!showingReal}">Draft</button>
-          <button type="button" data-rbview="real" aria-pressed="${showingReal}">My real team</button>
-        </div>
-        <div class="rb-acts">
-          ${optSel}
-          <button type="button" class="btn sm" data-rbopt="1" ${RB.busy ? "disabled" : ""}>${RB.busy ? "Optimising…" : "Optimise"}</button>
-          <button type="button" class="btn sm" data-rbundo="1" ${RB.history.length ? "" : "disabled"} aria-label="Undo rebuild step">Undo</button>
-          <button type="button" class="btn sm" data-rbredo="1" ${RB.future.length ? "" : "disabled"} aria-label="Redo rebuild step">Redo</button>
-          <button type="button" class="btn sm" data-rbclear="1">Clear 15</button>
-          ${diff.outs.length || diff.ins.length ? `<button type="button" class="btn sm" data-rbreset="1">Reset</button>` : ""}
-          <button type="button" class="btn sm primary" data-rbconfirm="1" ${diff.valid ? "" : "disabled"}>${confirmLbl}</button>
-        </div>
-      </div>
-      <div class="pitchwrap rb-wrap"><div class="pitch" role="group" aria-label="${showingReal ? "Your real FPL starting XI" : "Rebuild draft starting XI"}">${rows}</div>
-        <div class="bench rb-bench" role="group" aria-label="${showingReal ? "Your real FPL bench" : "Rebuild draft bench"}"><span class="lbl">Bench</span>${benchItems.map(([s, i]) => renderSlot(s, i)).join("")}</div></div>
-      <p class="note" style="margin:0">${showingReal ? "Viewing your untouched real FPL squad — red OUT tags mark players you sold in your draft. Switch back to Draft to keep editing." : "Tap ✕ on any player to sell them into an empty slot (crediting their real selling price to your bank). Nothing changes your active plan until you click Confirm."}</p>
-      ${diff.outs.length || diff.ins.length ? `<div class="panel rb-diff"><span class="lbl">Draft changes</span> <span class="out">Out: ${diff.outs.map(id => esc(P[id].name)).join(", ") || "–"}</span> · <span class="in">In: ${diff.ins.map(id => esc(P[id].name)).join(", ") || "–"}</span></div>` : ""}
+      <div class="bar lu-bar"><div class="seg rb-view-seg" role="group" aria-label="Squad view">
+          <button type="button" data-rbview="draft" aria-pressed="${!real}">Draft</button>
+          <button type="button" data-rbview="real" aria-pressed="${real}">My FPL team</button></div>${lineupToggle()}</div>
+      <div class="pitchwrap lu lu-${S.lineup} lu-r${most} rb-wrap"><div class="pitch" role="group" aria-label="${real ? "Your FPL starting XI" : "Draft starting XI"}">${lines.map(l => `<div class="row">${l.map(slot).join("")}</div>`).join("")}</div>
+        <div class="bench lu-bench" role="group" aria-label="${real ? "Your FPL bench" : "Draft bench"}"><span class="lbl">Bench</span>${at(s => s.bench).map(slot).join("")}</div></div>
+      ${real ? `<p class="note" style="margin:0">The team you own on FPL today. OUT marks players your draft sells.</p>` : ""}
     </div>
-    <div class="panel rb-market-panel" style="min-width:0;align-self:start">
-      ${marketHTML(g)}
-    </div>
+    <div class="panel rb-market-panel">${marketHTML(g)}</div>
   </div>`;
 }
 function ptFold(k, label, html) {
@@ -793,73 +711,155 @@ function ptFold(k, label, html) {
   const open = PT[k] ?? S.ptab === k;
   return `<details class="panel pe-tool" id="pt-${k}" data-ptool="${k}" ${open ? "open" : ""}><summary><h3>${label}</h3>${cur ? `<span class="pe-cur">${cur}</span>` : ""}</summary><div class="pt-body">${body}</div></details>`;
 }
-function activePlanLine() {
-  const sc = scoreMoves(SB.moves), e = tpEditInfo();
-  return `<div class="pe-active" role="status"><span><span class="lbl">Active plan</span> <b>${esc(planName())}</b>${e ? ` · from saved plan “${esc(e.d.name)}”` : ""} · ${f1(sc.tot)} pts over ${PG.length} GWs</span>${SB.prev ? `<button class="btn sm" data-undoplan="1">Undo last change</button>` : ""}</div>`;
+/* ---------- Optimise: the one button ---------- */
+const OPT = { keep: false, res: null };   // keep: build around the moves already in the plan (this visit only)
+const optRules = () => [
+  SB.rules.locked.length && `${SB.rules.locked.length} kept`, SB.rules.banned.length && `${SB.rules.banned.length} never`,
+  (SB.rules.bookings || []).length && `${SB.rules.bookings.length} booked`, OPT.keep && SB.moves.length && "my moves kept",
+  ...Object.entries(SB.chips || {}).map(([k, g]) => `${CHIP_SHORT[k]} GW${g}`),
+  ...Object.entries(SB.ov).filter(([, o]) => o.cap).map(([g, o]) => `C ${P[o.cap]?.name || "?"} GW${g}`), SB.rules.maxHits === 0 && "no hits"].filter(Boolean);
+// The build's recommended plan answers "optimise" straight away when nothing here differs from what the build solved:
+// no rules, chips or captains of yours and the same weeks. Anything set, or no plan in the data: null, and it's solved
+// in the browser.
+function serverBest() {
+  const k = recommendedPlan();
+  if (!k || optRules().length) return null;
+  const w = D.plans[k].weeks.map(x => x.gw);
+  return w.length === PG.length && w.every((g, i) => g === PG[i]) ? k : null;
 }
-function planSettings(sp, g) {
-  return `<details class="pe-set" data-pefold="set" ${PE.set ? "open" : ""}><summary>Planning settings <span class="pe-cur">${PG.length} GWs</span></summary>
-    <div class="pe-set-body">
-      <div class="bar" style="margin:0"><span class="lbl">${term("horizon", "Plan length")}</span>
-        <div class="seg" role="group" aria-label="Plan length">${[3, 5, 6].filter(h => h <= GWS.length).map(h => `<button data-horizon="${h}" aria-pressed="${S.horizon === h}">${h} GWs</button>`).join("")}</div></div>
-      ${sp != null ? `<p class="note" style="margin:0">Your GW${g} team: <b>±${f1(sp)}</b> ${term("spread", "vs " + fieldSample().label)}.</p>` : ""}
-    </div></details>`;
+// Your own starters and bench order would hide the lineup the optimiser picked, so they're cleared (Undo brings them
+// back); captains you set are a rule it works around, so they stay.
+function clearLineups() { SB.ov = Object.fromEntries(Object.entries(SB.ov).filter(([, o]) => o.cap || o.vice).map(([g, o]) => [g, { cap: o.cap, vice: o.vice, start: [], bench: [] }])); }
+async function optimiseTeam() {
+  if (SOLVE.busy) return;
+  RB.msg = "";
+  const k = serverBest();
+  if (!k) return runReplan();
+  const plan = D.plans[k], moves = cleanMoves(planMoves(plan).filter(m => P[m.in] && P[m.out]));
+  if (moves.length !== planMoves(plan).length) return runReplan();   // a player has left the data: solve again without him
+  const was = optBefore();
+  setPlan(moves, "plan:" + k, solvedFrom(planScore(plan, moves)));
+  optDone(was); render();
+}
+const optSquads = weeks => JSON.stringify(weeks.map(w => w.sq.slice().sort((a, b) => a - b)));
+const optBefore = () => { const { gain, weeks } = sandboxSummary(); return { plan: completePlan(), prev: SB.prev, gain, squads: optSquads(weeks) }; };
+function optDone(was) {
+  clearLineups(); saveSandbox();
+  const { gain, weeks } = sandboxSummary();
+  // the same squad every week for the same points is the same plan, however the swaps are paired up
+  const same = samePath(was.plan, completePlan()) || (Math.abs(gain - was.gain) < 0.05 && optSquads(weeks) === was.squads);
+  if (same) SB.prev = was.prev;                                   // nothing changed, so there's nothing new to undo
+  OPT.res = { key: optResKey(), same, diff: gain - was.gain };
+}
+const optResKey = () => `${sbKey()}|${JSON.stringify(completePlan())}|${JSON.stringify(SB.rules)}|${PG.join()}`;
+// while a solve runs: the elapsed seconds tick without redrawing the page
+function solveTick() {
+  if (!SOLVE.busy) return;
+  const el = $("#solveSecs"); if (el) el.textContent = `${Math.round((performance.now() - SOLVE.at) / 1000)}s`;
+  setTimeout(solveTick, 500);
+}
+const solveBusy = () => `<span class="opt-busy" role="status"><span class="opt-spin" aria-hidden="true"></span>Optimising… <span id="solveSecs">${Math.round((performance.now() - (SOLVE.at || performance.now())) / 1000)}s</span></span>${pool.off ? "" : `<button type="button" class="btn sm" data-optstop="1">Stop</button>`}`;
+function optSay(gain) {
+  if (SOLVE.busy) return "Trying transfers, lineups and captains for every week. Usually 5 to 20 seconds.";
+  if (SOLVE.key === optResKey() && /^Re-plan failed/.test(SOLVE.msg)) return `<b>${esc(SOLVE.msg.replace("Re-plan failed", "Couldn't optimise"))}</b>`;
+  if (SOLVE.key === optResKey() && SOLVE.msg === "stopped") return "Stopped. Your plan hasn't changed.";
+  const r = OPT.res?.key === optResKey() ? OPT.res : null, k = serverBest();
+  if (r?.same) return "<b>Nothing to change:</b> this is already the best plan it can find.";
+  if (r) return `<b>Done.</b> ${Math.abs(r.diff) < 0.05 ? "Worth the same as the plan you had" : `${sgn(r.diff)} on the plan you had`}.`;
+  if (k) {
+    const best = pvKeyScore(k).gain, gap = best - gain;
+    if (sameMoves(SB.moves, planMoves(D.plans[k]))) return "This is the best plan for your team right now.";
+    if (gap > 0.05) return `<b>${sgn(gap)}</b> available: one tap finds the best transfers, lineup and captain.`;
+  }
+  return "One tap finds the best transfers, lineup and captain for every week.";
+}
+function optBar(gain) {
+  const set = optRules();
+  return `<section class="panel opt" aria-label="Optimise">
+    <div class="opt-top">${SOLVE.busy ? solveBusy() : `<button type="button" class="btn primary opt-go" data-optimise="1">Optimise my team</button>`}
+      <p class="opt-say" role="status">${optSay(gain)}</p></div>
+    ${ptFold("rules", "Options", `<div class="bar"><h3>Options</h3><span class="tag">${[`${PG.length} GWs`, ...set.map(esc)].join(" · ")}</span></div>${optOptions()}`)}
+  </section>`;
+}
+function optOptions() {
+  const R = SB.rules, nm = i => esc(P[i]?.name || "?");
+  const chips = (list, kind, none) => list.length ? list.map(i => `<button class="btn sm" data-unrule="${kind}:${i}" aria-label="Remove ${nm(i)}">${nm(i)} ✕</button>`).join(" ") : `<span class="muted">${none}</span>`;
+  const caps = Object.entries(SB.ov).filter(([, o]) => o.cap).map(([g, o]) => `GW${g} ${nm(o.cap)}`).join(", ");
+  return `<div class="rules">
+      <span class="lbl">${term("horizon", "Plan length")}</span><div><div class="seg" role="group" aria-label="Plan length">${[3, 5, 6].filter(h => h <= GWS.length).map(h => `<button data-horizon="${h}" aria-pressed="${S.horizon === h}">${h} GWs</button>`).join("")}</div></div>
+      ${SB.moves.length ? `<span class="lbl">My moves</span><div><label class="rb-aff"><input type="checkbox" id="optKeep" ${OPT.keep ? "checked" : ""}> Keep the moves in my plan and work around them</label></div>` : ""}
+      <span class="lbl">Keep</span><div>${chips(R.locked, "locked", "Nobody. Tap a player on the pitch, then Lock.")}</div>
+      <span class="lbl">Never pick</span><div>${chips(R.banned, "banned", "Nobody. Ban a player from his info panel.")}</div>
+      <span class="lbl">Booked transfers</span>${bookedTransfersHTML()}
+      <span class="lbl">Captains</span><div>${caps || '<span class="muted">Chosen for you</span>'}</div>
+      <span class="lbl">Chips</span><div>${chipPinsHTML()}</div>
+      <span class="lbl">Hits</span><div><select id="hitsSel" aria-label="Hits allowed" class="sel">${[["", "Only a necessary hit"], ["0", "No hits"]].map(([v, l]) => `<option value="${v}" ${String(R.maxHits ?? "") === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+    </div><p class="note" style="margin:12px 0 0">${pvRule()}</p>`;
+}
+/* ---------- My team: the plan on the pitch ---------- */
+const plGwButtons = g => sandboxSummary().weeks.map(w => `<button data-sbgw="${w.gw}" aria-pressed="${w.gw === g}">GW${w.gw}${w.chip ? ` <span class="tag">${CHIP_SHORT[w.chip]}</span>` : ""}<small>${f1(w.team.pts)} xP</small><small>${w.n} move${w.n === 1 ? "" : "s"}${w.hits ? ` (−${4 * w.hits})` : ""}</small></button>`).join("");
+function planCard(sum) {
+  const g0 = PG[0], w0 = sum.weeks[0], cls = x => x > 0.05 ? "up" : x < -0.05 ? "down" : "";
+  const nm = i => esc(P[i].name), now = SB.moves.filter(m => m.gw === g0), e = tpEditInfo();
+  const rows = SB.moves.map((m, k) => `<div class="move pl-mv" data-mv="${m.gw}:${m.in}"><span class="tag">GW${m.gw}</span><span class="pl-mvn"><span class="out">▼ ${nm(m.out)}</span> <span class="in">▲ ${nm(m.in)}</span></span><span class="muted mono" title="Player xP over ${planSpan(m.gw)}, in minus out">${sgn(xpFrom(m.in, m.gw, planLeft(m.gw)) - xpFrom(m.out, m.gw, planLeft(m.gw)))}</span><button class="pl-del" data-undo="${k}" aria-label="Remove move ${nm(m.out)} to ${nm(m.in)}">✕</button></div>`).join("");
+    return `<section class="panel pvrec" aria-labelledby="pvRecH">
+    <div class="bar"><h3 id="pvRecH">${SB.moves.length ? "Your moves" : "No transfers"}</h3>${SB.moves.length ? vPill(verdict(sum.gain, ...CUT_PLAN)) : ""}</div>
+    <p class="pvrec-g"><b class="pvc-gain ${cls(sum.gain)}">${sgn(sum.gain)}</b><small>vs no transfers over ${PG.length} GWs, ${GAIN_NOTE()}</small></p>
+    ${rows ? `<div class="moves">${rows}</div>` : `<p class="pv-lead">${w0.next > w0.ft ? `Roll the free transfer: you'll have ${w0.next} next week.` : `Keep your team. You stay on ${w0.next} free transfers.`}</p>`}
+    <p class="note" style="margin:0">GW${g0}: ${now.length} of ${w0.ft} free transfer${w0.ft === 1 ? "" : "s"} used · ${w0.hits ? `<span class="down">${w0.hits} hit (−${4 * w0.hits})</span>` : "no hit"} · ${money(w0.bank)} left</p>
+    <div class="pv-acts" style="margin:0"><button class="btn primary" data-howto="${SB.gw}">${howtoLabel(SB.gw)}</button>${SB.moves.length ? `<button class="btn" data-reset="1">Clear all moves</button>` : ""}</div>
+    <div class="pe-active" role="status"><span><span class="lbl">Your active plan</span> <b>${esc(planName())}</b>${e ? ` · from saved plan “${esc(e.d.name)}”` : ""}</span>${SB.prev ? `<button class="btn sm" data-undoplan="1">Undo last change</button>` : ""}</div>
+    <details class="pe-fold pvmore" data-pefold="weeks" ${PE.weeks ? "open" : ""}><summary>Details <span class="pe-cur">week by week, and why</span></summary><div class="pvmore-body">
+      <div class="tablebox"><table><thead><tr><th>GW</th><th class="n">FT</th><th class="n">Moves</th><th class="n">Hits</th><th class="n">Bank</th><th>Captain</th><th class="n">xP</th><th class="n">vs none</th></tr></thead>
+        <tbody>${sum.weeks.map(w => `<tr><td>GW${w.gw}${w.chip ? ` <span class="tag" title="${CHIP_NAME[w.chip]}">${CHIP_SHORT[w.chip]}</span>` : ""}</td><td class="n">${w.ft}</td><td class="n">${w.n}</td><td class="n ${w.hits ? "down" : ""}">${w.hits ? "−" + 4 * w.hits : "0"}</td><td class="n ${w.bank < 0 ? "down" : ""}">${w.bank.toFixed(1)}</td><td>${esc(P[w.team.cap]?.name)}</td><td class="n">${f1(w.team.pts)}</td><td class="n ${cls(w.team.pts - 4 * w.hits - w.base)}">${sgn(w.team.pts - 4 * w.hits - w.base)}</td></tr>`).join("")}</tbody></table></div>
+      ${now.map(m => `<div class="sg-why"><b>${nm(m.out)} → ${nm(m.in)}</b><br><b>Out:</b> ${whyOut(m.out, g0)}<br><b>In:</b> ${whyIn(m.in, g0)}</div>`).join("")}
+      ${pvSolveNote(D.plans?.[SB.source.replace(/^plan:/, "")])}${pvIfFixtures()}
+      <p class="note" style="margin:0">Planning only: nothing is sent to FPL. Saved on this device${typeof syncReady === "function" && syncReady() ? " and synced" : ""}. This week and Rivals use this plan. Free transfers roll over one a week, up to 5; moves beyond them cost 4 points each. Players bought in the plan sell back at their current price.</p></div></details>
+  </section>`;
+}
+function pvIfFixtures() {
+  if (!Array.isArray(D.scenarios) || !D.scenarios.length) return "";
+  const sc = D.plans?.[SB.from]?.scenarios;
+  return `<p class="note" style="margin:0">Fixture scenarios: ${D.scenarios.map((x, i) => `<b>${esc(x.name)}</b> (${Math.round(x.prob * 100)}%${sc?.[i] ? ` · ${f1(sc[i].xp_total)} pts` : ""})`).join(" · ")}. Transfers hold across scenarios; each scenario picks its own XI and captain.</p>`;
+}
+// the build's best plan for each number of moves this week, one tap to make it yours
+function otherPlans() {
+  const keys = pvKeys("balanced"), rec = recommendedPlan(), g0 = PG[0];
+  if (!keys.length) return `<div class="bar"><h3>Other plans</h3></div>${pvMissing()}`;
+  return `<div class="bar"><h3>Other plans</h3><span class="tag">roll, or 1 to 3 moves</span></div>
+    <div class="pl-alts">${keys.map(k => {
+      const r = pvKeyScore(k), mv = r.moves.filter(m => m.gw === g0), on = sameMoves(SB.moves, r.moves);
+      return `<div class="pl-alt"><span><b>${PV_VAR_LABEL[k.split("_").pop()]}${k === rec ? " ★" : ""}</b><small>${mv.length ? mv.map(m => `${esc(P[m.out].name)} → ${esc(P[m.in].name)}`).join(", ") : `No moves in GW${g0}`}</small></span><b class="${r.gain > 0.05 ? "up" : r.gain < -0.05 ? "down" : ""}">${sgn(r.gain)}</b>${on ? `<span class="dr-on">Active</span>` : `<button class="btn sm" data-pvuse="balanced:${k}" aria-label="Make the ${PV_VAR_LABEL[k.split("_").pop()]} plan active">Make active</button>`}</div>`;
+    }).join("")}</div>
+    <p class="note" style="margin:8px 0 0">Each is the best plan with that many moves in GW${g0}, against no transfers. ★ is what Optimise picks${serverBest() ? "" : ` over ${D.plans[keys[0]].weeks.length} GWs with no options set`}${D.plan_rules?.recommend_margin != null ? `: the fewest moves within ${D.plan_rules.recommend_margin} points of the best` : ""}.</p>`;
 }
 function plannerEditor() {
-  const sum = sandboxSummary();
-  const g = SB.gw, wk = sum.weeks.find(w => w.gw === g);
-  const t = wk.team;
+  const sum = sandboxSummary(), g = SB.gw, wk = sum.weeks.find(w => w.gw === g), t = wk.team;
   const fresh = new Set(SB.moves.filter(m => m.gw <= g).map(m => m.in));
   const problems = sum.weeks.filter(w => w.bank < 0 || w.over.length);
-  const gwButtons = sum.weeks.map(w => `<button data-sbgw="${w.gw}" aria-pressed="${w.gw === g}">GW${w.gw}${w.chip ? ` <span class="tag">${CHIP_SHORT[w.chip]}</span>` : ""}<small>${f1(w.team.pts)} xP</small><small>${w.n} move${w.n === 1 ? "" : "s"}${w.hits ? ` (−${4 * w.hits})` : ""}</small></button>`).join("");
-  const movesList = SB.moves.length ? SB.moves.map((m, k) => `<div class="move" data-mv="${m.gw}:${m.in}" style="justify-content:space-between"><span><span class="tag">GW${m.gw}</span> <span class="out">▼ ${esc(P[m.out].name)}</span> <span class="in">▲ ${esc(P[m.in].name)}</span> <span class="muted mono" title="Player xP over ${planSpan(m.gw)}, in minus out">${sgn(xpFrom(m.in, m.gw, planLeft(m.gw)) - xpFrom(m.out, m.gw, planLeft(m.gw)))}</span></span><button class="btn" data-undo="${k}" aria-label="Remove move ${esc(P[m.out].name)} to ${esc(P[m.in].name)}">Remove</button></div>`).join("") : `<p class="muted" style="margin:0">No moves yet. Add a suggestion, tap a player on the pitch, open the <b>Rebuild</b> tab, or load an optimiser plan.</p>`;
-  const delta = sum.gain;
   const mult = {}; t.xi.forEach(i => mult[i] = 1); mult[t.cap] = 2;
   const sp = spreadVsField(mult, g);
-  const toolHTML = { suggest: () => suggestionsHTML(g), captains: captainsHTML, rules: () => replanPanel(true), drafts: draftsHTML };
-  const tools = SB.sel ? `<div class="panel" id="candPanel">${selPanel()}</div>` : PTOOLS.map(([k, l]) => ptFold(k, l, toolHTML[k]())).join("");
-  const movesPanel = `<div class="panel"><div class="bar"><h3>Your moves</h3>${SB.prev ? `<button class="btn" data-undoplan="1">Undo last change</button>` : ""}</div>
-        <div class="moves">${movesList}</div>
-        <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-howto="${g}">${howtoLabel(g)}</button>${SB.moves.length ? `<button class="btn" data-reset="1">Clear all moves</button>` : ""}</div>
-        <p class="note">Planning only: nothing is sent to FPL. Saved on this device${syncReady() ? " and synced" : ""}. This week and Rivals use this plan.</p></div>`;
-  const cls = x => x > 0.05 ? "up" : x < -0.05 ? "down" : "";
-  return `${tpEditBar()}${activePlanLine()}
-  <div class="gwsel" role="group" aria-label="Gameweek">${gwButtons}</div>
-  <div class="panel pe-head">
-    <dl class="pe-sum">
-      <div class="pe-k"><dt>GW${g} xP</dt><dd>${f1(t.pts)}</dd><dd class="pe-s">projected, this week</dd></div>
-      <div class="pe-k"><dt>Bank after moves</dt><dd class="${wk.bank < 0 ? "down" : ""}">${money(wk.bank)}</dd><dd class="pe-s">after GW${g} moves</dd></div>
-      <div class="pe-k"><dt>${term("ft", "Free transfers")}</dt><dd>${wk.ft}</dd><dd class="pe-s pe-ft">${wk.hits ? `${wk.hits} hit (−${wk.hits * 4})` : `${wk.n} used · next week ${wk.next}`}</dd></div>
-      <div class="pe-k pe-gain"><dt>vs no transfers · ${PG.length} GWs</dt><dd class="${cls(delta)}" title="${GAIN_NOTE()}">${sgn(delta)}</dd><dd class="pe-s">${f1(sum.tot)} pts vs ${f1(sum.baseTot)} · banked FTs counted</dd></div>
-    </dl>
-    ${planSettings(sp, g)}
-    ${Array.isArray(D.scenarios) && D.scenarios.length ? (() => {
-      const plSc = D.plans?.[SB.from]?.scenarios;
-      const bits = D.scenarios.map((sc, idx) => {
-        const ps = plSc?.[idx];
-        return `<b>${esc(sc.name)}</b> (${Math.round(sc.prob * 100)}%${ps ? ` · ${f1(ps.xp_total)} pts` : ""})`;
-      }).join(" · ");
-      return `<p class="note" style="margin:6px 0 0">Fixture scenarios: ${bits}. Transfers hold across scenarios; each scenario picks its own XI and captain.</p>`;
-    })() : ""}
-  </div>
+  const flagged = D.squad.map(s => s.id).filter(i => P[i] && P[i].status !== "a");
+  const toolHTML = { suggest: () => suggestionsHTML(g), others: otherPlans, captains: captainsHTML, drafts: draftsHTML };
+  const fh = D.meta.fh_restored ? `<p class="note" style="margin:0">Free Hit active in GW${D.meta.picks_gw}: plans start from the squad and bank FPL gives back for GW${PG[0]} (your GW${D.meta.squad_gw} team).</p>` : "";
+  return `${tpEditBar()}${fh}${optBar(sum.gain)}
+  <div class="gwsel" role="group" aria-label="Gameweek">${plGwButtons(g)}</div>
   ${problems.length ? `<p class="verdict" style="border-color:var(--bad)">${problems.map(w => `GW${w.gw}: ${w.bank < 0 ? `over budget by ${money(-w.bank)}` : ""}${w.bank < 0 && w.over.length ? "; " : ""}${w.over.length ? `more than 3 players from ${w.over.join(", ")}` : ""}`).join(". ")}. Adjust the plan before you make it on the FPL site.</p>` : ""}
-  <div class="grid2 lu-cols">
+  <div class="grid2 lu-cols pl-cols">
     <div style="min-width:0;display:grid;gap:10px;align-content:start">
-      <div class="bar lu-bar"><h3>GW${g} team · ${esc(planName())}</h3>${lineupToggle()}</div>
+      <div class="bar lu-bar"><h3>GW${g} team</h3>${lineupToggle()}</div>
       ${lineupBehindNote(g, wk.sq)}
-      ${pitch(t.xi, t.bench, g, { cap: t.cap, vice: t.vice, act: "sbp", sel: SB.sel, fresh, run: 3, price: true })}
+      ${pitch(t.xi, t.bench, g, { cap: t.cap, vice: t.vice, act: "sbp", sel: SB.sel, fresh, run: 3, keyFold: true })}
       <p class="pe-cap"><span>Captain: <b>${esc(P[t.cap]?.name || "–")}</b> · Vice: <b>${esc(P[t.vice]?.name || "–")}</b>${t.capMine ? " · your pick" : ""}</span><button class="linkish" data-pecap="1">All captains</button></p>
-      <p class="note" style="margin:0">Tap a player to make him captain, bench or start him, lock him, or replace him. Anything you don't set is picked automatically for the best projected score.</p>
-      ${movesPanel}
-      <details class="pe-fold" data-pefold="edit" ${PE.edit ? "open" : ""}><summary>Drag and keyboard</summary><p class="note">Drag a starter onto a sub to swap them, a sub onto another sub to change the bench order, or a replacement from the list onto the player he replaces. On a phone, press and hold to drag. Every drag has a tap or keyboard equivalent: select a player, then use his actions (Bench him, Start him) or choose his replacement from the list.</p></details>
-      <details class="panel pe-fold pe-weeks" data-pefold="weeks" ${PE.weeks ? "open" : ""}><summary>Week-by-week forecast <span class="pe-cur">${PG.length} GWs · ${f1(sum.tot)} pts</span></summary><div class="tablebox"><table><thead><tr><th>GW</th><th class="n">FT</th><th class="n">Moves</th><th class="n">Hits</th><th class="n">Bank</th><th>Captain</th><th class="n">xP</th><th class="n">vs none</th></tr></thead>
-        <tbody>${sum.weeks.map(w => `<tr><td>GW${w.gw}${w.chip ? ` <span class="tag" title="${CHIP_NAME[w.chip]}">${CHIP_SHORT[w.chip]}</span>` : ""}</td><td class="n">${w.ft}</td><td class="n">${w.n}</td><td class="n ${w.hits ? "down" : ""}">${w.hits ? "−" + 4 * w.hits : "0"}</td><td class="n ${w.bank < 0 ? "down" : ""}">${w.bank.toFixed(1)}</td><td>${esc(P[w.team.cap]?.name)}</td><td class="n">${f1(w.team.pts)}</td><td class="n ${w.team.pts - 4 * w.hits - w.base > 0.05 ? "up" : ""}">${sgn(w.team.pts - 4 * w.hits - w.base)}</td></tr>`).join("")}</tbody></table></div>
-        <p class="note">Free transfers roll over one per week up to 5. Moves beyond your free transfers cost 4 points each. Players bought in the plan sell back at their current price.${Object.keys(SB.chips || {}).length ? " Chips: WC Wildcard and FH Free Hit weeks' moves are free and keep your banked transfers (a Free Hit's last that week only); BB Bench Boost adds the bench to xP; TC Triple Captain counts the captain three times." : ""}</p></details>
+      <details class="pe-fold" data-pefold="edit" ${PE.edit ? "open" : ""}><summary>Tap a player to change him <span class="pe-cur">how it works</span></summary><p class="note">Make him captain, bench or start him, lock him, or replace him. Anything you don't set is picked for the best projected score. You can also drag a starter onto a sub to swap them, a sub onto another sub to change the bench order, or a replacement from the list onto the player he replaces. On a phone, press and hold to drag.</p>${sp != null ? `<p class="note">Your GW${g} team: <b>±${f1(sp)}</b> ${term("spread", "vs " + fieldSample().label)}.</p>` : ""}</details>
     </div>
-    <div class="pe-tools" style="display:grid;gap:12px;min-width:0;align-content:start">
-      ${tools}
+    <div class="pe-tools">
+      ${SB.sel ? `<div class="panel" id="candPanel">${selPanel()}</div>` : `${planCard(sum)}
+      ${flagged.length ? `<div class="panel"><h3>Flagged in your squad</h3><div class="moves">${flagged.map(i => `<div class="move"><button data-p="${i}" class="linkish"><b>${esc(P[i].name)}</b></button><span class="muted">${esc(P[i].news || "flagged")}</span><span class="mono">${f1(xpFrom(i, PG[0], PG.length))} xP / ${PG.length} GWs</span></div>`).join("")}</div></div>` : ""}
+      ${PTOOLS.map(([k, l]) => ptFold(k, l, toolHTML[k]())).join("")}`}
     </div>
-  </div>`;
+  </div>
+  ${typeof squadRatingPanel === "function" ? squadRatingPanel() : ""}`;
 }
 function selPanel() {
   const g = SB.gw, id = SB.sel, p = P[id], t = scoreMoves(SB.moves).weeks.find(w => w.gw === g).team;
@@ -873,7 +873,7 @@ function selPanel() {
       <button class="btn ${locked ? "primary" : ""}" data-act="lock">${locked ? "Locked ✓" : "Lock in plan"}</button>
       ${Object.keys(ov).some(k => k !== "start" && k !== "bench" || (ov[k] || []).length) ? `<button class="btn" data-act="reset">Reset GW${g} picks</button>` : ""}
     </div>
-    <p class="note" style="margin:6px 0 10px">Captain, vice and bench choices apply to GW${g} only. A locked player is kept by Re-plan.</p>
+    <p class="note" style="margin:6px 0 10px">Captain, vice and bench choices apply to GW${g} only. Optimise keeps a locked player.</p>
     ${candidates()}`;
 }
 // Bookings are squad-scoped rules. Keep out-of-horizon bookings visible so the manager can edit them.
@@ -933,23 +933,6 @@ function bindBookedTransfers() {
   };
 }
 
-function replanPanel(inner) {
-  const R = SB.rules, nm = i => esc(P[i]?.name || "?");
-  const chips = (list, kind) => list.length ? list.map(i => `<button class="btn" data-unrule="${kind}:${i}" aria-label="Remove ${nm(i)}">${nm(i)} ✕</button>`).join(" ") : `<span class="muted">none</span>`;
-  const caps = Object.entries(SB.ov).filter(([, o]) => o.cap).map(([g, o]) => `GW${g} ${nm(o.cap)}`).join(", ");
-  return `${inner ? "" : '<div class="panel">'}<div class="bar"><h3>Re-plan for me</h3><span class="tag">${MODES[S.mode]}</span></div>
-    <p class="note" style="margin-top:0">Runs the optimiser here in your browser with your rules, planning transfers, lineups and captains over ${PG.length} GWs.</p>
-    <div class="rules">
-      <span class="lbl">Keep</span><div>${chips(R.locked, "locked")}</div>
-      <span class="lbl">Never pick</span><div>${chips(R.banned, "banned")} <span class="note">Ban a player from his info panel.</span></div>
-      <span class="lbl">Booked transfers</span>${bookedTransfersHTML()}
-      <span class="lbl">Captains</span><div>${caps || '<span class="muted">chosen by the optimiser</span>'}</div>
-      <span class="lbl">Chips</span><div>${chipPinsHTML()}</div>
-      <span class="lbl">Hits</span><div><select id="hitsSel" aria-label="Hits allowed" class="sel">${[["", "Only a necessary hit"], ["0", "No hits"]].map(([v, l]) => `<option value="${v}" ${String(R.maxHits ?? "") === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
-    </div>
-    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px"><button class="btn primary" data-replan="1" ${SOLVE.busy ? "disabled" : ""}>${SOLVE.busy ? "Planning…" : "Re-plan"}</button><span class="note" id="replanMsg">${esc(SOLVE.msg)}</span></div>
-    ${vsCurrentTeam()}${inner ? "" : "</div>"}`;
-}
 // FL-005: pin a chip to a gameweek. Each chip you can still play in one of the plan's weeks gets a picker of the weeks
 // in its window; a chip already used, or with no week of its window in the plan, is listed as not available and why
 function chipPinsHTML() {
@@ -965,7 +948,7 @@ function chipPinsHTML() {
     rows.push(`<label class="chip-pin"><span>${CHIP_NAME[k]}</span><select class="sel" data-chippin="${k}" aria-label="${CHIP_NAME[k]} gameweek">
       <option value="">Not in this plan</option>${weeks.map(g => `<option value="${g}" ${pins[k] === g ? "selected" : ""} ${taken.has(g) ? "disabled" : ""}>GW${g}${taken.has(g) ? " (another chip)" : ""}</option>`).join("")}</select></label>`);
   });
-  return `<div class="chip-pins">${rows.join("")}</div><p class="note" style="margin:4px 0 0">Re-plan builds around these. Wildcard and Free Hit weeks' moves are free and keep your banked transfers; a Free Hit's moves last that week only.</p>`;
+  return `<div class="chip-pins">${rows.join("")}</div><p class="note" style="margin:4px 0 0">Optimise builds around these; it never adds one itself. Wildcard and Free Hit weeks' moves are free and keep your banked transfers; a Free Hit's moves last that week only.</p>`;
 }
 function setChipPin(k, g) {
   rememberPlan();
@@ -973,16 +956,6 @@ function setChipPin(k, g) {
   if (g) c[k] = +g; else delete c[k];
   SB.chips = cleanChips(c); SB.solved = null; SB.source = SB.moves.length ? "custom" : SB.source;
   sanitize(); saveSandbox();
-}
-// how much the plan adds over keeping the team you have, week by week, after hits
-function vsCurrentTeam() {
-  const base = baseScore(), plan = scoreMoves(SB.moves);
-  const rows = plan.weeks.map((w, k) => { const b = base.weeks[k].team.pts, v = w.team.pts - 4 * w.hits;
-    return `<tr><td>GW${w.gw}</td><td class="n">${w.n}${w.hits ? ` <span class="down">−${4 * w.hits}</span>` : ""}</td><td class="n">${f1(b)}</td><td class="n">${f1(v)}</td><td class="n ${v - b > 0.05 ? "up" : v - b < -0.05 ? "down" : ""}">${sgn(v - b)}</td></tr>`; }).join("");
-  const gain = gainVsNone(plan, base), ftGap = plan.ftLeft - base.ftLeft, ftDelta = ftBonus(plan.ftLeft) - ftBonus(base.ftLeft);
-  return `<div class="vscur"><div class="bar" style="margin:14px 0 6px"><h3>${SB.moves.length ? "Your plan" : "No moves yet"} vs no transfers</h3><b class="${gain > 0.05 ? "up" : gain < -0.05 ? "down" : ""}" style="font-size:var(--fs-lg)">${sgn(gain)}</b></div>
-    <p class="note" style="margin-top:0">Over ${PG.length} GWs, after hits: ${f1(plan.tot)} projected points vs ${f1(base.tot)} if you keep your squad and just pick the best XI and captain each week.${ftGap ? ` The plan leaves ${plan.ftLeft} free transfer${plan.ftLeft === 1 ? "" : "s"} banked at the end against ${base.ftLeft} if you keep your squad, so the figure above ${ftDelta < 0 ? "takes off" : "adds"} ${f1(Math.abs(ftDelta))} (${ftScale() ? `falling scale ${ftScale().map(f1).join("/")}` : `${f1(ftValue())} a transfer`}); the weekly gains below are points only.` : ""}</p>
-    <div class="tablebox"><table><thead><tr><th>GW</th><th class="n">Moves</th><th class="n">Keep team</th><th class="n">Plan</th><th class="n">Gain</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
 }
 // what the strategy did to the team: upside (haul chance), how template it is, how nailed the starters are
 function planTraits(sc) {
@@ -995,24 +968,66 @@ function planTraits(sc) {
   });
   return { haul, eo: eoS / 11, nailed: nail / Math.max(1, n), hits: sc.weeks.reduce((a, w) => a + w.hits, 0) };
 }
-function leanText() {
-  const b = planTraits(scoreMoves(SB.moves));
-  const hits = b.hits ? ` ${b.hits} hit${b.hits > 1 ? "s" : ""} taken.` : " No hits.";
-  return `Purely the most projected points.${hits}`;
-}
 const SOLVE = { busy: false, msg: "", highs: null };
 function loadScript(src) { return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => rej(new Error("couldn't load " + src)); document.head.appendChild(s); }); }
+async function loadSolver() { if (!window.FPLSolver) await loadScript("plan-solver.js"); }
 async function getHighs() {
   if (SOLVE.highs) return SOLVE.highs;
-  if (!window.FPLSolver) await loadScript("plan-solver.js");
+  await loadSolver();
   if (!window.Module) await loadScript("vendor/highs.js");
   SOLVE.highs = await window.Module({ locateFile: f => "vendor/" + f });
   return SOLVE.highs;
 }
-// The browser optimiser, shared by Re-plan (Your plan) and Optimise (Transfer paths). Plans moves, lineups and captains
+// FL-363: solves run in background threads (plan-worker.js), up to three at once, so the page stays usable and the
+// checks against rolling and against fewer moves cost little extra time. They close 30 seconds after the last solve to
+// give the memory back. Missing: no Worker support, or the file can't be loaded: pool.off, and every solve runs on the
+// page as it did before (same answer, but the page is busy meanwhile). Stop (stopSolve) closes them all.
+const pool = { off: typeof Worker === "undefined", all: [], wait: [], jobs: new Map(), n: 0, timer: null };
+function closePool() { pool.all.forEach(w => w.terminate()); pool.all = []; clearTimeout(pool.timer); }
+function stopSolve(why = "stopped") {
+  const jobs = [...pool.jobs.values(), ...pool.wait];
+  pool.jobs.clear(); pool.wait = []; closePool();
+  jobs.forEach(j => j.rej(new Error(why)));
+}
+function pumpPool() {
+  const max = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1));
+  while (pool.wait.length) {
+    let w = pool.all.find(x => !x.busy);
+    if (!w) {
+      if (pool.all.length >= max) return;
+      try { w = new Worker("plan-worker.js"); } catch { return poolFailed(); }
+      w.onmessage = e => {
+        const j = pool.jobs.get(e.data.id); pool.jobs.delete(e.data.id); w.busy = false;
+        if (j) { if (e.data.error) j.rej(new Error(e.data.error)); else j.res(e.data.r); }
+        pumpPool();
+        if (!pool.jobs.size) { clearTimeout(pool.timer); pool.timer = setTimeout(() => { if (!pool.jobs.size) closePool(); }, 30000); }
+      };
+      w.onerror = poolFailed;
+      pool.all.push(w);
+    }
+    const j = pool.wait.shift(); w.busy = true; pool.jobs.set(j.id, j);
+    w.postMessage({ id: j.id, inp: j.inp });
+  }
+}
+function poolFailed() {
+  const jobs = [...pool.jobs.values(), ...pool.wait];
+  pool.off = true; pool.jobs.clear(); pool.wait = []; closePool();
+  jobs.forEach(j => solveHere(j.inp).then(j.res, j.rej));
+}
+async function solveHere(inp) {
+  const highs = await getHighs();
+  return window.FPLSolver.solve(highs, inp, () => { SOLVE.highs = null; return getHighs(); });
+}
+function solveJob(inp) {
+  if (pool.off) return solveHere(inp);
+  return new Promise((res, rej) => { pool.wait.push({ id: ++pool.n, inp, res, rej }); pumpPool(); });
+}
+// The browser optimiser, shared by Optimise (My team), Fill (Build) and Optimise (Transfer paths). Plans moves, lineups and captains
 // over PG from your confirmed squad, with the rules given: locks and bans (rules.locked/banned), a stricter hit limit
 // (rules.maxHits) and any captains you fixed (ov[gw].cap). Returns { moves, solved, none } or throws with a reason you
-// can act on. status(msg) reports progress.
+// can act on. status(msg) reports progress. fewest: also apply the build's own choice between move counts
+// (optimise.recommended, FL-108): the fewest moves this week within plan_rules.recommend_margin of the best, so Optimise
+// and the server's recommended plan agree when nothing is set. A margin missing from the data: the best plan is kept.
 function bookingConflict(input) {
   const moves = input.bookings.map(m => `GW${m.gw} ${P[m.out]?.name || m.out} → ${P[m.in]?.name || m.in}`).join(", ");
   const first = input.bookings.filter(m => m.gw === input.gws[0]);
@@ -1029,8 +1044,8 @@ function bookingConflict(input) {
   }
   return `no legal hit-free plan found for ${moves}: ${why}`;
 }
-async function optimiseMoves(mode, { ov = {}, rules = SB.rules, poolExtra = [], status = () => {}, chips = {}, week1Moves = null, squad = null, sell = null, bank = null, ft0 = null, gws = null, maxMovesWeek = null, skipProfitRule = false } = {}) {
-  const highs = await getHighs();
+async function optimiseMoves(mode, { ov = {}, rules = SB.rules, poolExtra = [], status = () => {}, chips = {}, week1Moves = null, squad = null, sell = null, bank = null, ft0 = null, gws = null, maxMovesWeek = null, skipProfitRule = false, fewest = false } = {}) {
+  await loadSolver();
   status("Planning…");
   await new Promise(r => setTimeout(r, 30));
   const players = {};
@@ -1053,9 +1068,8 @@ async function optimiseMoves(mode, { ov = {}, rules = SB.rules, poolExtra = [], 
   // FL-005: keeping the squad still plays a pinned Bench Boost or Triple Captain (not transfers); a Wildcard or Free
   // Hit needs moves, so the no-transfers yardstick goes without them, as baseScore does
   const holdChips = Object.fromEntries(Object.entries(chips).filter(([k]) => k === "bboost" || k === "3xc"));
-  const remake = () => { SOLVE.highs = null; return getHighs(); };
-  const solveP = inp => window.FPLSolver.solve(SOLVE.highs || highs, inp, remake);
-  const tryP = async inp => { try { return await solveP(inp); } catch (e) { return null; } };
+  const solveP = solveJob;
+  const tryP = async inp => { try { return await solveP(inp); } catch (e) { if (e.message === "stopped") throw e; return null; } };
   const hitsOf = r => r.weeks.reduce((a, w) => a + w.hits, 0);
   // FL-300, as optimise.strategy_plans: never takes a hit for points. A necessary hit (at most
   // plan_rules.necessary_hits, first week only) is allowed only when NO hit-free plan can field eleven who can play:
@@ -1087,11 +1101,23 @@ async function optimiseMoves(mode, { ov = {}, rules = SB.rules, poolExtra = [], 
   const forced = [...common.banned.filter(i => owned.has(i)), ...common.locked.filter(i => !owned.has(i))];
   // Captain overrides belong to the real plan: a planned signing is absent from this baseline squad.
   // With no override, the baseline chooses its best projected captain each week (also when no captain was set).
-  // FL-313: no moves at all, so a fixed week-1 move count (Rebuild's "Use k FT") is dropped; kept, it made this
+  // FL-313: no moves at all, so a fixed week-1 move count (a fixed number of moves) is dropped; kept, it made this
   // baseline infeasible and every such Re-plan stopped with "No plan found"
-  const none = await solveP({ ...common, bookings: [], locked: [], banned: [], captains: {}, maxMovesWeek: 0, week1Moves: null, chips: holdChips });
+  // The solves that don't wait for each other start together when they run in the background (FL-363); on the page
+  // they run one at a time, and only when they are needed.
+  const chipNow = chips.wildcard === useGws[0] || chips.freehit === useGws[0];
+  const judged = !skipProfitRule && !forced.length && !chipNow;   // held to the roll and fewest-moves rules below
+  const pickN = fewest && judged && week1Moves == null && !common.bookings.length && R.recommend_margin != null;
+  const early = {}, fixedN = n => { if (!early[n]) { early[n] = tryP({ ...common, week1Moves: n }); early[n].catch(() => {}); } return early[n]; };
+  const noneP = solveP({ ...common, bookings: [], locked: [], banned: [], captains: {}, maxMovesWeek: 0, week1Moves: null, chips: holdChips });
+  noneP.catch(() => {});
+  const balP = pool.off ? null : solveP(common);
+  balP?.catch(() => {});
+  if (!pool.off && judged && week1Moves !== 0) fixedN(0);
+  if (!pool.off && pickN) for (let k = 1; k <= Math.min(3, common.ft0); k++) fixedN(k);
+  const none = await noneP;
   let bal = null, balErr = null;
-  try { bal = await solveP(common); } catch (e) { balErr = e; }
+  try { bal = await (balP || solveP(common)); } catch (e) { if (e.message === "stopped") throw e; balErr = e; }
   // FL-312, as optimise.strategy_plans: a fixed move count with no hit-free plan of its own (two moves on one free
   // transfer) judges its hit against the best hit-free plan with week 1 left free, else keeping the squad (always
   // hit-free), so a necessary hit is never kept without the profit rule. Moves forced by your locks and bans are
@@ -1114,13 +1140,25 @@ async function optimiseMoves(mode, { ov = {}, rules = SB.rules, poolExtra = [], 
   // rolling this week (the same rules with no moves in the first gameweek) by min_profit, and a plan that only moves
   // later must beat keeping the squad by as much (FL-073). Missing roll plan (the solver found none): measured
   // against keeping the squad, as before.
-  // a Wildcard or Free Hit pinned to this week is a choice to move now, so there's no rolling it to compare against
-  const chipNow = chips.wildcard === useGws[0] || chips.freehit === useGws[0];
-  if (!skipProfitRule && !forced.length && !chipNow && res.moves.some(m => m.gw === useGws[0])) {
+  // a Wildcard or Free Hit pinned to this week is a choice to move now (chipNow), so there's no rolling it to compare
+  // against
+  const now = r => r.moves.filter(m => m.gw === useGws[0]).length;
+  if (judged && now(res)) {
     status("Checking against rolling the transfer…"); await new Promise(r => setTimeout(r, 30));
-    let roll = null;
-    try { roll = await solveP({ ...common, week1Moves: 0 }); } catch (e) { roll = null; }
+    const roll = await fixedN(0);
     if (roll && res.value < roll.value + R.min_profit) res = roll;
+    else if (pickN && !res.necessaryHit && now(res) > 1) {
+      // as optimise.recommended: roll, 1, 2 and 3 moves are the choices; one that makes moves must beat the roll by
+      // min_profit; the fewest within the margin of the best of them wins. A count with no plan is left out.
+      status("Checking whether fewer moves do as well…"); await new Promise(r => setTimeout(r, 30));
+      const opts = roll ? [roll] : [];
+      for (let k = 1; k <= Math.min(3, now(res)); k++) {
+        const r = k === now(res) ? res : await fixedN(k);
+        if (r && (!roll || r.value >= roll.value + R.min_profit)) opts.push(r);
+      }
+      const top = Math.max(...opts.map(r => r.value));
+      res = opts.find(r => r.value >= top - R.recommend_margin - 1e-9) || res;
+    }
   }
   if (!skipProfitRule && !common.bookings.length && !forced.length && res.moves.length && res.value < none.value + R.min_profit) res = { ...none, moves: [] };
   // keep the optimiser's own lineup and captain with its moves, so what's shown (and the gain) is the plan that
@@ -1149,22 +1187,27 @@ async function optimiseMoves(mode, { ov = {}, rules = SB.rules, poolExtra = [], 
   });
   return { moves: res.moves, solved, none };
 }
+// Solve in the browser with your options (optimiseTeam calls this when the build's own plan doesn't already answer it).
 async function runReplan() {
   if (SOLVE.busy) return;
-  SOLVE.busy = true; SOLVE.msg = "Loading the optimiser…"; render();
+  SOLVE.busy = true; SOLVE.at = performance.now(); SOLVE.msg = ""; render(); setTimeout(solveTick, 500);
   try {
-    const t0 = performance.now();
-    const scope = sbKey();
-    const request = JSON.stringify([S.mode, SB.rules, SB.moves, SB.ov, SB.chips, PG]);
-    const res = await optimiseMoves(S.mode, { ov: SB.ov, rules: SB.rules, poolExtra: SB.moves.map(m => m.in), chips: SB.chips || {}, status: m => { SOLVE.msg = m; render(); } });
+    const scope = sbKey(), chips = SB.chips || {};
+    // "Keep my moves": they become booked transfers for this solve (a Free Hit week's moves can't be booked, so they're
+    // left to the solver); a move already booked isn't booked twice
+    const has = SB.rules.bookings || [], mine = OPT.keep ? SB.moves.filter(m => chips.freehit !== m.gw && PG.includes(m.gw) && !has.some(b => b.gw === m.gw && b.in === m.in && b.out === m.out)) : [];
+    const rules = mine.length ? { ...SB.rules, bookings: [...has, ...mine] } : SB.rules;
+    const asked = () => JSON.stringify([S.mode, SB.rules, SB.moves, SB.ov, SB.chips, PG]), request = asked();
+    const res = await optimiseMoves(S.mode, { ov: SB.ov, rules, poolExtra: SB.moves.map(m => m.in), chips, fewest: true, status: m => { SOLVE.msg = m; } });
     if (scope !== sbKey()) throw new Error("Your starting squad changed during Re-plan");
-    if (request !== JSON.stringify([S.mode, SB.rules, SB.moves, SB.ov, SB.chips, PG])) throw new Error("Your plan settings changed during Re-plan");
-    const before = scoreMoves(SB.moves).tot;
+    if (request !== asked()) throw new Error("Your plan settings changed during Re-plan");
+    const was = optBefore();
     setPlan(res.moves, "replan:" + S.mode, res.solved);
-    const after = scoreMoves(SB.moves).tot, cur = baseScore().tot;
-    SOLVE.msg = `Done in ${((performance.now() - t0) / 1000).toFixed(1)}s: ${res.moves.length} move${res.moves.length === 1 ? "" : "s"}, ${sgn(after - cur)} vs your current team (${sgn(after - before)} vs your previous plan). ${leanText()} Undo is in Your moves.`;
+    optDone(was);
+    SOLVE.msg = `Done in ${((performance.now() - SOLVE.at) / 1000).toFixed(1)}s`;
   } catch (e) {
-    SOLVE.msg = "Re-plan failed: " + (e.message || e) + ". Your plan hasn't changed.";
+    SOLVE.msg = e.message === "stopped" ? "stopped" : "Re-plan failed: " + (e.message || e) + ". Your plan hasn't changed.";
+    SOLVE.key = optResKey();   // shown until something changes
   }
   SOLVE.busy = false; render();
 }

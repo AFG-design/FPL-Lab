@@ -132,33 +132,58 @@ test("Clear all 15 credits full squad selling value and Auto-fill empty complete
   assert.equal(d.valid, true);
 });
 
-test("rbOptOptions and rbOptSpec build FT-aware solver specs (Use all N FT, k FT, Auto, Best 15)", () => {
+// FL-363: the draft used to start after the week's planned moves but count its free transfers from before them, so a
+// second edit looked free (or was charged twice). The whole week's transfers are one count.
+test("a draft on a week that already has moves counts the whole week once, and saving replaces that week", () => {
   const run = app();
-  const wk4 = { gw: 12, ft: 4, chip: null };
-  const opts = JSON.parse(run(`JSON.stringify(rbOptOptions(${JSON.stringify(wk4)}))`));
-  assert.deepEqual(opts, [
-    ["allft", "Use all 4 FT"],
-    ["1", "Use 1 FT"],
-    ["2", "Use 2 FT"],
-    ["3", "Use 3 FT"],
-    ["auto", "Best plan (may roll)"],
-    ["wc15", "Best 15 (Wildcard)"],
-  ]);
+  run(`setPlan([{ gw: 12, out: 10, in: 25 }, { gw: 13, out: 11, in: 26 }], "custom"); startRebuild(12)`);
+  assert.equal(run(`rbDiff().week`), 1, "the planned move is this week's one transfer");
+  assert.equal(run(`rbDiff().movesCount`), 0, "nothing to save yet");
+  assert.equal(run(`rbBank()`), run(`bankAt(12)`), "the bank is the plan's");
+  run(`rbRemoveSlot(RB.slots.findIndex(s => s.id === 14)); rbAddPlayer(30)`);
+  assert.equal(run(`rbDiff().week`), 2);
+  assert.equal(run(`rbConfirm()`), 2);
+  assert.deepEqual(JSON.parse(run(`JSON.stringify(SB.moves.filter(m => m.gw === 12).map(m => m.in).sort())`)), [25, 30]);
+  assert.equal(run(`SB.moves.filter(m => m.gw === 13).length`), 1, "a later move that still works is kept");
+  assert.equal(run(`scoreMoves(SB.moves).weeks[0].hits`), 0, "2 transfers, 2 free: no hit");
+});
 
-  const specAll = JSON.parse(run(`JSON.stringify(rbOptSpec("allft", ${JSON.stringify(wk4)}, 12))`));
-  assert.equal(specAll.week1Moves, 4);
-  assert.equal(specAll.maxMovesWeek, 4);
-  assert.equal(specAll.skipProfitRule, true);
+test("putting the original player back saves a week with no transfers", () => {
+  const run = app();
+  run(`setPlan([{ gw: 12, out: 10, in: 25 }], "custom"); startRebuild(12); rbRemoveSlot(RB.slots.findIndex(s => s.id === 25))`);
+  assert.equal(run(`rbAddPlayer(10)`), true);
+  assert.equal(run(`rbBank()`), 0.5, "he costs what you'd have sold him for, not a round trip");
+  assert.equal(run(`rbConfirm()`), 0);
+  assert.equal(run(`SB.moves.length`), 0);
+});
 
-  const spec2 = JSON.parse(run(`JSON.stringify(rbOptSpec("2", ${JSON.stringify(wk4)}, 12))`));
-  assert.equal(spec2.week1Moves, 2);
-  assert.equal(spec2.skipProfitRule, true);
+test("a draft restarts from the plan when the plan changes elsewhere, and says so if it had edits", () => {
+  const run = app();
+  run(`sandboxSummary = () => scoreMoves(SB.moves)`);
+  run(`startRebuild(12); rbRemoveSlot(0); setPlan([{ gw: 12, out: 10, in: 25 }], "custom")`);
+  run(`SB.gw = 12; try { plannerRebuild() } catch (e) { /* the page's drawing helpers aren't loaded here */ }`);
+  assert.equal(run(`rbDiff().empty`), 0);
+  assert.ok(run(`RB.slots.some(s => s.id === 25)`));
+  assert.match(run(`RB.msg`), /restarted/);
+});
 
-  const specAuto = JSON.parse(run(`JSON.stringify(rbOptSpec("auto", ${JSON.stringify(wk4)}, 12))`));
-  assert.equal(specAuto.week1Moves, null);
-  assert.equal(specAuto.skipProfitRule, false);
-
-  const specWc = JSON.parse(run(`JSON.stringify(rbOptSpec("wc15", ${JSON.stringify(wk4)}, 12))`));
-  assert.equal(specWc.chips.wildcard, 12);
-  assert.equal(specWc.skipProfitRule, true);
+test("Fill asks the solver to keep the draft, never buys back who you took out, and plans a Wildcard as one", () => {
+  const run = app();
+  const spec = (chip, g = 12) => JSON.parse(run(`JSON.stringify(rbFillSpec({ gw: ${g}, ft: 2, chip: ${JSON.stringify(chip)} }, ${g}))`));
+  run(`startRebuild(12); rbRemoveSlot(RB.slots.findIndex(s => s.id === 10))`);
+  let s = spec(null);
+  assert.equal(s.rules.locked.length, 14);
+  assert.deepEqual(s.rules.banned, [10]);
+  assert.equal(s.chips.wildcard, undefined, "within the free transfers: an ordinary week");
+  run(`setPlan([{ gw: 12, out: 10, in: 25 }], "custom"); startRebuild(12); rbRemoveSlot(RB.slots.findIndex(s => s.id === 25))`);
+  assert.deepEqual(spec(null).rules.banned, [25], "a planned signing you take out isn't bought again; the player he replaced may stay");
+  run(`undoPlan(); startRebuild(12); rbRemoveSlot(RB.slots.findIndex(s => s.id === 10))`);
+  run(`rbRemoveSlot(RB.slots.findIndex(s => s.id === 11)); rbRemoveSlot(RB.slots.findIndex(s => s.id === 14))`);
+  s = spec(null);
+  assert.equal(s.chips.wildcard, 12, "3 changes on 2 free transfers: still answered (the hit is shown before saving)");
+  run(`rbClearAll()`);
+  s = spec(null);
+  assert.deepEqual([s.rules.locked, s.rules.banned, s.chips.wildcard, s.fewest], [[], [], undefined, true], "all cleared, no chip: the best plan your free transfers allow");
+  assert.equal(spec("wildcard").chips.wildcard, 12);
+  assert.deepEqual(spec("freehit").gws, [12], "a Free Hit squad lasts one week");
 });

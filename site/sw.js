@@ -1,5 +1,5 @@
 // FPL Lab offline cache: the page and your last data stay available without signal.
-const CACHE = "fpl-lab-v53";
+const CACHE = "fpl-lab-v54";
 const SHELL = [
   "./",
   "index.html",
@@ -62,7 +62,9 @@ const SHELL = [
   "js/components/watchlist.js",
   "js/components/reasons.js",
   "js/components/rating.js",
-  "js/main.js"
+  "js/main.js",
+  "plan-solver.js",
+  "plan-worker.js"
 ];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => {

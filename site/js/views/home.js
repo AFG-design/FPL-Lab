@@ -109,7 +109,7 @@ function vNext() {
       <h1><span class="cap">${esc(cp.name)}</span> <span>captain</span></h1><p class="hb-sub">${f1(xpg(me.cap, g) * 2)} xP as captain, ${fxText(cp, g)}</p></div></div>
     <ul class="hb-mv" aria-label="GW${g} moves">${mvs}</ul>
     <div class="hb-go"><p><b>${f1(w0.team.pts)}</b> xP for GW${g}${w0.hits ? `, before the −${4 * w0.hits} hit` : ""}</p>
-      <div class="hero-acts">${n ? `<button class="btn primary" data-howto="${g}">Make these moves on FPL</button><button class="btn" data-plgo="plan">Open planner</button>` : `<button class="btn primary" data-plgo="plan">Open planner</button>`}</div></div>
+      <div class="hero-acts">${n ? `<button class="btn primary" data-howto="${g}">Make these moves on FPL</button><button class="btn" data-plgo="edit">Open planner</button>` : `<button class="btn primary" data-plgo="edit">Open planner</button>`}</div></div>
   </section>`;
 
   // transfers
@@ -191,7 +191,7 @@ function vNext() {
   const board = `<section class="panel dboard" aria-label="GW${g} decisions"><h3>GW${g} decisions</h3>
     ${dcard("Transfers", c.tV, tKey, tMain, tAct, tMore)}${dcard("Captain", c.cV, cKey, cMain, cAct, cMore)}${dcard("Lineup", c.lV, lKey, lMain, lAct, lMore)}</section>`;
 
-  // The pitch: your plan's GW team (the Planner's Plan tab previews the strategies and later weeks), under one line of team
+  // The pitch: your plan's GW team (the Planner's My team tab shows the later weeks), under one line of team
   // value and bank (the projected points are in the band above); the pitch key folds behind "Key". A player with no
   // price: value "unavailable".
   const tv = squadValue(w0.sq);
@@ -436,11 +436,11 @@ function bindHome() {
   on("[data-plgo]", b => {
     const [v, t] = b.dataset.plgo.split(":");
     S.pview = v; store.set("fpl.pview", v);
-    if (t) { S.ptab = t; store.set("fpl.ptab", t); }
+    if (t) { S.ptab = t; PT[t] = true; }
     setView("planner");
   });
   on("[data-sqrgo]", () => {
-    S.pview = "plan"; store.set("fpl.pview", "plan"); setView("planner");
+    S.pview = "edit"; store.set("fpl.pview", "edit"); setView("planner");
     const el = $("#squad-rating"); if (el) { el.scrollIntoView({ block: "start" }); el.querySelector("h3")?.setAttribute("tabindex", "-1"); el.querySelector("h3")?.focus({ preventScroll: true }); }
   });
   on("[data-scrollto]", b => { const el = $("#" + b.dataset.scrollto); if (el) { el.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "start" }); el.focus({ preventScroll: true }); } });

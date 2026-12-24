@@ -19,7 +19,7 @@ function ratingScore(mine, field, best) {
 function ratingWord(s) { return s >= 85 ? "Excellent" : s >= 65 ? "Strong" : s >= 50 ? "Above average" : s >= 35 ? "Below average" : "Needs work"; }
 function squadRatingData() {
   const R = D.rating; if (!R || !D.squad.length) return null;
-  const key = D.meta.built + "|" + S.mode + "|" + mvKey(SB.moves); if (RATE.key === key) return RATE.res;
+  const key = D.meta.built + "|" + S.mode + "|" + mvKey(SB.moves) + "|" + JSON.stringify(SB.chips || {}); if (RATE.key === key) return RATE.res;
   const ids = D.squad.map(s => s.id), gws = R.gws.filter(g => GWS.includes(g));
   const pts = sq => gws.reduce((a, g) => a + bestXI(sq, g, null).pts, 0);
   const mine = pts(ids), best = R.best.weeks.reduce((a, b) => a + b, 0), field = R.field ? R.field.reduce((a, b) => a + b, 0) : null;
@@ -29,12 +29,9 @@ function squadRatingData() {
   // choices of yours, so it compares like with like), minus 4 a hit. Hits follow FPL's free-transfer rule from your
   // real free transfers. Moves outside the rating's weeks don't count. No moves: the same number, said as such.
   const mv = SB.moves.filter(m => gws.includes(m.gw));
-  let ft = Math.min(5, D.manager.free_transfers), hits = 0;
-  const afterPts = gws.reduce((a, g) => {
-    const n = mv.filter(m => m.gw === g).length, h = Math.max(0, n - ft);
-    hits += h; ft = n > ft ? 1 : Math.min(5, ft - n + 1);
-    return a + bestXI(squadAt(g, mv), g, null).pts - 4 * h;
-  }, 0);
+  // Wildcard and Free Hit weeks: free moves, and a Free Hit's squad lasts that week only (ftTable, squadAt).
+  const chips = SB.chips || {}, wks = ftTable(mv, gws, chips), hits = wks.reduce((a, w) => a + w.hits, 0);
+  const afterPts = wks.reduce((a, w) => a + bestXI(squadAt(w.gw, mv, chips), w.gw, null).pts - 4 * w.hits, 0);
   const plan = { name: planName(), moves: mv, hits, pts: afterPts, score: toScore(afterPts) };
   const x5 = i => gws.reduce((a, g) => a + xpg(i, g), 0);
   const K = { GKP: 1, DEF: 4, MID: 4, FWD: 2 }, NAME = { GKP: "Goalkeepers", DEF: "Defence", MID: "Midfield", FWD: "Attack" };

@@ -474,7 +474,7 @@ tr.is-rival td { background: var(--sel-bg); }
 /* FL-186: below 640px the tabs sit in an even grid (now three across: Plan, Edit, Compare), so all of them are always
    in view. As one sideways-scrolling row the last was cut off at 390px with no sign it was there. */
 @media (max-width: 640px) {
-  .pviews { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: visible; margin: 0 -2px; width: calc(100% + 4px); }
+  .pviews { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; margin: 0 -2px; width: calc(100% + 4px); }
   .pviews button { min-width: 0; padding: 6px 2px; font-size: var(--fs-sm); text-align: center; }
 }
 .pvcmpbox { max-height: none; }
@@ -1054,7 +1054,7 @@ tr.is-rival td { background: var(--sel-bg); }
    Under the number: the fixture as a full-width difficulty bar, or the match result; then a footer for what the screen
    adds (the next-3 run and Sell/Buy price, or a note). The tile is the same in both themes, as the turf is.
    Tiles in a row share one height: the last bar stretches to fill. */
-.lu .pitch, .rb-wrap .pitch, .pitch:has(.pc.past) { --turf: #1b6f43; --turf-2: #1f7849; --chalk: rgb(255 255 255 / 45%);
+.lu .pitch, .pitch:has(.pc.past) { --turf: #1b6f43; --turf-2: #1f7849; --chalk: rgb(255 255 255 / 45%);
 
   gap: 10px; padding: 14px 10px; background:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 122' fill='none' stroke='%23fff' stroke-opacity='.45' stroke-width='1.5'%3E%3Cpath d='M20 0V92H380V0M130 0V36H270V0M150 92Q200 142 250 92'/%3E%3C/svg%3E") center 8px / min(62%, 460px) auto no-repeat,
@@ -1099,7 +1099,7 @@ tr.is-rival td { background: var(--sel-bg); }
 /* each line spreads across the pitch like a formation instead of huddling in the middle; capped so it holds on wide screens */
 :is(.lu .pitch, .pitch:has(.pc.past)) .row { justify-content: space-evenly; width: 100%; max-width: 800px; margin-inline: auto; }
 
-:is(.lu .pitch, .rb-wrap .pitch, .pitch:has(.pc.past))::after { display: none; }   /* the penalty box is part of the drawn markings above */
+:is(.lu .pitch, .pitch:has(.pc.past))::after { display: none; }   /* the penalty box is part of the drawn markings above */
 
 /* badges: in the tile's top corners, stacked when there are two */
 .lu-cards .lu-bdg { position: absolute; z-index: 1; top: 4px; display: flex; flex-direction: column; gap: 3px; }
@@ -1158,8 +1158,8 @@ tr.is-rival td { background: var(--sel-bg); }
 .pc.past .badge { top: 4px; right: 4px; }
 
 /* every card in a lineup takes the width its busiest row allows (up to 120px), so a three-card row matches the rest */
-.lu-cards.lu-r4 .pitch .luc { --lu-w: min(120px, calc((100cqw - 3 * var(--lu-gap)) / 4)); }
-.lu-cards.lu-r5 .pitch .luc { --lu-w: min(120px, calc((100cqw - 4 * var(--lu-gap)) / 5)); }
+.lu-cards.lu-r4 .pitch :is(.luc, .rb-slot, .rb-empty) { --lu-w: min(120px, calc((100cqw - 3 * var(--lu-gap)) / 4)); }
+.lu-cards.lu-r5 .pitch :is(.luc, .rb-slot, .rb-empty) { --lu-w: min(120px, calc((100cqw - 4 * var(--lu-gap)) / 5)); }
 
 /* a tablet or a half-width window: the bench stands beside the pitch */
 @media (min-width: 641px) and (max-width: 1100px) {
@@ -1211,7 +1211,7 @@ tr.is-rival td { background: var(--sel-bg); }
 .lu.lu-kits .pitch .lu-kit { width: min(112px, 74cqw); height: min(104px, 69cqw); }
 
 @media (min-width: 641px) {
-  .lu.lu-cards .pitch .luc { --lu-w: min(var(--card-max), calc((100cqw - 4 * var(--lu-gap)) / 5)); }
+  .lu.lu-cards .pitch :is(.luc, .rb-slot, .rb-empty) { --lu-w: min(var(--card-max), calc((100cqw - 4 * var(--lu-gap)) / 5)); }
   .lu.lu-cards .lu-box { --kit-w: 80cqw; --kit-h: 60cqw; }
   .lu.lu-cards .nm { font-size: clamp(13px, 13.5cqw, 18px); line-height: 1.2; }
   .lu.lu-cards .lu-long .nm { font-size: clamp(12px, 12cqw, 17px); }
@@ -1253,7 +1253,9 @@ tr.is-rival td { background: var(--sel-bg); }
 
 /* the smallest phones: rows of up to four have room for wider cards, so long names fit */
 @media (max-width: 345px) {
-  .lu-cards .row:not(:has(> :nth-child(5))) > .lu-pc.lu-pc { flex-basis: 66px; }
+  .gwsel button { padding: 6px 4px; }
+  .gwsel button small { font-size: 11px; letter-spacing: -.02em; }
+  .lu-cards .row:not(:has(> :nth-child(5))) > :is(.lu-pc.lu-pc, .rb-slot, .rb-empty) { flex-basis: 66px; }
   .lu.lu-kits .pitch .nm { font-size: 11.5px; letter-spacing: -.02em; }
   .lu.lu-cards .lu-bench .lu-bn { flex-basis: min(66px, calc((100% - 12px) / 4)); }
   .pitch:has(.pc.past) { padding-inline: 3px; }
@@ -1269,7 +1271,7 @@ tr.is-rival td { background: var(--sel-bg); }
   .lu-kits .lu-bench .lbl { display: none; }
   .lu-cards { --lu-gap: 4px; }
   .lu-cards .pitch { padding: 10px 4px 8px; gap: 6px; }
-  .lu.lu-cards .pitch .luc { --lu-w: min(74px, calc((100cqw - 4 * var(--lu-gap)) / 5)); }
+  .lu.lu-cards .pitch :is(.luc, .rb-slot, .rb-empty) { --lu-w: min(74px, calc((100cqw - 4 * var(--lu-gap)) / 5)); }
   .lu.lu-cards .lu-box { --kit-w: 54px; --kit-h: 44px; }
   .lu.lu-cards .lu-bn { flex-basis: min(74px, calc((100% - 16px) / 5)); }
   .pc.past { --kit-w: 52px; --kit-h: 44px; }
@@ -1463,40 +1465,23 @@ tr.is-rival td { background: var(--sel-bg); }
 
 /* which plan is active (and Undo), on every Planner tab that can change it */
 .pe-active { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin: 0; padding: 8px 12px; font-size: var(--fs-sm); color: var(--fg); background: var(--sunk); border: 1px solid var(--line); border-radius: var(--r-sm); }
-.pe-active .lbl, .pe-k dt, .capwk-alts .lbl { font-size: var(--fs-label); font-weight: 500; color: var(--muted); }
+.pe-active .lbl, .capwk-alts .lbl { font-size: var(--fs-label); font-weight: 500; color: var(--muted); }
 
 /* the selected week in one compact block, then the settings fold */
-.pe-head { display: grid; gap: 12px; padding: 12px 16px; }
-.pe-sum { display: grid; grid-template-columns: repeat(4, minmax(0, auto)); justify-content: space-between; gap: 8px 16px; margin: 0; }
-.pe-k { display: grid; gap: 1px; align-content: start; min-width: 0; }
-.pe-k dd { margin: 0; }
-.pe-k dd:not(.pe-s) { font-family: var(--display); font-size: 26px; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; }
-.pe-k dd.up { color: var(--good); }
-.pe-k dd.down { color: var(--bad); }
 .pe-s, .rp-g .pe-s { font-size: var(--fs-xs); color: var(--muted); }
-.pe-set { margin: 0; border-top: 1px solid var(--line); padding-top: 8px; }
-.pe-set > summary, .pe-fold > summary { color: var(--fg); font-weight: 600; padding: 4px 0; }
+.pe-fold > summary { color: var(--fg); font-weight: 600; padding: 4px 0; }
 .pe-cur { margin-left: 6px; font-weight: 500; color: var(--muted); }
-.pe-set-body { display: grid; gap: 12px; padding-top: 12px; }
 .pe-cap { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0; font-size: var(--fs-sm); }
 .pe-cap .linkish { margin-left: auto; color: var(--fg); font-weight: 600; }
 .pe-fold { margin: 0; }
 
-/* Edit → the tool folds (Transfer suggestions, Captains, Re-plan with my rules, Drafts): the summary is the heading */
-.pe-tool > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; width: 100%; color: var(--fg); }
+/* My team → the tool folds (Other plans, Transfer suggestions, Captains, Drafts; Options): the summary is the heading */
+.pe-tool > summary { display: flex; flex-wrap: wrap; align-items: baseline; align-content: center; gap: 4px 8px; width: 100%; color: var(--fg); }
 .pe-tool > summary h3 { display: inline; margin: 0; }
 .pe-tool > summary .pe-cur { margin-left: 0; }
 .pe-tool .pt-body { padding-top: 12px; min-width: 0; }
 .pe-fold .note { margin: 6px 0 0; }
-.pe-weeks { padding: 12px 16px; }
-.pe-weeks .tablebox { margin-top: 12px; }
 
-@media (max-width: 760px) {
-  .pe-sum { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; }
-  .pe-gain { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding-top: 6px; border-top: 1px solid var(--line); }
-  .pe-k dd:not(.pe-s) { font-size: 22px; }
-  .pe-k:not(.pe-gain) .pe-s:not(.pe-ft) { display: none; }
-}
 
 /* replace a player: the list and the preview of the chosen candidate */
 @media (min-width: 1001px) { .candlist { max-height: 560px; overflow: auto; overscroll-behavior: contain; } }
@@ -1889,33 +1874,70 @@ h4.rv-h { font-size: 18px; }
 .sty-q, .sty-ax { font-size: 14.5px; fill: var(--muted); }
 .sty-table { margin-top: 8px; }
 
-/* Planner: dedicated Rebuild tab (quick GW chip bar, empty slots, real-team compare, Transfer market) */
-.pe-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.pe-chips .seg button small { opacity: 0.78; margin-left: 3px; font-weight: 500; }
-.rb-head { display: grid; gap: 10px; }
-.rb-kpis { padding-top: 10px; border-top: 1px solid var(--line); }
-.rb-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--raised); }
-.rb-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.rb-opt-sel { padding: 5px 8px; font-size: var(--fs-xs); }
-.rb-warn { border-color: var(--warn); }
-.rb-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 132px)); justify-content: center; gap: 8px; }
-.rb-bench { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; align-items: stretch; }
-.rb-bench > .lbl { grid-column: 1 / -1; }
-.rb-card { display: flex; flex-direction: column; justify-content: space-between; gap: 4px; min-height: 84px; padding: 7px 8px; border-radius: var(--r-sm); border: 1px solid var(--line-strong); background: var(--surface); color: var(--fg); font-size: var(--fs-xs); }
-.rb-card.newin { border-color: var(--accent); }
-.rb-card.rb-out { border-color: var(--bad); opacity: 0.78; }
-.rb-tag { font-size: 11px; padding: 1px 5px; }
-.rb-diff { font-size: var(--fs-sm); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.rb-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
-.rb-nm { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rb-x { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; padding: 0 4px; border-radius: 6px; border: 1px solid var(--line-strong); background: var(--raised); color: var(--fg); font-size: 12px; font-weight: 700; cursor: pointer; }
+/* Planner: Optimise (My team) and the Build tab's bar. One main button, one line of words, the rest behind Options */
+.opt { display: grid; gap: 12px; margin: 0; }
+.opt-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.opt-go { justify-content: center; min-height: 48px; padding: 0 24px; font-size: var(--fs-md); font-weight: 700; }
+.opt-say { flex: 1 1 260px; margin: 0; font-size: var(--fs-md); color: var(--fg); }
+.opt-busy { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; font-size: var(--fs-md); font-weight: 650; font-variant-numeric: tabular-nums; }
+.opt-spin { width: 18px; height: 18px; border: 3px solid var(--line-strong); border-top-color: var(--accent); border-radius: 50%; }
+.opt .pe-tool { margin: 0; padding: 12px 0 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none; }
+.opt .pe-tool > summary h3 { font-family: inherit; font-size: var(--fs-md); font-weight: 600; }
+.opt .rules { max-width: 640px; }
+.opt-ks { display: grid; grid-template-columns: repeat(4, minmax(0, auto)); justify-content: start; gap: 8px 40px; padding-top: 12px; border-top: 1px solid var(--line); }
+.opt-k { display: grid; gap: 1px; }
+.opt-k small { font-size: var(--fs-xs); color: var(--muted); }
+.opt-k b { font-family: var(--display); font-size: 24px; line-height: 1.05; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.opt-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 
-@media (hover: hover) and (pointer: fine) { .rb-x:hover { border-color: var(--bad); color: var(--bad); } }
-.rb-mid, .rb-bot { display: flex; align-items: center; justify-content: space-between; gap: 4px; font-variant-numeric: tabular-nums; }
-.rb-bot { padding-top: 4px; border-top: 1px solid var(--line); }
-.rb-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 84px; padding: 8px; border-radius: var(--r-sm); border: 2px dashed var(--on-turf-line); background: var(--on-turf-glass); color: var(--on-turf); font-size: var(--fs-xs); font-weight: 700; cursor: pointer; }
+@media (prefers-reduced-motion: no-preference) {
+  .opt-spin { animation: opt-spin .8s linear infinite; }
+
+  @keyframes opt-spin { to { transform: rotate(1turn); } }
+}
+
+/* My team: the moves and the other plans */
+.pl-mv { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 8px; }
+.pl-del { min-width: 32px; min-height: 32px; border: 0; border-radius: var(--r-sm); background: none; color: var(--muted); font: inherit; cursor: pointer; }
+.pl-alts { display: grid; }
+.pl-alt { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(92px, auto); align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.pl-alt:first-child { border-top: 0; }
+.pl-alt small { display: block; font-size: var(--fs-xs); color: var(--muted); }
+.pl-alt > :last-child { justify-self: end; }
+
+@media (hover: hover) and (pointer: fine) { .pl-del:hover { background: var(--raised); color: var(--bad); } }
+
+/* Build: the same player cards as every other pitch, each with a button to take him out, and open slots to fill */
+.pe-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pe-chips .seg button small { margin-left: 3px; font-weight: 500; }
+.rb-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rb-slot { position: relative; display: flex; }
+.rb-slot, .rb-empty { flex: 0 1 var(--lu-w, 120px); min-width: 0; box-sizing: border-box; }
+.rb-wrap .lu-bench :is(.rb-slot, .rb-empty) { flex: 0 1 min(96px, var(--card-max), calc((100% - 56px) / 5)); }
+.lu-kits.rb-wrap .lu-bn .lu-box { padding-right: 24px; }   /* the number clears the take-out button */
+.lu-kits.rb-wrap .pitch :is(.rb-slot, .rb-empty) { flex-basis: 156px; }
+.rb-wrap .rb-slot > .lu-pc.lu-pc { flex: 1 1 100%; width: 100%; }
+.pe-tools { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.rb-market-panel { min-width: 0; }
+
+/* side by side, both columns end level: the folds share out the spare height, and the market list scrolls to the pitch's foot */
+@media (min-width: 1001px) {
+  .grid2.pl-cols { align-items: stretch; }
+  .pe-tools > .pe-tool { display: grid; flex: 1 0 auto; align-content: center; }
+  .rb-market-panel { display: flex; flex-direction: column; }
+  .rb-market-panel .rb-list { flex: 1 1 460px; max-height: none; min-height: 0; }
+}
+.rb-x { position: absolute; z-index: 2; top: -4px; right: -4px; display: grid; place-items: start end; width: 40px; height: 40px; padding: 0; border: 0; background: none; color: #fff; font-size: 12px; font-weight: 700; line-height: 1; cursor: pointer; }
+.rb-x span { display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid #fff; border-radius: 50%; background: #b3261e; }
+.rb-x:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.lu.rb-wrap .rb-slot .lu-bdg.r { top: 26px; }
+.rb-gone { opacity: .72; }
+.rb-out { position: absolute; z-index: 2; top: 4px; right: 4px; padding: 0 5px; border-radius: 4px; background: #b3261e; color: #fff; font-size: 11px; font-weight: 700; line-height: 17px; }
+
+@media (hover: hover) and (pointer: fine) { .rb-x:hover span { background: #8c1d18; } }
+.rb-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 112px; padding: 4px; border-radius: var(--r-sm); border: 2px dashed var(--on-turf-line); background: var(--on-turf-glass); color: var(--on-turf); font-size: var(--fs-xs); font-weight: 700; cursor: pointer; }
 .rb-empty.on { border-color: var(--hi); box-shadow: 0 0 0 2px var(--hi); }
-.rb-bench .rb-empty { border-color: var(--line-strong); background: var(--raised); color: var(--fg); }
+.lu-bench .rb-empty { border-color: var(--line-strong); background: var(--raised); color: var(--fg); }
 .rb-plus { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 999px; background: var(--accent); color: var(--accent-fg); font-size: 16px; line-height: 1; }
 .rb-pos { margin-bottom: 8px; flex-wrap: wrap; }
 .rb-filt { margin: 0 0 8px; gap: 6px; }
@@ -1943,8 +1965,11 @@ h4.rv-h { font-size: 18px; }
   .tm-slot { padding: 6px 3px; min-height: 62px; }
   .tm-sl-name { font-size: 11px; }
   .tm-sl-pct { font-size: 16px; }
-  .rb-row { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 6px; }
-  .rb-bench { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .opt-go { width: 100%; }
+  .rb-wrap .lu-bench :is(.rb-slot, .rb-empty) { flex: 0 1 74px; }
+  .lu-kits.rb-wrap .lu-bench :is(.rb-slot, .rb-empty) { min-height: 0; }
+  .opt-ks { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .opt-k b { font-size: 20px; }
   .explorer > .tablebox, .xptable > .tablebox { max-height: none; }
   .explorer > .tablebox th, .xptable > .tablebox th { transform: translateY(var(--phone-head-offset, 0)); }
 }
@@ -1957,7 +1982,7 @@ h4.rv-h { font-size: 18px; }
   .tm-tlist li { min-height: 40px; }
   .side-list li { min-height: 40px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
   .tm-bars { gap: 14px; }
-  .rb-x { min-width: 40px; min-height: 40px; }
+  .pl-del { min-width: 40px; min-height: 40px; }
   .rb-aff { min-height: 40px; }
   .rb-row-item { padding: 10px; }
   .filters select, .filters input, .sel, .search-box input, .st-ce-row input[type="search"], input:not([type="checkbox"], [type="radio"]), select, textarea { font-size: 16px; }
@@ -1973,5 +1998,5 @@ h4.rv-h { font-size: 18px; }
 
 /* Text links, list rows and fold headings dim instead: shrinking a word or a full-width row looks like a jump. Colour
    only, so it stays on with reduced motion. */
-.linkish:active, button.pname:active, .term:active, a[href]:not(.btn, .skip):active, summary:active, .dcc:active, .pvalt:active,
+.linkish:active, button.pname:active, .term:active, a[href]:not(.btn, .skip):active, summary:active, .dcc:active,
 .st-when:active, .stat.deadline[data-godl]:active { opacity: .6; }

@@ -293,17 +293,12 @@ tr.mine td:first-child { box-shadow: inset 3px 0 0 var(--hi-text); } /* FL-181: 
    the pick is a roll) is a full-width row you can tap to look at instead; More options folds the rest away. */
 .pvrec { display: grid; gap: 12px; border-color: var(--line-strong); }
 .pvrec > .bar { margin: 0; }
-.pvrec-moves .sugg:first-child { padding-top: 0; }
 .pvrec-g { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0; }
 .pvrec-g small { font-size: var(--fs-xs); color: var(--muted); }
 .pvc-gain { font-family: var(--display); font-size: 34px; font-weight: 700; line-height: 1; }
-.pvalt { display: flex; justify-content: space-between; align-items: center; min-height: 44px; gap: 12px; width: 100%; padding: 12px 0 0; border: 0; border-top: 1px solid var(--line); background: none; color: var(--muted); font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer; }
-.pvalt b { font-variant-numeric: tabular-nums; }
-.pvalt:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .pvmore { border-top: 1px solid var(--line); padding-top: 8px; }
 .pvmore-body { display: grid; gap: 12px; padding-top: 12px; min-width: 0; }
 
-@media (hover: hover) and (pointer: fine) { .pvalt:hover span { color: var(--fg); } }
 .gwsel { display: flex; gap: 6px; flex-wrap: wrap; }
 .gwsel button { display: flex; flex-direction: column; justify-content: flex-start; border: 1px solid var(--line); background: var(--sunk); border-radius: var(--r-sm); padding: 6px 12px; font-weight: 650; min-width: 64px; text-align: left; }
 .gwsel button small { display: block; white-space: nowrap; font-weight: 500; font-size: var(--fs-xs); color: var(--muted); }
