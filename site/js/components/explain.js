@@ -48,5 +48,9 @@ document.addEventListener("click", e => {
   if (t) { e.preventDefault(); e.stopPropagation(); showTerm(t); return; }
   const tip = $("#tip"); if (tip && !tip.hidden && !e.target.closest("#tip")) tip.hidden = true;
 }, true);
+// Home's "Details" folds float over the cards on wide screens (views.css): a click elsewhere or Escape closes them
+const closeFolds = keep => { if (matchMedia("(min-width: 1101px)").matches) document.querySelectorAll(".hub .dc-fold[open]").forEach(d => { if (d !== keep) d.open = false; }); };
+document.addEventListener("click", e => closeFolds(e.target.closest?.(".dc-fold")));
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeFolds(); });
 document.addEventListener("keydown", e => { if (e.key === "Escape") { const tip = $("#tip"); if (tip) tip.hidden = true; } });
 addEventListener("scroll", () => { const tip = $("#tip"); if (tip) tip.hidden = true; }, { passive: true });

@@ -8,6 +8,7 @@ const SHELL = [
   "icon-512.png",
   "vendor/fonts/inter-var-latin.woff2",
   "vendor/fonts/barlow-condensed-700-latin.woff2",
+  "vendor/fonts/barlow-condensed-700-latin-ext.woff2",
   "styles/tokens.css",
   "styles/base.css",
   "styles/layout.css",

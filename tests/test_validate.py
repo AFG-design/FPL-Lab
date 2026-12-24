@@ -306,6 +306,13 @@ class Validator(unittest.TestCase):
         self.D["plans"]["roll"]["value"] = 249.0
         self.run_check("for 4 FTs banked")
 
+    def test_uk_when_reads_as_uk_time(self):
+        self.assertEqual(validate.uk_when("2026-12-23T19:01:44+00:00"), "Wed 23 Dec, 19:01")
+        self.assertEqual(validate.uk_when("2026-08-14T17:30:00Z"), "Fri 14 Aug, 18:30")   # British Summer Time
+        self.assertEqual(validate.uk_when("2026-12-23T19:01:44"), "Wed 23 Dec, 19:01")
+        self.assertEqual(validate.uk_when(None), "time unknown")
+        self.assertEqual(validate.uk_when("invalid timestamp"), "invalid timestamp")
+
     def test_deadline_parse_failure_remains_a_warning(self):
         self.D["meta"]["deadline"] = "2026-11-09T12:00:00+00:00"
         snapshot = {"gw": 11, "built": self.D["meta"]["built"],

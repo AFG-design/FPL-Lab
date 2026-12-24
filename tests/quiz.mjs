@@ -212,18 +212,18 @@ test("daily persistence restores board on refresh, shows next-quiz countdown & a
   // Archive option label shows ✓ and score when a past date was completed
   assert.equal(
     run("quizArchiveOptionLabel(QUIZ.questions[1], 2)"),
-    "✓ #2 · 2026-11-24 — Premier League (80/80)"
+    "✓ #2 · 24 Nov 2026 — Premier League (80/80)"
   );
   assert.equal(
     run("quizArchiveOptionLabel(QUIZ.questions[0], 1)"),
-    "#1 · 2026-11-23 — Premier League"
+    "#1 · 23 Nov 2026 — Premier League"
   );
 
   // Copy Result format matches spec
   const share = run("quizShareText(QUIZ.current, QUIZ.currentNumber, QUIZ.guessed, QUIZ.lives, QUIZ.pointsEarned, quizLoadStats(), QUIZ.mode)");
   assert.equal(
     share,
-    "FPL Lab Daily Quiz (#2 • 2026-11-24)\n🟩🟩🟩🟩🟩 (80/80 pts)\n❤️❤️❤️ | 🔥 1-Day Streak"
+    "FPL Lab Daily Quiz (#2 • 24 Nov 2026)\n🟩🟩🟩🟩🟩 (80/80 pts)\n❤️❤️❤️ | 🔥 1-Day Streak"
   );
 
   // Switch to Past Questions Archive (2026-11-23) and lose -> records checklist mark, never alters daily stats
@@ -234,7 +234,7 @@ test("daily persistence restores board on refresh, shows next-quiz countdown & a
   assert.equal(run("QUIZ.status"), "lost");
   assert.equal(
     run("quizArchiveOptionLabel(QUIZ.questions[0], 1)"),
-    "✗ #1 · 2026-11-23 — Premier League (0/80)",
+    "✗ #1 · 23 Nov 2026 — Premier League (0/80)",
     "archive completion records checklist status"
   );
   assert.deepEqual(JSON.parse(local.get("fpl_lab_quiz_stats")), savedStats, "practice must not alter daily stats");
@@ -247,7 +247,7 @@ test("daily persistence restores board on refresh, shows next-quiz countdown & a
   assert.equal(run("QUIZ.status"), "won");
   assert.equal(
     run("quizArchiveOptionLabel(QUIZ.questions[0], 1)"),
-    "✓ #1 · 2026-11-23 — Premier League (80/80)"
+    "✓ #1 · 23 Nov 2026 — Premier League (80/80)"
   );
   assert.deepEqual(JSON.parse(local.get("fpl_lab_quiz_stats")), savedStats, "practice win must not alter daily stats");
 
@@ -387,4 +387,12 @@ test("missing or failed quiz data renders an error state with retry button", () 
   const html = run("vQuiz()");
   assert.match(html, /Football Quiz couldn&#39;t load|Football Quiz couldn't load/);
   assert.match(html, /id="quizRetry"/);
+});
+
+test("quiz dates read as day, month, year; anything else is shown as it came", () => {
+  const { run } = quizApp();
+  assert.equal(run('quizDateText("2026-12-23")'), "23 Dec 2026");
+  assert.equal(run('quizDateText("2027-01-04")'), "4 Jan 2027");
+  assert.equal(run('quizDateText("2026-13-01")'), "2026-13-01");
+  assert.equal(run('quizDateText("soon")'), "soon");
 });
