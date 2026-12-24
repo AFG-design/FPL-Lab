@@ -155,7 +155,15 @@ DEFAULTS = {
                                   # raises. Missing season history falls back to prior/positional share; weeks with
                                   # team xG <= 0.05 skipped. Adopt as Marginal (24 Nov 2026, targeted: Goals part);
                                   # re-check at season end against {"goal_share_w": 0.0}.
+    "xi_w": 1.0,           # FL-352: one XI per club. How far each club's start chances move toward a real line-up in every
+                           # projected gameweek (1 keeper + 10 outfield): 0 = off (the model before FL-352), 1 = all the way.
+                           # Must be finite in [0, 1] (not bool), else raises. See one_xi().
+    "xi_by_pos": False,    # FL-352: split the 10 outfield starters into DEF / MID / FWD as the club has lined up over its
+                           # last XI_FORM_GWS games (FPL positions), instead of one outfield total. Must be bool.
 }
+
+XI_FORM_GWS = 5    # club games used for its usual DEF / MID / FWD split (one_xi)
+XI_MIN_PS = 0.01   # players with less start chance than this never gain from a team-mate's absence
 
 
 
@@ -812,7 +820,82 @@ def _dist(samples, appeared=None, xp=None, rng=None):
             "q10": round(float(q[0]), 1), "q90": round(float(q[1]), 1)}
 
 
+def xi_split(ctx, tid, as_of):
+    """How a club's 10 outfield starters usually split over DEF / MID / FWD (FPL positions): its starters over its last
+    XI_FORM_GWS gameweeks before as_of, scaled to 10. None when it has no starters on record (GW1, or a past season with
+    no starts field): the caller then uses one outfield total."""
+    n = {2: 0.0, 3: 0.0, 4: 0.0}
+    weeks = sorted({g for (g, *_r) in ctx["team_fix"].get(tid, ()) if g < as_of})[-XI_FORM_GWS:]
+    club = ctx.get("club_then", {})
+    for pid, e in ctx["elements"].items():
+        if e["element_type"] not in n:
+            continue
+        for g in weeks:
+            s = ctx["pstats"].get(pid, {}).get(g)
+            if s and s["starts"] > 0 and club.get((pid, g), e["team"]) == tid:
+                n[e["element_type"]] += s["starts"]
+    tot = sum(n.values())
+    return {et: 10.0 * v / tot for et, v in n.items()} if tot else None
+
+
+def one_xi(rows, targets, w):
+    """FL-352: new start chances for one club's match, moved toward a line-up that can exist.
+
+    rows: [(pid, element_type, start chance, movable)]; targets: [(set of element types, starters)]; w in [0, 1].
+    Within each group every movable player's chance moves by the same amount on the log-odds scale, so a near-certain
+    starter hardly moves and a 50/50 player moves most. Players carrying a doubt keep FPL's chance, and players who are
+    out stay at 0: only fit players fill the gap. Returns {pid: chance} for those who move.
+    Can't be met (too few fit players, or the fixed ones already fill the group): that group is left as it was."""
+    out = {}
+    for types, want in targets:
+        grp = [r for r in rows if r[1] in types]
+        have = sum(r[2] for r in grp)
+        goal = have + w * (want - have)
+        move = [(r[0], math.log(r[2] / (1 - r[2]))) for r in grp if r[3] and XI_MIN_PS < r[2] < 1]
+        ids = {p for p, _ in move}
+        need = goal - sum(r[2] for r in grp if r[0] not in ids)
+        if need <= 0 or need >= len(move):
+            continue
+        lo, hi = -12.0, 12.0
+        for _ in range(50):
+            c = (lo + hi) / 2
+            if sum(1 / (1 + math.exp(-(l + c))) for _p, l in move) > need:
+                hi = c
+            else:
+                lo = c
+        for p, l in move:
+            out[p] = min(0.98, 1 / (1 + math.exp(-(l + lo))))   # 0.98: the most the minutes model ever gives
+    return out
+
+
 def project(ctx, as_of, horizon=6, params=None):
+    """Projections for every player (see _project). With xi_w on (FL-352) it runs twice: once to read every player's
+    start chance after flags, rotation and return ramps, then again with each club's chances made to fit one XI."""
+    P = dict(DEFAULTS, **(params or {}))
+    w = P["xi_w"]
+    if isinstance(w, bool) or not isinstance(w, (int, float)) or not math.isfinite(w) or not (0.0 <= w <= 1.0):
+        raise ValueError(f"xi_w must be a finite number in [0, 1], got {w!r}")
+    if not isinstance(P["xi_by_pos"], bool):
+        raise ValueError(f"xi_by_pos must be a bool, got {P['xi_by_pos']!r}")
+    if not w:
+        return _project(ctx, as_of, horizon, params)
+    seen = {}
+    _project(ctx, as_of, horizon, dict(params or {}, sim=0, fx_out=False), xi_seen=seen)
+    fixed = {}
+    split = {}
+    for (tid, g), rows in seen.items():
+        if P["xi_by_pos"] and tid not in split:
+            split[tid] = xi_split(ctx, tid, as_of)
+        sp = split.get(tid)
+        targets = [({1}, 1.0)] + ([({et}, n) for et, n in sp.items()] if sp else [({2, 3, 4}, 10.0)])
+        for pid, ps in one_xi(rows, targets, w).items():
+            fixed[(pid, g)] = ps
+    return _project(ctx, as_of, horizon, params, xi_ps=fixed)
+
+
+def _project(ctx, as_of, horizon=6, params=None, xi_seen=None, xi_ps=None):
+    """xi_seen: optional dict, filled with {(club, gw): [(pid, element_type, start chance per match, movable)]}.
+    xi_ps: optional {(pid, gw): start chance per match} that replaces the player's own (project, FL-352)."""
     P = dict(DEFAULTS, **(params or {}))
     dbm = P["def_bonus_mult"]
     if isinstance(dbm, bool) or not isinstance(dbm, (int, float)) or not math.isfinite(dbm) or dbm <= 0:
@@ -1192,6 +1275,10 @@ def project(ctx, as_of, horizon=6, params=None):
             for j, (opp, home, mu_f, mu_a, fdr) in enumerate(upcoming[tid].get(g, [])):
                 ps, pb = p_start * av * cong, p_sub * av
                 pb += p_start * av * (1 - cong) * 0.7  # rested starters usually still come off the bench
+                if xi_seen is not None and j == 0:   # movable: no doubt over him (FPL's own chance is never overruled)
+                    xi_seen.setdefault((tid, g), []).append((pid, e["element_type"], ps, av >= 1.0))
+                if xi_ps is not None and (pid, g) in xi_ps:   # FL-352: the bench chance shares what's left the same way
+                    ps, pb = xi_ps[(pid, g)], pb * (1 - xi_ps[(pid, g)]) / (1 - ps)
                 m = ps * m_start + pb * m_sub
                 if k == 0:
                     ps_next += ps; p60_next += p60_given_start * ps

@@ -152,6 +152,29 @@ What has been tested on the projection model, with results, so ideas aren't re-t
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
 
+## 24 Dec 2026 — FL-352: one XI per club (`xi_w = 1.0`) (accuracy change; planner replay pending, not decided)
+
+- **Log check:** searched `docs/model-log.md` for `eleven`, `990`, `sum to 11`, `normalis`, `start squeeze`, `line-up competition`, `rotation`, `goal-sum`. Nothing has tested start chances adding up per club. Nearest: FL-237 (goal-sum fix, Don't adopt: scaled goals to team totals) and FL-329 (next man up, Don't adopt: moved an absentee's *goals* to team-mates). This moves *start chances*, never goals per 90.
+- **What was wrong:** the minutes model judges each player alone. In the saved GW10–17 deadline snapshots a club's start chances added up to anything from 8.5 to 11.6, not 11. At clubs more than one outfield starter short, fit players given 3–30% to start did so 26.7% of the time against 14.0% projected (`n = 146`, GW10–16).
+- **Change:** in every projected gameweek each club's chances move on the log-odds scale until they add up to 1 keeper and 10 outfield (`fplmodel.one_xi`). Only players with no doubt over them move: FPL's own chance is never overruled, and players who are out stay out.
+- **Kind and variants (fixed before the official run):** accuracy change. V1 club totals, full strength; V2 by position (club's DEF/MID/FWD split over its last 5 games), half strength; V3 by position, full strength. Disclosure: rough versions of all three were tried first in a scratch script on the same seasons, so the intervals are a little flattering.
+
+  | | V1 | V2 | V3 |
+  |---|---|---|---|
+  | Pooled 5-GW picks | +0.065 [−0.039, +0.161] | +0.042 [−0.039, +0.130] | −0.012 [−0.134, +0.113] |
+  | **Pooled squared miss (deciding)** | **−0.0103 [−0.0153, −0.0053]** | −0.0063 [−0.0114, −0.0011] | −0.0039 [−0.0143, +0.0069] |
+  | Pooled start-chance Brier | +0.00012 [−0.00001, +0.00026] | +0.00034 worse | +0.00216 worse |
+  | Pooled 60+ minutes Brier | −0.00022 [−0.00041, −0.00004] | −0.00020 ~0 | +0.00072 worse |
+  | 5-GW picks 2024/25 · 2025/26 · now | +0.01 · +0.12 · +0.19 | +0.06 · +0.02 · +0.22 | −0.03 · +0.00 · +0.29 |
+  | 1-GW picks 2024/25 · 2025/26 · now | +0.02 · +0.02 · +0.03 | +0.02 · +0.04 · −0.04 | −0.02 · +0.03 · −0.01 |
+  | No-harm failures | none | none | none |
+  | `--compare` flags (now / now+log / past) | none | none | 1 (2024/25 FWD 0–2 xP) |
+
+- **This season with the status log (as the live build runs), V1:** correlation `0.4168 → 0.4197`, start-chance Brier `−0.00118 [−0.00186, −0.00051]` better, 60+ minutes `−0.00104 [−0.00151, −0.00051]` better, DefCon better. The start-chance gain only shows here because the past seasons have no injury flags.
+- **Size:** small. Knowing every line-up in advance would cut this season's live squared miss by about 0.335 (GW8–16), so this collects only a few per cent of that.
+- **Missing or odd data:** a club with too few fit players for a group keeps the minutes model's own chances, and `validate.check_one_xi` warns on the Health page.
+- **Planner replay:** running (`tools/replay_compare.py --params '{"xi_w": 1.0}'`, seeds 0–4). Decision waits for it.
+
 ## 23 Dec 2026 — FL-295: earlier planner settings re-checked on five seeds (none reverted)
 
 - **Why:** `FT_SCALE` (FL-165, `+236`) and `GK_BENCH_W` (`+50`) were adopted on one starting squad, before FL-292 showed the
