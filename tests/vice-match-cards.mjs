@@ -56,3 +56,13 @@ test('scorers and red cards sit under the right team; an own goal counts for the
 test('a match without goals or cards has no empty scorers line',()=>{
   assert.doesNotMatch(setup().html(),/mc-ev/);
 });
+
+test('pitch cards show his team\'s result, his score first, and nothing for a match without a score',()=>{
+  const f=setup();
+  f.run(readFileSync(new URL('../site/js/components/pitch.js',import.meta.url),'utf8').match(/function liveResults[\s\S]*?\n}\n/)[0]);
+  Object.assign(f.run('T'),{1:{short:'ONE'},2:{short:'TWO'},3:{short:'THR'}});
+  assert.equal(f.run('liveResults(1).length'),0);                       // started, but FPL has no score yet
+  Object.assign(f.D.live.fixtures[0],{hs:0,as:2}); Object.assign(f.D.live.fixtures[1],{hs:1,as:1,done:false});
+  assert.equal(f.run('liveResults(1).join()'),'L 0–2 THR');
+  assert.equal(f.run('liveResults(3).join()'),'W 2–0 one,1–1 two');     // a double: away is lower case, live has no letter
+});

@@ -144,6 +144,7 @@ a.btn { text-decoration: none; }
 .fdr-key { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: var(--fs-xs); color: var(--muted); }
 
 /* ---------- PitchView and PlayerCard ---------- */
+
 .pitchwrap { border-radius: var(--r); overflow: hidden; border: 1px solid var(--line); background: var(--sunk); }
 .pitch {
   --focus: var(--armband); /* These turf surfaces stay dark in both themes. */
@@ -160,12 +161,19 @@ a.btn { text-decoration: none; }
 .pitch-key .fdr-key { margin-left: auto; }
 .bench { display: flex; justify-content: center; gap: 6px; padding: 12px 8px; background: var(--sunk); border-top: 1px solid var(--line); }
 .bench .lbl { align-self: center; writing-mode: vertical-rl; transform: rotate(180deg); font-size: 11px; }
+
+/* the plate under each shirt: his club's colour fades down from the shirt, and a light top edge lifts it off the grass
+   (FL-351). No club colour: the plain surface. */
 .pc {
+  --plate: linear-gradient(180deg, color-mix(in srgb, var(--club, var(--surface)) 42%, var(--surface)), var(--surface) 72%);
+  --plate-edge: inset 0 0 0 1px rgb(255 255 255 / 9%), 0 3px 8px rgb(0 0 0 / 34%);
+
   position: relative; width: 104px; flex: 0 1 104px; min-width: 0;
   background: var(--surface); color: var(--fg); border: 1px solid transparent; border-radius: 8px; padding: 6px 5px 5px; text-align: center;
   box-shadow: 0 1px 3px rgb(0 0 0 / 25%);
   transition: transform var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
 }
+:root[data-theme="light"] .pc { --plate: linear-gradient(180deg, color-mix(in srgb, var(--club, var(--surface)) 24%, var(--surface)), var(--surface) 72%); }
 
 @media (hover: hover) and (pointer: fine) { .pc:hover { border-color: var(--sel-line); } }
 .pc .shirt { display: block; width: 30px; height: 30px; margin: -2px auto 1px; object-fit: contain; }
@@ -605,7 +613,7 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
 
 /* same look as the lineup cards (views.css): a shirt on the grass above one plate (FL-351) */
 .pc.past { --kit: 50px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; isolation: isolate; padding: 0 5px 6px; border: 0; background: none; box-shadow: none; }
-.pc.past::before { content: ""; position: absolute; z-index: -1; inset: calc(var(--kit) * .78) 0 0; border-radius: 8px; background: var(--surface); box-shadow: 0 2px 6px rgb(0 0 0 / 28%); }
+.pc.past::before { content: ""; position: absolute; z-index: -1; inset: calc(var(--kit) * .78) 0 0; border-radius: 8px; background: var(--plate); box-shadow: var(--plate-edge); }
 .pc.past .shirt { width: var(--kit); height: var(--kit); margin: 0 auto; filter: drop-shadow(0 2px 3px rgb(0 0 0 / 35%)); }
 .pc.past .xp { font-size: 22px; }
 
@@ -731,9 +739,10 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
 .scores h2 { display: flex; align-items: center; gap: 8px; }
 .mc-key { margin: 0 0 8px; }
 
-/* one board, not a card per match (FL-350): the 1px gaps let the line colour through, so rows need no borders of their own */
-.scoreboard { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--line); }
-.mcard { display: grid; grid-template-columns: minmax(0, 1fr) 84px minmax(0, 1fr); align-content: start; gap: 0 8px; padding: 14px 16px; background: var(--surface); }
+/* one tile per match, two across, so each match reads on its own (FL-350) */
+.scoreboard { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.mcard { display: grid; grid-template-columns: minmax(0, 1fr) 84px minmax(0, 1fr); align-content: start; gap: 0 8px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: 0 1px 3px rgb(0 0 0 / 18%); }
+.mcard.live { border-color: color-mix(in srgb, var(--good) 50%, var(--line)); }
 .mcard:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .mc-side { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .mc-side.h { align-items: flex-end; text-align: right; }
@@ -761,7 +770,7 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
 .mc-p { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; }
 .mc-p b { min-width: 20px; padding: 2px 5px; border-radius: 5px; background: var(--fg); color: var(--surface); text-align: center; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
 
-@media (max-width: 860px) { .scoreboard { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 860px) { .scoreboard { grid-template-columns: minmax(0, 1fr); gap: 8px; } }
 
 @media (max-width: 480px) {
   /* the two sides share one grid, so your players get a full-width line under the match instead of stacking in half of it */

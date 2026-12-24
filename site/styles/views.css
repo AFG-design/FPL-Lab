@@ -944,7 +944,7 @@ tr.is-rival td { background: var(--sel-bg); }
   background: none; border: 0; box-shadow: none; }
 
 /* the shirt stands on the grass and overlaps one plate, which holds the name and number (FL-351) */
-.lu-cards .lu-box::before { content: ""; position: absolute; z-index: -1; inset: calc(var(--kit) * .78) 0 0; border-radius: 8px; background: var(--surface); box-shadow: 0 2px 6px rgb(0 0 0 / 28%); pointer-events: none; }
+.lu-cards .lu-box::before { content: ""; position: absolute; z-index: -1; inset: calc(var(--kit) * .78) 0 0; border-radius: 8px; background: var(--plate); box-shadow: var(--plate-edge); pointer-events: none; }
 
 @media (hover: hover) and (pointer: fine) { .lu-cards .luc:hover .shirt { transform: translateY(-2px); } }
 .lu-cards .luc:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -1035,6 +1035,7 @@ tr.is-rival td { background: var(--sel-bg); }
   .lu-cards .lu-unit { display: none; }
   .lu-cards .lu-sub .fdr { padding: 1px 2px; font-size: 11px; }
   .lu-cards .lu-sub, .lu-cards .lu-foot { font-size: 11px; }
+  .lu-cards .lvc .lu-sub { margin-inline: -2px; max-width: none; letter-spacing: -.025em; }   /* "W 3–2 MUN" on one line */
 }
 
 @media (max-width: 640px) {
