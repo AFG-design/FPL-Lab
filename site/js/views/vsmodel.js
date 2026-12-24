@@ -48,9 +48,9 @@ function vmSideItems(side, chip, ptsOf, opt = {}) {
     const big = String(counts ? raw * m : raw);
     const sub = note || (xp != null ? `xP ${f1(xp)}` : "Actual");
     const label = `${p.name}, ${raw} actual point${raw === 1 ? "" : "s"}${m > 1 && counts ? `, ×${m} with the armband` : ""}${note ? ", " + note : ""}${xp != null ? `, ${f1(xp)} projected before the deadline` : ""}${fresh ? ", signed by the model" : ""}. Opens player details`;
-    const foot = [note && esc(note), m > 1 && counts ? `Armband ×${m} included` : "", note && xp != null ? `xP ${f1(xp)}` : ""].filter(Boolean);
-    return { id, big, sub, role, label, fresh, cls: counts ? "" : "lvc-nocount",
-      c: { unit: big === "1" ? "pt" : "pts", x2: m > 1 && counts ? `C ×${m}` : "", sub, foot } };
+    const foot = [note && xp != null ? `xP ${f1(xp)}` : ""].filter(Boolean);
+    return { id, big, sub, role, label, fresh, cls: !counts ? "lvc-nocount" : raw * m >= 10 ? "haul" : "",
+      c: { unit: big === "1" ? "pt" : "pts", x2: m > 1 && counts ? `C ×${m}` : "", sub: sub === "Actual" ? "" : sub, foot } };
   };
   return { xi: side.xi.map(i => item(i, false)).filter(Boolean), bench: (side.bench || []).map(i => item(i, true)).filter(Boolean) };
 }

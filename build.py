@@ -897,6 +897,8 @@ def build_live_gameweek():
     live_gw = None
     if picks and picks_gw in live:
         lv = {x["id"]: x["stats"] for x in live[picks_gw]["elements"]}
+        dcp = {x["id"]: sum(s_["points"] for ex in x.get("explain") or [] for s_ in ex["stats"]
+                            if s_["identifier"] == "defensive_contribution") for x in live[picks_gw]["elements"]}
         ev = next(e for e in events if e["id"] == picks_gw)
         live_gw = {"gw": picks_gw, "finished": ev["finished"], "average": ev.get("average_entry_score"),
                    "highest": ev.get("highest_score"), "points": picks["entry_history"]["points"],
@@ -905,7 +907,11 @@ def build_live_gameweek():
                    "rows": [{"id": p["element"], "pos": p["position"], "mult": p["multiplier"], "cap": p["is_captain"],
                              "vice": p["is_vice_captain"], "pts": lv.get(p["element"], {}).get("total_points", 0),
                              "mins": lv.get(p["element"], {}).get("minutes", 0), "bps": lv.get(p["element"], {}).get("bps", 0),
-                             "bonus": lv.get(p["element"], {}).get("bonus", 0)} for p in picks["picks"]]}
+                             "bonus": lv.get(p["element"], {}).get("bonus", 0),
+                             # FL-356: defensive contributions so far and the points they earned (FPL's explain rows).
+                             # None when FPL's feed doesn't have the player or the stat: the page shows "–", never 0
+                             "dc": lv.get(p["element"], {}).get("defensive_contribution"),
+                             "dc_pts": dcp.get(p["element"])} for p in picks["picks"]]}
         # live mode: fixture status, provisional bonus (top 3 BPS in each match until FPL confirms it),
         # the other teams' players needed for the field average
         gw_fx = [f for f in fixtures if f["event"] == picks_gw]

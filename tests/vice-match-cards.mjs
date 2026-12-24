@@ -43,3 +43,16 @@ test('missing squad data keeps match scores with a clear unavailable message',()
   assert.match(f.html(),/class="mcard/);
   assert.doesNotMatch(f.html(),/class="mc-p"/);
 });
+
+test('scorers and red cards sit under the right team; an own goal counts for the other side',()=>{
+  const f=setup(),m=f.D.live.fixtures[0];
+  Object.assign(m,{hs:2,as:0,ev:[['g','h','Striker',1,9],['og','a','Unlucky',1,8],['r','a','Hothead',1,7]]});
+  const card=f.html().split('<article')[1],[home,away]=card.split('class="mc-mid"');
+  assert.match(home,/Striker/); assert.match(home,/Unlucky \(og\)/);
+  assert.doesNotMatch(away,/Unlucky/); assert.match(away,/Red card: <\/span>Hothead/);
+  assert.match(away,/mc-side a lost/); assert.doesNotMatch(home,/lost/);
+});
+
+test('a match without goals or cards has no empty scorers line',()=>{
+  assert.doesNotMatch(setup().html(),/mc-ev/);
+});
