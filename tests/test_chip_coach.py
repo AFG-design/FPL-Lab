@@ -117,6 +117,15 @@ class Advice(unittest.TestCase):
         self.assertEqual(t["bank"], 0.0)
         self.assertEqual(pl[8]["price"], 7.0)   # the caller's players aren't changed
 
+    def test_bench_boost_goes_with_the_wildcard(self):
+        a = advise(chip_rows=chips("wildcard", "bboost"))
+        self.assertEqual((a["play"], row(a, "bboost")["waits"], row(a, "bboost")["hold"]), ("wildcard", True, None))
+        self.assertIn(row(a, "wildcard")["bb_gw"], range(23, 27))
+        used = [dict(chips("wildcard")[0], used=21, available=False)] + chips("bboost")
+        a = advise(chip_rows=used)
+        self.assertEqual((a["play"], row(a, "bboost")["best_gw"]), ("bboost", 22))   # the same bench every week: play now
+        json.dumps(a, allow_nan=False)
+
     def test_states_without_a_gain(self):
         a = advise(k=20, chip_rows=chips("wildcard", "freehit"), last_fh=19)
         self.assertEqual((row(a, "wildcard")["state"], row(a, "wildcard")["opens"]), ("early", 22))
@@ -133,25 +142,19 @@ class Advice(unittest.TestCase):
         self.assertEqual((row(a, "freehit")["state"], a["play"]), ("no_team", None))
 
 
-class PairAndFade(unittest.TestCase):
-    """FL-367's test rules (off by default): the Wildcard's falling hold value, and the Wildcard + Bench Boost pair."""
+class Pair(unittest.TestCase):
+    """FL-367: the Wildcard and Bench Boost weighed as one move."""
     CHIPS = {"WC": (20, 38), "BB": (20, 38)}
 
-    def weigh(self, k=24, chips=None, rules=("pair",), wc_value=10.0, pair_value=40.0, last=None, benches=(8, 8, 8, 8, 8), dgw=None):
+    def weigh(self, k=24, chips=None, wc_value=10.0, pair_value=40.0, last=None, benches=(8, 8, 8, 8, 8), dgw=None):
         pl = {i: {"xp": {k + w: b for w, b in enumerate(benches)}} for i in (1,)}
         base = {"value": 100.0, "xp_total": 100.0, "weeks": [{"gw": k + w, "bench": [1], "xi": [], "captain": 1, "xp": 50.0,
                                                               "hits": 0} for w in range(5)]}
         plan = lambda v: {"xp_total": 100.0 + v, "weeks": base["weeks"]}   # noqa: E731
         self.pairs = {j: plan(pair_value - abs(j - 2)) for j in range(1, 5)}
         rows = cc.weigh(chips or self.CHIPS, k, pl, base, 0, dgw or {}, {}, lambda: plan(wc_value), lambda: None,
-                        kind_of=lambda c: c, rules=frozenset(rules), wildcard_bb=self.pairs.get, last_wildcard=last)
+                        kind_of=lambda c: c, rules=cc.LIVE, wildcard_bb=self.pairs.get, last_wildcard=last)
         return {r["id"]: r for r in rows}
-
-    def test_fade_falls_from_todays_value_to_zero(self):
-        self.assertAlmostEqual(cc.fade_value(22, 20, 38), cc.hold_value("WC", 16))
-        self.assertAlmostEqual(cc.fade_value(28, 20, 38), cc.hold_value("WC", 16) / 2)
-        self.assertEqual([cc.fade_value(g, 20, 38) for g in (34, 38)], [0.0, 0.0])
-        self.assertEqual(self.weigh(k=34, rules=("fade",))["WC"]["hold"], 0.0)
 
     def test_pair_beating_both_hold_values_plays_the_wildcard_and_holds_the_bench_boost(self):
         r = self.weigh()
@@ -202,6 +205,8 @@ class Validate(unittest.TestCase):
             "already played": lambda d: d["chips"][0].update(available=False),
             "two at once": two,
             "below its hold value": lambda d: d["chip_coach"]["rows"][0].update(gain=1.0),
+            "on hold for no reason": lambda d: d["chip_coach"]["rows"][1].update(state="hold", hold=None, waits=False, best_gw=None),
+            "waits for a week past its window": lambda d: d["chip_coach"]["rows"][0].update(bb_gw=39),
             "fourteen players": lambda d: d["chip_coach"]["rows"][0]["team"]["bench"].pop(),
             "over budget": lambda d: [p.update(price=6.0) for p in d["players"]],
             "four from a club": lambda d: [p.update(team=1) for p in d["players"]],

@@ -123,6 +123,8 @@ this list and the log for the parameter or part; quote the earlier result in the
 - **Chip timing (Bench Boost, Triple Captain)**: FL-157 week chooser and fitted hold values (23 Nov, "FL-157 Stage 2":
   keep opt-in); FL-298 chip-week search with a calendar hold rule (3 Dec: −72 a season, Triple Captain played GW6–9
   instead of on doubles).
+- **An earlier Wildcard (`fade`, FL-367)** (24 Dec 2026): a hold value falling to 0 by GW34 cost 98 points over three chip windows
+  `[−127, −69]`, 65 of them in 2025/26 GW20–38. Late Wildcards pay because they follow the confirmed blanks and doubles.
 - **Profit bar `MIN_PROFIT`**: 1.2 against 1.1 on V3 (4 Dec, FL-301): `+87` on seeds 0–4, `−40` on fresh seeds 10–14;
   noise, 1.1 stays. Don't re-test small steps with the five-seed replay.
 
@@ -158,7 +160,7 @@ What has been tested on the projection model, with results, so ideas aren't re-t
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
 
-## 24 Dec 2026 — FL-367: an earlier Wildcard, and the Bench Boost straight after it (listed before running)
+## 24 Dec 2026 — FL-367: an earlier Wildcard, and the Bench Boost straight after it (chip rules; pair adopted)
 
 **Kind:** chip rules only; no model or transfer-planner change. **Log check:** searched for `wildcard`, `wc_bb`, `hold`,
 `bench boost`, `chip`. FL-157: fitted hold values didn't carry between seasons; `horizon` `+5.9`. FL-253: a Bench Boost fired
@@ -182,6 +184,28 @@ windows: 2024/25 GW20–38, 2025/26 GW20–38 and 2025/26 GW1–19.
 **Pass mark (set now):** the likely range (95%, over seeds) of the three windows summed is wholly above zero, and at least two of
 the three windows average above zero. If more than one passes, the highest average goes on. It must then average zero or better
 on 2023/24 GW20–38, a season not used for any chip rule. Anything else: don't adopt.
+
+**Result: adopt V2 `pair`** (live as `chip_coach.LIVE`; replay `--chip-plan pair`). Variant minus today's rules, real points,
+seeds 5–9, 60 replays, no hits, no rule breaks, no solve stopped by the clock:
+
+| Window | V1 `fade` | V2 `pair` | V3 `fade+pair` |
+|---|---|---|---|
+| 2024/25 GW20–38 | −46, 0, −59, +2, 0 (−20.6) | +7, +14, +3, −5, +11 (**+6.0**) | −42, +8, −68, +6, +11 (−17.0) |
+| 2025/26 GW20–38 | 0, −94, −5, −127, −99 (−65.0) | 0, 0, 0, +24, 0 (**+4.8**) | 0, −88, +2, −120, −128 (−66.8) |
+| 2025/26 GW1–19 | −10, −2, −5, −11, −35 (−12.6) | −2, +4, +2, 0, +1 (**+1.0**) | −23, 0, +3, −10, −55 (−17.0) |
+| Three summed, likely range | −98.2 [−127, −69] | **+11.8 [+6, +17]** | −100.8 [−141, −67] |
+| Hold-out 2023/24 GW20–38 | not run | +43, 0, 0, +52, +59 (**+30.8**) | not run |
+
+- **An earlier Wildcard is clearly worse** (V1 and V3 fail): today's rules keep it for the confirmed blanks and doubles late in
+  the season. The idea came from seeing late Wildcards in seeds 0–4; it was wrong. Bench Boost's average gain went from 12.5 to
+  15.7 points with V2, with the Wildcard's week unchanged in all 15 test replays. Free Hit's average fell from
+  20.7 to 14.8, because it was more often left to the last weeks; the totals above already count that.
+- **Size:** about +14 points a season over the three second halves. Three seasons and five starting squads each, which share the
+  same matches, so the likely range covers the squads, not how seasons differ. Most of the gain is in the hold-out season.
+- **2023/24 data** (new, hold-out only): odds from football-data.co.uk (380 of 380), doubles and blanks with the dates they were
+  announced (`replay_fixture_dates.json`; where the hour isn't known, the later gameweek). Its Wildcard opens in GW21. The
+  minutes model was trained on that season, the same for both sides.
+- V1's code was removed after the test; it is in the commit "FL-367: Wildcard timing test rules and pass mark".
 
 ## 24 Dec 2026 — FL-364: Chip Coach, the replay's chip rules on the live site (no model change; one replay fix)
 - **What:** `strategy_replay.choose_chip`'s default rules (`--chips solver`) moved to `chip_coach.py`, which the build now uses too.

@@ -1,5 +1,5 @@
 {
-  "_description": "Official confirmation timestamps for every blank (BGW) and double (DGW) gameweek in 2024-25 and 2025-26. Used by strategy_replay.py so chip decisions at GW k only see doubles/blanks officially confirmed before the GW k deadline; any unconfirmed future GW is treated as a normal single-fixture week (dgw=0, bgw=0).",
+  "_description": "Official confirmation timestamps for every blank (BGW) and double (DGW) gameweek in 2024-25 and 2025-26, and from GW20 of 2023-24 (FL-367). Used by strategy_replay.py so chip decisions at GW k only see doubles/blanks officially confirmed before the GW k deadline; any unconfirmed future GW is treated as a normal single-fixture week (dgw=0, bgw=0).",
   "2024-25": [
     {
       "gw": 15,
@@ -194,6 +194,191 @@
         "blank_confirmed_at": "2026-04-05T19:00:00Z",
         "dgw_confirmed_at": "2026-04-05T19:00:00Z"
       }
+    ],
+    "2023-24": [
+      {
+        "fixture_id": 176,
+        "home": "MCI",
+        "away": "BRE",
+        "orig_gw": 18,
+        "final_gw": 25,
+        "blank_confirmed_at": "2023-12-01T12:00:00Z",
+        "dgw_confirmed_at": "2024-01-12T19:00:00Z"
+      },
+      {
+        "fixture_id": 162,
+        "home": "BOU",
+        "away": "LUT",
+        "orig_gw": 17,
+        "final_gw": 28,
+        "blank_confirmed_at": "2023-12-17T12:00:00Z",
+        "dgw_confirmed_at": "2024-02-07T12:00:00Z"
+      },
+      {
+        "fixture_id": 257,
+        "home": "LIV",
+        "away": "LUT",
+        "orig_gw": 26,
+        "final_gw": 25,
+        "blank_confirmed_at": "2024-01-24T22:00:00Z",
+        "dgw_confirmed_at": "2024-02-03T12:00:00Z"
+      },
+      {
+        "fixture_id": 255,
+        "home": "CHE",
+        "away": "TOT",
+        "orig_gw": 26,
+        "final_gw": 35,
+        "blank_confirmed_at": "2024-01-24T22:00:00Z",
+        "dgw_confirmed_at": "2024-04-05T12:00:00Z"
+      },
+      {
+        "fixture_id": 281,
+        "home": "ARS",
+        "away": "CHE",
+        "orig_gw": 29,
+        "final_gw": 34,
+        "blank_confirmed_at": "2024-02-28T22:00:00Z",
+        "dgw_confirmed_at": "2024-03-23T12:00:00Z"
+      },
+      {
+        "fixture_id": 282,
+        "home": "BHA",
+        "away": "MCI",
+        "orig_gw": 29,
+        "final_gw": 34,
+        "blank_confirmed_at": "2024-02-28T22:00:00Z",
+        "dgw_confirmed_at": "2024-03-23T12:00:00Z"
+      },
+      {
+        "fixture_id": 284,
+        "home": "CRY",
+        "away": "NEW",
+        "orig_gw": 29,
+        "final_gw": 34,
+        "blank_confirmed_at": "2024-02-28T22:00:00Z",
+        "dgw_confirmed_at": "2024-03-23T12:00:00Z"
+      },
+      {
+        "fixture_id": 285,
+        "home": "EVE",
+        "away": "LIV",
+        "orig_gw": 29,
+        "final_gw": 34,
+        "blank_confirmed_at": "2024-02-28T22:00:00Z",
+        "dgw_confirmed_at": "2024-03-23T12:00:00Z"
+      },
+      {
+        "fixture_id": 288,
+        "home": "MUN",
+        "away": "SHU",
+        "orig_gw": 29,
+        "final_gw": 34,
+        "blank_confirmed_at": "2024-02-28T22:00:00Z",
+        "dgw_confirmed_at": "2024-03-23T12:00:00Z"
+      },
+      {
+        "fixture_id": 290,
+        "home": "WOL",
+        "away": "BOU",
+        "orig_gw": 29,
+        "final_gw": 34,
+        "blank_confirmed_at": "2024-02-28T22:00:00Z",
+        "dgw_confirmed_at": "2024-03-23T12:00:00Z"
+      },
+      {
+        "fixture_id": 332,
+        "home": "BHA",
+        "away": "CHE",
+        "orig_gw": 34,
+        "final_gw": 37,
+        "blank_confirmed_at": "2024-03-17T20:00:00Z",
+        "dgw_confirmed_at": "2024-04-10T12:00:00Z"
+      },
+      {
+        "fixture_id": 337,
+        "home": "MUN",
+        "away": "NEW",
+        "orig_gw": 34,
+        "final_gw": 37,
+        "blank_confirmed_at": "2024-03-17T20:00:00Z",
+        "dgw_confirmed_at": "2024-04-10T12:00:00Z"
+      },
+      {
+        "fixture_id": 339,
+        "home": "TOT",
+        "away": "MCI",
+        "orig_gw": 34,
+        "final_gw": 37,
+        "blank_confirmed_at": "2024-03-17T20:00:00Z",
+        "dgw_confirmed_at": "2024-04-10T12:00:00Z"
+      }
     ]
-  }
+  },
+  "2023-24": [
+    {
+      "gw": 25,
+      "kind": "DGW",
+      "teams": ["BRE", "LIV", "LUT", "MCI"],
+      "confirmed_at": "2024-02-03T12:00:00Z",
+      "note": "Man City v Brentford given 20 Feb on 12 Jan; Liverpool v Luton given 21 Feb on 3 Feb. One date per gameweek, so the later one is used; 3 Feb is counted as after the 11:00 UTC GW23 deadline (hour not known).",
+      "source": "https://www.empireofthekop.com/2024/02/03/liverpool-luton-fixture-date-confirmed/"
+    },
+    {
+      "gw": 26,
+      "kind": "BGW",
+      "teams": ["CHE", "LIV", "LUT", "TOT"],
+      "confirmed_at": "2024-01-24T22:00:00Z",
+      "note": "EFL Cup final weekend, once Liverpool joined Chelsea in the final on 24 Jan 2024.",
+      "source": "https://www.empireofthekop.com/2024/01/26/liverpool-luton-new-fixture-date/"
+    },
+    {
+      "gw": 28,
+      "kind": "DGW",
+      "teams": ["BOU", "LUT"],
+      "confirmed_at": "2024-02-07T12:00:00Z",
+      "note": "Replay of the match abandoned in GW17, announced 7 Feb 2024 before the GW24 deadline.",
+      "source": "https://www.premierleague.com/en/news/3885293"
+    },
+    {
+      "gw": 29,
+      "kind": "BGW",
+      "teams": ["ARS", "BHA", "BOU", "CHE", "CRY", "EVE", "LIV", "MCI", "MUN", "NEW", "SHU", "WOL"],
+      "confirmed_at": "2024-02-28T22:00:00Z",
+      "note": "FA Cup quarter-final weekend, complete after the last fifth-round ties on 28 Feb 2024.",
+      "source": "https://www.fantasyfootballscout.co.uk/2024/02/27/what-tuesdays-fa-cup-results-mean-for-blank-gameweek-29"
+    },
+    {
+      "gw": 34,
+      "kind": "DGW",
+      "teams": ["ARS", "BOU", "CRY", "EVE", "LIV", "SHU", "WOL"],
+      "confirmed_at": "2024-03-23T12:00:00Z",
+      "note": "Postponed GW29 matches placed in GW34, announced 23 Mar 2024 before the GW30 deadline.",
+      "source": "https://www.fantasyfootballscout.co.uk/2024/03/23/double-gameweek-34-fixtures-confirmed"
+    },
+    {
+      "gw": 34,
+      "kind": "BGW",
+      "teams": ["TOT"],
+      "confirmed_at": "2024-03-23T12:00:00Z",
+      "note": "FA Cup semi-final weekend; Spurs the only club left without a match, confirmed with DGW34.",
+      "source": "https://www.fantasyfootballscout.co.uk/2024/03/23/double-gameweek-34-fixtures-confirmed"
+    },
+    {
+      "gw": 35,
+      "kind": "DGW",
+      "teams": ["CHE", "TOT"],
+      "confirmed_at": "2024-04-05T12:00:00Z",
+      "note": "Chelsea v Spurs (postponed from GW26) given 2 May on 5 Apr 2024, before the GW32 deadline.",
+      "source": "https://www.premierleague.com/en/news/3952751"
+    },
+    {
+      "gw": 37,
+      "kind": "DGW",
+      "teams": ["BHA", "CHE", "MCI", "MUN", "NEW", "TOT"],
+      "confirmed_at": "2024-04-10T12:00:00Z",
+      "note": "Matches postponed for the FA Cup semi-finals placed in GW37 on 10 Apr 2024, before the GW33 deadline.",
+      "source": "https://www.premierleague.com/en/news/3961496"
+    }
+  ]
 }

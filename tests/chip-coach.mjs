@@ -35,6 +35,22 @@ test('play: names the chip, the gain, the team and one button', () => {
   assert.match(html, /data-chipplan="wildcard:22"/);
   assert.match(html, /Your Wildcard team[\s\S]*Out \(1\)[\s\S]*<td>Saka<\/td><td><b>Salah<\/b>[\s\S]*<details class="coach-more"/);
 });
+test('Wildcard and Bench Boost as a pair: says so, and the button pins both', () => {
+  const html = coach(advice([row('wildcard', 'play', { gain: 34, hold: 30.1, team, bb_gw: 24, pair: true }), row('bboost', 'hold', { hold: null, waits: true })], 'wildcard'));
+  assert.match(html, /more than the 30\.1 worth waiting for\. Counted together with your Bench Boost in GW24/);
+  assert.match(html, /data-chipplan="wildcard:22,bboost:24"/);
+  assert.match(html, /Goes with your Wildcard[\s\S]*<td class="n">Wildcard<\/td>/);
+});
+test('a Wildcard on hold never says a Bench Boost follows it', () => {
+  assert.doesNotMatch(coach(advice([row('wildcard', 'hold', { bb_gw: 24 })])), /Followed by|GW24/);
+  assert.match(coach(advice([row('wildcard', 'hold', { bb_gw: 24, pair: true })])), /Counted with a Bench Boost in GW24/);
+});
+test('Bench Boost after the Wildcard: waits for its best week, then plays', () => {
+  assert.match(coach(advice([row('bboost', 'hold', { hold: null, best_gw: 24 })])), /Your bench looks better in GW24[\s\S]*<td class="n">GW24<\/td>/);
+  const html = coach(advice([row('bboost', 'play', { gain: 15, hold: 0, best_gw: 22 })], 'bboost'));
+  assert.match(html, /\+15\.0 points\. Your bench is at its best this week/);
+  assert.doesNotMatch(html, /more than the/);
+});
 test('forced: says the chip would be lost, not that it beats waiting', () => {
   const html = coach(advice([row('bboost', 'play', { forced: true, hold: 0 })], 'bboost'), 38);
   assert.match(html, /Use it now or lose a chip: they expire after GW38/);

@@ -49,8 +49,8 @@ FL-230 extensions (analysis & replay tooling only; never changes fplmodel.py or 
   - --chip-plan search (FL-298, with --chips solver): Bench Boost and Triple Captain weeks from re-solving the plan with
     the chip pinned to each plan week; hold for a confirmed double later in the window (BB: 4+ teams; TC: a top-10
     player's team); play when the window is closing. Wildcard and Free Hit keep the solver rules. Not with horizon/hold.
-  - --chip-plan fade|pair|fade+pair (FL-367, with --chips solver): the Wildcard's hold value falling as its window runs
-    out, and the Wildcard weighed together with a Bench Boost after it (chip_coach.fade_value, pair_rules).
+  - --chip-plan pair (FL-367, with --chips solver): the live site's chip rules, the Wildcard weighed together with a Bench
+    Boost after it (chip_coach.pair_rules). The default, off, is the rules before it, kept so older results repeat.
   - --plan-gws N (FL-297): plan length in gameweeks, 1-8 (default 5, the live PLAN_GWS). The projection cache is keyed
     by it when it isn't 5, so existing caches stay valid.
 
@@ -141,7 +141,7 @@ HOLD_VALUES = {
 }
 
 CHIP_PLAN_PARTS = frozenset(("horizon", "hold", "conflict"))   # FL-157; 'all' / 'on' mean these
-CHIP_PLAN_COACH = chip_coach.RULES   # FL-367: Wildcard "fade" and Wildcard + Bench Boost "pair", never part of 'all'
+CHIP_PLAN_COACH = chip_coach.LIVE   # FL-367: the live site's Wildcard + Bench Boost "pair"; never part of 'all'
 CHIP_PLAN_SEARCH = "search"   # FL-298: its own Bench Boost / Triple Captain rule, so never part of 'all'
 
 
@@ -163,7 +163,7 @@ def check_chip_plan(parts):
     """FL-298: 'search' decides Bench Boost and Triple Captain on its own, so it can't be combined with the FL-157
     parts that also decide them (horizon, hold). Raises ValueError."""
     if parts & CHIP_PLAN_COACH and parts - CHIP_PLAN_COACH:
-        raise ValueError("--chip-plan fade and pair (FL-367) are tested on the live rules, not with the other parts")
+        raise ValueError("--chip-plan pair (FL-367) is the live site's rules and can't be combined with the other parts")
     if "search" in parts and parts & {"horizon", "hold"}:
         raise ValueError("--chip-plan search can't be combined with horizon or hold (both decide Bench Boost and "
                          "Triple Captain)")
@@ -279,7 +279,10 @@ def season_chips(season):
     """Real chip pool and legal GW windows {chip_id: (lo_gw, hi_gw)} for a season.
     2024-25: one set (WC1 GW2-19, WC2 GW20-38, FH GW2-38, BB/TC GW1-38); Assistant Manager omitted.
     2025-26: two sets (one per half: WC/FH/BB/TC each); 1st-half chips expire after GW19, WC1/FH1 start at GW2.
+    2023-24: one set, the second Wildcard from GW21. For replays from GW20 only.
     """
+    if season == "2023-24":   # FL-367's hold-out, replayed from GW20: the first Wildcard is taken as already used
+        return {"WC2": (21, 38), "FH": (2, 38), "BB": (1, 38), "TC": (1, 38)}
     if season == "2024-25":
         return {"WC1": (2, 19), "WC2": (20, 38), "FH": (2, 38), "BB": (1, 38), "TC": (1, 38)}
     return {
