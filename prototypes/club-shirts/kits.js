@@ -1,7 +1,7 @@
 // Club shirts drawn by FPL LAB (FL-353): plain shapes in each club's traditional colours. No crests, sponsors, makers'
 // logos, or copies of a season's actual design, and nothing loaded from FPL's servers, so they also work offline.
 // KITS[club]: base; sleeves (default base); stripes (second colour, five bands down the body); trim (collar and cuffs);
-// gk (the keeper's shirt: one colour, long sleeves). validate.py checks that every club in the data has a kit here.
+// gk (the keeper's shirt: one colour, long sleeves). In c104212 validate.py checks that every club has a kit here.
 // A club with no entry (a newly promoted side) gets a plain grey shirt with a "?" on it, never another club's colours.
 const KITS = {
   ARS: { base: "#e01b24", sleeves: "#f4f5f6", trim: "#e01b24", gk: "#f2a33c" },

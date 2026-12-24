@@ -99,9 +99,9 @@ function vNext() {
     : k.kind === "replan" ? "Re-planned around your locks and rules. Any change makes it your draft."
     : "Your draft is separate from the model's recommendation. Compare them before you commit.";
   // the opening banner (FL-344): captain and shirt, then this week's moves. A wildcard can bring 15 moves, so past four
-  // it lists three and counts the rest; no moves is said, not left blank.
+  // it lists three and counts the rest; no moves is said, not left blank. A shirt that fails to load is removed.
   const cp = P[me.cap], shown = n > 4 ? 3 : n;
-  const kit = (p, cls, w) => `<img${cls ? ` class="${cls}"` : ""} src="${shirtURL(p)}" width="${w}" alt="">`;
+  const kit = (p, cls, w) => `<img${cls ? ` class="${cls}"` : ""} src="${shirtURL(p)}" srcset="${shirtSet(p)}" sizes="${w}px" alt="" onerror="this.remove()">`;
   const mvs = n ? moves0.slice(0, shown).map(m => `<li><span class="o"><span class="sr">Out: </span>${esc(P[m.out].name)}</span><span aria-hidden="true">→</span>${kit(P[m.in], "", 24)}<span><span class="sr">In: </span>${esc(P[m.in].name)}</span></li>`).join("")
     + (n > shown ? `<li class="o">and ${n - shown} more moves</li>` : "") : "<li>No moves planned</li>";
   const hero = `<section class="hero compact${intro ? " intro" : ""}" aria-label="Your plan for GW${g}">

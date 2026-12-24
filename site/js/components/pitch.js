@@ -36,7 +36,7 @@ function fxShort(p, g) {
 const luTag = (o, p, cls) => p.np
   ? `<span class="${cls} lu-np" role="group" style="--club:${clubCol(p)}" aria-label="${esc(o.label)}">`
   : `<button type="button" class="${cls}" data-${o.act || "p"}="${o.id}" style="--club:${clubCol(p)}" aria-label="${esc(o.label)}">`;
-const luShirt = p => p.np ? "" : `<img class="shirt" src="${shirtURL(p)}" alt="">`;
+const luShirt = p => p.np ? "" : `<img class="shirt" src="${shirtURL(p)}" srcset="${shirtSet(p)}" sizes="90px" alt="" loading="lazy" onerror="this.remove()">`;
 function luCard(o) {
   const p = P[o.id] || (o.np ? { ...o.np, status: "a", np: true } : null); if (!p) return "";
   const end = p.np ? "</span>" : "</button>";
@@ -128,6 +128,13 @@ function pitch(xi, bench, g, o = {}) {
   });
 }
 
+// the same image sources the official FPL app uses this season
+const shirtBase = p => {
+  const special = D.meta.special_shirts && !(D.meta.special_excl || []).includes(p.code);
+  return `https://fantasy.premierleague.com/dist/img/shirts/${special ? "special" : "standard"}/shirt_${p.tcode}${p.pos === "GKP" ? "_1" : ""}`;
+};
+const shirtURL = p => `${shirtBase(p)}-110.webp`;
+const shirtSet = p => `${shirtBase(p)}-66.webp 66w, ${shirtBase(p)}-110.webp 110w, ${shirtBase(p)}-220.webp 220w`;
 const PHOTO_BASE = "https://resources.premierleague.com/premierleague25/photos/players/110x140";
 const photoURL = p => `${PHOTO_BASE}/${p.tmp ? "placeholder" : p.code}.png`;
 

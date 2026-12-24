@@ -1966,6 +1966,8 @@ def assemble_output():
                                  "players": sum(len(f["players"]) for f in player_odds.get("fixtures", {}).values()),
                                  "unmatched": len(player_odds.get("unmatched_players", [])),
                                  "credits_left": player_odds.get("credits_left")} if player_odds else None,
+                 "special_shirts": bool(boot["game_config"]["rules"].get("ui_use_special_shirts")),
+                 "special_excl": boot["game_config"]["rules"].get("ui_special_shirt_exclusions", []),
                  "cur_gw": cur_gw, "next_gw": next_gw, "cur_finished": bool(cur_ev and cur_ev["finished"]),
                  # FL-060: True after GW38's deadline (no next gameweek); last_gw lets validate.py tell that from an API fault
                  "season_over": season_over, "last_gw": max((e["id"] for e in events), default=None),

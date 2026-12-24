@@ -20,7 +20,6 @@ const SHELL = [
   "js/components/ui.js",
   "js/components/tags.js",
   "js/components/badge.js",
-  "js/components/kits.js",
   "js/data/load.js",
   "js/shell/theme.js",
   "js/shell/nav.js",
@@ -84,5 +83,11 @@ self.addEventListener("fetch", e => {
       if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(key, copy)); return r; }
       return cached().then(hit => hit || r);
     }).catch(() => cached().then(r => r || caches.match("index.html"))));
+  } else if (url.hostname === "fantasy.premierleague.com" && url.pathname.includes("/shirts/")) {
+    // show the cached kit instantly but always re-check, so kit updates come through
+    e.respondWith(caches.open(CACHE).then(c => c.match(e.request).then(hit => {
+      const net = fetch(e.request).then(r => { if (r.ok) c.put(e.request, r.clone()); return r; }).catch(() => hit);
+      return hit || net;
+    })));
   }
 });
