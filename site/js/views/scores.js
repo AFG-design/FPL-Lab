@@ -1,4 +1,5 @@
 // Live scores: every match this gameweek on one results board, with badges, score, minute, scorers and your players.
+const SCORE_VIEW = { scorers: false };   // goals and red cards under each match: off until asked for, kept while the page is open
 function scoresStrip() {
   const L = D.live; if (!L || !L.fixtures?.length) return "";
   const now = Date.now(), soon = L.fixtures.some(f => !f.done);
@@ -30,9 +31,9 @@ function scoresStrip() {
     };
     return `<article class="mcard ${st}" aria-label="${esc(T[f.h].name)} ${st === "pre" ? "v" : `${hs}–${as}`} ${esc(T[f.a].name)}">${side("h")}<div class="mc-mid">${mid}</div>${side("a")}</article>`;
   };
-  return `<section class="scores" aria-label="GW${L.gw} scores">
-    <div class="bar" style="margin:0 0 8px"><h2>GW${L.gw} scores${live ? ` <span class="pill good">${live} live</span>` : ""}</h2><span class="muted">${soon ? "updates every 10 minutes during matches" : "final scores"}</span></div>
+  return `<section class="scores${SCORE_VIEW.scorers ? " ev" : ""}" aria-label="GW${L.gw} scores">
+    <div class="bar"><h2>GW${L.gw} scores${live ? ` <span class="pill good">${live} live</span>` : ""}</h2>${fx.some(f => f.ev?.length) ? `<button class="linkish" data-scorers aria-pressed="${!!SCORE_VIEW.scorers}">${SCORE_VIEW.scorers ? "Hide" : "Show"} scorers</button>` : ""}</div>
     ${s_ ? "" : '<p class="note">Player points unavailable: live squad data is missing.</p>'}
-    ${s_ ? '<p class="note mc-key">Points beside a name are from your starting eleven.</p>' : ""}
+    ${s_ ? `<p class="note mc-key">With your starters' points${soon ? ", every 10 minutes" : ""}</p>` : ""}
     <div class="scoreboard">${fx.map(row).join("")}</div></section>`;
 }

@@ -729,7 +729,7 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
 .crest.nob i { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; background: var(--club); color: #fff; font-style: normal; font-size: calc(var(--sz) * .3); font-weight: 800; letter-spacing: -.02em; box-shadow: inset 0 0 0 2px rgb(255 255 255 / 25%); }
 
 /* ---------- live scores ---------- */
-.scores { margin-bottom: 20px; }
+.scores { container: scores / inline-size; margin-bottom: 20px; }
 .scores h2 { display: flex; align-items: center; gap: 8px; }
 .mc-key { margin: 0 0 8px; }
 
@@ -766,7 +766,7 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
 
 @media (max-width: 860px) { .scoreboard { grid-template-columns: minmax(0, 1fr); gap: 8px; } }
 
-@media (max-width: 480px) {
+@container scores (max-width: 1080px) {
   /* the two sides share one grid, so your players get a full-width line under the match instead of stacking in half of it */
   .mcard { grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1fr); gap: 0 6px; padding: 10px 12px; }
   .mc-side { display: contents; }
@@ -781,6 +781,23 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
   .mc-side.a .mc-mine { justify-content: flex-end; }
   .mc-sc { font-size: 28px; }
 }
+
+/* each side's players sit under their own team */
+@container scores (max-width: 1080px) {
+  .mc-mine { gap: 4px 10px; padding-top: 4px; }
+  .mc-side.h .mc-mine { grid-area: 3 / 1; justify-content: flex-end; }
+  .mc-side.a .mc-mine { grid-area: 3 / 3; justify-content: flex-start; }
+}
+
+/* the smallest phones: whole club and player names, never broken mid-word */
+@container scores (max-width: 310px) {
+  .mcard { grid-template-columns: minmax(0, 1fr) 52px minmax(0, 1fr); gap: 0 4px; padding: 10px 8px; }
+  .mc-club { gap: 4px; font-size: 12px; overflow-wrap: normal; }
+  .mc-club .crest { --sz: 20px !important; }
+  .mc-p { gap: 4px; font-size: 11.5px; }
+  .mc-sc { font-size: 24px; }
+}
+
 .fx-club { display: inline-flex; align-items: center; gap: 8px; }
 .tm-title { display: flex; align-items: center; gap: 12px; }
 

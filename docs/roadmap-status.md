@@ -8,6 +8,13 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 24 Dec 2026: FL-359, Home is one board
+Both Home views are one frame of panels fitted edge to edge, after studying Football Manager's home screen. Each panel shows its
+answer first (the call, one short table, one button); sums, tie-breakers and the pitch key open from "Details". The pitch keeps its
+own shape and sets the height, and the panels beside it share that height. New from data already collected: a mini-league table and a
+season rank line. The separate "Your matches", Outlook, "last gameweek" and "squad is locked" strips went, because the scores list,
+tiles and season panel say the same. Phones get one column, tablets two, computers a pitch beside a column, and large monitors three.
+
 ## 24 Dec 2026: FL-356 and FL-357, number switch and a new Squad rating panel
 Current GW's cards can show points, bonus or defensive contributions. The Squad rating panel is now one score on one scale; transfers
 worth under a point over the weeks aren't offered, and ones already in the plan say so. The Kits style now shares the Cards pitch and

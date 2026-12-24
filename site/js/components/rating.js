@@ -90,13 +90,14 @@ function squadRatingPanel() {
     <details class="rate-how"><summary>How it's scored</summary><p class="note">50 = the average top-10k team (from their last published teams), 100 = the best 15 you could buy for the same money and hold for these weeks, 0 = 30% fewer projected points than the top-10k average. Best XI and captain each week.${plan ? ` "With ${esc(plan.name)}" scores the squad after its moves the same way, minus 4 a hit.` : ""} Transfers worth under ${RATE_MIN_GAIN} point aren't listed.</p></details></div>`;
 }
 
-// Home: the rating in one line, linking to the full panel on Planner → Plan (#squad-rating). No rating (no data): nothing.
-function squadRatingLine() {
+// Home: the rating as a tile (FL-359); the full panel is on Planner -> Plan. No rating data: no tile.
+function squadRatingTile() {
   const r = squadRatingData(); if (!r) return "";
-  const pts = r.plan.moves.length ? ` · <span class="${r.plan.score > r.score ? "up" : ""}">${r.plan.score} with ${esc(r.plan.name)}</span>` : "";
-  const weak = r.pos.slice().sort((a, b) => a.pct - b.pct)[0];
-  return `<p class="prevgw sqr-line"><span><span class="sqr-ring" style="--p:${r.score}" aria-hidden="true">${r.score}</span><b>${term("rating", "Squad rating")} ${r.score}/100</b> ${ratingWord(r.score)} · GW${r.gws[0]}–${r.gws[r.gws.length - 1]}, no transfers${pts}${weak ? ` · weakest: ${weak.name.toLowerCase()} (${weak.grade})` : ""}</span>
-    <span class="prevgw-go"><button class="linkish" data-sqrgo="1">Full rating →</button></span></p>`;
+  const plan = r.plan.moves.length ? r.plan : null;
+  return `<section class="panel side sqr" aria-label="Squad rating"><div class="side-h"><h3>${term("rating", "Squad rating")}</h3><button class="linkish" data-sqrgo="1">Full rating →</button></div>
+    <p class="tile-n"><b>${r.score}</b><span>/100, ${ratingWord(r.score).toLowerCase()}</span>${plan ? `<span class="tile-r${plan.score > r.score ? " up" : ""}">${plan.score} with your moves</span>` : ""}</p>
+    <div class="rate-track" aria-hidden="true">${plan && plan.score > r.score ? `<i class="rate-plan" style="width:${plan.score}%"></i>` : ""}<i class="rate-you" style="width:${r.score}%"></i>${r.field != null ? '<i class="rate-mid"></i>' : ""}</div>
+    ${r.field != null ? '<p class="hub-cap">The mark is the average top-10k team</p>' : ""}</section>`;
 }
 
 // FL-275: Squad Rotation & Bench-Cover Check ("Hidden traps") using ESPN slot_minutes, nailed scores, and next-5 GW FDR.

@@ -189,5 +189,5 @@ function liveItem(x) {
     c: { unit: big === "1" ? "pt" : "pts", x2: x.mult > 1 ? `C ×${x.mult}` : "", sub: state, foot } };
 }
 function livePitch(xi, bench, benchNote, key) {
-  return luPitch(xi.map(liveItem).filter(Boolean), bench.map(liveItem).filter(Boolean), { key, note: benchNote, label: "Starting XI as submitted" });
+  return luPitch(xi.map(liveItem).filter(Boolean), bench.map(liveItem).filter(Boolean), { key, keyFold: true, note: benchNote, label: "Starting XI as submitted" });
 }

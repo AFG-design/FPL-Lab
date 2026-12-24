@@ -81,8 +81,7 @@ function vReview() {
         <div class="kpi"><span class="lbl">Transfers net</span><b class="${Tt.tx_gain > Tt.hits ? "up" : Tt.tx_gain < Tt.hits ? "down" : ""}">${Tt.tx_gain > Tt.hits ? "+" : ""}${String(Tt.tx_gain - Tt.hits).replace("-", "−")}</b><span class="delta muted">after ${Tt.hits} pts of hits; Wildcard ${Tt.wc_gain >= 0 ? "+" : ""}${Tt.wc_gain}</span></div>
       </div><p class="note">Transfer net = points the new player scored minus what the old player would have scored, while you kept him.</p></div>
   </div>
-  ${pastTeamPanel(R)}
-  ${decisionPanel(R)}
+  <div class="rev-team">${pastTeamPanel(R)}${decisionPanel(R)}</div>
   ${templatePanel()}
   ${foldPanel("revweeks", "Week by week", `${R.weeks.length} gameweek${R.weeks.length === 1 ? "" : "s"}`, `<div class="tablebox"><table><thead><tr><th>GW</th><th class="n">Pts</th><th class="n">Avg</th><th class="n">Rank</th><th>Captain</th><th class="n">Cap lost</th><th class="n">Bench</th><th class="n">Best possible</th><th class="n">Model XI</th><th>Chip</th></tr></thead>
     <tbody>${R.weeks.slice().reverse().map(x => `<tr><td>${x.gw}</td><td class="n"><b>${x.pts}</b>${x.hits ? ` <span class="down">−${x.hits}</span>` : ""}</td><td class="n">${x.avg ?? "–"}</td><td class="n">${rankFmt(x.rank)}</td><td>${nm(x.captain)} <span class="muted">${x.cap_pts}</span></td><td class="n ${x.cap_lost ? "down" : ""}">${x.cap_lost ? "−" + x.cap_lost : "0"}</td><td class="n">${x.bench_pts}</td><td class="n">${x.best_possible}</td><td class="n">${x.xi_proj != null ? `${f1(x.xi_proj)} → ${x.xi_actual}` : `<span class="muted" title="No forecast was saved before the GW${x.gw} deadline">No saved forecast</span>`}</td><td>${x.chip ? `<span class="tag">${({ "3xc": "TC", bboost: "BB", freehit: "FH", wildcard: "WC" })[x.chip] || x.chip}</span>` : ""}</td></tr>`).join("")}</tbody></table></div>`, { tag: "h3" })}

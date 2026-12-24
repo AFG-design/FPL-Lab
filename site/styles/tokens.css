@@ -61,7 +61,7 @@
   --turf-2: #164831;
   --chalk: rgb(255 255 255 / 20%);
   --floodlight: rgb(190 255 220 / 9%);
-  --hero-bg: #0f3322; --hero-lift: #1f6b45;   /* the opening banner (FL-344): plain dark green in both themes, no stripes behind text */
+  --hero-bg: #0f3322;   /* the opening banner (FL-344): plain dark green in both themes, no stripes behind text */
 
   /* text and marks on the turf (the turf is dark green in both themes, so these do not change) */
   --on-turf: #fff;
