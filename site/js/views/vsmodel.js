@@ -98,7 +98,7 @@ function vmWeek(w) {
   const hitsTxt = w.hits ? `after −${w.hits} in hits` : "no hits";
   const mHits = sug && t.hits ? `after −${t.hits * 4} in hits` : "no hits";
   const subsTxt = mt.subs?.length ? `Auto-subs: ${mt.subs.map(([o, i]) => `${vmNm(o)} → ${vmNm(i)}`).join(", ")}` : "No auto-subs";
-  return `<div class="panel vm-head"><h2>GW${w.gw}: you v the model</h2>
+  return `<div class="panel vm-head"><h2>GW${w.gw}: you vs the model</h2>
       ${vmScore(w.you_net, `Actual points, ${hitsTxt}`, t.par, old ? `Its projected score before the deadline: ${f1(t.exp)}, rounded` : `Actual points, ${mHits}. Projected ${f1(t.exp)} before the deadline`, w.res)}
       ${t.assumed ? `<p class="vm-assumed"><b>Assumed target.</b> No suggestion was saved before the GW${w.gw} deadline (saving began at GW10), so the model's team is its best pick from your own 15, with no transfers.</p>` : ""}
       ${w.you.pts !== w.fpl_pts ? `<p class="vm-assumed"><b>Check:</b> our rules give your team ${w.you.pts}, FPL gave ${w.fpl_pts}.</p>` : ""}
@@ -106,7 +106,7 @@ function vmWeek(w) {
     <div class="grid2 vm-cols">
       <div class="panel"><div class="bar"><h3>Your team</h3><span class="tag">Actual points</span></div>
         ${luPitch(youP.xi, youP.bench, { label: `Your GW${w.gw} XI as submitted`, note: w.you.subs?.length ? `Auto-subs: ${w.you.subs.map(([o, i]) => `${vmNm(o)} → ${vmNm(i)}`).join(", ")}` : "No auto-subs" })}
-        <p class="note">${w.you.formation} · ${w.you.pts} points before hits${w.chip ? ` · chip: ${esc(w.chip)}` : ""}</p></div>
+        <p class="note">${w.you.formation} · ${w.you.pts} points before hits${w.chip ? ` · chip: ${esc(CHIP_NAME[w.chip] || w.chip)}` : ""}</p></div>
       <div class="panel"><div class="bar"><h3>The model</h3><span class="tag">${sug ? esc(vmPlan(t.plan)) : "Best pick from your 15"}</span></div>
         ${luPitch(modP.xi, modP.bench, { label: `The model's GW${w.gw} XI`, note: [subsTxt, sug && VM_BENCH[t.bench_src]].filter(Boolean).join(" · ") })}
         ${sug ? vmMoves(t) : ""}
@@ -223,7 +223,7 @@ function jSummary() {
     miss.minN ? `minutes: ${miss.minErr / miss.minN >= 0 ? "+" : "−"}${Math.abs(Math.round(miss.minErr / miss.minN))} a player on average against expected` : "",
     g.skipped.n + g.both.n ? `its moves gained ${pts(g.skipped.net + g.both.net)} against ${pts(g.skipped.proj + g.both.proj)} projected` : ""].filter(Boolean);
   return `<div class="panel j-sum"><div class="bar"><h3>Journal: season so far</h3><span class="tag">${W.length} week${W.length === 1 ? "" : "s"}${partial ? " · some still being played" : ""}</span></div>
-    <p class="vm-sumline"><b>Your calls v the model's:</b> your own moves gained <b class="${g.yours.net >= 0 ? "up" : "down"}">${pts(g.yours.net)}</b>; the suggestions you skipped would have gained ${pts(g.skipped.net)}. Overriding the model: <b class="${over > 0 ? "up" : over < 0 ? "down" : ""}">${pts(over)}</b> to you.</p>
+    <p class="vm-sumline"><b>Your calls vs the model's:</b> your own moves gained <b class="${g.yours.net >= 0 ? "up" : "down"}">${pts(g.yours.net)}</b>; the suggestions you skipped would have gained ${pts(g.skipped.net)}. Overriding the model: <b class="${over > 0 ? "up" : over < 0 ? "down" : ""}">${pts(over)}</b> to you.</p>
     <div class="tablebox"><table class="j-tbl"><caption class="sr">Moves by group</caption><thead><tr><th scope="col"></th><th scope="col" class="n">Moves</th><th scope="col" class="n">For you</th><th scope="col" class="n"><abbr title="Projected before the deadline for the same weeks">Proj.</abbr></th></tr></thead><tbody>
       ${row("You and the model", g.both, 1, "Moves you both made")}
       ${row("Your calls", g.yours, 1, "Moves it didn't suggest")}
@@ -250,7 +250,7 @@ function vmStreak(V) {
   const dots = V.weeks.map((w, k) => {
     const t = trail[k] || {}, word = vmRes[w.res][0];
     const extra = [t.saved ? "a Streak Wildcard saved the run" : "", t.earned ? `${t.earned} reached: Streak Wildcard earned` : "", t.ended ? "run ended" : "", w.target?.assumed ? "assumed target" : ""].filter(Boolean);
-    return `<button type="button" class="vm-dot r${w.res}${w.target?.assumed ? " asm" : ""}${t.saved ? " saved" : ""}" data-vmgw="${w.gw}" aria-label="GW${w.gw}: ${word}, ${w.you_net} v ${w.target.par}${extra.length ? ", " + extra.join(", ") : ""}">
+    return `<button type="button" class="vm-dot r${w.res}${w.target?.assumed ? " asm" : ""}${t.saved ? " saved" : ""}" data-vmgw="${w.gw}" aria-label="GW${w.gw}: ${word}, ${w.you_net} vs ${w.target.par}${extra.length ? ", " + extra.join(", ") : ""}">
       <span class="vm-l" aria-hidden="true">${VM_LET[w.res]}</span><span class="vm-g">GW${w.gw}</span>${t.earned ? '<span class="vm-star" aria-hidden="true">★</span>' : ""}</button>`;
   }).join("") + (n?.gw ? `<button type="button" class="vm-dot rN" data-vmgw="n${n.gw}" aria-label="GW${n.gw}: to play${n.target ? `, the model's team projected ${f1(n.target.exp)}` : ""}"><span class="vm-l" aria-hidden="true">?</span><span class="vm-g">GW${n.gw}</span></button>` : "");
   const rec = V.record || { W: 0, D: 0, L: 0 };

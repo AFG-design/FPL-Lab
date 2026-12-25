@@ -211,7 +211,7 @@ const colLabel = (k, l) => k === "xp5" ? `xP ${fcLabel()}` : k === "val" ? `xP $
 function priceCell(p) {
   const v = p.price_proj?.[0]; if (v == null) return "–";
   const tip = `${Math.abs(v).toFixed(0)}% of the way towards a £0.1m ${v < 0 ? "drop" : "rise"} tonight`;
-  if (Math.abs(v) < 50) return `<span class="muted mono" title="${tip}">${v < 0 ? "−" : ""}${Math.abs(v).toFixed(0)}%</span>`;
+  if (Math.abs(v) < 50) return `<span class="muted mono" title="${tip}">${Math.round(v) < 0 ? "−" : ""}${Math.abs(v).toFixed(0)}%</span>`;
   const w = Math.min(100, Math.abs(v)) * 0.42;
   return `<span class="minibar ${v < 0 ? "neg" : ""}" style="width:${w}px" title="${tip}"></span> <span class="mono ${v < 0 ? "down" : "up"}" title="${tip}">${v < 0 ? "▼" : "▲"} ${Math.abs(v).toFixed(0)}%</span>`;
 }

@@ -8,7 +8,7 @@ import vm from 'node:vm';
 const source = readFileSync(new URL('../site/js/views/stats.js', import.meta.url), 'utf8');
 function render(setpieces) {
   const ctx = vm.createContext({ D: { setpieces, meta: {} }, T: { 1: { id: 1, name: 'Arsenal' } }, P: { 11: { name: 'Saka' } },
-    MINE: new Set(), esc: String, term: (_, t) => t });
+    MINE: new Set(), esc: String, styDate: String, term: (_, t) => t });
   vm.runInContext(source, ctx);
   return vm.runInContext('setPiecesHTML()', ctx);
 }

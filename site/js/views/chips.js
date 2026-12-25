@@ -18,7 +18,8 @@ function vChips() {
     ${cupBlanks(g)}
     ${benchBoostCompare()}
     ${chipLedger()}
-    <div class="panel chips-panel"><h3>Your squad, next ${(D.gw_info || []).length} gameweeks</h3><div class="tablebox"><table><thead><tr><th>GW</th><th class="n">Playing</th><th class="n">Bench xP</th><th>Best captain</th><th class="n">TC xP</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="panel chips-panel"><h3>If you roll this week: next ${(D.gw_info || []).length} gameweeks</h3><div class="tablebox"><table><thead><tr><th>GW</th><th class="n">Playing</th><th class="n">Bench xP</th><th>Best captain</th><th class="n">TC xP</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="note">From the Roll plan: no transfers this week, then the moves it plans later, so a later week can include players you don't own yet.</p>
     <p class="note">${dgw.length ? `Known blanks/doubles: ${dgw.map(r => `GW${r.gw}${r.doubles.length ? " double: " + r.doubles.join(", ") : ""}${r.blanks.length ? " blank: " + r.blanks.join(", ") : ""}`).join("; ")}.` : "No blank or double gameweeks are scheduled yet. This updates automatically when the fixture list changes."}</p></div>`;
 }
 
@@ -115,7 +116,7 @@ function chipBestWeeks(g) {
   }).join("");
   if (!rows) return "";
   return `<h4>Best week in the plan (projected)</h4><div class="tablebox"><table><thead><tr><th>Chip</th><th class="n">GW${g}</th><th class="n">Best week</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="note">With no transfers, over the ${W.length} gameweeks the plan covers. "Plan for GW…" pins the chip in the Planner and works out your transfers around it.</p>`;
+    <p class="note">From the Roll plan: no transfers this week, then the moves it plans later, over ${W.length} gameweek${W.length === 1 ? "" : "s"}. "Plan for GW…" pins the chip in the Planner and works out your transfers around it.</p>`;
 }
 
 /* FL-143: what each chip you've played actually earned (actual points, finished gameweeks; build.py chip_ledger). */
@@ -124,8 +125,8 @@ function chipLedger() {
   if (!L.length) return "";
   // phone width: four short columns; a missing figure is "–" with its reason in the cell's title (the Wildcard's is also
   // in the note below), so Earned never gets pushed off-screen
-  const earned = r => r.earned != null ? `<b>${r.earned > 0 ? "+" : ""}${r.earned}</b>` : r.why === "pending" ? `<span class="muted">Pending: GW${r.gw} not finished</span>` : `<span class="muted" title="${esc(r.why || "")}">–</span>`;
-  const how = { bboost: "bench points", "3xc": "captain's 3rd helping", freehit: "v your squad before it", wildcard: "" };
+  const earned = r => r.earned != null ? `<b>${r.earned > 0 ? "+" : ""}${rankFmt(r.earned)}</b>` : r.why === "pending" ? `<span class="muted">Pending: GW${r.gw} not finished</span>` : `<span class="muted" title="${esc(r.why || "")}">–</span>`;
+  const how = { bboost: "bench points", "3xc": "captain's 3rd helping", freehit: "vs your squad before it", wildcard: "" };
   const why = r => r.why && r.why !== "pending" && r.key !== "wildcard" ? esc(r.why) : "";
   const row = r => `<tr><td>${r.name}${how[r.key] || why(r) ? `<br><small class="muted">${how[r.key] || ""}${r.key === "freehit" && r.without != null ? ` (${r.without})` : ""}${why(r)}</small>` : ""}</td><td class="n">GW${r.gw}</td><td class="n">${r.pts ?? "–"}</td><td class="n">${earned(r)}</td></tr>`;
   const h1 = L.filter(r => r.half === 1), h2 = L.filter(r => r.half === 2);
@@ -162,5 +163,5 @@ function benchBoostCompare() {
   const card = (r, i) => `<section class="panel"><h3>GW${values[i]}</h3>${r.error ? `<p>${esc(r.error)}</p>` : `<p><b>${f1(r.total)} xP projected bench total</b></p>${r.unavailable ? `<p class="note">${esc(r.unavailable)} Bench shown for reference only.</p>` : typeof PG !== "undefined" && PG.includes(values[i]) ? `<p><button class="btn" data-chipplan="bboost:${values[i]}">Plan transfers for BB GW${values[i]}</button></p>` : ""}<ul>${r.bench.map(p => `<li>${esc(P[p.id].name)} · ${f1(p.xp)} xP · ${p.fixtures === 0 ? "Blank" : p.fixtures === 2 ? "Double gameweek" : `${p.fixtures} match${p.fixtures === 1 ? "" : "es"}`}</li>`).join("")}</ul><h4>Planned transfers needed</h4><ul>${r.moves.map(m => `<li>GW${m.gw}: ${esc(P[m.out]?.name)} → ${esc(P[m.in]?.name)}</li>`).join("") || '<li>None: your current squad.</li>'}</ul>${r.hits ? `<p class="note">These moves include −${r.hits * 4} points in hits; these are transfer costs, not deducted from the bench total.</p>` : ""}`}</section>`;
   const [a, b] = results;
   const verdictTxt = a.error || b.error ? "Both weeks need projections for a comparison." : values[0] === values[1] ? "Choose two different weeks." : Math.abs(a.total - b.total) < 0.05 ? "The two benches are level on projected points." : `GW${a.total > b.total ? values[0] : values[1]} has ${f1(Math.abs(a.total - b.total))} more projected bench points.${a.unavailable || b.unavailable ? " Chip availability prevents a like-for-like playable comparison." : ""}`;
-  return `<section class="panel chips-panel"><h2 style="margin-bottom:8px">Compare two Bench Boost weeks</h2><div class="filters">${select("a", 1)}${select("b", 2)}</div><p class="verdict">${verdictTxt}</p><p class="note">Read-only, using your active plan and its lineup choices. These are bench-total estimates, not the additional points attributable to Bench Boost: a substitute may score without the chip. The forecast model does not estimate future autosubs, so that extra gain is unavailable. Double-gameweek projections are already combined.</p><div class="grid2">${results.map(card).join("")}</div></section>`;
+  return `<section class="panel chips-panel"><h2 style="margin-bottom:8px">Compare two Bench Boost weeks</h2><div class="filters">${select("a", 1)}${select("b", 2)}</div><p class="verdict">${verdictTxt}</p><p class="note">Read-only, using your active plan and its lineup choices. These are bench-total estimates, not the additional points attributable to Bench Boost: a substitute may score without the chip. The forecast model does not estimate future auto-subs, so that extra gain is unavailable. Double-gameweek projections are already combined.</p><div class="grid2">${results.map(card).join("")}</div></section>`;
 }

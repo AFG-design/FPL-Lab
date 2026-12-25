@@ -21,7 +21,7 @@ function header() {
   const move = mv ? `<span class="${mv > 0 ? "up" : "down"}">${mv > 0 ? "▲" : "▼"} ${rankFmt(Math.abs(mv))}</span>` : `<span class="muted">No change</span>`;
   $("#score").innerHTML =
     statBadge("Overall rank", `<span id="rankNum">${rankFmt(m.rank)}</span>`, { sub: move }) +
-    statBadge("Points", m.points, { sub: `GW${meta.picks_gw}: ${m.gw_points ?? "–"}` }) +
+    statBadge("Points", rankFmt(m.points), { sub: `GW${meta.picks_gw}: ${m.gw_points ?? "–"}` }) +
     statBadge("Bank", money(m.bank), { sub: `${m.free_transfers} free transfer${m.free_transfers === 1 ? "" : "s"}` });
   // the deadline sits in its own pill beside the team name, so on phones it shares the first row instead of squeezing
   // the three numbers below. No deadline (season over, or FPL hasn't published it): the pill says so, no countdown.
@@ -68,7 +68,7 @@ const NAV = [
   ["Play", [["quiz", "Football Quiz"]]],
 ];
 const MORE = [["deadlines", "Deadlines", "Deadline countdown, price changes, kick-offs"], ["team", "Team", "Club formations, minute share by slot, fixtures and picks"], ["fixtures", "Fixtures", "Fixture difficulty for every team"], ["chips", "Chips", "When to play each chip"], ["review", "Review", "Your gameweeks and season so far"], ["vsmodel", "You vs the model", "Your points against the model's target each week"], ["model", "Model", "How accurate the projections are, and data health"], ["afg", "AFG suggestion", "A fan's-eye punt on top of the model"], ["school", "FPL School", "Rate any team by its ID, with one suggested move"], ["quiz", "Football Quiz", "Top-5 ranked football trivia"]];
-const BOTTOM = [["week", "Home"], ["planner", "Plan"], ["rivals", "Rivals"], ["players", "Players"], ["more", "More"]];
+const BOTTOM = [["week", "This week"], ["planner", "Planner"], ["rivals", "Rivals"], ["players", "Players"], ["more", "More"]];
 // Pages reached from a sibling's tabs rather than their own nav entry: Stats and the xP table sit with Players, Data health with Model.
 const SUBNAV = [[["players", "Players"], ["stats", "Stats"], ["xptable", "xP table"]], [["model", "Model"], ["health", "Data health"]]];
 const PARENT = { stats: "players", xptable: "players", health: "model" };

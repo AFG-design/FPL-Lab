@@ -61,13 +61,13 @@ function vXpTable() {
   const sortAttr = k => S.xsort === k ? ` aria-sort="${S.xdir < 0 ? "descending" : "ascending"}"` : "";
   const arrow = k => S.xsort === k ? (S.xdir < 0 ? " ↓" : " ↑") : "";
   const head = `<th class="sort sticky-col" data-xsort="name"${sortAttr("name")}>Player${arrow("name")}</th>
-    <th class="sort n xwide" data-xsort="price"${sortAttr("price")}>£${arrow("price")}</th>
+    <th class="sort n xwide" data-xsort="price"${sortAttr("price")}>£m${arrow("price")}</th>
     <th class="sort n xwide" data-xsort="val"${sortAttr("val")}>${term("xpm", "xP/£m")}${arrow("val")}</th>
     ${lg ? (showLive
       ? `<th class="sort n xlive" data-xsort="live"${sortAttr("live")}>GW${lg}${arrow("live")}<small>Live</small><button type="button" class="btn ghost xs" data-xlive="0" aria-label="Hide the GW${lg} live column">Hide</button></th>`
       : `<th class="n xlive-off"><button type="button" class="btn ghost xs" data-xlive="1" aria-label="Show the GW${lg} live column">GW${lg}</button></th>`) : ""}
     ${gws.map(g => `<th class="sort n xg${g === next ? " xnext" : ""}${hz.includes(g) ? "" : " xout"}" data-xsort="g${g}"${sortAttr("g" + g)}>GW${g}${arrow("g" + g)}${g === next ? "<small>Next</small>" : ""}</th>`).join("")}
-    <th class="sort n xsum" data-xsort="sum"${sortAttr("sum")}>Expected total${arrow("sum")}<small>GW${hz[0]}–${hz[hz.length - 1]}</small></th>`;
+    <th class="sort n xsum" data-xsort="sum"${sortAttr("sum")}>Total xP${arrow("sum")}<small>GW${hz[0]}–${hz[hz.length - 1]}</small></th>`;
 
   const body = shown.map(p => {
     const t = tot.get(p.id), part = t.n < t.of;
@@ -86,7 +86,7 @@ function vXpTable() {
       <td class="sticky-col"><span class="xplayer">
         <img class="shirt" src="${shirtURL(p)}" alt="" loading="lazy" onerror="this.remove()">
         <span class="xwho"><span class="xname"><button data-p="${p.id}" class="pname linkish" title="${esc(p.full || p.name)}">${esc(p.name)}</button>
-          <button type="button" class="xstar" data-xstar="${p.id}" aria-pressed="${star}" aria-label="${star ? "Remove" : "Add"} ${esc(p.name)} ${star ? "from" : "to"} starred players">${star ? "★" : "☆"}</button>
+          <button type="button" class="xstar" data-xstar="${p.id}" aria-pressed="${star}" aria-label="${star ? "Remove" : "Add"} ${esc(p.name)} ${star ? "from" : "to"} your watchlist">${star ? "★" : "☆"}</button>
           ${p.status !== "a" ? `<span class="pill ${p.status === "d" ? "warn" : "bad"}" title="${esc(p.news || "Flagged")}">${fplChance(p.chance)}</span>` : ""}</span>
           <span class="muted xmeta">${T[p.team].short}${squadBadge(p.id)} <span class="xpos">${p.pos}</span><span class="xprice"> · ${money(p.price)}</span></span></span></span></td>
       <td class="n xwide">${p.price.toFixed(1)}</td>
@@ -103,14 +103,14 @@ function vXpTable() {
   const fOpen = !!S.xfOpen;
   const active = [S.pos !== "ALL", S.team !== "ALL", S.maxp, S.q, S.xquick !== "all"].filter(Boolean).length;
   const nFold = active - (S.q ? 1 : 0);   // the search box is never folded
-  return `<header class="page-title"><h1>Expected points</h1><p>Projected points for the next ${gws.length} gameweeks.</p></header>
+  return `<header class="page-title"><h1>xP table</h1><p>Projected points for the next ${gws.length} gameweeks.</p></header>
   <div class="panel explorer xptable${fOpen ? " xf-open" : ""}">
     <div class="bar"><h2>xP by gameweek</h2><span class="muted" aria-live="polite">${rows.length} player${rows.length === 1 ? "" : "s"}${rows.length > 150 ? ", top 150 shown" : ""}</span></div>
     <div class="filters">
       <input type="search" id="q" placeholder="Search players" value="${esc(S.q)}" aria-label="Search players">
       <button class="btn xp-fbtn" type="button" data-xfilt="1" aria-expanded="${fOpen}">${icon("filter")}Filters${nFold ? ` (${nFold})` : ""}</button>
       <div class="seg xp-f" role="group" aria-label="Position">${["ALL", "GKP", "DEF", "MID", "FWD"].map(x => `<button data-fpos="${x}" aria-pressed="${S.pos === x}">${x === "ALL" ? "All" : x}</button>`).join("")}</div>
-      <div class="seg xp-f" role="group" aria-label="Show">${[["all", "All"], ["mine", "My squad"], ["star", "Starred"], ["mine_star", "Squad + watchlist"]].map(([k, l]) => `<button data-xquick="${k}" aria-pressed="${S.xquick === k}">${l}</button>`).join("")}</div>
+      <div class="seg xp-f" role="group" aria-label="Show">${[["all", "All"], ["mine", "My squad"], ["star", "Watchlist"], ["mine_star", "My squad &amp; watchlist"]].map(([k, l]) => `<button data-xquick="${k}" aria-pressed="${S.xquick === k}">${l}</button>`).join("")}</div>
     </div>
     <div class="filters">
       <select class="xp-f" id="fteam" aria-label="Team"><option value="ALL">All teams</option>${teamOpts}</select>
@@ -120,10 +120,10 @@ function vXpTable() {
     </div>
     <div class="xp-key">${fdrKey()}${shown.some(p => MINE.has(p.id)) ? `<span class="xp-yours">Edge = yours</span>` : ""}</div>
     ${shown.length ? `<div class="tablebox"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`
-      : stateView({ title: "No players match", body: S.xquick === "star" ? "You haven't starred anyone yet: tap ☆ next to a name." : "Loosen a filter, or clear them all to see every player.", action: `<button class="btn" data-xclear="1">Clear filters</button>` })}
+      : stateView({ title: "No players match", body: S.xquick === "star" ? "Your watchlist is empty: tap ☆ next to a name to add him." : "Loosen a filter, or clear them all to see every player.", action: `<button class="btn" data-xclear="1">Clear filters</button>` })}
     <p class="note">${term("xp", "xP")} = projected FPL points for that gameweek from FPL Lab's model (minutes, goals, assists, clean sheets, bonus).
       ${lg ? `Greyed column: projection made before the GW${lg} deadline, with live points. ` : ""}Flagged players' xP already includes their chance of playing.
-      Expected total and xP/£m count the next ${hz.length} gameweeks (GW${hz[0]}–${hz[hz.length - 1]}); faded columns are outside that.
+      Total xP and xP/£m count the next ${hz.length} gameweeks (GW${hz[0]}–${hz[hz.length - 1]}); faded columns are outside that.
       Blank gameweeks count as 0. * = some gameweeks have no projection and are left out. Shading compares the numbers on screen.</p>
   </div>`;
 }

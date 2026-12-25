@@ -6,9 +6,11 @@ let D, P, T, GWS, PG, MINE, SB;
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const f1 = x => (Math.round((x || 0) * 10) / 10).toFixed(1);
-const sgn = x => (x > 0 ? "+" : x < 0 ? "−" : "±") + f1(Math.abs(x));
+// the sign follows the rounded figure, so a tiny change reads ±0.0, never +0.0 or −0.0
+const sgn = x => { const a = f1(Math.abs(x || 0)); return (a === "0.0" ? "±" : x > 0 ? "+" : "−") + a; };
 const money = x => "£" + Number(x).toFixed(1) + "m";
-const rankFmt = n => n == null ? "–" : n.toLocaleString("en-GB");
+// any whole number (rank, points total, count): thousands separated, a true minus, "–" when it's missing
+const rankFmt = n => n == null ? "–" : n.toLocaleString("en-GB").replace("-", "−");
 // Club colours: an accent only (thin edges and dots), never a fill. Keyed by team short name.
 const CLUB_COL = { ARS: "#db0007", AVL: "#670e36", BOU: "#da291c", BRE: "#e30613", BHA: "#0057b8", CHE: "#034694", COV: "#6cc5ef", CRY: "#1b458f", EVE: "#003399", FUL: "#8c8c8c", HUL: "#f5a12d", IPS: "#3a64a3", LEE: "#ffcd00", LIV: "#c8102e", MCI: "#6cabdd", MUN: "#da291c", NEW: "#8c8c8c", NFO: "#dd0000", SUN: "#eb172b", TOT: "#7a8bb0", WOL: "#fdb913", WHU: "#7a263a", BUR: "#6c1d45" };
 const clubCol = p => CLUB_COL[T[p.team]?.short] || "var(--line-strong)";

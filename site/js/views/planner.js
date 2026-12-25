@@ -643,7 +643,7 @@ function rbMarket(g, out) {
   const opt = (v, l) => `<option value="${v}" ${RB.sort === v ? "selected" : ""}>${l}</option>`;
   return `<div class="filters rb-filt"><input type="search" id="rbq" value="${esc(RB.q)}" placeholder="Search" aria-label="Search players">
       <select id="rbteam" class="sel" aria-label="Club"><option value="ALL">All clubs</option>${clubs.map(c => `<option value="${c.id}" ${String(RB.team) === String(c.id) ? "selected" : ""}>${esc(c.short)}</option>`).join("")}</select>
-      <select id="rbsort" class="sel" aria-label="Sort by">${opt("xp", `${H}-GW xP`)}${opt("gw", `GW${g} xP`)}${opt("price", "Price")}</select></div>
+      <select id="rbsort" class="sel" aria-label="Sort by">${opt("xp", `xP next ${H}`)}${opt("gw", `xP GW${g}`)}${opt("price", "Price")}</select></div>
     <div class="rb-sub"><label class="rb-aff"><input type="checkbox" id="rbaff" ${RB.aff ? "checked" : ""}> Only players I can afford</label><span>${rbMoney(bank)} to spend</span></div>
     <div class="rb-list">${list.map(({ p, v, x1 }) => {
       const full = (cc[p.team] || 0) >= 3, short = p.price - bank;

@@ -900,7 +900,8 @@ def list_chips_and_gameweeks():
             g = wk["gw"]
             gw_info.append({"gw": g, "bench_xp": round(sum(players[i]["xp"].get(g, 0) for i in wk["bench"]), 1),
                             "tc_player": wk["captain"], "tc_xp": players[wk["captain"]]["xp"].get(g, 0),
-                            "squad_playing": sum(1 for i in squad_ids if upcoming[players[i]["team"]].get(g))})
+                            # the same 15 as the bench and captain beside it: that week's squad in the Roll plan, not today's
+                            "squad_playing": sum(1 for i in wk["xi"] + wk["bench"] if upcoming[players[i]["team"]].get(g))})
 
 
 def coach_chips():

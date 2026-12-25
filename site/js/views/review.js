@@ -60,9 +60,9 @@ function vReview() {
   const w = R.weeks[R.weeks.length - 1], Tt = R.totals;
   const nm = id => esc(P[id]?.name || "?");
   const lines = [];
-  lines.push(w.cap_lost > 0 ? ["warn", `Captain: ${nm(w.captain)} scored ${w.cap_pts}. ${nm(w.best_cap)} would have scored ${w.best_cap_pts} (−${w.cap_lost}).${w.model_cap && w.model_cap !== w.captain ? ` The model's pick was ${nm(w.model_cap)}.` : ""}`] : ["good", `Captain: ${nm(w.captain)} was the best choice in your XI (${w.cap_pts} pts).`]);
+  lines.push(w.cap_lost > 0 ? ["warn", `Captain: ${nm(w.captain)} scored ${w.cap_pts}. ${nm(w.best_cap)} would have scored ${w.best_cap_pts}, worth ${w.cap_lost} more to your team as he was already in your XI.${w.model_cap && w.model_cap !== w.captain ? ` The model's pick was ${nm(w.model_cap)}.` : ""}`] : ["good", `Captain: ${nm(w.captain)} was the best choice in your XI (${w.cap_pts} pts).`]);
   lines.push(w.bench_pts >= 8 && w.chip !== "bboost" ? ["warn", `Bench: ${w.bench_pts} points left on the bench.`] : ["good", `Bench: only ${w.bench_pts} points left on the bench.`]);
-  if (w.moves.length) { const net = w.moves.reduce((a, m) => a + m.in_pts - m.out_pts, 0) - w.hits; lines.push([net >= 0 ? "good" : "warn", `Transfers: ${w.moves.map(m => `${nm(m.out)} → ${nm(m.in)} (${m.out_pts} → ${m.in_pts})`).join(", ")}${w.hits ? `, −${w.hits} hit` : ""}. Net ${net >= 0 ? "+" : ""}${net} this week.`]); }
+  if (w.moves.length) { const net = w.moves.reduce((a, m) => a + m.in_pts - m.out_pts, 0) - w.hits; lines.push([net >= 0 ? "good" : "warn", `Transfers: ${w.moves.map(m => `${nm(m.out)} → ${nm(m.in)} (${m.out_pts} → ${m.in_pts})`).join(", ")}${w.hits ? `, −${w.hits} hit` : ""}. Net ${net > 0 ? "+" : ""}${rankFmt(net)} this week.`]); }
   else if (w.wildcard || w.freehit) lines.push(["info", `${w.wildcard ? "Wildcard" : "Free Hit"} week: ${w.n_tx} changes.`]);
   else lines.push(["info", "Transfers: none made."]);
   if (skipTxt) lines.push(["warn", skipTxt]);
@@ -78,13 +78,13 @@ function vReview() {
       <div class="kpis kpis-3">
         <div class="kpi"><span class="lbl">Lost to captaincy</span><b class="${Tt.cap_lost > 0 ? "down" : ""}">${Tt.cap_lost}</b><span class="delta muted">vs best captain in your XI</span></div>
         <div class="kpi"><span class="lbl">Left on bench</span><b>${Tt.bench}</b><span class="delta muted">excluding Bench Boost</span></div>
-        <div class="kpi"><span class="lbl">Transfers net</span><b class="${Tt.tx_gain > Tt.hits ? "up" : Tt.tx_gain < Tt.hits ? "down" : ""}">${Tt.tx_gain > Tt.hits ? "+" : ""}${String(Tt.tx_gain - Tt.hits).replace("-", "−")}</b><span class="delta muted">after ${Tt.hits} pts of hits; Wildcard ${Tt.wc_gain >= 0 ? "+" : ""}${Tt.wc_gain}</span></div>
+        <div class="kpi"><span class="lbl">Transfers net</span><b class="${Tt.tx_gain > Tt.hits ? "up" : Tt.tx_gain < Tt.hits ? "down" : ""}">${Tt.tx_gain > Tt.hits ? "+" : ""}${String(Tt.tx_gain - Tt.hits).replace("-", "−")}</b><span class="delta muted">after ${Tt.hits} pts of hits; Wildcard ${Tt.wc_gain > 0 ? "+" : ""}${rankFmt(Tt.wc_gain)}</span></div>
       </div><p class="note">Transfer net = points the new player scored minus what the old player would have scored, while you kept him.</p></div>
   </div>
   <div class="rev-team">${pastTeamPanel(R)}${decisionPanel(R)}</div>
   ${templatePanel()}
   ${foldPanel("revweeks", "Week by week", `${R.weeks.length} gameweek${R.weeks.length === 1 ? "" : "s"}`, `<div class="tablebox"><table><thead><tr><th>GW</th><th class="n">Pts</th><th class="n">Avg</th><th class="n">Rank</th><th>Captain</th><th class="n">Cap lost</th><th class="n">Bench</th><th class="n">Best possible</th><th class="n">Model XI</th><th>Chip</th></tr></thead>
-    <tbody>${R.weeks.slice().reverse().map(x => `<tr><td>${x.gw}</td><td class="n"><b>${x.pts}</b>${x.hits ? ` <span class="down">−${x.hits}</span>` : ""}</td><td class="n">${x.avg ?? "–"}</td><td class="n">${rankFmt(x.rank)}</td><td>${nm(x.captain)} <span class="muted">${x.cap_pts}</span></td><td class="n ${x.cap_lost ? "down" : ""}">${x.cap_lost ? "−" + x.cap_lost : "0"}</td><td class="n">${x.bench_pts}</td><td class="n">${x.best_possible}</td><td class="n">${x.xi_proj != null ? `${f1(x.xi_proj)} → ${x.xi_actual}` : `<span class="muted" title="No forecast was saved before the GW${x.gw} deadline">No saved forecast</span>`}</td><td>${x.chip ? `<span class="tag">${({ "3xc": "TC", bboost: "BB", freehit: "FH", wildcard: "WC" })[x.chip] || x.chip}</span>` : ""}</td></tr>`).join("")}</tbody></table></div>`, { tag: "h3" })}
+    <tbody>${R.weeks.slice().reverse().map(x => `<tr><td>${x.gw}</td><td class="n"><b>${x.pts}</b>${x.hits ? ` <span class="down">−${x.hits}</span>` : ""}</td><td class="n">${x.avg ?? "–"}</td><td class="n">${rankFmt(x.rank)}</td><td>${nm(x.captain)} <span class="muted">${x.cap_pts}</span></td><td class="n ${x.cap_lost ? "down" : ""}">${x.cap_lost ? "−" + x.cap_lost : "0"}</td><td class="n">${x.bench_pts}</td><td class="n">${x.best_possible}</td><td class="n">${x.xi_proj != null ? `${f1(x.xi_proj)} → ${x.xi_actual}` : `<span class="muted" title="No forecast was saved before the GW${x.gw} deadline">No saved forecast</span>`}</td><td>${x.chip ? `<span class="tag">${esc(CHIP_SHORT[x.chip] || x.chip)}</span>` : ""}</td></tr>`).join("")}</tbody></table></div>`, { tag: "h3" })}
   ${foldPanel("revtx", "Best and worst transfers", best.length ? `Best: ${nm(best[0].out)} → ${nm(best[0].in)}, ${best[0].gain > 0 ? "+" : ""}${String(best[0].gain).replace("-", "−")}` : "None yet", `<div class="statgrid"><div><h4 style="margin-bottom:8px">Best</h4>${txl(best)}</div><div><h4 style="margin-bottom:8px">Worst</h4>${txl(worst)}</div></div>`, { tag: "h3" })}
   <div class="grid2"><div class="panel"><h3>Overall rank</h3>${rankChart(h)}</div>
     <div class="panel"><h3>Points per gameweek</h3><div class="gwbars">${h.map(x => `<div title="GW${x.gw}: ${x.pts} pts${x.chip ? ` · ${esc(CHIP_NAME[x.chip] || x.chip)}` : ""}"><span class="num" style="color:var(--fg);font-weight:600">${x.pts}</span><i style="height:${x.pts / mx * 60}px;${x.chip ? "background:var(--armband)" : ""}"></i><span>${x.gw}${x.chip ? ` · ${esc(CHIP_SHORT[x.chip] || x.chip)}` : ""}</span></div>`).join("")}</div>
@@ -109,12 +109,12 @@ function pastTeamPanel(R) {
   const xi = w.team.filter(t => t[1] <= 11), bench = w.team.filter(t => t[1] > 11);
   const rows = ["GKP", "DEF", "MID", "FWD"].map(pos => `<div class="row">${xi.filter(t => P[t[0]]?.pos === pos).map(card).join("")}</div>`).join("");
   const proj = w.team.every(t => t[5] != null) ? xi.reduce((a, t) => a + t[5] * Math.max(1, t[2]), 0) : null;
-  const chip = w.chip ? ({ "3xc": "Triple Captain", bboost: "Bench Boost", freehit: "Free Hit", wildcard: "Wildcard" })[w.chip] || w.chip : "";
+  const chip = w.chip ? esc(CHIP_NAME[w.chip] || w.chip) : "";
   return `<div class="panel"><div class="bar"><h3>Your team by gameweek</h3>
       <div class="seg" role="group" aria-label="Gameweek">${W.map(x => `<button data-revgw="${x.gw}" aria-pressed="${x.gw === w.gw}">GW${x.gw}</button>`).join("")}</div></div>
     <p class="note" style="margin-top:0"><b>${w.pts} pts</b>${w.hits ? ` (−${w.hits} hit)` : ""} · average ${w.avg ?? "–"} · rank ${rankFmt(w.rank)}${chip ? ` · ${chip}` : ""}${proj != null ? ` · ${projLbl.toLowerCase()}: ${f1(proj)}` : " · no saved forecast"}${w.decision ? ` · decision grade <span class="grade g-${w.decision.grade}">${w.decision.grade}</span>` : ""}</p>
     <div class="pitchwrap"><div class="pitch" role="group" aria-label="Starting XI, GW${w.gw}">${rows}</div><div class="bench" role="group" aria-label="Bench"><span class="lbl">Bench</span>${bench.map(card).join("")}</div>
-      <div class="pitch-key"><span>Big number: points scored (doubled for the captain)</span><span>Then minutes${pre ? " and the projection made before that deadline" : ". No forecast was saved before this deadline (saving began at GW8), so no projection is shown"}</span></div></div>
+      <div class="pitch-key"><span>Big number: points scored (${w.chip === "3xc" ? "tripled" : "doubled"} for the captain)</span><span>Then minutes${pre ? " and the projection made before that deadline" : ". No forecast was saved before this deadline (saving began at GW8), so no projection is shown"}</span></div></div>
     ${w.moves.length ? `<p class="note">Transfers that week: ${w.moves.map(m => `${esc(P[m.out]?.name || "?")} → ${esc(P[m.in]?.name || "?")}`).join(", ")}.</p>` : ""}</div>`;
 }
 

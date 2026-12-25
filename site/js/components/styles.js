@@ -68,7 +68,7 @@ function similarCheaper(d, pid) {
     .sort((x, y) => (y.xp5 ?? 0) - (x.xp5 ?? 0))
     .slice(0, 3);
   if (!alts.length) return "";
-  const items = alts.map(x => `<li><button type="button" class="linkish pname" data-p="${x.id}">${esc(x.name)}</button> <span class="muted">${esc(T[x.team]?.short || "")} · £${x.price.toFixed(1)}m · ${(x.xp5 ?? 0).toFixed(1)} xP next 5</span>${typeof MINE !== "undefined" && MINE.has(x.id) ? ' <span class="tag">Yours</span>' : ` <button type="button" class="btn ghost sm" data-try="${x.id}">Try in my plan</button>`}</li>`).join("");
+  const items = alts.map(x => `<li><button type="button" class="linkish pname" data-p="${x.id}">${esc(x.name)}</button> <span class="muted">${esc(T[x.team]?.short || "")} · £${x.price.toFixed(1)}m · ${(x.xp5 ?? 0).toFixed(1)} xP next 5</span>${typeof MINE !== "undefined" && MINE.has(x.id) ? ' <span class="pill mut">Yours</span>' : ` <button type="button" class="btn ghost sm" data-try="${x.id}">Try in my plan</button>`}</li>`).join("");
   return `<div style="margin:6px 0 10px"><span class="muted" style="font-size:var(--fs-xs);font-weight:650">Cheaper ${esc(a.label)} options</span><ul class="side-list" style="margin-top:4px">${items}</ul></div>`;
 }
 function archBlock(d, pid) {

@@ -10,7 +10,7 @@ const src = CHIPS + readFileSync(new URL('../site/js/views/rivals.js', import.me
 function app({ local = {}, live = null, liveState = null } = {}) {
   const mem = new Map(Object.entries(local).map(([k, v]) => [k, JSON.stringify(v)]));
   const ctx = vm.createContext({
-    esc: s => String(s ?? ''), P: {}, T: {}, MINE: new Set(), S: {},
+    esc: s => String(s ?? ''), P: {}, T: {}, MINE: new Set(), S: {}, rankFmt: n => n == null ? "–" : n.toLocaleString("en-GB").replace("-", "−"),
     D: { meta: { team_id: 1, next_gw: 11, cur_gw: 10 }, live },
     store: { get: k => (mem.has(k) ? JSON.parse(mem.get(k)) : null), set: (k, v) => mem.set(k, JSON.stringify(v)) },
     liveState: () => liveState, POLL: {}, console,

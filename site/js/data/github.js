@@ -145,18 +145,22 @@ function openSync() {
 }
 
 /* ---------- refresh health: is the data fresh, and did the last refresh job work? ---------- */
-const HEALTH = { last: null, running: false, checked: 0 };
+const HEALTH = { last: null, running: false, checked: 0, failed: false };
 async function checkHealth() {
   try {
     const r = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/refresh.yml/runs?per_page=20&t=${Date.now()}`, { headers: syncHeaders(true), cache: "no-store" });
-    if (!r.ok) return;
+    if (!r.ok) throw new Error(`GitHub ${r.status}`);
     const runs = (await r.json()).workflow_runs || [];
+    HEALTH.failed = false;
     HEALTH.runs = runs;
     HEALTH.last = runs.find(x => x.status === "completed" && x.conclusion !== "skipped") || null;
     HEALTH.running = runs.some(x => x.status !== "completed" && Date.now() - new Date(x.created_at) < 3 * 36e5);
     HEALTH.checked = Date.now();
     if (D) { header(); if (S.view === "health") render(); }
-  } catch (e) { /* offline or rate-limited: the age check still works */ }
+  } catch (e) {   // offline or rate-limited: the age check still works, and Data health says GitHub wasn't reached
+    const first = !HEALTH.failed; HEALTH.failed = true;
+    if (first && D && S.view === "health") render();
+  }
 }
 // FL-121: what's wrong with the data, if anything. null when it is fresh (built in the last 2 hours) and the last refresh
 // run didn't fail. Before GitHub answers (or offline) only the age is known, so a failed run can't be shown; the age

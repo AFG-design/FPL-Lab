@@ -155,13 +155,13 @@ function vTpaths() {
       <span class="tp-bar-r"><button class="btn sm" data-tpset="1" aria-expanded="${TP.settings}" aria-controls="tpSettings">Settings</button>
       <button class="btn sm" data-v-go="chips">Chips ↗</button></span>
     </div>
-    <p class="tp-lead">Same squad, same forecast, GW${PG[0]}–GW${PG[PG.length - 1]}. Cells are projected points before hits; Net xP is after hits. ${nDrafts}/3 saved paths <span class="muted">(shared with Drafts in Edit)</span>.</p>
+    <p class="tp-lead">Same squad, same forecast, GW${PG[0]}–GW${PG[PG.length - 1]}. Cells are projected points before hits; Net xP is after hits. ${nDrafts}/3 saved paths <span class="muted">(shared with Drafts in My team)</span>.</p>
     <p class="tp-msg" role="status" aria-live="polite">${TP.msg ? esc(TP.msg) : sel.kind === "draft" || full ? "" : `Optimise acts on the selected path: ${esc(sel.name)}.`}
       ${TP.undo ? ` <button class="linkish" data-tpundo="1">Undo</button>` : ""}${SB.prev ? ` <button class="linkish" data-undoplan="1">Undo plan change</button>` : ""}</p>`;
 
   const settings = TP.settings ? `<div class="tp-panel" id="tpSettings">
       <div class="rules">
-        <span class="lbl">Keep</span><div>${SB.rules.locked.length ? SB.rules.locked.map(i => `<button class="btn sm" data-unrule="locked:${i}" aria-label="Remove ${esc(P[i]?.name)}">${esc(P[i]?.name || "?")} ✕</button>`).join(" ") : '<span class="muted">none: lock a player from the pitch in Your plan</span>'}</div>
+        <span class="lbl">Keep</span><div>${SB.rules.locked.length ? SB.rules.locked.map(i => `<button class="btn sm" data-unrule="locked:${i}" aria-label="Remove ${esc(P[i]?.name)}">${esc(P[i]?.name || "?")} ✕</button>`).join(" ") : '<span class="muted">none: lock a player from the pitch in My team</span>'}</div>
         <span class="lbl">Never pick</span><div>${SB.rules.banned.length ? SB.rules.banned.map(i => `<button class="btn sm" data-unrule="banned:${i}" aria-label="Remove ${esc(P[i]?.name)}">${esc(P[i]?.name || "?")} ✕</button>`).join(" ") : '<span class="muted">none: ban a player from his info panel</span>'}</div>
         <span class="lbl">Hits</span><div><select id="hitsSel" aria-label="Hits allowed" class="sel">${[["", "Only a necessary hit"], ["0", "No hits"]].map(([v, l]) => `<option value="${v}" ${String(SB.rules.maxHits ?? "") === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
       </div>
@@ -171,7 +171,7 @@ function vTpaths() {
       <label>Name <input id="tpName" maxlength="24" required value="${esc(`Path ${nDrafts + 1}`)}"></label>
       <label>Start from <select id="tpFrom">${rows.filter(r => r.sc).map(r => `<option value="${esc(r.key)}" ${r.key === sel.key && sel.sc ? "selected" : ""}>${esc(r.name)}</option>`).join("")}</select></label>
       <button class="btn primary sm" type="submit">Create</button><button class="btn sm" type="button" data-tpnew="0">Cancel</button>
-      <p class="note">Copies that path's moves and captain choices into a new saved path. Change it in Edit.</p></form>` : "";
+      <p class="note">Copies that path's moves and captain choices into a new saved path. Change it in My team.</p></form>` : "";
 
   const cell = (r, w) => {
     const on = r.key === sel.key && w.gw === g, filled = r.filled?.includes(w.gw);
@@ -201,7 +201,7 @@ function vTpaths() {
       : r.kind === "hold" ? `<button class="btn sm${TP.armHold ? " tp-arm" : ""}" data-tpuse="hold" aria-label="${TP.armHold ? `Confirm: clear all ${nMv} moves from your plan` : "Clear my plan: no transfers"}">${TP.armHold ? `Clear ${nMv} move${nMv === 1 ? "" : "s"}?` : "Clear my plan"}</button>`
       : `<button class="btn sm" data-tpuse="${esc(r.key)}" aria-label="Use ${esc(r.name)} as your plan">Use plan</button>`;
     return `<tr class="tp-row${isSel ? " tp-sel" : ""}">${name}${r.sc.weeks.map(w => cell(r, w)).join("")}
-      <td class="n tp-net">${f1(r.sc.tot)}</td><td class="n tp-gain ${r.kind === "hold" ? "" : gain > 0.05 ? "up" : gain < -0.05 ? "down" : ""}">${r.kind === "hold" ? "—" : sgn(gain)}</td><td class="tp-act">${act}</td></tr>`;
+      <td class="n tp-net">${f1(r.sc.tot)}</td><td class="n tp-gain ${r.kind === "hold" ? "" : gain > 0.05 ? "up" : gain < -0.05 ? "down" : ""}">${r.kind === "hold" ? "–" : sgn(gain)}</td><td class="tp-act">${act}</td></tr>`;
   }).join("");
   const table = `<div class="tablebox tpbox"><table class="tp"><caption class="sr">Transfer paths: projected points per gameweek before hits, net after hits, gain over holding</caption>
     <thead><tr><th class="sticky-col" scope="col">Path</th>${PG.map(gw => `<th class="n" scope="col">GW${gw}</th>`).join("")}<th class="n" scope="col">Net xP</th><th class="n" scope="col">vs Hold</th><th scope="col"><span class="sr">Action</span></th></tr></thead>
@@ -211,7 +211,7 @@ function vTpaths() {
     <div class="tp-foot"><span class="note">Cell values before hits · totals after hits${valid.some(r => r.filled?.length) ? " · * past the optimiser's plan: no transfers, best XI" : ""}</span>
       <details class="tp-calc"><summary>Calculation</summary>${tpCalc(valid, hold)}</details></div>
   </section>
-  <p class="note">Select a gameweek to inspect its moves. Use plan makes a path your active plan, which This week, Rivals and Edit all use. Saving or using a plan never sends transfers to FPL.</p>
+  <p class="note">Select a gameweek to inspect its moves. Use plan makes a path your active plan, which This week, Rivals and My team all use. Saving or using a plan never sends transfers to FPL.</p>
   <details class="panel tp-more"><summary>Strategy details: field ownership, haul chance, free transfers left</summary>${pvCompare()}</details>`;
 }
 function tpCalc(rows, hold) {
@@ -226,7 +226,7 @@ function tpCalc(rows, hold) {
 function tpStrip(r, g, rows) {
   const w = r.sc.weeks.find(x => x.gw === g), mv = r.moves.filter(m => m.gw === g);
   const tv = squadValue(w.sq), owned = new Set(D.squad.map(s => s.id));
-  const editTxt = r.active ? "Open in Edit ↗" : "Use and open in Edit ↗";
+  const editTxt = r.active ? "Open in My team ↗" : "Use and open in My team ↗";
   const extra = r.kind === "draft" ? `<div class="tp-tools">
       <label class="tp-ren">Rename <input id="tpRename" maxlength="24" value="${esc(r.name)}"></label><button class="btn sm" data-tpren="${esc(r.key)}">Save name</button>
       <button class="btn sm" data-tpdup="${esc(r.key)}" ${getDrafts().length >= 3 ? 'disabled title="3 paths saved"' : ""}>Duplicate</button>
@@ -247,7 +247,7 @@ function tpStrip(r, g, rows) {
       <div><dt>Captain</dt><dd>${esc(P[w.team.cap]?.name || "–")}</dd></div>
       <div><dt>Projected</dt><dd>${f1(w.team.pts)} xP${w.hits ? ` (${f1(w.team.pts - 4 * w.hits)} after hit)` : ""}</dd></div>
     </dl>
-    ${r.problems?.length ? `<p class="verdict tp-bad">Not a valid plan: ${esc(r.problems.join("; "))}. Fix it in Edit before using it.</p>` : ""}
+    ${r.problems?.length ? `<p class="verdict tp-bad">Not a valid plan: ${esc(r.problems.join("; "))}. Fix it in My team before using it.</p>` : ""}
     <p class="note">Bank uses your real selling prices for players you own and today's prices for players bought in the path; squad value is market value at today's prices, without the bank. Price changes before GW${g} aren't forecast.${r.active ? "" : " Editing makes this path your active plan (Undo is offered); changes there aren't saved back to this path unless you save them over it."}</p>
     ${extra}</section>`;
 }
@@ -313,16 +313,16 @@ function bindTpaths() {
     const r = tpFind($("#tpFrom").value), ds = tpIds(getDrafts()); if (!r || !r.sc || ds.length >= 3) return;
     const d = tpNewDraft(r, ($("#tpName").value || "").trim() || `Path ${ds.length + 1}`);
     setDrafts([...ds, d]); pick("d:" + d.id); TP.form = false; TP.undo = { list: ds };
-    TP.msg = `“${d.name}” created from ${r.name}. Select a gameweek to inspect it, or change it in Edit.`; render();
+    TP.msg = `“${d.name}” created from ${r.name}. Select a gameweek to inspect it, or change it in My team.`; render();
   };
   on("[data-tpuse]", b => {
     const r = tpFind(b.dataset.tpuse); if (!r || !r.sc) return;
     // Hold wipes your moves: the first tap asks, the second clears (Undo is still offered)
     if (r.kind === "hold" && SB.moves.length && !TP.armHold) { TP.armHold = true; render(); document.querySelector('[data-tpuse="hold"]')?.focus(); return; }
     TP.armHold = false;
-    if (r.problems?.length) { TP.msg = `${r.name} isn't a valid plan (${r.problems.join("; ")}). Fix it in Edit first.`; render(); return; }
+    if (r.problems?.length) { TP.msg = `${r.name} isn't a valid plan (${r.problems.join("; ")}). Fix it in My team first.`; render(); return; }
     tpActivate(r); TP.msg = ""; render();
-    toast(`${r.name} is now your active plan, used by This week, Rivals and Edit. Nothing is sent to FPL.`);
+    toast(`${r.name} is now your active plan, used by This week, Rivals and My team. Nothing is sent to FPL.`);
   });
   on("[data-tpedit]", b => {
     const [key, gw] = b.dataset.tpedit.split("|"), r = tpFind(key); if (!r) return;

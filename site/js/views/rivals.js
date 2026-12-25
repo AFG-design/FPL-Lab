@@ -47,7 +47,7 @@ const ukStamp = iso => new Date(iso).toLocaleString("en-GB", { day: "numeric", m
 const ukClock = x => new Date(x).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
 const ordn = n => n == null ? "–" : n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
 const ptsW = n => `${n} pt${Math.abs(n) === 1 ? "" : "s"}`;
-const signed = n => (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n);
+const signed = n => (n > 0 ? "+" : n < 0 ? "−" : "") + rankFmt(Math.abs(n));
 function tabsHtml(list, cur, { label, idp, data, panel }) {
   return `<div class="seg rv-tabs" role="tablist" aria-label="${label}">${list.map(([k, l]) => `<button type="button" role="tab" id="${idp}-${k}" data-${data}="${k}" aria-selected="${cur === k}" aria-controls="${panel}" tabindex="${cur === k ? 0 : -1}">${l}</button>`).join("")}</div>`;
 }
@@ -115,7 +115,7 @@ function rvStatus(C, sc) {
   const label = { final: `GW${g} · Final scores`, live: `GW${g} live`, pre: `GW${g} · Before kick-off`, nolive: `GW${g} in progress` }[ph];
   return `<div class="rv-status${ph === "live" ? " is-live" : ""}${stale ? " is-stale" : ""}">
     <b class="rv-phase">${ph === "live" ? '<span class="live-dot" aria-hidden="true"></span>' : ""}${label}</b>
-    <span class="rv-upd">Updated ${ukStamp(D.meta.built)} UK</span>
+    <span class="rv-upd">Updated ${ukStamp(D.meta.built)}</span>
     <span class="rv-poll muted" role="status">${POLL.busy ? "Checking for new scores…" : "Checks every 5 min"}</span>
     <button type="button" class="btn sm" data-rvrefresh="1"${POLL.busy ? ' aria-busy="true"' : ""}>${icon("refresh")}Refresh scores</button>
     ${stale ? `<p class="rv-stale" role="alert">${stale}</p>` : ""}</div>`;
@@ -149,7 +149,7 @@ function rvMoment(C, lg, me, R, sc) {
   if (line && hits.length) line += ` Scores are before ${hits.join(" and ")}, which the totals include.`;
   return `<section class="hero rv-moment rv-open" aria-labelledby="rvm-h"><span class="rv-eyebrow">Rivalry moment · after GW${g} · ${R.kind}</span>
     <h3 id="rvm-h" class="rv-headline">${head}</h3>${line ? `<p>${line}</p>` : ""}
-    <div class="rv-pair"><div><span>${ordn(me.rank)} · ${esc(me.player)}</span><b>${me.total}</b></div><div><span>${ordn(rv.rank)} · ${esc(rv.player)}</span><b>${rv.total}</b></div></div>
+    <div class="rv-pair"><div><span>${ordn(me.rank)} · ${esc(me.player)}</span><b>${rankFmt(me.total)}</b></div><div><span>${ordn(rv.rank)} · ${esc(rv.player)}</span><b>${rankFmt(rv.total)}</b></div></div>
     ${R.pinLost ? `<p class="note">Your pinned rival isn't in this league's latest data, so this is the closest manager instead.</p>` : ""}</section>`;
 }
 /* Where your planned team and a rival's differ: your ACTIVE Planner plan for the next GW (myTeam(): its XI, captain and
@@ -190,7 +190,7 @@ function rvTable(C, lg, sc, me) {
       <td class="rv-mgr">${who}${r.chip ? ` <span class="tag">${esc(CHIP_NAME[r.chip] || r.chip)}</span>` : ""}<span class="muted lg-team">${esc(r.team)}</span></td>
       <td class="n${gw != null && gw > 0 && gw === best ? " lg-best" : ""}"${hitTip(hit, gw)}>${gw ?? "–"}${gw > 0 && gw === best ? ' <span role="img" aria-label="Top GW score" title="Top GW score">★</span>' : ""}${live && src === "fpl" ? '<sup class="rv-fb" title="FPL league-table figure: no live picks for this manager">*</sup>' : ""}</td>
       <td class="n rv-hit">${hit == null ? '<span class="muted" title="Not known: no picks for this manager">–</span>' : hit > 0 ? `<span class="down">−${hit}</span>` : '<span class="muted">0</span>'}</td>
-      <td class="n"><b>${r.total ?? "–"}</b>${gap == null ? "" : `<small class="rv-gap-sm ${gap > 0 ? "down" : gap < 0 ? "up" : ""}">${signed(gap)}</small>`}</td><td class="n rv-c-gap ${gap > 0 ? "down" : gap < 0 ? "up" : ""}">${gap == null ? "" : signed(gap)}</td><td class="rv-c-chips">${chipBadges(r.chips)}</td></tr>`;
+      <td class="n"><b>${rankFmt(r.total)}</b>${gap == null ? "" : `<small class="rv-gap-sm ${gap > 0 ? "down" : gap < 0 ? "up" : ""}">${signed(gap)}</small>`}</td><td class="n rv-c-gap ${gap > 0 ? "down" : gap < 0 ? "up" : ""}">${gap == null ? "" : signed(gap)}</td><td class="rv-c-chips">${chipBadges(r.chips)}</td></tr>`;
   }).join("");
   const fb = live && lg.rows.some(r => sc.srcOf(r) === "fpl");
   const notes = [`Points are GW${g} points before hits, as FPL shows them; Hit is that manager's transfer cost (0 = none, – = not known). # and Total are FPL's official league rank and season total, which include hits. Arrows show places moved since the last gameweek. Gap is their total minus yours (under the total on phones).`];
@@ -219,7 +219,7 @@ function rvOdds(C, lg) {
   const rows = O.rows, mine = rows.find(r => by[r.entry]?.me), lastMost = rows.slice().sort((a, b) => b.plast - a.plast)[0];
   const show = rows.filter((r, i) => i < 5 || r === mine || r === lastMost);
   const tr = r => { const m = by[r.entry] || {};
-    return `<tr class="${m.me ? "mine" : ""}"><td class="rv-mgr">${m.me ? `<span class="pname">${esc(m.player || "")}</span> <span class="pill mut">You</span>` : `<span class="pname">${esc(m.player || "Manager " + r.entry)}</span>`}<span class="muted lg-team">${esc(m.team || "")} · ${m.total ?? "–"} pts now</span></td>
+    return `<tr class="${m.me ? "mine" : ""}"><td class="rv-mgr">${m.me ? `<span class="pname">${esc(m.player || "")}</span> <span class="pill mut">You</span>` : `<span class="pname">${esc(m.player || "Manager " + r.entry)}</span>`}<span class="muted lg-team">${esc(m.team || "")} · ${rankFmt(m.total)} pts now</span></td>
       <td class="n"><b>${oddsPct(r.p1)}</b></td><td class="n">${oddsPct(r.p3)}</td><td class="n">${oddsPct(r.plast)}</td></tr>`; };
   const table = rs => `<div class="tablebox league rv-table"><table><thead><tr><th scope="col">Manager</th><th class="n" scope="col">1st</th><th class="n" scope="col">Top 3</th><th class="n" scope="col">Last</th></tr></thead><tbody>${rs.map(tr).join("")}</tbody></table></div>`;
   const more = rows.length > show.length ? `<details class="rv-odds-all"><summary>All ${rows.length} managers</summary>${table(rows)}</details>` : "";
@@ -231,7 +231,7 @@ function rvOdds(C, lg) {
     const fmt = list => list.map(c => `${esc(P[c.id]?.name || "Player " + c.id)} (${f1(c.xp)} xP) ${oddsPct(c.p1)}`).join(" · ");
     if (dist === false) {
       const moeTxt = typeof O.captain.margin === "number" ? ` (±${(O.captain.margin * 100).toFixed(1)} pp)` : "";
-      cap = `<p class="rv-odds-cap"><b>Your captain for GW${O.captain.gw}:</b> no real difference — ${fmt(co)} <span class="muted">chance you finish 1st</span></p>
+      cap = `<p class="rv-odds-cap"><b>Your captain for GW${O.captain.gw}:</b> no real difference. ${fmt(co)} <span class="muted">chance you finish 1st</span></p>
         <p class="note">Within the ${O.runs.toLocaleString("en-GB")}-run simulation margin${moeTxt}: next week's captain barely moves your title chances.</p>`;
     } else {
       const ranked = dist === true ? co.slice().sort((a, b) => b.p1 - a.p1 || b.xp - a.xp) : co;
@@ -240,7 +240,7 @@ function rvOdds(C, lg) {
   }
   const left = O.left_out?.length ? `<p class="note">Left out: ${O.left_out.map(x => `${esc(by[x.entry]?.player || "Manager " + x.entry)} (${esc(x.why)})`).join("; ")}. The odds are among the other ${O.n}.</p>` : "";
   const notes = [`Chances from ${O.runs.toLocaleString("en-GB")} simulated rest-of-seasons (GW${O.gws[0]}–${O.gws[1]}) from today's league totals, using each player's projected points (xP), with team-mates and opponents sharing each match's scoreline.`,
-    `<span class="pill warn">Assumed</span> Every manager keeps their GW${O.picks_gw} squad and bench order to the end of the season: no transfers, hits or chips. Each week they captain their highest-xP starter, and automatic subs apply. Nobody's future transfers are known, so treat this as how the squads stand today, not a forecast.`];
+    `<span class="pill warn">Assumed</span> Every manager keeps their GW${O.picks_gw} squad and bench order to the end of the season: no transfers, hits or chips. Each week they captain their highest-xP starter, and auto-subs apply. Nobody's future transfers are known, so treat this as how the squads stand today, not a forecast.`];
   if (O.in_play) notes.push(`GW${C.gw} is still being played: the totals include its points so far, but its remaining matches aren't simulated.`);
   return `<section class="panel rv-odds" aria-labelledby="rvo-h">${head}${cap}${table(show)}${more}${left}${notes.map(n => `<p class="note">${n}</p>`).join("")}</section>`;
 }
@@ -271,7 +271,7 @@ function vH2H(C, lg) {
   const gw = sc.gwOf(rv), hit = sc.hitOf(rv), gap = me?.total != null && rv.total != null ? me.total - rv.total : null;
   const st = chipState(rv.chips), [ha, hb] = chipHalf(), capId = rv.picks?.find(([, m]) => m >= 2)?.[0];
   const dl = [["Team", esc(rv.team)], ["League rank", `${ordn(rv.rank)}${rv.last_rank && rv.rank ? ` (${ordn(rv.last_rank)} before GW${C.gw})` : ""}`],
-    ["Official total", `${rv.total ?? "–"}${gap != null ? ` · you ${gap > 0 ? `lead by ${gap}` : gap < 0 ? `trail by ${-gap}` : "are level"}` : ""}`],
+    ["Official total", `${rankFmt(rv.total)}${gap != null ? ` · you ${gap > 0 ? `lead by ${gap}` : gap < 0 ? `trail by ${-gap}` : "are level"}` : ""}`],
     [`GW${C.gw} points`, `${gw ?? "–"}${hit > 0 ? ` before a −${hit} hit` : hit === 0 ? " · no hit" : ""}`],
     ["Last captain", capId ? esc(P[capId]?.name || "?") : "Not known"],
     [`Chip in GW${C.gw}`, rv.chip ? esc(CHIP_NAME[rv.chip] || rv.chip) : rv.picks ? "None" : "Not known"],
@@ -300,14 +300,14 @@ const AWARDS = {
   totw: ["Transfer of the Week", "Net points from the week's transfers, after hits."],
   climber: ["Biggest Climber", "Places gained in the official league table."],
   wall: ["The Wall", "Keeper and defenders in the final XI combined."],
-  bench: ["Bench Rescue", "Best single automatic substitution."],
+  bench: ["Bench Rescue", "Best single auto-sub."],
   blueprint: ["The Blueprint", "Starters shared with the league's template XI."],
   grain: ["Against the Grain", "Points from starters picked by under 20%."],
   hits: ["Hit Parade", "Points spent on transfer hits."],
   shuffler: ["Team Sheet Shuffler", "Transfers made, including chip weeks."],
 };
 const AW_NONE = { totw: "Nobody made a permanent transfer (Free Hit squads aren't counted).", climber: "Nobody moved up the table.", wall: "No final XIs were available.",
-  bench: "No automatic substitution scored.", blueprint: "No starting XIs were available.", grain: "No starter picked by under 20% scored.", hits: "Nobody took a hit.", shuffler: "Nobody made a transfer." };
+  bench: "No auto-sub scored.", blueprint: "No starting XIs were available.", grain: "No starter picked by under 20% scored.", hits: "Nobody took a hit.", shuffler: "Nobody made a transfer." };
 const AW = { data: null, busy: false, err: null };
 function loadAwards() {
   if (AW.busy || AW.data) return;
@@ -328,7 +328,7 @@ function awExplain(k, a) {
   const txt = {
     totw: () => `${nm}: arrivals scored ${p.pin} (${list(p.ins) || "none"}); departures ${p.pout} (${list(p.outs) || "none"}); hits ${p.hit}. ${p.pin} − ${p.pout} − ${p.hit} = ${signed(p.value)}.`,
     climber: () => `${nm} moved from ${ordn(p.before)} to ${ordn(p.after)}.`,
-    wall: () => `${nm}'s keeper scored ${p.gk} and defenders ${p.df}, in the final XI after automatic subs.`,
+    wall: () => `${nm}'s keeper scored ${p.gk} and defenders ${p.df}, in the final XI after auto-subs.`,
     bench: () => `${esc(p.sub_in)} came on for ${esc(p.sub_out)} in ${nm}'s team and scored ${p.value}.`,
     blueprint: () => `Template XI, the most-selected legal XI from ${a.ref_n} starting XIs: ${(a.ref || []).map(esc).join(", ")}.`,
     grain: () => `${nm}: ${p.players.map(([n, v, c]) => `${esc(n)} ${v} (in ${c} of ${a.base} XIs)`).join(", ")}.`,
@@ -399,7 +399,7 @@ function vField(C) {
   const warn = [];
   if (C.gw !== D.meta.cur_gw) warn.push(`This sample is from GW${C.gw}; this week's is taken after the deadline.`);
   if (C.complete === false) warn.push(`Some requests failed when the sample was taken (${C.failed}), so it has fewer teams than planned.`);
-  const multTxt = m => m === 2 ? `<span class="pill warn">C</span>` : m === 1 ? "XI" : `<span class="muted">—</span>`;
+  const multTxt = m => m === 2 ? `<span class="pill warn">C</span>` : m === 1 ? "XI" : `<span class="muted">–</span>`;
   const tbl = (list, head) => `<div class="tablebox"><table><thead><tr><th>${head}</th><th class="n">${term("xp", "xP")}</th><th class="n">${term("eo", "EO")}</th><th class="n">You</th><th class="n">${term("swing", "Swing")}</th></tr></thead><tbody>${list.map(r => `<tr class="${MINE.has(r.id) ? "mine" : ""}"><td><button data-p="${r.id}" class="pname linkish">${esc(P[r.id].name)}</button> <span class="muted">${T[P[r.id].team].short}</span></td><td class="n">${f1(r.x)}</td><td class="n">${Math.round(r.eo * 100)}%</td><td class="n">${multTxt(r.mine)}</td><td class="n ${r.impact > 0 ? "up" : "down"}">${sgn(r.impact)}</td></tr>`).join("") || `<tr><td colspan="5" class="muted">None</td></tr>`}</tbody></table></div>`;
   const li = r => `<li><span><button type="button" data-p="${r.id}" class="pname linkish">${esc(P[r.id].name)}</button> <span class="muted">${T_TEAM(r.id)} · ${Math.round(r.eo * 100)}% EO</span></span><b class="${r.impact > 0 ? "up" : "down"}">${sgn(r.impact)}</b></li>`;
   let main;
@@ -455,11 +455,11 @@ function watchPanel() {
   if (sel) {
     const mi = {}; mine.forEach(h => mi[h.gw] = h);
     const rows = (sel.hist || []).slice(-6).reverse().map(([gw, pts, rank]) => { const m = mi[gw]; const d = m ? m.pts - pts : null;
-      return `<tr><td>${gw}</td><td class="n">${m ? m.pts : "–"}</td><td class="n">${pts}</td><td class="n ${d > 0 ? "up" : d < 0 ? "down" : ""}">${d == null ? "" : (d > 0 ? "+" : "") + d}</td><td class="n">${rankFmt(m?.rank)}</td><td class="n">${rankFmt(rank)}</td></tr>`; }).join("");
+      return `<tr><td>${gw}</td><td class="n">${m ? m.pts : "–"}</td><td class="n">${pts}</td><td class="n ${d > 0 ? "up" : d < 0 ? "down" : ""}">${d == null ? "" : signed(d)}</td><td class="n">${rankFmt(m?.rank)}</td><td class="n">${rankFmt(rank)}</td></tr>`; }).join("");
     const gap = sel.total != null ? D.manager.points - sel.total : null;
     body = `<div class="kpis" style="margin:12px 0">
         <div class="kpi"><span class="lbl">Their rank</span><b>${rankFmt(sel.rank)}</b><span class="delta muted">yours ${rankFmt(D.manager.rank)}</span></div>
-        <div class="kpi"><span class="lbl">Points gap</span><b class="${gap >= 0 ? "up" : "down"}">${gap == null ? "–" : (gap > 0 ? "+" : gap < 0 ? "−" : "") + Math.abs(gap)}</b><span class="delta muted">${sel.total ?? "–"} total</span></div>
+        <div class="kpi"><span class="lbl">Points gap</span><b class="${gap >= 0 ? "up" : "down"}">${gap == null ? "–" : (gap > 0 ? "+" : gap < 0 ? "−" : "") + rankFmt(Math.abs(gap))}</b><span class="delta muted">${rankFmt(sel.total)} total</span></div>
         ${sel.value != null ? `<div class="kpi"><span class="lbl">Team value</span><b>${money(sel.value)}</b><span class="delta muted">bank ${money(sel.bank)} · yours ${money(D.manager.value)}</span></div>` : ""}
       </div>
       ${teamCompare(sel, { gw: sel.gw || D.crowd?.gw || D.meta.cur_gw })}
@@ -513,13 +513,12 @@ function eliteGapPanel(C) {
   const pc = x => `${x.toFixed(0)}%`;
   const nm = i => `<button data-p="${i}" class="pname linkish">${esc(P[i].name)}</button> <span class="muted">${T_TEAM(i)}</span>`;
   const tbl = (list, head, cells) => `<div class="tablebox"><table><thead><tr><th>${head}</th>${cells.map(c => `<th class="n">${c[0]}</th>`).join("")}</tr></thead><tbody>${list.map(i => `<tr class="${MINE.has(i) ? "mine" : ""}"><td>${nm(i)}</td>${cells.map(c => `<td class="n">${c[1](i)}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="${cells.length + 1}" class="muted">None</td></tr>`}</tbody></table></div>`;
-  const gapCells = [["Top 10k", i => pc(TK.own[i] || 0)], ["Everyone", i => pc(P[i].own || 0)], ["Gap", i => `<b class="${gap(i) > 0 ? "up" : "down"}">${gap(i) > 0 ? "+" : ""}${gap(i).toFixed(0)}</b>`]];
-  const NAMES = { bboost: "Bench Boost", "3xc": "Triple Captain", freehit: "Free Hit", wildcard: "Wildcard" };
-  const chips = Object.keys(NAMES).map(k => `<tr><td>${NAMES[k]}</td><td class="n">${TK.chips?.[k] != null ? `${TK.chips[k].toFixed(1)}%` : "0%"}</td><td class="n">${C.overall_chips?.[k] != null ? `${C.overall_chips[k].toFixed(1)}%` : "–"}</td></tr>`).join("");
+  const gapCells = [["Top 10k", i => pc(TK.own[i] || 0)], ["Everyone", i => pc(P[i].own || 0)], ["Gap", i => `<b class="${gap(i) > 0 ? "up" : "down"}">${signed(Math.round(gap(i)))}</b>`]];
+  const chips = Object.keys(CHIP_NAME).map(k => `<tr><td>${CHIP_NAME[k]}</td><td class="n">${TK.chips?.[k] != null ? `${TK.chips[k].toFixed(1)}%` : "0%"}</td><td class="n">${C.overall_chips?.[k] != null ? `${C.overall_chips[k].toFixed(1)}%` : "–"}</td></tr>`).join("");
   const notes = [];
   if (C.gw !== D.meta.cur_gw) notes.push(`This sample is from GW${C.gw}; this week's is taken after the deadline.`);
   if (C.complete === false) notes.push(`Some requests failed when it was taken (${C.failed}), so it's smaller than planned.`);
-  return `<div class="panel rv-elite"><div class="bar"><h3 class="rv-h">Top 10k v everyone</h3><span class="muted">GW${C.gw} ownership and selection</span></div>
+  return `<div class="panel rv-elite"><div class="bar"><h3 class="rv-h">Top 10k vs everyone</h3><span class="muted">GW${C.gw} ownership and selection</span></div>
     <p class="note" style="margin-top:0">Where the top 10,000 managers (${TK.n.toLocaleString("en-GB")} teams sampled) differ from all ${C.total_players ? C.total_players.toLocaleString("en-GB") : "FPL"} managers. Ownership is the share of teams that own him.${notes.length ? " " + notes.join(" ") : ""}</p>
     <details class="rv-more"><summary>Ownership gaps in both directions</summary><div class="statgrid"><div><h4 style="margin-bottom:8px">The top 10k own more</h4>${tbl(fav, "Player", gapCells)}</div>
     <div><h4 style="margin-bottom:8px">Everyone owns more</h4>${tbl(avoid, "Player", gapCells)}</div></div></details>

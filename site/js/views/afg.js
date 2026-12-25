@@ -42,7 +42,7 @@ function afgWhy(a, { limit = 9, compact = false } = {}) {
   if (!a || !a.why.length) return `<p class="note" style="margin:0">No fan factors: the AFG number is the model's.</p>`;
   const list = a.why.slice().sort((x, y) => Math.abs(y[1]) - Math.abs(x[1])).slice(0, limit);
   return `<ul class="afg-why${compact ? " compact" : ""}">${list.map(([k, v, t]) => `<li>
-    <span class="afg-k">${AFG_KIND[k] || k}${v ? ` <b class="${v > 0 ? "up" : "down"}">${sgn(v)}</b>` : ' <span class="muted">shown only</span>'}</span>
+    <span class="afg-k">${AFG_KIND[k] || k}${v ? ` <b class="${v >= 0.05 ? "up" : v <= -0.05 ? "down" : ""}">${sgn(v)}</b>` : ' <span class="muted">shown only</span>'}</span>
     <span class="afg-t">${esc(t)}</span></li>`).join("")}</ul>`;
 }
 const afgFx = (i, g) => fxFor(P[i].team, g).map(x => fdrChip(x, { gw: g, size: "xs" })).join("") || blankChip(g);
@@ -71,12 +71,12 @@ function afgScoreboard() {
   const btTiles = bt ? `<h3 style="margin:16px 0 6px">Tested on ${bt.season.replace("-", "/")} first</h3>
     <p class="note" style="margin-top:0">Every gameweek of last season re-run with only the records available at the time.</p>
     <div class="kpis">
-      <div class="kpi"><span class="lbl">Captain points, ${bt.gws} GWs</span><b>${bt.cap_afg} <span class="muted afg-v">v ${bt.cap_model}</span></b><span class="delta muted">AFG v model, different pick in ${bt.cap_diff_weeks} weeks</span></div>
+      <div class="kpi"><span class="lbl">Captain points, ${bt.gws} GWs</span><b>${bt.cap_afg} <span class="muted afg-v">vs ${bt.cap_model}</span></b><span class="delta muted">AFG vs model, different pick in ${bt.cap_diff_weeks} weeks</span></div>
       <div class="kpi"><span class="lbl">Nudges in the right direction</span><b>${Math.round(bt.calls_right / bt.calls * 100)}%</b><span class="delta muted">${bt.calls.toLocaleString("en-GB")} calls; 50% is a coin flip</span></div>
-      <div class="kpi"><span class="lbl">Average miss per player</span><b>${bt.mae_afg.toFixed(2)} <span class="muted afg-v">v ${bt.mae_model.toFixed(2)}</span></b><span class="delta muted">AFG v model, lower is better</span></div>
+      <div class="kpi"><span class="lbl">Average miss per player</span><b>${bt.mae_afg.toFixed(2)} <span class="muted afg-v">vs ${bt.mae_model.toFixed(2)}</span></b><span class="delta muted">AFG vs model, lower is better</span></div>
     </div>` : "";
   if (!B.length) {
-    return `<div class="panel"><h2 style="margin-bottom:8px">Scoreboard: AFG v the model</h2>
+    return `<div class="panel"><h2 style="margin-bottom:8px">Scoreboard: AFG vs the model</h2>
       <p>Each week AFG's captain, best XI and punts are saved before the deadline next to the model's, then marked once the gameweek finishes. The first results appear after GW${D.afg.gw}.</p>${btTiles}</div>`;
   }
   // Running scores, one contest per gameweek (per punt for punts); the higher points win, the lower average miss wins.
@@ -90,24 +90,24 @@ function afgScoreboard() {
   };
   const maeW = B.filter(w => w.mae_afg != null && w.mae_model != null);
   const mini = (t, what) => scoreline("AFG", "Model", t, { what, mini: true });
-  return `<div class="panel"><div class="bar"><h2>Scoreboard: AFG v the model</h2><span class="tag">${B.length} GW${B.length > 1 ? "s" : ""}</span></div>
+  return `<div class="panel"><div class="bar"><h2>Scoreboard: AFG vs the model</h2><span class="tag">${B.length} GW${B.length > 1 ? "s" : ""}</span></div>
     ${scoreline("AFG", "Model", sc.xi)}
     <p class="note" style="margin:-6px 0 12px">Gameweeks won on best XI points (with captain). The small scores below are gameweeks won on each part, and punts won one by one.</p>
     <div class="kpis">
-      <div class="kpi"><span class="lbl">Captain points</span><b>${sum("afg_cap_pts")} <span class="muted afg-v">v ${sum("model_cap_pts")}</span></b><span class="delta">${lead(sum("afg_cap_pts"), sum("model_cap_pts"))}</span>${mini(sc.cap, "gameweeks")}</div>
-      <div class="kpi"><span class="lbl">Best XI points (with captain)</span><b>${sum("afg_xi_pts")} <span class="muted afg-v">v ${sum("model_xi_pts")}</span></b><span class="delta">${lead(sum("afg_xi_pts"), sum("model_xi_pts"))}</span></div>
-      <div class="kpi"><span class="lbl">Punts v the model's swap</span><b>${pIn} <span class="muted afg-v">v ${pAlt}</span></b><span class="delta">${punts.length ? lead(pIn, pAlt) : '<span class="muted">No punts yet</span>'}</span>${punts.length ? mini(sc.punt, "punts") : ""}</div>
-      <div class="kpi"><span class="lbl">Average miss, weekly mean</span><b>${maeW.length ? (maeW.reduce((a, w) => a + w.mae_afg, 0) / maeW.length).toFixed(2) : "–"} <span class="muted afg-v">v ${maeW.length ? (maeW.reduce((a, w) => a + w.mae_model, 0) / maeW.length).toFixed(2) : "–"}</span></b><span class="delta muted">AFG v model, lower is better</span>${maeW.length ? mini(sc.mae, "gameweeks") : ""}</div>
+      <div class="kpi"><span class="lbl">Captain points</span><b>${sum("afg_cap_pts")} <span class="muted afg-v">vs ${sum("model_cap_pts")}</span></b><span class="delta">${lead(sum("afg_cap_pts"), sum("model_cap_pts"))}</span>${mini(sc.cap, "gameweeks")}</div>
+      <div class="kpi"><span class="lbl">Best XI points (with captain)</span><b>${sum("afg_xi_pts")} <span class="muted afg-v">vs ${sum("model_xi_pts")}</span></b><span class="delta">${lead(sum("afg_xi_pts"), sum("model_xi_pts"))}</span></div>
+      <div class="kpi"><span class="lbl">Punts vs the model's swap</span><b>${pIn} <span class="muted afg-v">vs ${pAlt}</span></b><span class="delta">${punts.length ? lead(pIn, pAlt) : '<span class="muted">No punts yet</span>'}</span>${punts.length ? mini(sc.punt, "punts") : ""}</div>
+      <div class="kpi"><span class="lbl">Average miss per gameweek</span><b>${maeW.length ? (maeW.reduce((a, w) => a + w.mae_afg, 0) / maeW.length).toFixed(2) : "–"} <span class="muted afg-v">vs ${maeW.length ? (maeW.reduce((a, w) => a + w.mae_model, 0) / maeW.length).toFixed(2) : "–"}</span></b><span class="delta muted">AFG vs model, lower is better</span>${maeW.length ? mini(sc.mae, "gameweeks") : ""}</div>
       <div class="kpi"><span class="lbl">Nudges right</span><b>${calls ? Math.round(right / calls * 100) + "%" : "–"}</b><span class="delta muted">${right} of ${calls}; 50% is a coin flip</span></div>
     </div>
-    <div class="tablebox" style="margin-top:12px"><table><thead><tr><th>GW</th><th>AFG captain</th><th>Model captain</th><th class="n">XI pts</th><th>Punts (AFG v model)</th><th class="n">Nudges right</th><th class="n">Avg miss</th></tr></thead>
+    <div class="tablebox" style="margin-top:12px"><table><thead><tr><th>GW</th><th>AFG captain</th><th>Model captain</th><th class="n">XI pts</th><th>Punts (AFG vs model)</th><th class="n">Nudges right</th><th class="n">Avg miss</th></tr></thead>
     <tbody>${B.slice().reverse().map(w => `<tr><td>GW${w.gw}</td>
-      <td>${nm(w.afg_cap)} <b>${w.afg_cap_pts}</b></td><td>${nm(w.model_cap)} <b>${w.model_cap_pts}</b></td>
-      <td class="n">${w.afg_xi_pts} v ${w.model_xi_pts}</td>
-      <td>${w.punts.length ? w.punts.map(m => `${nm(m.in)} ${m.in_pts} v ${nm(m.alt)} ${m.alt_pts ?? "–"}`).join("<br>") : '<span class="muted">None</span>'}</td>
+      <td>${nm(w.afg_cap)} <b>${rankFmt(w.afg_cap_pts)}</b></td><td>${nm(w.model_cap)} <b>${rankFmt(w.model_cap_pts)}</b></td>
+      <td class="n">${w.afg_xi_pts} vs ${w.model_xi_pts}</td>
+      <td>${w.punts.length ? w.punts.map(m => `${nm(m.in)} ${rankFmt(m.in_pts)} vs ${nm(m.alt)} ${rankFmt(m.alt_pts)}`).join("<br>") : '<span class="muted">None</span>'}</td>
       <td class="n">${w.calls ? `${w.calls_right}/${w.calls}` : "–"}</td>
-      <td class="n">${w.mae_afg != null ? `${w.mae_afg.toFixed(2)} v ${w.mae_model.toFixed(2)}` : "–"}</td></tr>`).join("")}</tbody></table></div>
-    <p class="note">Captain points are doubled. Punts are scored on the week they were suggested, against the model's best like-for-like swap for the same player. Avg miss: AFG v model across every player who played in the three weeks before.</p>
+      <td class="n">${w.mae_afg != null ? `${w.mae_afg.toFixed(2)} vs ${w.mae_model.toFixed(2)}` : "–"}</td></tr>`).join("")}</tbody></table></div>
+    <p class="note">Captain points are doubled. Punts are scored on the week they were suggested, against the model's best like-for-like swap for the same player. Avg miss: AFG vs model across every player who played in the three weeks before.</p>
     ${btTiles}</div>`;
 }
 

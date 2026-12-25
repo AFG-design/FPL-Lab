@@ -189,7 +189,7 @@ function setPiecesHTML() {
   const logNote = SP.status === "seed_failed" ? "Change history unavailable this update: it will be restored on a later one."
     : SP.status === "unreadable" ? "Change history couldn't be read this update: the list below may be out of date." : "";
   return `<div class="panel"><h3>Set pieces and penalties</h3><p class="note" style="margin-top:0">First choice on top, back-up underneath, from FPL's own data. Penalty takers already get a small boost in the projections.</p>${logNote ? `<ul class="alerts" style="margin-bottom:12px"><li class="warn"><span>${logNote}</span></li></ul>` : ""}
-    ${ch.length ? `<ul class="alerts" style="margin-bottom:12px">${ch.map(c => `<li class="warn"><span>${c.date}: ${T[c.team]?.name} ${label[c.type]} now ${c.new && P[c.new] ? esc(P[c.new].name) : "unknown"}${c.old && P[c.old] ? ` (was ${esc(P[c.old].name)})` : ""}.</span></li>`).join("")}</ul>` : `<p class="note">Changes to first-choice takers will be listed here as FPL updates them.</p>`}
+    ${ch.length ? `<ul class="alerts" style="margin-bottom:12px">${ch.map(c => `<li class="warn"><span>${styDate(c.date)}: ${T[c.team]?.name} ${label[c.type]} now ${c.new && P[c.new] ? esc(P[c.new].name) : "unknown"}${c.old && P[c.old] ? ` (was ${esc(P[c.old].name)})` : ""}.</span></li>`).join("")}</ul>` : `<p class="note">Changes to first-choice takers will be listed here as FPL updates them.</p>`}
     <div class="tablebox" style="max-height:480px"><table><thead><tr><th>Team</th><th>Penalties</th><th>Corners</th><th>Free kicks</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
 }
 
@@ -208,7 +208,7 @@ function pricesHTML() {
   const pr = p => p.price_proj?.[0];
   const recNote = v => { const r = priceRecord(v); return r ? `: ${r.pct}% of players this close changed price that night (${r.n} cases)` : ""; };
   const chance = p => { const r = priceRecord(pr(p)); return r ? `<b>${r.pct}%</b> <span class="muted">(${r.n})</span>` : '<span class="muted">–</span>'; };
-  const row = p => `<tr class="${MINE.has(p.id) ? "mine" : ""}"><td class="sticky-col"><button data-p="${p.id}" class="pname linkish">${esc(p.name)}</button>${squadBadge(p.id)}${statFlagPill(p)} <span class="muted">${T[p.team].short} ${p.pos}</span></td><td class="n">${p.price.toFixed(1)}</td><td>${priceCell(p)}</td><td class="n">${chance(p)}</td><td class="n">${(p.tin - p.tout).toLocaleString("en-GB")}</td></tr>`;
+  const row = p => `<tr class="${MINE.has(p.id) ? "mine" : ""}"><td class="sticky-col"><button data-p="${p.id}" class="pname linkish">${esc(p.name)}</button>${squadBadge(p.id)}${statFlagPill(p)} <span class="muted">${T[p.team].short} ${p.pos}</span></td><td class="n">${p.price.toFixed(1)}</td><td>${priceCell(p)}</td><td class="n">${chance(p)}</td><td class="n">${rankFmt(p.tin - p.tout)}</td></tr>`;
   const tbl = list => `<div class="tablebox"><table><thead><tr><th class="sticky-col">Player</th><th class="n">£m</th><th>FPL projection</th><th class="n">Our record</th><th class="n">Net transfers</th></tr></thead><tbody>${list.map(row).join("") || '<tr><td colspan="5" class="muted">None close</td></tr>'}</tbody></table></div>`;
   const risers = D.players.filter(p => priceRising(pr(p))).sort((a, b) => pr(b) - pr(a)).slice(0, 12);
   const fallers = D.players.filter(p => priceFalling(pr(p))).sort((a, b) => pr(a) - pr(b)).slice(0, 12);
@@ -224,7 +224,7 @@ function pricesHTML() {
       : ["info", `<b>${esc(p.name)}</b> is ${priceMove(pr(p))}${recNote(pr(p))}.`]),
   ];
   const last = PR?.last;
-  const lastHTML = last && last.rows.length ? `<ul class="alerts">${last.rows.slice().sort((a, b) => b[2] - a[2]).slice(0, 16).map(([id, p0, ch]) => `<li class="${ch > 0 ? "good" : "bad"}"><span><b>${esc(P[id]?.name || id)}</b> ${ch > 0 ? "▲" : "▼"} £${(Math.abs(ch) / 10).toFixed(1)}m <span class="muted">· FPL had ${p0.toFixed(0)}%${Math.abs(p0) < 50 ? " (a surprise)" : ""}</span></span></li>`).join("")}</ul>`
+  const lastHTML = last && last.rows.length ? `<ul class="alerts">${last.rows.slice().sort((a, b) => b[2] - a[2]).slice(0, 16).map(([id, p0, ch]) => `<li class="${ch > 0 ? "good" : "bad"}"><span><b>${esc(P[id]?.name || id)}</b> ${ch > 0 ? "▲" : "▼"} £${(Math.abs(ch) / 10).toFixed(1)}m <span class="muted">· FPL had ${rankFmt(Math.round(p0))}%${Math.abs(p0) < 50 ? " (a surprise)" : ""}</span></span></li>`).join("")}</ul>`
     : `<p class="muted">${PR?.nights ? "No price changes at the last update." : "The first night of tracking finishes after the next update."}</p>`;
   const B = PR?.bands || [];
   const rec = ["100%+", "90–100%", "75–90%", "50–75%"].map(lab => { const r = B.find(x => x.dir === "rise" && x.band === lab), f = B.find(x => x.dir === "fall" && x.band === lab);
