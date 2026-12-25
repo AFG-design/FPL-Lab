@@ -8,6 +8,11 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 25 Dec 2026: FL-370 and FL-371, xP stays un-squashed, with a small cut in the middle
+Going back to the old, squashed xP scale was tested and dropped (FL-370): it makes the average number a little truer but sets the
+best players about 0.25 too low. FL-371 goes after the actual fault instead: players projected 2 to 3.5 points a match lose 0.15,
+because they kept scoring less than projected. On probation until the season-end re-check. Details in `docs/model-log.md`.
+
 ## 24 Dec 2026: FL-368, My team and Build are one tab
 The owner asked whether My team and Build could be one tab. They could: both showed the same pitch, and each had its own way of
 making transfers. My team now becomes a draft when you take a player out or swap him, with the bank, transfers and hit on show and one

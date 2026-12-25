@@ -2,6 +2,10 @@
 
 ## On probation (Adopt as Marginal): re-check list
 Re-run each with `bench.py` at the stated time, candidate = the old value against main. Revert if the gain has gone.
+- **mid_cut 0.15 (FL-371)** (proposed 25 Dec 2026, entry below). Accuracy change. Re-check at season end against
+  `{"mid_cut": 0.0}`: pooled squared miss `−0.0142 [−0.0213, −0.0068]`, and this season alone (not one of the two it was
+  shaped on) `−0.0070 [−0.0207, +0.0073]`. Revert if the gain has gone, or if this season as a whole shows none. Also
+  drop it if the sub chance behind part of it is fixed: the two would take the same points off twice.
 - **xi_w (FL-352)** (adopted 24 Dec 2026, entry below). Accuracy change. Re-check at season end against `{"xi_w": 0.0}`: pooled
   squared miss `−0.0103 [−0.0153, −0.0053]`, and this season with the status log, start-chance Brier
   `−0.00118 [−0.00186, −0.00051]`. Revert if the squared-miss gain has gone.
@@ -87,6 +91,12 @@ this list and the log for the parameter or part; quote the earlier result in the
 - **Attackers below outside models (FPL Review, Pundit, Solio)**: asked twice. GW8 Haaland (23 Oct, "Haaland
   under-projection"): a Haaland effect, not a top-end one; global fixes all hurt captain picks. GW14 forwards
   (2 Dec, "Less top-end squash"): ~0.35 of the ~0.9 gap is calibration, rest goals and minutes; nothing adopted.
+- **Back to the old xP scale (`cal_slope 0.95 / cal_int 0.04`, FL-370)** (25 Dec 2026): pooled squared miss `−0.0072 [−0.0136,
+  −0.0000]`, but it sets 5+ xP players about 0.25 too low (10 segments flagged) and the replay showed clear harm. `mid_cut`
+  (FL-371) gets about twice the gain and leaves top players alone.
+- **Sub chance as `(1 − start chance) × xc` on its own (FL-371 V1)** (25 Dec 2026): a real error (22% projected against 12% real
+  for players on 2–4 xP), but fixing only it gave no squared-miss gain (`−0.0016 [−0.0083, +0.0061]`), pushed forwards on
+  2–3 xP too low and tripped the no-harm check. Needs the rest of the xP re-fitted with it.
 - **Planner on the old xP scale, raw xP on the page** (23 Dec, FL-338): fresh seeds 5–9 `−15.4 [−186, +155]`, Balanced
   `−31.6`; FL-333's clear harm on seeds 0–4 didn't repeat.
 - **Final calibration `cal_slope` / `cal_int`** (replay, 2 Dec FL-291: V3 `0.95/0.04` passes squared miss but fails the
@@ -159,6 +169,49 @@ this list and the log for the parameter or part; quote the earlier result in the
 What has been tested on the projection model, with results, so ideas aren't re-tried blindly.
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
+
+## 25 Dec 2026 — FL-371: mid-range cut (`mid_cut = 0.15`) (accuracy change, Adopt as Marginal)
+
+- **Log check:** searched for `p_sub`, `cameo`, `sub chance`, `2–4 xP`, `mid-range`, `compression`, `cal_slope`, `cal_int`. FL-236 (20 Nov) named the sub-chance formula as an error ("combines `xmins`'s conditional `cameo_model` as `p_sub = min(xc, 1 - xs)` rather than `(1 - xs) * xc`") but only tested it inside a bigger minutes rebuild that failed. The nearest calibration test is the "top-end hinge" (24 Nov, `+0.14 × max(0, raw − 2.4)`), which lifted the top instead of lowering the middle: picks −0.027 [−0.070, +0.011], judged as a tweak and not adopted. The others (2 Dec, FL-294, FL-333) were straight lines, which move the top players as well.
+- **What was wrong:** players projected 2–4 xP scored about 0.17 less than that in 2024/25 and 2025/26. About 0.10 of it is appearance points: they came off the bench 12% of the time against 22% projected. Players on 5+ xP were about right (−0.002).
+- **Kind and variants (set in the backlog sheet before any run):** two separate candidates. V1 known-error fix: `p_sub = (1 − xs) × xc`. V2 accuracy change: take 0.15 a match off a projection of 2–3.5, fading to 0 at 1.5 and 4 (`fplmodel.mid_cut`). Disclosure: V2's band and size were read off 2024/25 and 2025/26, the same seasons that decide, so its interval is flattering. This season wasn't used to shape it.
+
+  | | V1 sub chance | V2 `mid_cut` 0.15 |
+  |---|---|---|
+  | Pooled 5-GW picks | −0.032 [−0.120, +0.053] | −0.039 [−0.092, +0.014] |
+  | Pooled part score | Assists +0.00046 [+0.00012, +0.00079] worse | – (parts unchanged) |
+  | **Pooled squared miss (deciding, V2)** | −0.0016 [−0.0083, +0.0061] | **−0.0142 [−0.0213, −0.0068]** |
+  | 5-GW picks 2024/25 · 2025/26 · now | −0.02 · −0.04 · +0.14 | −0.03 · −0.05 · +0.05 |
+  | 1-GW picks 2024/25 · 2025/26 · now | +0.01 · +0.02 · −0.02 | +0.00 · +0.00 · +0.00 |
+  | No-harm failures | 2024/25 correlation −0.00104 [−0.00205, −0.00006] | none |
+  | `--compare` flags (now / now+log / past) | none / none / 3 (FWD 2–3 both seasons, FWD 5+ 2024/25) | none / none / none |
+
+- **V2 by season, squared miss:** 2024/25 −0.0136 [−0.0228, −0.0039]; 2025/26 −0.0148 [−0.0256, −0.0032]; this season −0.0070 [−0.0207, +0.0073]; 2023/24 (side check only: the minutes model was trained on it) −0.0117 [−0.0225, −0.0002]. Average miss 1.777 → 1.744, 1.890 → 1.861 and 1.843 → 1.817. Overall bias +0.09, +0.08 and +0.06 → about zero.
+- **Against it:** in 2025/26 alone the 5-GW picks are 0.05 lower, [−0.08, −0.02], wholly below zero. That isn't a deciding measure (the pooled interval is), but it leans the wrong way. Within one gameweek the cut can't reorder players with as many matches, so captain, top-5 and 1-GW picks are identical; only totals over several weeks move.
+- **Planner replay, V2** (seeds 0–4, no solve stopped by the clock; base runs shared with FL-370), real points, candidate minus base:
+
+  | Seed | 2024/25 Balanced | 2024/25 Chase | 2025/26 Balanced | 2025/26 Chase | Total |
+  |---|---|---|---|---|---|
+  | 0 | −38 | +0 | −17 | +33 | −22 |
+  | 1 | +14 | −12 | −16 | +57 | +43 |
+  | 2 | +75 | +15 | +57 | −58 | +89 |
+  | 3 | +47 | −17 | +49 | +159 | +238 |
+  | 4 | −64 | +96 | +55 | −186 | −99 |
+  | Average | +6.8 | +16.4 | +25.6 | +1.0 | **+49.8** [−42.2, +156.2] |
+
+  No clear harm, average above zero. Balanced alone, the only live plan: +32.4 [−26.0, +96.6]. The range includes zero, so this isn't evidence of a points gain.
+- **It treats the symptom, not the cause.** Part of the cause is the sub chance, and V1 shows that can't be fixed alone.
+- **Missing or odd data:** no new input. A gameweek with no match stays at 0; a double is judged per match. `build.py` puts the cut in the breakdown's calibration line, so the parts still add up to xP (`validate.py` checks it).
+- **Decision row:** V2, accuracy change, squared-miss interval wholly below zero, picks interval not wholly below zero, replay average at or above zero → **Adopt as Marginal.** V1: segments flagged and a no-harm failure → **Don't adopt.**
+
+## 25 Dec 2026 — FL-370: back to the old xP scale (`cal_slope 0.95 / cal_int 0.04`) (accuracy change, Don't adopt)
+
+- **Why:** a project review asked whether FL-333's raw xP (ADR 0004), adopted knowing it was less accurate, still costs accuracy after FL-352 and FL-355. One variant, the old scale, against today's `1.00 / 0.00`.
+- **Accuracy:** pooled squared miss −0.0072 [−0.0136, −0.0000], pooled 5-GW picks +0.007 [−0.004, +0.027], captain unchanged every week, average miss about 0.03 lower in each season. 2024/25 correlation −0.00013 [−0.00025, −0.00001]: a no-harm failure, though tiny.
+- **`--compare`:** 5+ xP flagged this season (with and without the status log) and 9 segments in past seasons, nearly all 5+ xP. Over three seasons those players go from about right (−0.002) to 0.253 too low, and 4–5 xP from −0.010 to −0.186. The gain comes from the 2–4 xP players, which FL-371 goes after directly.
+- **Planner replay** (seeds 0–4, no solve stopped by the clock), old scale minus today's: totals −13, −191, −115, −25, −55; average **−79.8 [−142.6, −26.2]**, clear harm. Balanced cells −6.6 and −31.4.
+- **Read the replay with care:** the same pair on the same seeds pointed the other way on 23 Dec (raw minus old −60.2 [−128.0, −4.4]), before FL-352 and FL-355. Two "clear harm" verdicts in opposite directions say more about the noise than the scale. A second set (seeds 10–14) was planned and not run, because it couldn't change the decision.
+- **Decision row:** segments flagged → **Don't adopt.** ADR 0004 stands.
 
 ## 24 Dec 2026 — FL-367: an earlier Wildcard, and the Bench Boost straight after it (chip rules; pair adopted)
 

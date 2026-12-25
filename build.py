@@ -473,7 +473,8 @@ def build_player_stats():
         det = r["detail"].get(next_gw, {})
         slope = DEFAULTS["cal_slope"]
         det_r = {k: round(v * slope, 2) for k, v in det.items()}
-        # the calibration intercept (cal_int x chance he plays) and rounding: the line that makes the parts add up to xP
+        # calibration (cal_int x chance he plays, less FL-371's mid-range cut) and rounding: the line that makes the parts
+        # add up to xP
         det_r["appear_adj"] = round(xp.get(next_gw, 0) - sum(det_r.values()), 2)
         players[pid] = {
             "id": pid, "name": e["web_name"], "full": f'{e["first_name"]} {e["second_name"]}',
@@ -841,7 +842,7 @@ def find_biggest_misses():
                 for it in fx["stats"]:
                     act[CAT.get(it["identifier"], "other")] += it["points"]
             exp_ = {k: v * DEFAULTS_CAL for k, v in r["detail"].get(g, {}).items()}
-            exp_["mins"] = exp_.get("mins", 0) + (x - sum(exp_.values()))   # calibration intercept counts as appearance
+            exp_["mins"] = exp_.get("mins", 0) + (x - sum(exp_.values()))   # calibration counts as appearance
             diffs = {c: act.get(c, 0) - exp_.get(c, 0) for c in set(act) | set(exp_)}
             pts = L["stats"]["total_points"]
             for c, d in diffs.items():

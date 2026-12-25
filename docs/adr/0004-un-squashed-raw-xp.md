@@ -32,3 +32,5 @@ Set `cal_slope = 1.0` and `cal_int = 0.0` in `fplmodel.DEFAULTS` (FL-333) so use
 - All other model parts (goals, assists, minutes, DefCon, saves, bonus) remain governed by `docs/model-changes.md`
   accuracy rules.
 - Re-check planner transfer thresholds (`MIN_PROFIT`, `HIT_GAIN`) at season end if transfer volume drifts.
+- 25 Dec 2026: re-tested against `0.95 / 0.04` (FL-370) and kept. FL-371 then took 0.15 off projections of 2–3.5 a match
+  (`mid_cut`). It doesn't touch players on 4 or more, so the top-end numbers this decision is about stay un-squashed.
