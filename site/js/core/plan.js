@@ -133,7 +133,7 @@ function applyExtras(src) {
   SB.rules.locked = SB.rules.locked.filter(i => P[i]); SB.rules.banned = SB.rules.banned.filter(i => P[i]);
 }
 /* ---------- the team Home shows: yours, until you lock a plan in (FL-372) ---------- */
-// Home shows the team you have on FPL (fplTeam): the squad, starting XI, bench order and armbands you last submitted,
+// Rivals compares this team too (FL-374). Home shows the team you have on FPL (fplTeam): the squad, starting XI, bench order and armbands you last submitted,
 // with no transfers. The plan (SB: the build's recommendation, or your own) is only a suggestion beside it until you
 // press Lock in, on Home or in My team. That copies the plan into SB.lock with every lineup and captain as shown then
 // (freezePlan), so neither a new build nor another edit to the plan changes Home until you lock in again or unlock.

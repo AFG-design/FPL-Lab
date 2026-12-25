@@ -300,7 +300,7 @@ function draftsHTML() {
     [term("spread", "Spread vs field"), c => c.spread ?? 0, x => "±" + f1(x), -1],
   ];
   return `<div class="bar"><h3>Drafts</h3><span class="tag">${ds.length}/3 saved</span></div>
-    <p class="note" style="margin-top:0">Save versions of your plan as drafts (say a template one, a differential one and a roll) and compare them over ${PG.length} GWs. <b>Make active</b> makes a draft your active plan; This week and Rivals then follow it, and Undo brings the old plan back. Saving never changes your active plan.</p>
+    <p class="note" style="margin-top:0">Save versions of your plan as drafts (say a template one, a differential one and a roll) and compare them over ${PG.length} GWs. <b>Make active</b> makes a draft your active plan; Home's suggestions and Chips then follow it, and Undo brings the old plan back. Saving never changes your active plan.</p>
     <div class="filters" style="margin:0 0 10px"><input id="draftName" maxlength="24" placeholder="Name this version, e.g. Differential" aria-label="Draft name" style="flex:1 1 180px;min-width:0">
       <button class="btn primary" data-draftsave="1" ${ds.length >= 3 ? "disabled" : ""}>Save active plan</button></div>
     ${ds.length >= 3 ? '<p class="note">3 drafts saved: delete one to save another.</p>' : ""}
@@ -311,7 +311,7 @@ function draftsHTML() {
         return `<div><dt>${l}</dt><dd class="${top ? "up" : ""}">${fmt(fn(c))}${top ? '<span class="sr"> (best)</span>' : ""}</dd></div>`; }).join("");
       return `<section class="drcard${k ? "" : " cur"}${on && k ? " on" : ""}" aria-labelledby="drh-${k}">
         <div class="drcard-h"><h4 id="drh-${k}">${k ? esc(c.name) : `Active plan: ${esc(planName())}`}</h4>${k ? (on ? '<span class="pill mut">Active</span>' : '<span class="pill mut">Saved</span>') : '<span class="pill good">In use</span>'}</div>
-        <p class="drcard-s">${d?.from ? `From ${esc(d.from)}` : k ? "Saved draft" : "Rivals and Chips use it"}</p>
+        <p class="drcard-s">${d?.from ? `From ${esc(d.from)}` : k ? "Saved draft" : "Chips uses it"}</p>
         <dl class="drcard-m">${metrics}</dl>
         <p class="drcard-mv"><b>GW${PG[0]} captain</b> ${esc(P[c.cap]?.name || "–")}</p>
         <p class="drcard-mv"><b>Moves</b> ${c.moves.length ? c.moves.map(m => `GW${m.gw} ${esc(P[m.out].name)} → ${esc(P[m.in].name)}`).join(" · ") : "None"}</p>
@@ -331,8 +331,8 @@ const PT = {};
 const PTOOLS = [["others", "Other plans"], ["suggest", "Transfer suggestions"], ["captains", "Captains"], ["drafts", "Drafts"]];
 
 // Editing My team (FL-368; the Build tab until then): the pitch as fpl.team and the official app do it. Take players
-// out, pick others or let Fill do it, then one Save. In memory only until saved, so SB.moves, Drafts, This week and
-// Rivals stay untouched until then. My team shows the draft while it differs from the plan (rbDirty), and itself otherwise.
+// out, pick others or let Fill do it, then one Save. In memory only until saved, so SB.moves, Drafts and Home's
+// suggestions stay untouched until then. My team shows the draft while it differs from the plan (rbDirty), and itself otherwise.
 const RB = {
   active: false, gw: null, base: [], slots: [], history: [], future: [],
   view: "draft", sel: null, team: "ALL", q: "", sort: "xp", aff: false, busy: false, msg: "", bank0: 0, plan: [], key: "",
@@ -899,7 +899,7 @@ function planCard(sum) {
         <tbody>${sum.weeks.map(w => `<tr><td>GW${w.gw}${w.chip ? ` <span class="tag" title="${CHIP_NAME[w.chip]}">${CHIP_SHORT[w.chip]}</span>` : ""}</td><td class="n">${w.ft}</td><td class="n">${w.n}</td><td class="n ${w.hits ? "down" : ""}">${w.hits ? "−" + 4 * w.hits : "0"}</td><td class="n ${w.bank < 0 ? "down" : ""}">${w.bank.toFixed(1)}</td><td>${esc(P[w.team.cap]?.name)}</td><td class="n">${f1(w.team.pts)}</td><td class="n ${cls(w.team.pts - 4 * w.hits - w.base)}">${sgn(w.team.pts - 4 * w.hits - w.base)}</td></tr>`).join("")}</tbody></table></div>
       ${now.map(m => `<div class="sg-why"><b>${nm(m.out)} → ${nm(m.in)}</b><br><b>Out:</b> ${whyOut(m.out, g0)}<br><b>In:</b> ${whyIn(m.in, g0)}</div>`).join("")}
       ${pvSolveNote(D.plans?.[SB.source.replace(/^plan:/, "")])}${pvIfFixtures()}
-      <p class="note" style="margin:0">Planning only: nothing is sent to FPL. Saved on this device${typeof syncReady === "function" && syncReady() ? " and synced" : ""}. Rivals and Chips use this plan; Home shows it once you lock it in. Free transfers roll over one a week, up to 5; moves beyond them cost 4 points each. Players bought in the plan sell back at their current price.</p></div></details>
+      <p class="note" style="margin:0">Planning only: nothing is sent to FPL. Saved on this device${typeof syncReady === "function" && syncReady() ? " and synced" : ""}. Chips uses this plan; Home and Rivals use it once you lock it in. Free transfers roll over one a week, up to 5; moves beyond them cost 4 points each. Players bought in the plan sell back at their current price.</p></div></details>
   </section>`;
 }
 function pvIfFixtures() {

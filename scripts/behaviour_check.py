@@ -1146,7 +1146,12 @@ PLANNER_FLOWS = r"""async () => {
   mk.click();
   if (!SB.moves.some(x => x.in === n.id)) out.push("Make active didn't apply the draft");
   if (!myTeam().xi.concat(myTeam().bench).includes(n.id)) out.push("This week doesn't follow the activated draft");
-  if (typeof recTeam === "function" && !(n.id in recTeam().mult) && myTeam().xi.includes(n.id)) out.push("Rivals doesn't follow the activated draft");
+  // FL-374: Rivals compares the team Home shows, so a draft reaches it only once it's locked in
+  if (n.id in recTeam().mult) out.push("Rivals uses a draft that isn't locked in");
+  const noLock = lockPlan();
+  if (noLock) out.push("the activated draft can't be locked in: " + noLock);
+  else if (myTeam().xi.includes(n.id) && !(n.id in recTeam().mult)) out.push("Rivals doesn't use the draft once it's locked in");
+  unlockPlan();
   // FL-240: during a live matchday Home opens on Current GW; switch to Next GW to verify the draft signing.
   S.home = "next"; setView("week"); if (!document.querySelector("#app").innerText.includes(P[n.id].name)) out.push("This week page doesn't show the activated draft's signing");
   setView("planner");
@@ -1154,7 +1159,7 @@ PLANNER_FLOWS = r"""async () => {
   document.querySelector(".pe-active [data-undoplan]").click();
   if (SB.moves.length) out.push("Undo after Make active didn't restore the previous plan");
   if (myTeam().xi.concat(myTeam().bench).includes(n.id)) out.push("This week still shows the draft after Undo");
-  if (typeof recTeam === "function" && n.id in recTeam().mult) out.push("Rivals still uses the draft after Undo");
+  if (n.id in recTeam().mult) out.push("Rivals still uses the draft after unlocking and Undo");
   // 4. My team (which old "suggest" links open) says which plan is active; browsing its weeks changes nothing
   const keep = JSON.stringify(completePlan());
   S.pview = "suggest"; render();

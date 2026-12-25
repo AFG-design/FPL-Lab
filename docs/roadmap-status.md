@@ -13,6 +13,12 @@ Going back to the old, squashed xP scale was tested and dropped (FL-370): it mak
 best players about 0.25 too low. FL-371 goes after the actual fault instead: players projected 2 to 3.5 points a match lose 0.15,
 because they kept scoring less than projected. On probation until the season-end re-check. Details in `docs/model-log.md`.
 
+## 25 Dec 2026: FL-374, Rivals compares your real team too; FL-373, a warning when European dates run out
+Follow-up to FL-372. Rivals set the suggested plan against your rivals and the top 10k, so its gains and losses could be for players
+you don't own. It now uses the team Home shows: your FPL team, or the plan you locked in. Chips still follows the plan, because the
+Chip Coach is worked out from the recommended one. Of FL-373, only the warning is done: Data health says so once a competition's typed-in dates have
+all passed. The knockout dates themselves wait until the league phases end on 28 January 2027 and we know which clubs are through.
+
 ## 25 Dec 2026: FL-372, Home shows your real team until you lock changes in
 Owner: "The team on the homepage should be my team without any changes until I make them and lock them in". Home used to fill the
 pitch with the plan, which is the model's recommendation until you make one. This replaces that part of FL-365: Home's pitch, captain,

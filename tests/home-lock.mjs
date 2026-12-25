@@ -5,6 +5,8 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 
+const RIVALS = readFileSync(new URL("../site/js/views/rivals.js", import.meta.url), "utf8");
+
 // 15 players of 4 xP; 16 is a midfielder and 17 a defender worth more. The best XI and captain differ from the FPL team's.
 function app() {
   const positions = ["GKP", ...Array(3).fill("DEF"), ...Array(5).fill("MID"), ...Array(2).fill("FWD"), "GKP", "DEF", "DEF", "FWD", "MID", "DEF"];
@@ -80,4 +82,21 @@ test("a new gameweek starts from the FPL team; a locked plan that no longer fits
   const dear = app(); dear("P[16].price = 9");
   assert.match(dear("lockPlan()"), /£4\.0m over budget in GW10/);
   assert.equal(dear("SB.lock"), null);
+});
+
+test("Rivals compares the team Home shows, not a plan that isn't locked in (FL-374)", () => {
+  const run = app();
+  run(`seasonOver = () => false; rival = { picks: [1,2,3,4,5,6,7,8,16,10,11].map(i => [i, i === 6 ? 2 : 1]).concat([[12, 0], [13, 0], [14, 0], [15, 0]]) };`);
+  run(RIVALS);
+  const cmp = () => run("(() => { const t = recTeam(), c = cmpDiffs(rival, t); return { cap: t.cap, shared: c.shared, mine: c.mineOnly.map(r => r.id), theirs: c.theirsOnly.map(r => r.id), name: recName() }; })()");
+  assert.equal(run("SB.moves.length"), 1, "a plan is suggested: 9 out, 16 in");
+  const fpl = { cap: 6, shared: 14, mine: [9], theirs: [16], name: "your FPL team (no changes locked in)" };
+  assert.deepEqual(cmp(), fpl);
+  assert.equal(run("lockPlan()"), "");
+  const l = cmp();
+  assert.equal(l.name, "the team you locked in");
+  assert.equal(l.shared, 15, "shared players count the signing you locked in");
+  assert.ok(l.cap === 16 && l.mine.includes(16));
+  run("unlockPlan()");
+  assert.deepEqual(cmp(), fpl);
 });
