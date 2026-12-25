@@ -77,6 +77,18 @@ _Avoid_: planner fix, rescale (a rescale is one way to do it)
 **Adopt as Marginal**:
 Adopted, but re-checked at season end against the old value and reverted if its gain has gone.
 
+## Your team
+
+**Your FPL team**:
+The squad, starting XI, bench order and armbands you last submitted on FPL, before FPL's automatic substitutions. Home shows it
+until you **lock in** a plan. Changes made on FPL since that deadline aren't public, so they don't show.
+_Avoid_: your plan, current plan
+
+**Lock in**:
+Put the plan into the team Home shows, with its lineups and captains as they stand. It stays that way, whatever new projections say,
+until you lock in again, unlock, or the gameweek's deadline passes. Nothing is sent to FPL.
+_Avoid_: save (that changes the plan, not Home's team), confirm
+
 ## Chips
 
 **Chip window**:

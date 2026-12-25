@@ -54,6 +54,8 @@ as we can get it is how we get there. Choose and order work by what should gain 
   Planner's opt-in "For your rank" choices (safe/gamble captain and gamble move, each with its projected-points cost).
   Play safe and Chase rank were retired on 13 Dec 2026 (FL-307); their settings live only in `strategy_replay.py` so
   replays can still retest them after a big model change.
+- Home's team is the owner's real FPL team, lineup and armbands included, until a plan is locked in; suggestions sit beside
+  it, never in it (owner, 25 Dec 2026, FL-372). Tested in `tests/home-lock.mjs`.
 - The planner never takes a hit for points. The only hit is a necessary hit (GLOSSARY): at most one
   (`NECESSARY_HITS`), this gameweek only, when no hit-free plan can field eleven players with a chance of playing,
   and only if it still beats not taking it by the profit rule. It always weighs making no moves (rolling the free

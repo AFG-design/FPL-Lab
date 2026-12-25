@@ -248,10 +248,11 @@ def project_players():
 
 def read_squad():
     """Your squad, purchase and selling prices, bank, free transfers and chips used."""
-    global bank, c, chips_by_gw, e, fh_events, ft, g, h, i, p, purchase_price, selling_price, squad_ids, team_value
+    global bank, c, chips_by_gw, e, fh_events, ft, g, h, i, own_slots, p, purchase_price, selling_price, squad_ids, team_value
     # ---------------------------------------------------------------- my squad, prices, free transfers
     fh_events = {c["event"] for c in history["chips"] if c["name"] == "freehit"}
     squad_ids = [p["element"] for p in own_picks["picks"]] if own_picks else []
+    own_slots = squad_state.submitted_slots(own_picks)   # your lineup as you set it: FPL's automatic subs undone (FL-372)
 
 
     def purchase_price(pid):
@@ -588,7 +589,7 @@ def make_plans():
     lineup = {}
     if "roll" in plans:
         w0 = plans["roll"]["weeks"][0]
-        cur_xi = [p["element"] for p in own_picks["picks"] if p["position"] <= 11]
+        cur_xi = [p["element"] for p in own_picks["picks"] if own_slots[p["element"]] <= 11]
         g = next_gw
         lineup = {
             "xi": w0["xi"], "bench": w0["bench"], "captain": w0["captain"], "vice": w0["vice"],
@@ -2033,7 +2034,7 @@ def assemble_output():
         "history": [{"gw": h["event"], "pts": h["points"], "rank": h["overall_rank"], "gw_rank": h["rank"],
                      "bench": h["points_on_bench"], "tx": h["event_transfers"], "hit": h["event_transfers_cost"],
                      "chip": chips_by_gw.get(h["event"])} for h in history["current"]],
-        "squad": [{"id": p["element"], "slot": p["position"], "cap": p["is_captain"], "vice": p["is_vice_captain"],
+        "squad": [{"id": p["element"], "slot": own_slots[p["element"]], "cap": p["is_captain"], "vice": p["is_vice_captain"],
                    "buy": purchase_price(p["element"]) / 10, "sell": selling_price(p["element"]) / 10}
                   for p in (own_picks["picks"] if own_picks else [])],
         "lineup": lineup, "plans": plans, "plan_notes": plan_notes, "recommended": recommended,

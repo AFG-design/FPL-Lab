@@ -39,7 +39,8 @@ function movesSummaryText(g) {
 // the summary's own Transfers step (the plan's moves for that gameweek), not a proxy.
 const howtoLabel = g => SB.moves.some(m => m.gw === g) ? "Make these moves on FPL" : `Set your GW${g} team on FPL`;
 function openMovesSummary(g) {
-  const d = movesSummaryData(g), n = i => esc(P[i].name);
+  // the text is written now: Home opens this on its own team (withPlan), which is gone again by the time you press Copy
+  const d = movesSummaryData(g), n = i => esc(P[i].name), text = movesSummaryText(g);
   $("#dlgBody").innerHTML = `<button class="x" aria-label="Close" id="dlgX">×</button>
     <h2>${d.tx.length ? "Make these moves" : "Set your team"} · GW${d.gw}</h2>
     <p class="note" style="margin:-8px 0 0">${esc(planName())}. Do them in this order on the FPL site.</p>
@@ -58,7 +59,7 @@ function openMovesSummary(g) {
   const dlg = $("#dlg"); dlg.showModal();
   $("#dlgX").onclick = () => dlg.close();
   $("#copyMoves").onclick = async () => {
-    try { await navigator.clipboard.writeText(movesSummaryText(d.gw)); $("#copyMsg").textContent = "Copied."; }
+    try { await navigator.clipboard.writeText(text); $("#copyMsg").textContent = "Copied."; }
     catch (e) { $("#copyMsg").textContent = "Couldn't copy here. Select the text above instead."; }
   };
 }

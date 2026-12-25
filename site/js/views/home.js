@@ -1,7 +1,9 @@
 // Home: two views behind one switch.
-//   Next deadline  preparing for the coming deadline: your plan (or the model's), the three calls, the pitch.
+//   Next deadline  preparing for the coming deadline: your team, and beside it the three calls the plan suggests.
 //   Current GW     the squad you actually submitted for the gameweek under way (or just finished), with its points.
-// The two never share a squad: Next deadline reads the plan (core/plan.js), Current GW reads FPL's picks in D.live.
+// The two never share a squad: Current GW reads FPL's picks in D.live. Next deadline's team (the band, the pitch, the
+// money, the squad rating and "Before the deadline") is the one you have on FPL, unchanged, until you lock a plan in
+// (core/plan.js homeTeam, FL-372). Its decisions panel reads the plan: the build's recommendation until you make one.
 //
 // Missing, late or ambiguous data, and what each part does:
 //   - Which view opens: the one you last picked (localStorage "fpl.home"). On a first visit, Current GW while FPL says a
@@ -90,26 +92,39 @@ function planKind() {
 }
 
 /* ---------- Next deadline ---------- */
+// One line over the decisions: whether these calls are in your team yet, with the button that puts them there or takes
+// them out. The calls are the plan's (planKind says whose); the team beside them changes only here or in My team.
+function lockStrip(home) {
+  const same = sameAsHome(home.plan), who = planKind(), unlock = '<button class="btn sm" data-unlock="1">Unlock</button>';
+  const lost = home.lost ? "The plan you locked in no longer fits your squad, so your FPL team is showing. " : "";
+  const [txt, acts] = home.locked && same ? ["<b>Locked in.</b> Your team has these changes.", unlock]
+    : same ? [`${lost}<b>Nothing to lock in.</b> The plan is the team you set for GW${D.meta.squad_gw}.`, ""]
+    : [`${lost}<b>${who.label}${home.locked ? ", changed since you locked in" : ", not in your team yet"}.</b>`, `<button class="btn sm primary" data-lockin="1">Lock ${home.locked ? "these" : "it"} in</button>${home.locked ? unlock : ""}`];
+  return `<div class="dc-lock" role="status"><p>${txt}</p>${acts ? `<span>${acts}</span>` : ""}</div>`;
+}
 function vNext() {
   const c = weekCalls();
   if (!c) return `<header class="page-title"><h1>Next deadline</h1></header>${stateView({ title: "No gameweek to plan", body: "The next deadline appears here once FPL publishes it." })}`;
-  const { g, me, w0, moves0 } = c, k = planKind(), n = moves0.length;
+  const { g, me, w0, moves0 } = c, n = moves0.length;
+  // the team Home shows, scored as it stands: tm is weekCalls() for it, and inTeam draws a piece from it
+  const home = homeTeam(), inTeam = fn => withPlan(home.plan, fn), tm = inTeam(weekCalls), nT = tm.moves0.length;
   const intro = !WEEK_INTRO_DONE; WEEK_INTRO_DONE = true;   // entrance motion on the first draw only
   // The band across the top (FL-359): captain and shirt, this week's signings, then the week's projected points and the
   // buttons. A wildcard can bring 15 moves, so past three it lists two and counts the rest; no moves is said, not left
   // blank. A shirt that fails to load is removed. A signing with no projection shows no points figure, never +0.
-  const cp = P[me.cap], shown = n > 3 ? 2 : n;
+  const cp = P[tm.me.cap], shown = nT > 3 ? 2 : nT, ft = D.manager.free_transfers;
   const kit = (p, cls, w) => `<img${cls ? ` class="${cls}"` : ""} src="${shirtURL(p)}" srcset="${shirtSet(p)}" sizes="${w}px" alt="" onerror="this.remove()">`;
   const known = i => P[i]?.xp5 != null;
-  const mvs = n ? moves0.slice(0, shown).map(m => { const d = xpFrom(m.in, g, PG.length) - xpFrom(m.out, g, PG.length);
+  const mvs = nT ? tm.moves0.slice(0, shown).map(m => { const d = xpFrom(m.in, g, PG.length) - xpFrom(m.out, g, PG.length);
     return `<li>${kit(P[m.in], "", 44)}<span class="hb-t"><span class="o"><span class="sr">Out: </span>${esc(P[m.out].name)} <span aria-hidden="true">→</span></span><b><span class="sr">In: </span>${esc(P[m.in].name)}</b>${known(m.in) && known(m.out) ? `<small class="${d < 0 ? "dn" : ""}">${sgn(d)} xP, ${PG.length} GW${PG.length === 1 ? "" : "s"}</small>` : ""}</span></li>`; }).join("")
-    + (n > shown ? `<li class="o"><b>+${n - shown} more moves</b></li>` : "") : `<li class="hb-none"><b>No moves planned</b>${g < 38 ? `<span class="o">You'd start GW${g + 1} with ${w0.next} free transfer${w0.next === 1 ? "" : "s"}</span>` : ""}</li>`;
-  const hero = `<section class="hero hband${intro ? " intro" : ""}" aria-label="Your plan for GW${g}">
-    <div class="hb-cap" style="--fit:${Math.min(1, 10 / cp.name.length).toFixed(2)}">${kit(cp, "hb-kit", 140)}<div><p class="eyebrow"><span class="hero-kind">${k.label}</span> · <em>${countdown(D.meta.deadline)} left</em></p>
-      <h1><span class="cap">${esc(cp.name)}</span> <span>captain</span></h1><p class="hb-sub">${f1(xpg(me.cap, g) * 2)} xP as captain, ${fxText(cp, g)}</p></div></div>
+    + (nT > shown ? `<li class="o"><b>+${nT - shown} more moves</b></li>` : "") : home.locked ? `<li class="hb-none"><b>No transfers</b>${g < 38 ? `<span class="o">You'd start GW${g + 1} with ${tm.w0.next} free transfer${tm.w0.next === 1 ? "" : "s"}</span>` : ""}</li>`
+    : `<li class="hb-none"><b>No changes locked in</b>${ft != null ? `<span class="o">${ft} free transfer${ft === 1 ? "" : "s"} for GW${g}</span>` : ""}</li>`;
+  const hero = `<section class="hero hband${intro ? " intro" : ""}" aria-label="Your team for GW${g}">
+    <div class="hb-cap" style="--fit:${Math.min(1, 10 / cp.name.length).toFixed(2)}">${kit(cp, "hb-kit", 140)}<div><p class="eyebrow"><span class="hero-kind">${home.locked ? "Locked in" : "Your FPL team"}</span> · <em>${countdown(D.meta.deadline)} left</em></p>
+      <h1><span class="cap">${esc(cp.name)}</span> <span>captain</span></h1><p class="hb-sub">${f1(xpg(tm.me.cap, g) * 2)} xP as captain, ${fxText(cp, g)}</p></div></div>
     <ul class="hb-mv" aria-label="GW${g} moves">${mvs}</ul>
-    <div class="hb-go"><p><b>${f1(w0.team.pts)}</b> xP for GW${g}${w0.hits ? `, before the −${4 * w0.hits} hit` : ""}</p>
-      <div class="hero-acts">${n ? `<button class="btn primary" data-howto="${g}">Make these moves on FPL</button><button class="btn" data-plgo="edit">Open planner</button>` : `<button class="btn primary" data-plgo="edit">Open planner</button>`}</div></div>
+    <div class="hb-go"><p><b>${f1(tm.w0.team.pts)}</b> xP for GW${g}${tm.w0.hits ? `, before the −${4 * tm.w0.hits} hit` : ""}</p>
+      <div class="hero-acts">${home.locked ? `<button class="btn primary" data-howto="${g}" data-howtofor="home">${inTeam(() => howtoLabel(g))}</button><button class="btn" data-plgo="edit">Open planner</button>` : `<button class="btn primary" data-plgo="edit">Open planner</button>`}</div></div>
   </section>`;
 
   // transfers
@@ -191,20 +206,20 @@ function vNext() {
   const cKey = key(f1(xpg(me.cap, g) * 2), "captain xP");
   const lKey = c.benchFirst && c.weakest ? key(f1(c.benchGap), "xP closest gap") : "";
   const dcard = (t, v, kv, main, act, more) => `<article class="dcard"><p class="dc-head">${t}<span class="pillwrap">${vPill(v)}</span>${kv}</p><div class="dc-body">${main}</div><div class="dc-acts">${act}<details class="dc-fold" name="dc"><summary>Details</summary><div class="dc-more">${more}</div></details></div></article>`;
-  const board = `<section class="panel dboard" aria-label="GW${g} decisions"><h3>GW${g} decisions</h3>
+  const board = `<section class="panel dboard" aria-label="GW${g} decisions"><h3>GW${g} decisions</h3>${lockStrip(home)}
     ${dcard("Transfers", c.tV, tKey, tMain, tAct, tMore)}${dcard("Captain", c.cV, cKey, cMain, cAct, cMore)}${dcard("Lineup", c.lV, lKey, lMain, lAct, lMore)}</section>`;
 
-  // The pitch: your plan's GW team (the Planner's My team tab shows the later weeks), under one line of team
+  // The pitch: your team for the gameweek (the Planner's My team tab shows the later weeks), under one line of team
   // value and bank (the projected points are in the band above); the pitch key folds behind "Key". A player with no
   // price: value "unavailable".
-  const tv = squadValue(w0.sq);
+  const tv = squadValue(tm.w0.sq);
   const mline = moneyRow([
     { lbl: "Team value", val: tv != null ? money(tv) : null, sub: tv != null ? "today's prices" : "a player has no price" },
-    { lbl: "In the bank", val: money(w0.bank), sub: n ? "after your moves" : `since the GW${D.meta.squad_gw} deadline`, cls: w0.bank < 0 ? "down" : "" },
+    { lbl: "In the bank", val: money(tm.w0.bank), sub: nT ? "after your moves" : `since the GW${D.meta.squad_gw} deadline`, cls: tm.w0.bank < 0 ? "down" : "" },
   ]);
   const left = `<div class="home-pitch">
-    <div class="bar"><h2>GW${g} team · ${esc(planName())}</h2><span class="lu-head">${lineupToggle()}</span></div>
-    ${mline}${pitch(w0.team.xi, w0.team.bench, g, { cap: w0.team.cap, vice: w0.team.vice, fresh: new Set(moves0.map(m => m.in)), keyFold: true })}</div>`;
+    <div class="bar"><h2>GW${g} team · ${home.locked ? "locked in" : "no changes"}</h2><span class="lu-head">${lineupToggle()}</span></div>
+    ${mline}${pitch(tm.w0.team.xi, tm.w0.team.bench, g, { cap: tm.w0.team.cap, vice: tm.w0.team.vice, fresh: new Set(tm.moves0.map(m => m.in)), keyFold: true })}</div>`;
 
   // FL-280 follow-up: one "Before the deadline" list in place of Needs attention, Deadline radar, Watchlist & changes and
   // the Rotation & bench panel. Order: plan problems and flags (bad, then warn), then the rotation traps, price moves
@@ -212,11 +227,11 @@ function vNext() {
   // named above is left out), then the async role shifts and style edges (styles.js fillDeadlineRadar), then the
   // rotation "clear" line. The count is the plan problems plus the traps, as the two panels counted before.
   // Missing: no price projection -> no price line; role-shift or style data that didn't load says so (fillDeadlineRadar).
-  const att = c.risks.filter(r => r[0] === "bad" || r[0] === "warn").sort((a, b) => (a[0] === "bad" ? 0 : 1) - (b[0] === "bad" ? 0 : 1));
+  const att = tm.risks.filter(r => r[0] === "bad" || r[0] === "warn").sort((a, b) => (a[0] === "bad" ? 0 : 1) - (b[0] === "bad" ? 0 : 1));
   if (c.chipPlay) att.push(["info", `Chip Coach: play your <b>${esc(D.chips.find(x => x.key === c.chipPlay.key).name)}</b> this week (${sgn(c.chipPlay.gain)} projected). See Chips.`]);
-  const traps = squadTrapsItems(me, w0);
+  const traps = squadTrapsItems(tm.me, tm.w0);
   const stars = Object.keys(STARS.ids).map(Number).filter(i => P[i]);
-  const sqSet = new Set(w0.sq), watchOnly = stars.filter(i => !sqSet.has(i)), tracked = [...w0.sq, ...watchOnly];
+  const sqSet = new Set(tm.w0.sq), watchOnly = stars.filter(i => !sqSet.has(i)), tracked = [...tm.w0.sq, ...watchOnly];
   const who = i => `<button class="linkish pname" data-p="${i}">${esc(P[i].name)}</button> <span class="muted">${sqSet.has(i) ? "Squad" : "Watchlist"}</span>`;
   const named = new Set();
   // a squad player whose drop tonight costs you is already a plan warning above (weekCalls), so not listed twice
@@ -235,11 +250,11 @@ function vNext() {
   const deadline = `<section class="panel side deadline-list" aria-labelledby="dlH"><div class="side-h"><h3 id="dlH">Before the deadline</h3>${nCheck ? `<span class="pill warn">${nCheck} to check</span>` : `<span class="pill good">Nothing to fix</span>`}</div>
     ${items.length ? `<ul class="alerts side-alerts sa-main">${items.map(li).join("")}</ul>` : `<p class="muted side-empty">No injury flags, minutes worries, budget or club-limit problems, price moves or news on your squad and watchlist.</p>`}
     <details class="dl-more"><summary>Role shifts and rotation</summary>
-      <div id="homeRadarTact" data-gw="${g}" data-sq="${w0.sq.join(",")}" data-wl="${watchOnly.join(",")}" data-has-price="${items.length ? 1 : 0}"><p class="note" style="margin:4px 0 0">Checking role shifts and GW${g} style edges…</p></div>
+      <div id="homeRadarTact" data-gw="${g}" data-sq="${tm.w0.sq.join(",")}" data-wl="${watchOnly.join(",")}" data-has-price="${items.length ? 1 : 0}"><p class="note" style="margin:4px 0 0">Checking role shifts and GW${g} style edges…</p></div>
       ${clear ? `<ul class="alerts side-alerts">${clear}</ul>` : ""}</details>
     ${items.length > 3 ? `<div class="side-act"><button class="btn sm" data-showall="1" aria-expanded="false">Show all ${items.length}</button></div>` : ""}</section>`;
 
-  return `<div class="hub">${hero}<div class="hub-a">${left}</div><div class="hub-b">${board}${squadRatingTile()}</div><div class="hub-c">${deadline}${leagueTile()}${seasonTile()}</div></div>`;
+  return `<div class="hub">${hero}<div class="hub-a">${left}</div><div class="hub-b">${board}${inTeam(squadRatingTile)}</div><div class="hub-c">${deadline}${leagueTile()}${seasonTile()}</div></div>`;
 }
 /* ---------- tiles both views use (FL-359) ---------- */
 const goLink = (v, l) => `<button class="linkish" data-v-go="${v}">${l} →</button>`;
