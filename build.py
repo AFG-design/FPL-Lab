@@ -161,7 +161,7 @@ def load_sources():
 
 def prepare_context():
     """Build the model's context (fplmodel.prepare), with selling counts and European congestion."""
-    global c, ctx, elements, euro_err, euro_flags, euro_n, euro_skipped, euro_state, ex, f, sell_info, selling, t
+    global c, ctx, elements, euro_err, euro_flags, euro_n, euro_skipped, euro_last, euro_state, ex, f, sell_info, selling, t
     global teams, tid, x
     foreign_priors = None
     _fp_path = os.path.join(HERE, "understat", "foreign_priors.json")
@@ -195,7 +195,10 @@ def prepare_context():
     # How it loaded goes to meta.europe (FL-072): "ok", "missing" or "unreadable" (bad JSON, or an entry that fails part
     # way: the competitions read before it keep their allowance, those after it get none), plus the unconfirmed ones
     # skipped. validate.py warns on anything but a clean load, and lists the skipped competitions.
-    congestion, euro_flags, euro_skipped = {}, {}, []
+    # euro_last (FL-373): each confirmed competition's last date typed in, while it still has clubs of ours, so validate.py
+    # can warn once they have all passed (later rounds not added yet). None = clubs listed but no dates. Clubs all out:
+    # leave "teams" empty and it isn't tracked. Written only for the competitions read before any failure.
+    congestion, euro_flags, euro_skipped, euro_last = {}, {}, [], {}
     euro_state, euro_err, euro_n = "ok", None, 0
     try:
         europe = json.load(open(os.path.join(HERE, "europe.json")))["competitions"]
@@ -206,6 +209,8 @@ def prepare_context():
                 euro_skipped.append(comp)
                 continue
             edates = [dt.date.fromisoformat(x) for x in c["dates"]]
+            if c["teams"]:
+                euro_last[comp] = max(edates).isoformat() if edates else None
             for short in c["teams"]:
                 tid = short_to_id.get(short)
                 for f in fixtures:
@@ -2019,7 +2024,7 @@ def assemble_output():
                  "price_deadlines": boot["game_config"]["settings"].get("price_change_deadlines", []),
                  # FL-072: whether the status log and europe.json loaded (validate.py check_sources)
                  "status_log": {"state": status_state, "gws": status_loaded_gws, "error": status_err},
-                 "europe": {"state": euro_state, "competitions": euro_n, "unconfirmed": euro_skipped, "error": euro_err},
+                 "europe": {"state": euro_state, "competitions": euro_n, "unconfirmed": euro_skipped, "last": euro_last, "error": euro_err},
                  "priors_season": next(iter((priors or {}).get("players", {}).values()), {}).get("season"),
                  # FL-283: each position's positional average, "this season" or "last season" (fewer than 5 regulars
                  # this season, e.g. GW1-2); validate.py shows the fallback on the Health page. None: season over.
@@ -2185,7 +2190,7 @@ def build_this_week():
             "price_updates": [d for d in out["meta"]["price_deadlines"] if start <= d[:10] <= end],
             "fixtures": [[f["kickoff_time"], f["team_h"], f["team_a"]] for f in nx_fx],
             "europe": [[c + (" (dates unconfirmed)" if v.get("confirmed") is False else ""), d, [TBS[t] for t in v["teams"] if t in TBS]]
-                       for c, v in euro.get("competitions", {}).items() for d in v.get("dates", []) if start <= d <= end],
+                       for c, v in euro.get("competitions", {}).items() if v.get("teams") for d in v.get("dates", []) if start <= d <= end],
             "deadlines": [[e["id"], e["deadline_time"]] for e in events if e["deadline_time"] and e["deadline_time"] > dt.datetime.now(dt.timezone.utc).isoformat()],
         }
 
