@@ -56,7 +56,7 @@ const planSpan = g => { const w = PG.filter(x => x >= g); return w.length > 1 ? 
 
 /* ---------- your plan: one source of truth for every tab ---------- */
 function sbKey() { return `fpl.sb.${D.meta.team_id}.${D.meta.next_gw}.${D.squad.map(s => s.id).join("-")}`; }
-// FL-365: the Planner's My team and Build open on the squad you own on FPL (TEAM.on), not on a plan. While they do,
+// FL-365: the Planner's My team opens on the squad you own on FPL (TEAM.on), not on a plan. While they do,
 // SB holds your FPL team with no moves, and TEAM.plan keeps the plan's moves aside; every other page still reads the
 // plan (teamFirst swaps them as you move about). Your captains, lineups, chips and rules are the same in both. The
 // first change to the moves this visit (Optimise, a transfer, a saved path) becomes the plan and turns TEAM.on off;
@@ -88,7 +88,7 @@ function loadSandbox() {
   const scope = sbKey(), sameSquad = SB?.scope === scope;
   if (!sameSquad) TP.undo = null;
   const saved = store.get(scope);
-  SB = { moves: [], source: "", gw: keepGw, sel: keepSel, q: SB?.q || "", scope, prev: sameSquad ? SB.prev : null, ov: {}, solved: null, chips: {}, rules: { locked: [], banned: [], maxHits: null, bookings: [] } };
+  SB = { moves: [], source: "", gw: keepGw, sel: keepSel, scope, prev: sameSquad ? SB.prev : null, ov: {}, solved: null, chips: {}, rules: { locked: [], banned: [], maxHits: null, bookings: [] } };
   if (saved && Array.isArray(saved.moves)) {
     SB.updated = saved.updated || 0;
     applyExtras(saved); SB.sel = keepSel;

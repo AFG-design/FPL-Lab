@@ -24,7 +24,7 @@ Starts its own static server and a headless Chromium, then runs each check again
   - Lineup style (Cards | Kits): Cards by default and when storage is blocked; the choice persists across pages and a
     reload; switching keeps the plan, gameweek and focus; the bench reads GK, 1, 2, 3; in Current GW the captain's
     actual points carry the armband once (never doubled again); one difficulty chip per fixture (two in a double, "No
-    match" in a blank); the three-week run only in the Planner; prices only in Your plan, matching the selling price;
+    match" in a blank); the three-week run only in the Planner; prices only while you edit My team, matching the selling price;
     "×2" only on the projected captain.
   - Set-piece tags: Pens / 2nd on pens / Corners / FKs from FPL's taker order show on player lists; no duty, no tag.
   - News text: FPL's injury note in the Planner's transfer reasons is shown as text, never read as HTML.
@@ -33,9 +33,9 @@ Starts its own static server and a headless Chromium, then runs each check again
   - Move reason (U2): a planned move on Home's Transfers card has a one-line reason (xP over the plan, money).
   - Plan expiry (D4): a saved path whose signing turns doubtful or whose club blanks shows Review; reviewed clears it.
   - Fixture horizon (C5): Rest of season to GW38, estimates marked past the model's weeks, Matches column, sorting.
-  - Planner redesign: choosing a replacement only previews it (no change until "Add <name> to plan"); the preview's
-    player and team figures are labelled separately and the team figure is the real change in the plan total; Undo
-    restores the plan; a captain chosen for one gameweek changes that week only and Back to auto clears it; saving a
+  - Planner redesign: swapping a player in My team is a draft (no change until Save); the gain shown is the real change
+    in the plan's gain; My FPL team marks who the draft sells; another gameweek asks first and another page keeps the
+    draft; over budget can't be saved and offers fixes; Cancel changes and Undo restore the plan; a captain chosen for one gameweek changes that week only and Back to auto clears it; saving a
     draft (with a name that looks like HTML), making another plan active, then Make active on the draft switches the
     plan and its strategy, This week and Rivals follow it, Undo restores the previous plan, and a reload keeps both
     the plan and the draft; Suggested says it is a preview and only Make this my active plan changes the plan.
@@ -604,13 +604,15 @@ def check_lineup(browser, url):
     page.wait_for_selector(".view-planner .pitchwrap")
     if not page.locator(".view-planner .lu-run").count() or page.locator(".view-planner .lu-price").count():
         out.append("My team should show the run but no prices")
-    page.evaluate("() => { S.pview = 'rebuild'; setView('planner'); }")   # Build is the tab with prices (FL-363)
+    # the prices show once you edit (FL-368: Build is part of My team)
+    page.evaluate("() => document.querySelector('.view-planner [data-sbp]').click()")
+    page.click("[data-rbout]")
     page.wait_for_selector(".view-planner .lu-price")
     bad = page.evaluate("""() => [...document.querySelectorAll('.view-planner .lu-pc')].filter(c => {
       const id = +(c.dataset.sbp || c.dataset.p), owned = D.squad.some(s => s.id === id), want = owned ? `sells ${money(sellPrice(id))}` : money(P[id].price);
       return c.querySelector('.lu-price')?.textContent !== want; }).map(c => c.getAttribute('aria-label').split(',')[0])""")
     if bad:
-        out.append(f"Build's prices don't match the selling-price rule: {bad[:3]}")
+        out.append(f"The draft's prices don't match the selling-price rule: {bad[:3]}")
     page.wait_for_selector(".view-planner .pitchwrap")
     if not page.locator(".view-planner .pitchwrap.lu-kits").count():
         out.append("Kits didn't carry over to the Planner")
@@ -1035,37 +1037,62 @@ PLANNER_FLOWS = r"""async () => {
   const out = [], near = (a, b) => Math.abs(a - b) < 0.051, num = t => +String(t).replace("−", "-").replace("±", "").replace(/[^0-9.\-]/g, "");
   syncPush = () => {};
   setDrafts([]); setPlan([], "custom"); SB.prev = null;
-  S.view = "planner"; S.pview = "edit"; SB.gw = PG[0]; SB.sel = null; SB.pick = null; render();
-  // 1. replace: preview first, separate player and team figures, Add, Undo
-  const g = PG[0], sq = squadAt(g);
-  let found = null;
-  for (const id of [...scoreMoves(SB.moves).weeks[0].team.bench, ...sq]) {
+  S.view = "planner"; S.pview = "edit"; SB.gw = PG[0]; SB.sel = null; render();
+  // 1. swap a player: a draft first (the plan unchanged), the gain shown is the plan's real change, Save, Undo
+  const g = PG[0], sq = squadAt(g), all = s => [...document.querySelectorAll(s)], seen = s => all(s).find(e => e.offsetWidth);
+  const before = JSON.stringify(SB.moves), gain0 = sandboxSummary().gain;
+  const planIs = what => { if (JSON.stringify(SB.moves) !== before) out.push(`${what} changed the plan`); };
+  let done = false;
+  for (const id of sq) {
     document.querySelector(`[data-sbp="${id}"]`).click();
-    const cands = [...document.querySelectorAll("[data-pick]")].slice(0, 5).map(b => +b.dataset.pick);
-    for (const c of cands) {
-      document.querySelector(`[data-pick="${c}"]`).click();
-      const dd = [...document.querySelectorAll(".rp-g dd:not(.pe-s)")].map(d => d.textContent);
-      if (dd.length === 4 && Math.abs(num(dd[0]) - num(dd[1])) > 0.2) { found = { id, c, ind: num(dd[0]), team: num(dd[1]) }; break; }
-    }
-    if (found) break;
-    SB.sel = null; SB.pick = null; render();
-  }
-  if (!found) out.push("no replacement found whose player gain differs from its team gain");
-  else {
-    const before = JSON.stringify(SB.moves), tot0 = scoreMoves(SB.moves).tot;
-    if (SB.moves.length) out.push("opening a preview changed the plan");
-    const rp = document.querySelector(".rp")?.innerText || "";
-    for (const w of ["Compared with your active plan", "Team projected points", "Hit cost", "Bank after", "Planning value", "Not projected points"]) if (!rp.includes(w)) out.push(`preview is missing "${w}"`);
-    const add = document.querySelector("[data-pickadd]");
-    if (!add || add.textContent !== `Add ${P[found.c].name} to plan`) out.push(`Add button reads "${add?.textContent}"`);
-    if (document.activeElement !== add) out.push("focus didn't move to the Add button after choosing a candidate");
-    if (JSON.stringify(SB.moves) !== before) out.push("preview changed the moves");
-    add.click();
-    const m = SB.moves.find(x => x.gw === g && x.in === found.c);
-    if (!m || m.out !== found.id) out.push("Add didn't make the move");
-    if (!near(scoreMoves(SB.moves).tot - tot0, found.team)) out.push(`team figure ${found.team} isn't the plan change ${(scoreMoves(SB.moves).tot - tot0).toFixed(2)}`);
+    if (document.activeElement !== document.querySelector("#selHead")) { out.push("focus didn't move to the player's panel"); break; }
+    const row = all(".rb-row[data-cand]").find(r => !/short/.test(r.textContent) && r.querySelector("[data-rbswap]:not([disabled])") && r.querySelector(".rb-n .up"));
+    if (!row) { document.querySelector("[data-cancel]").click(); continue; }
+    const inn = +row.dataset.cand;
+    row.querySelector("[data-rbswap]").click();
+    planIs("a swap that isn't saved");
+    if (!/Not saved yet/.test(document.querySelector(".opt-say")?.textContent || "")) out.push("an unsaved swap doesn't say it isn't saved");
+    if (!/unsaved/.test(document.querySelector("#pvtab-edit").textContent)) out.push("the My team tab doesn't say unsaved");
+    const shown = num(document.querySelector(".rb-gain b")?.textContent || "NaN");
+    // your real FPL team is one tap away while you edit
+    seen('[data-rbview="real"]').click();
+    if (all(".rb-gone").length !== 1 || all(".rb-out").length !== 1) out.push("My FPL team doesn't mark the player the draft sells");
+    if (document.querySelector("[data-rbrem]")) out.push("My FPL team can be edited");
+    seen('[data-rbview="draft"]').click();
+    // another gameweek asks first
+    seen(`[data-sbgw="${PG[1]}"]`).click();
+    if (SB.gw !== g || !seen('[data-rbleave="stay"]')) out.push("another gameweek opened without asking about unsaved changes");
+    seen('[data-rbleave="stay"]')?.click();
+    // another page and back keeps the draft
+    setView("week"); setView("planner");
+    if (!rbIds().includes(inn)) out.push("the draft was lost by opening another page");
+    planIs("looking around");
+    seen("[data-rbconfirm]").click();
+    const m = SB.moves.find(x => x.gw === g && x.in === inn);
+    if (!m || m.out !== id) out.push("Save didn't make the move");
+    if (!near(sandboxSummary().gain - gain0, shown)) out.push(`the gain shown was ${shown}, the plan changed by ${(sandboxSummary().gain - gain0).toFixed(2)}`);
     document.querySelector("[data-undoplan]")?.click();
-    if (JSON.stringify(SB.moves) !== before) out.push("Undo after Add didn't restore the plan");
+    planIs("Save then Undo");
+    done = true; break;
+  }
+  if (!done) out.push("no player had an affordable upgrade to test the swap with");
+  // over budget: shown as short, can't be saved, says how to fix it; Cancel changes puts everything back
+  let dear = null;
+  for (const id of sq) {
+    document.querySelector(`[data-sbp="${id}"]`).click();
+    dear = all(".rb-row[data-cand]").find(r => /short/.test(r.textContent) && r.querySelector("[data-rbswap]:not([disabled])"));
+    if (dear) break;
+    document.querySelector("[data-cancel]").click();
+  }
+  if (!dear) out.push("no player was out of reach to test going over budget with");
+  else {
+    dear.querySelector("[data-rbswap]").click();
+    if (!/over budget/.test(document.querySelector(".opt-say").textContent)) out.push("an unaffordable swap doesn't say over budget");
+    if (all("[data-rbconfirm]").some(b => !b.disabled)) out.push("a draft over budget can be saved");
+    if (!/affordable/.test(document.querySelector(".rb-review")?.textContent || "")) out.push("over budget offers no way to fix it");
+    document.querySelector("[data-rbdrop]").click();
+    if (rbDirty() || !seen("[data-optimise]")) out.push("Cancel changes didn't go back to My team");
+    planIs("Cancel changes");
   }
   // 2. a captain for one week only
   SB.sel = null; S.ptab = "captains"; render();

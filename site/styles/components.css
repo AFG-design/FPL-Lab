@@ -258,11 +258,6 @@ tr.mine td:first-child { box-shadow: inset 3px 0 0 var(--hi-text); } /* FL-181: 
 .tx .why { grid-column: 2 / 4; font-size: var(--fs-sm); color: var(--muted); }
 .tx .gain { text-align: right; font-weight: 700; font-size: var(--fs-lg); }
 .moves { display: grid; gap: 6px; margin: 6px 0 2px; }
-.cand { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 12px; align-items: center; width: 100%; padding: 8px; background: none; border: 0; border-bottom: 1px solid var(--line); text-align: left; border-radius: 0; transition: background var(--t-fast) var(--ease); }
-
-@media (hover: hover) and (pointer: fine) { .cand:hover { background: var(--raised); } }
-.cand .d { grid-column: 1 / 4; font-size: var(--fs-xs); color: var(--muted); }
-.cand b { font-size: var(--fs-lg); text-align: right; }
 
 /* captain bars */
 .capbars { display: grid; gap: 12px; }
@@ -550,7 +545,7 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
 .morechips .chiprow { margin-top: 6px; }
 
 /* ---------- drag and drop (planner) ---------- */
-.view-planner .pc, .view-planner .cand { -webkit-touch-callout: none; user-select: none; }
+.view-planner .pc, .view-planner .rb-row[data-cand] { -webkit-touch-callout: none; user-select: none; }
 .view-planner .pc img { -webkit-user-drag: none; }
 .drag-ghost { background: var(--raised); border-radius: var(--r); position: fixed; z-index: 50; pointer-events: none; opacity: .92; box-shadow: var(--shadow); transform-origin: 0 0; margin: 0; }
 .dragging, .dragging * { cursor: grabbing !important; }

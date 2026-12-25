@@ -5,6 +5,19 @@ function flashMove(g, inId) {
   const row = $(`#app .move[data-mv="${g}:${inId}"]`); if (!row) return;
   row.classList.add("flash"); setTimeout(() => row.classList.remove("flash"), 1000);
 }
+// One column: a player or gap you tapped opens its list as a sheet over the foot of the page (views.css). The page gets
+// room to scroll behind it, and what you tapped is brought into sight above it, once per tap.
+let rbSheetFor = "";
+function rbSheet(sheet) {
+  const on = !!sheet && plPhone();
+  document.body.classList.toggle("rb-open", on);
+  const key = on ? `${SB.sel || ""}:${RB.sel ?? ""}` : "";
+  if (key === rbSheetFor) return;
+  rbSheetFor = key;
+  const r = on && $(SB.sel ? `[data-sbp="${SB.sel}"]` : ".rb-empty.on")?.getBoundingClientRect(); if (!r) return;
+  const top = sheet.getBoundingClientRect().top;
+  if (r.top < 60 || r.bottom > top - 12) scrollBy({ top: r.bottom - top + 24, behavior: "instant" });
+}
 function bind() {
   document.querySelectorAll("[data-decision]").forEach(b => b.onclick = () => openDecision(b.dataset.decision, +b.dataset.keep));
   const on = (sel, fn, ev = "onclick") => document.querySelectorAll(sel).forEach(el => el[ev] = () => fn(el));
@@ -19,7 +32,7 @@ function bind() {
   const ps = $("#plSide"); if (ps) ps.onkeydown = e => { if (e.key === "Escape") sideClose(); };
   on("[data-side-star]", b => { const id = +b.dataset.sideStar; keepBox(() => { toggleStar(id); render(); }); $(`[data-side-star="${id}"]`)?.focus(); });
   on("[data-try]", b => openTry(+b.dataset.try));
-  on("[data-plan-replace]", b => { const d = $("#dlg"); if (d?.open) d.close(); TEAM.on = false; SB.sel = +b.dataset.planReplace; SB.gw = PG[0]; SB.q = ""; S.pview = "edit"; S.side = null; setView("planner"); });
+  on("[data-plan-replace]", b => { const d = $("#dlg"); if (d?.open) d.close(); S.side = null; planReplace(+b.dataset.planReplace); });
   on("[data-side-cmp]", b => { const id = +b.dataset.sideCmp; if (!S.cmp.includes(id)) { if (S.cmp.length >= 4) S.cmp.shift(); S.cmp.push(id); } render(); $("#cmpPanel")?.scrollIntoView({ behavior: "smooth", block: "start" }); });
   // lineup style (components/pitch.js): a display preference only; keeps the toggle where it was on screen
   on("[data-lineup]", b => {
@@ -126,12 +139,17 @@ function bind() {
   on("[data-v-go]", b => setView(b.dataset.vGo));
   document.querySelectorAll("[data-chippin]").forEach(el => { el.onchange = e => { setChipPin(el.dataset.chippin, e.target.value); render(); }; });
   on("[data-chipplan]", b => { const [[chip, gw], ...also] = b.dataset.chipplan.split(",").map(x => x.split(":")); setChipPin(chip, +gw, Object.fromEntries(also.map(([k, w]) => [k, +w]))); setView("planner"); runReplan(); });
-  on("[data-sbgw]", b => { SB.gw = +b.dataset.sbgw; SB.sel = null; SB.pick = null; render(); });
+  on("[data-sbgw]", b => {
+    const g = +b.dataset.sbgw;
+    SB.sel = null; RB.sel = null;
+    if (S.view === "planner" && rbDirty() && g !== SB.gw) { RB.ask = g; render(); [...document.querySelectorAll("[data-rbleave]")].find(x => x.offsetWidth)?.focus({ preventScroll: true }); return; }
+    SB.gw = g; render();
+  });
   // selecting a player: his actions open in the tools panel. Where that panel is out of sight (one column up to 1000px,
   // or a short landscape screen) it's scrolled into view, and focus moves to its heading so keyboard and screen-reader
   // users land on the actions. Tapping him again closes them and focus returns to his card.
   on("[data-sbp]", b => {
-    const id = +b.dataset.sbp; SB.sel = SB.sel === id ? null : id; SB.q = ""; SB.pick = null; render();
+    const id = +b.dataset.sbp; SB.sel = SB.sel === id ? null : id; RB.sel = null; rbFresh(); render();
     if (!SB.sel) { $(`[data-sbp="${id}"]`)?.focus(); return; }
     const head = $("#selHead"), r = head?.getBoundingClientRect();
     if (r && (r.top < 60 || r.bottom > innerHeight - (innerWidth < 900 ? 80 : 0))) $("#candPanel")?.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "start" });
@@ -152,49 +170,52 @@ function bind() {
   on("[data-ics]", () => deadlinesICS());
   on("[data-statlabels]", b => openStatLabels(b.dataset.statlabels));
   on("[data-howto]", b => openMovesSummary(+b.dataset.howto));
-  on("[data-cancel]", () => { const id = SB.sel; SB.sel = null; SB.pick = null; render(); $(`[data-sbp="${id}"]`)?.focus(); });
-  // a candidate opens its preview (planner.js replacePreview); a second tap closes it. Nothing changes until Add.
-  on("[data-pick]", b => {
-    const id = +b.dataset.pick; SB.pick = SB.pick === id ? null : id; render();
-    const nb = $(`[data-pick="${id}"]`);
-    if (SB.pick) { $(".rp")?.scrollIntoView({ block: "nearest" }); ($("[data-pickadd]") || nb)?.focus({ preventScroll: true }); } else nb?.focus();
-  });
-  on("[data-pickclose]", () => { const id = SB.pick; SB.pick = null; render(); $(`[data-pick="${id}"]`)?.focus(); });
-  on("[data-pickadd]", b => {
-    const inn = +b.dataset.pickadd, out = SB.sel, g = SB.gw, why = canBuy(g, out, inn); if (why) return toast(why);
-    makeTransfer(g, out, inn); SB.pick = null; render(); flashMove(g, inn);
-    $(`[data-sbp="${inn}"]`)?.focus();
-    toast(`${P[inn].name} is in for ${P[out].name} from GW${g}. Undo is in Your moves.`);
-  });
+  on("[data-cancel]", () => { const id = SB.sel; SB.sel = null; render(); $(`[data-sbp="${id}"]`)?.focus(); });
   // My team: your FPL team or your plan (FL-365)
-  on("[data-teamview]", b => { TEAM.on = b.dataset.teamview === "fpl"; SB.sel = null; SB.pick = null; render(); $(`[data-teamview="${TEAM.on ? "fpl" : "plan"}"]`)?.focus({ preventScroll: true }); });
+  on("[data-teamview]", b => { TEAM.on = b.dataset.teamview === "fpl"; SB.sel = null; render(); $(`[data-teamview="${TEAM.on ? "fpl" : "plan"}"]`)?.focus({ preventScroll: true }); });
   on("[data-undo]", b => { editPlan(() => SB.moves.splice(+b.dataset.undo, 1)); render(); });
   on("[data-reset]", () => { setPlan([], "custom"); render(); });
-  // Quick GW chip toggle and the Build tab's controls (Fill, Save, Undo/Redo, Draft | My FPL team, the market)
-  on("[data-qchip]", b => { const k = b.dataset.qchip, g = SB.gw; setChipPin(k, SB.chips?.[k] === g ? "" : g); render(); $(`[data-qchip="${k}"]`)?.focus({ preventScroll: true }); });
-  on("[data-rbview]", b => { RB.view = b.dataset.rbview === "real" ? "real" : "draft"; render(); $(`[data-rbview="${RB.view}"]`)?.focus({ preventScroll: true }); });
+  // editing My team (planner.js plannerDraft): take out, swap, fill, save, Undo/Redo, Draft | My FPL team, the player list.
+  // On a phone the list is a sheet over the page, so taking a player out leaves it closed: you may want to take out more.
+  const rbFresh = () => { RB.q = ""; RB.team = "ALL"; };
+  const rbTake = i => { if (i < 0) return; SB.sel = null; rbFresh(); rbRemoveSlot(i); if (plPhone()) RB.sel = null; render(); $(`[data-rbsel="${i}"]`)?.focus({ preventScroll: true }); };
+  const rbSwapTo = (o, i) => { const why = rbSwap(o, i); if (why) return toast(why); SB.sel = null; rbFresh(); render(); $(`[data-sbp="${i}"]`)?.focus({ preventScroll: true }); };
+  const rbSave = () => {
+    const g = SB.gw, had = new Set(SB.moves.map(m => `${m.gw}:${m.in}`)), n = rbConfirm();
+    if (n !== false) toast(`Saved to your plan: ${n || "no"} transfer${n === 1 ? "" : "s"} in GW${g}. Undo is under Your moves.`);
+    return n === false ? [] : SB.moves.filter(m => !had.has(`${m.gw}:${m.in}`));
+  };
+  on("[data-rbview]", b => { RB.view = b.dataset.rbview === "real" ? "real" : "draft"; SB.sel = null; RB.sel = null; render(); $(`[data-rbview="${RB.view}"]`)?.focus({ preventScroll: true }); });
   on("[data-rbfill]", () => { rbFill(); });
-  on("[data-rbundo]", () => { if (rbUndo()) { render(); $("[data-rbundo]")?.focus({ preventScroll: true }); } });
-  on("[data-rbredo]", () => { if (rbRedo()) { render(); $("[data-rbredo]")?.focus({ preventScroll: true }); } });
-  on("[data-rbclear]", () => { rbClearAll(); render(); $("[data-rbsel=\"0\"]")?.focus({ preventScroll: true }); });
-  on("[data-rbreset]", () => { rbReset(); render(); });
-  on("[data-rbconfirm]", () => {
-    const g = SB.gw, n = rbConfirm();
-    if (n !== false) { render(); toast(`Saved to your plan: ${n || "no"} transfer${n === 1 ? "" : "s"} in GW${g}. Undo is in My team, under Your moves.`); }
+  on("[data-rbundo]", () => { if (rbUndo()) { SB.sel = null; render(); $("[data-rbundo]")?.focus({ preventScroll: true }); } });
+  on("[data-rbredo]", () => { if (rbRedo()) { SB.sel = null; render(); $("[data-rbredo]")?.focus({ preventScroll: true }); } });
+  on("[data-rbclear]", () => { rbFresh(); rbClearAll(); if (plPhone()) RB.sel = null; render(); $("[data-rbsel=\"0\"]")?.focus(); });
+  on("[data-rbdrop]", () => { startRebuild(SB.gw); SB.sel = null; render(); $("[data-optimise]")?.focus({ preventScroll: true }); });
+  on("[data-rbwc]", () => { RB.wc = !RB.wc; render(); $("[data-rbwc]")?.focus({ preventScroll: true }); });
+  on("[data-rbconfirm]", () => { const added = rbSave(); render(); added.forEach(m => flashMove(m.gw, m.in)); });
+  on("[data-rbleave]", b => {
+    const to = RB.ask, how = b.dataset.rbleave; RB.ask = null;
+    if (how === "save") rbSave();
+    if (how !== "stay") { SB.gw = to; startRebuild(to); }
+    render(); $(`[data-sbgw="${SB.gw}"]`)?.focus({ preventScroll: true });
   });
-  on("[data-rbrem]", b => { const idx = +b.dataset.rbrem; rbRemoveSlot(idx); render(); $(`[data-rbsel="${idx}"]`)?.focus({ preventScroll: true }); });
+  on("[data-rbrem]", b => rbTake(+b.dataset.rbrem));
+  on("[data-rbout]", b => rbTake(RB.slots.findIndex(s => s.id === +b.dataset.rbout)));
+  on("[data-rbswap]", b => rbSwapTo(SB.sel, +b.dataset.rbswap));
+  on("[data-rbpair]", b => rbSwapTo(...b.dataset.rbpair.split(":").map(Number)));
   on("[data-rbsel]", b => {
     const idx = +b.dataset.rbsel;
-    RB.sel = RB.sel === idx ? null : idx;
-    if (RB.sel != null && RB.slots[idx]) RB.pos = RB.slots[idx].pos;
+    RB.sel = RB.sel === idx ? null : idx; SB.sel = null; rbFresh();
     render();
-    $(`[data-rbsel="${idx}"]`)?.focus({ preventScroll: true });
+    (RB.sel != null && plPhone() ? $("#rbMarketH") : $(`[data-rbsel="${idx}"]`))?.focus({ preventScroll: true });
   });
-  on("[data-rbpos]", b => { RB.pos = b.dataset.rbpos; render(); $(`[data-rbpos="${RB.pos}"]`)?.focus({ preventScroll: true }); });
+  on("[data-rbclose]", () => { const i = RB.sel; RB.sel = null; render(); $(`[data-rbsel="${i}"]`)?.focus({ preventScroll: true }); });
   on("[data-rbadd]", b => {
     const pid = +b.dataset.rbadd;
-    if (rbAddPlayer(pid)) { render(); toast(`${P[pid].name} added to your draft.`); }
+    if (rbAddPlayer(pid)) { rbFresh(); render(); toast(`${P[pid].name} added. Not saved yet.`); }
   });
+  const sheet = $(".rb-sheet"); if (sheet) sheet.onkeydown = e => { if (e.key === "Escape") sheet.querySelector("[data-cancel], [data-rbclose]")?.click(); };
+  rbSheet(sheet);
   const rbt = $("#rbteam"); if (rbt) rbt.onchange = () => { RB.team = rbt.value; render(); $("#rbteam")?.focus({ preventScroll: true }); };
   const rbs = $("#rbsort"); if (rbs) rbs.onchange = () => { RB.sort = rbs.value; render(); $("#rbsort")?.focus({ preventScroll: true }); };
   const rba = $("#rbaff"); if (rba) rba.onchange = () => { RB.aff = rba.checked; render(); $("#rbaff")?.focus({ preventScroll: true }); };
@@ -218,7 +239,7 @@ function bind() {
     const el = $(id); if (!el) return;
     el.oninput = () => { obj[key] = el.value; clearTimeout(el._t); el._t = setTimeout(() => { const pos = el.selectionStart; render(); const n = $(id); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }, 200); };
   };
-  live("#q", "q", S); live("#candq", "q", SB); live("#rbq", "q", RB);
+  live("#q", "q", S); live("#rbq", "q", RB);
   // player explorer filters and column toggles
   on("[data-fpos]", b => { S.pos = b.dataset.fpos; render(); });
   on("[data-ftoggle]", b => { const k = b.dataset.ftoggle; S[k] = !S[k]; render(); $(`[data-ftoggle="${k}"]`)?.focus({ preventScroll: true }); });
