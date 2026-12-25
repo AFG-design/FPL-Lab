@@ -311,7 +311,7 @@ function draftsHTML() {
         return `<div><dt>${l}</dt><dd class="${top ? "up" : ""}">${fmt(fn(c))}${top ? '<span class="sr"> (best)</span>' : ""}</dd></div>`; }).join("");
       return `<section class="drcard${k ? "" : " cur"}${on && k ? " on" : ""}" aria-labelledby="drh-${k}">
         <div class="drcard-h"><h4 id="drh-${k}">${k ? esc(c.name) : `Active plan: ${esc(planName())}`}</h4>${k ? (on ? '<span class="pill mut">Active</span>' : '<span class="pill mut">Saved</span>') : '<span class="pill good">In use</span>'}</div>
-        <p class="drcard-s">${d?.from ? `From ${esc(d.from)}` : k ? "Saved draft" : "This week and Rivals use it"}</p>
+        <p class="drcard-s">${d?.from ? `From ${esc(d.from)}` : k ? "Saved draft" : "Rivals and Chips use it"}</p>
         <dl class="drcard-m">${metrics}</dl>
         <p class="drcard-mv"><b>GW${PG[0]} captain</b> ${esc(P[c.cap]?.name || "–")}</p>
         <p class="drcard-mv"><b>Moves</b> ${c.moves.length ? c.moves.map(m => `GW${m.gw} ${esc(P[m.out].name)} → ${esc(P[m.in].name)}`).join(" · ") : "None"}</p>
@@ -863,6 +863,11 @@ function optOptions() {
 /* ---------- My team: the plan on the pitch ---------- */
 // draft: the open gameweek has unsaved changes (its figures are still the plan's)
 const plGwButtons = (g, draft = false) => sandboxSummary().weeks.map(w => `<button data-sbgw="${w.gw}" aria-pressed="${w.gw === g}">GW${w.gw}${w.chip ? ` <span class="tag">${CHIP_SHORT[w.chip]}</span>` : ""}<small>${f1(w.team.pts)} xP</small><small>${draft && w.gw === g ? "unsaved" : `${w.n} move${w.n === 1 ? "" : "s"}${w.hits ? ` (−${4 * w.hits})` : ""}`}</small></button>`).join("");
+// FL-372: Home shows your FPL team until you lock in what's on screen here (core/plan.js lockPlan)
+function lockActs(label, main = false) {
+  const home = homeTeam(), same = home.locked && sameAsHome(home.plan);
+  return `<div class="dc-lock" role="status"><p>${same ? "<b>Locked in.</b> Home shows this team." : home.locked ? "<b>Home shows an earlier version</b> you locked in." : "Home shows your FPL team until you lock this in."}</p><span>${same ? "" : `<button class="btn sm${main ? " primary" : ""}" data-lockin="1">${label}</button>`}${home.locked ? '<button class="btn sm" data-unlock="1">Unlock</button>' : ""}</span></div>`;
+}
 // Your FPL team is on screen: nothing planned here yet, or a plan you saved earlier one tap away
 function teamCard(sum) {
   const w = sum.weeks[0], t = TEAM.plan && !SB.auto ? TEAM.plan : null, n = t ? t.moves.length : 0;
@@ -871,6 +876,7 @@ function teamCard(sum) {
     <div class="bar"><h3 id="pvRecH">Your moves</h3></div>
     <p class="pv-lead">None yet. Optimise finds the best ones, or tap a player to replace him yourself.</p>
     <p class="note" style="margin:0">GW${w.gw}: ${w.ft} free transfer${w.ft === 1 ? "" : "s"} · ${money(w.bank)} in the bank</p>
+    ${lockActs("Lock in with no transfers")}
     ${t ? `<div class="pe-active" role="status"><span><span class="lbl">Saved plan</span> <b>${n} move${n === 1 ? "" : "s"}, ${sgn(gain)}</b></span><button class="btn sm" data-teamview="plan">Show my plan</button></div>
     <p class="note" style="margin:0">Optimising or making a transfer here replaces it. Undo brings it back.</p>` : ""}
     ${SB.prev && !t ? `<div class="pv-acts" style="margin:0"><button class="btn sm" data-undoplan="1">Undo last change</button></div>` : ""}
@@ -885,14 +891,15 @@ function planCard(sum) {
     <p class="pvrec-g"><b class="pvc-gain ${cls(sum.gain)}">${sgn(sum.gain)}</b><small>vs no transfers over ${PG.length} GWs, ${GAIN_NOTE()}</small></p>
     ${rows ? `<div class="moves">${rows}</div>` : `<p class="pv-lead">${w0.next > w0.ft ? `Roll the free transfer: you'll have ${w0.next} next week.` : `Keep your team. You stay on ${w0.next} free transfers.`}</p>`}
     <p class="note" style="margin:0">GW${g0}: ${now.length} of ${w0.ft} free transfer${w0.ft === 1 ? "" : "s"} used · ${w0.hits ? `<span class="down">${w0.hits} hit (−${4 * w0.hits})</span>` : "no hit"} · ${money(w0.bank)} left</p>
-    <div class="pv-acts" style="margin:0"><button class="btn primary" data-howto="${SB.gw}">${howtoLabel(SB.gw)}</button>${SB.moves.length ? `<button class="btn" data-reset="1">Clear all moves</button>` : ""}</div>
+    ${lockActs("Lock in", true)}
+    <div class="pv-acts" style="margin:0"><button class="btn" data-howto="${SB.gw}">${howtoLabel(SB.gw)}</button>${SB.moves.length ? `<button class="btn" data-reset="1">Clear all moves</button>` : ""}</div>
     <div class="pe-active" role="status"><span><span class="lbl">Your active plan</span> <b>${esc(planName())}</b>${e ? ` · from saved plan “${esc(e.d.name)}”` : ""}</span>${SB.prev ? `<button class="btn sm" data-undoplan="1">Undo last change</button>` : ""}</div>
     <details class="pe-fold pvmore" data-pefold="weeks" ${PE.weeks ? "open" : ""}><summary>Details <span class="pe-cur">week by week, and why</span></summary><div class="pvmore-body">
       <div class="tablebox"><table><thead><tr><th>GW</th><th class="n">FT</th><th class="n">Moves</th><th class="n">Hits</th><th class="n">Bank</th><th>Captain</th><th class="n">xP</th><th class="n">vs none</th></tr></thead>
         <tbody>${sum.weeks.map(w => `<tr><td>GW${w.gw}${w.chip ? ` <span class="tag" title="${CHIP_NAME[w.chip]}">${CHIP_SHORT[w.chip]}</span>` : ""}</td><td class="n">${w.ft}</td><td class="n">${w.n}</td><td class="n ${w.hits ? "down" : ""}">${w.hits ? "−" + 4 * w.hits : "0"}</td><td class="n ${w.bank < 0 ? "down" : ""}">${w.bank.toFixed(1)}</td><td>${esc(P[w.team.cap]?.name)}</td><td class="n">${f1(w.team.pts)}</td><td class="n ${cls(w.team.pts - 4 * w.hits - w.base)}">${sgn(w.team.pts - 4 * w.hits - w.base)}</td></tr>`).join("")}</tbody></table></div>
       ${now.map(m => `<div class="sg-why"><b>${nm(m.out)} → ${nm(m.in)}</b><br><b>Out:</b> ${whyOut(m.out, g0)}<br><b>In:</b> ${whyIn(m.in, g0)}</div>`).join("")}
       ${pvSolveNote(D.plans?.[SB.source.replace(/^plan:/, "")])}${pvIfFixtures()}
-      <p class="note" style="margin:0">Planning only: nothing is sent to FPL. Saved on this device${typeof syncReady === "function" && syncReady() ? " and synced" : ""}. This week and Rivals use this plan. Free transfers roll over one a week, up to 5; moves beyond them cost 4 points each. Players bought in the plan sell back at their current price.</p></div></details>
+      <p class="note" style="margin:0">Planning only: nothing is sent to FPL. Saved on this device${typeof syncReady === "function" && syncReady() ? " and synced" : ""}. Rivals and Chips use this plan; Home shows it once you lock it in. Free transfers roll over one a week, up to 5; moves beyond them cost 4 points each. Players bought in the plan sell back at their current price.</p></div></details>
   </section>`;
 }
 function pvIfFixtures() {

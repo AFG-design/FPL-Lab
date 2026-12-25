@@ -2,7 +2,7 @@
 import os, sys, unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from squad_state import owned_picks, team_value
+from squad_state import owned_picks, submitted_slots, team_value
 
 
 def pk(ids, bank, value, chip=None):
@@ -12,6 +12,24 @@ def pk(ids, bank, value, chip=None):
 
 PERM = pk(range(1, 16), 15, 1000)                      # your real squad, GW9: £1.5m in the bank
 FH = pk(range(101, 116), 3, 1012, chip="freehit")     # the Free Hit squad, GW10
+
+
+class SubmittedSlots(unittest.TestCase):
+    """FL-372: Home shows the lineup you set, not the one FPL's automatic substitutions left behind."""
+    def test_no_subs_keeps_fpls_slots(self):
+        self.assertEqual(submitted_slots(PERM), {i: i for i in range(1, 16)})
+
+    def test_automatic_subs_are_undone(self):
+        after = dict(PERM, automatic_subs=[{"element_in": 5, "element_out": 13}, {"element_in": 9, "element_out": 14}])
+        slots = submitted_slots(after)
+        self.assertEqual(sorted(slots.values()), list(range(1, 16)))
+        self.assertEqual((slots[5], slots[9]), (13, 14))
+        self.assertTrue({13, 14} <= {i for i, s in slots.items() if s <= 11})
+
+    def test_missing_and_impossible_input(self):
+        self.assertEqual(submitted_slots(None), {})
+        with self.assertRaises(ValueError):
+            submitted_slots(dict(PERM, automatic_subs=[{"element_in": 99, "element_out": 13}]))
 
 
 class FreeHit(unittest.TestCase):

@@ -58,7 +58,7 @@ const planSpan = g => { const w = PG.filter(x => x >= g); return w.length > 1 ? 
 function sbKey() { return `fpl.sb.${D.meta.team_id}.${D.meta.next_gw}.${D.squad.map(s => s.id).join("-")}`; }
 // FL-365: the Planner's My team opens on the squad you own on FPL (TEAM.on), not on a plan. While they do,
 // SB holds your FPL team with no moves, and TEAM.plan keeps the plan's moves aside; every other page still reads the
-// plan (teamFirst swaps them as you move about). Your captains, lineups, chips and rules are the same in both. The
+// plan, apart from Home's team, which is yours until you lock the plan in (homeTeam, FL-372) (teamFirst swaps them as you move about). Your captains, lineups, chips and rules are the same in both. The
 // first change to the moves this visit (Optimise, a transfer, a saved path) becomes the plan and turns TEAM.on off;
 // Undo puts back the plan you had and your FPL team on screen. Reloading the page opens on your FPL team again.
 // SB.auto: the plan is still the build's recommendation, never changed by you, so it follows each new build. Missing
@@ -88,7 +88,7 @@ function loadSandbox() {
   const scope = sbKey(), sameSquad = SB?.scope === scope;
   if (!sameSquad) TP.undo = null;
   const saved = store.get(scope);
-  SB = { moves: [], source: "", gw: keepGw, sel: keepSel, scope, prev: sameSquad ? SB.prev : null, ov: {}, solved: null, chips: {}, rules: { locked: [], banned: [], maxHits: null, bookings: [] } };
+  SB = { moves: [], source: "", gw: keepGw, sel: keepSel, scope, prev: sameSquad ? SB.prev : null, ov: {}, solved: null, chips: {}, lock: null, rules: { locked: [], banned: [], maxHits: null, bookings: [] } };
   if (saved && Array.isArray(saved.moves)) {
     SB.updated = saved.updated || 0;
     applyExtras(saved); SB.sel = keepSel;
@@ -121,15 +121,61 @@ function undoPlan() {
   if (!prev || prev.scope !== sbKey()) return;
   applyPlan(prev, prev.source); SB.auto = !!prev.auto; TEAM.on = !!prev.team; tpEditing(prev.editing || null); saveSandbox();
 }
-function sbState() { return { ...fullPlan(), source: planSource(), auto: !!SB.auto, updated: SB.updated, rules: SB.rules, drafts: store.get(sbKey() + ".drafts") || [] }; }
+function sbState() { return { ...fullPlan(), source: planSource(), auto: !!SB.auto, updated: SB.updated, lock: SB.lock || null, rules: SB.rules, drafts: store.get(sbKey() + ".drafts") || [] }; }
 function applyExtras(src) {
   const rec = src.auto ? recommendedPlan() : null;   // still the recommendation: take this build's one
   applyPlan(rec ? { ...src, moves: planMoves(D.plans[rec]), solved: null } : src, rec ? "plan:" + rec : src.source);
   SB.auto = !!rec;
+  SB.lock = src.lock && Array.isArray(src.lock.moves) ? { ...completePlan(src.lock), source: src.lock.source || "custom" } : null;
   SB.rules = Object.assign({ locked: [], banned: [], maxHits: null, bookings: [] }, src.rules || {});
   SB.rules.bookings = (Array.isArray(SB.rules.bookings) ? SB.rules.bookings : []).filter(m =>
     m && [m.gw, m.out, m.in].every(Number.isSafeInteger));
   SB.rules.locked = SB.rules.locked.filter(i => P[i]); SB.rules.banned = SB.rules.banned.filter(i => P[i]);
+}
+/* ---------- the team Home shows: yours, until you lock a plan in (FL-372) ---------- */
+// Home shows the team you have on FPL (fplTeam): the squad, starting XI, bench order and armbands you last submitted,
+// with no transfers. The plan (SB: the build's recommendation, or your own) is only a suggestion beside it until you
+// press Lock in, on Home or in My team. That copies the plan into SB.lock with every lineup and captain as shown then
+// (freezePlan), so neither a new build nor another edit to the plan changes Home until you lock in again or unlock.
+// SB.lock is saved and synced with the plan, under the same key (sbKey: gameweek and squad), so a new gameweek or a
+// change to your squad starts from your FPL team again. Missing (never locked in, or saved before FL-372): null, your
+// FPL team. A locked plan that no longer fits (one of its players has left the game): your FPL team, and Home says so.
+function fplTeam() {
+  const by = D.squad.slice().sort((a, b) => a.slot - b.slot), ids = by.map(s => s.id), bench = ids.slice(11);
+  return { moves: [], solved: null, chips: {}, source: "fpl", ov: { [D.meta.next_gw]: { start: ids.slice(0, 11), bench,
+    order: bench.filter(i => P[i]?.pos !== "GKP"), cap: by.find(s => s.cap)?.id ?? null, vice: by.find(s => s.vice)?.id ?? null } } };
+}
+function freezePlan(plan) {
+  const weeks = withPlan(plan, () => scoreMoves(SB.moves).weeks);
+  return { ...completePlan(plan), solved: null, source: plan.source, ov: Object.fromEntries(weeks.map(({ gw, team: t }) =>
+    [gw, { start: t.xi.slice(), bench: t.bench.slice(), order: t.bench.filter(i => P[i].pos !== "GKP"), cap: t.cap, vice: t.vice }])) };
+}
+const lockFits = L => L.moves.every(m => P[m.in] && P[m.out]) && cleanMoves(L.moves, L.chips).length === L.moves.length;
+// what Home shows: { plan, locked, lost }; lost = you locked a plan in, but it no longer fits
+function homeTeam() {
+  const L = SB.lock, ok = !!L && lockFits(L);
+  return { plan: ok ? L : fplTeam(), locked: ok, lost: !!L && !ok };
+}
+// Would locking in what the plan says now change Home? Compares the transfers, the chips and this gameweek's XI, bench
+// order and armbands; later weeks' lineups aren't on Home and move with every projection.
+function sameAsHome(home = homeTeam().plan) {
+  const g = D.meta.next_gw, key = p => { const o = p.ov[g] || {};
+    return JSON.stringify([mvKey(p.moves), Object.entries(p.chips).sort(), [...(o.start || [])].sort((a, b) => a - b), o.order, o.cap, o.vice]); };
+  return key(freezePlan(SB)) === key(home);
+}
+// why the plan can't be locked in: FPL wouldn't accept this gameweek's team. "" when it can
+function lockProblem() {
+  const w = scoreMoves(SB.moves).weeks[0];
+  return !w ? "There's no gameweek to plan." : w.bank < 0 ? `This plan is ${money(-w.bank)} over budget in GW${w.gw}.`
+    : w.over.length ? `This plan has more than 3 players from ${w.over.join(", ")} in GW${w.gw}.` : "";
+}
+function lockPlan() { const why = lockProblem(); if (!why) { SB.lock = freezePlan(SB); saveSandbox(); } return why; }
+function unlockPlan() { SB.lock = null; saveSandbox(); }
+// run fn with another plan in place of yours (nothing is saved); fn must finish before it returns
+function withPlan(plan, fn) {
+  const keep = { moves: SB.moves, ov: SB.ov, solved: SB.solved, chips: SB.chips, source: SB.source }, base = _base;
+  Object.assign(SB, { moves: plan.moves, ov: plan.ov || {}, solved: plan.solved || null, chips: plan.chips || {}, source: plan.source || "custom" }); _base = null;
+  try { return fn(); } finally { Object.assign(SB, keep); _base = base; }
 }
 function saveSandbox() { SB.updated = Date.now(); _base = null; store.set(sbKey(), sbState()); syncPush(); }
 function setOv(g, fn) { SB.ov[g] = SB.ov[g] || { start: [], bench: [] }; fn(SB.ov[g]); saveSandbox(); }

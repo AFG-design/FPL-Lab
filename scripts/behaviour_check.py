@@ -323,9 +323,10 @@ def check_home(browser, url):
         out.append("the first-visit default was stored as if you had picked it")
     # a hand-made plan with a captain choice, then switch back and forth
     before = page.evaluate("""() => {
-      const g = D.meta.next_gw, sq = squadAt(g), out = sq.find(i => P[i].pos === "MID");
-      const inn = D.players.filter(p => p.pos === "MID" && !sq.includes(p.id) && p.price <= P[out].price).sort((a, b) => b.price - a.price)[0].id;
-      editPlan(() => { SB.moves = SB.moves.filter(m => m.gw !== g); SB.moves.push({ gw: g, out, in: inn }); });
+      // a legal move from the squad you own: one out of the planned squad could be a signing, and would be dropped
+      const g = D.meta.next_gw, sq = D.squad.map(s => s.id), out = sq.find(i => P[i].pos === "MID"), cc = clubCounts(sq.filter(i => i !== out));
+      const inn = D.players.filter(p => p.pos === "MID" && !sq.includes(p.id) && p.price <= sellPrice(out) && (cc[p.team] || 0) < 3).sort((a, b) => b.price - a.price)[0].id;
+      editPlan(() => { SB.moves = [{ gw: g, out, in: inn }]; });
       const xi = myTeam().xi; setOv(g, o => { o.cap = xi[xi.length - 1]; });
       render();
       return JSON.stringify((({ updated, ...r }) => r)(sbState()));
@@ -341,8 +342,31 @@ def check_home(browser, url):
         out.append("switching views changed the plan, lineup or captain choices")
     if page.evaluate("JSON.parse(localStorage.getItem('fpl.home'))") != "next":
         out.append("the view you picked wasn't remembered")
-    if "your active draft" not in page.inner_text(".hero").lower():
-        out.append("a hand-edited plan isn't labelled as your draft")
+    # FL-372: Home's team is the one on FPL until you lock the plan in; until then the draft is only beside it
+    if "your active draft, not in your team yet" not in page.inner_text(".dboard").lower():
+        out.append("a hand-edited plan isn't labelled as your draft, not in your team yet")
+    team = "[...document.querySelectorAll('.home-pitch [data-p]')].map(x => +x.dataset.p).sort((a, b) => a - b).join()"
+    fpl = page.evaluate("D.squad.map(s => s.id).sort((a, b) => a - b).join()")
+    if page.evaluate(team) != fpl:
+        out.append("Home's team changed before the plan was locked in")
+    page.click("[data-lockin]")
+    planned = page.evaluate("squadAt(D.meta.next_gw).sort((a, b) => a - b).join()")
+    if planned == fpl or page.evaluate(team) != planned:
+        out.append("locking the plan in didn't put its transfer in Home's team")
+    if not wait_true(page, "document.activeElement?.dataset.unlock === '1'"):
+        out.append("focus didn't move from Lock in to Unlock")
+    page.evaluate("editPlan(() => { SB.moves = []; }); render()")
+    if page.evaluate(team) != planned:
+        out.append("editing the plan changed the locked-in team")
+    page.evaluate("undoPlan(); render()")
+    page.reload()
+    page.wait_for_selector(".home-next .pitchwrap")
+    if page.evaluate(team) != planned:
+        out.append("the locked-in team didn't survive a reload")
+    page.click("[data-unlock]")
+    if page.evaluate(team) != fpl:
+        out.append("Unlock didn't bring back the FPL team")
+    before = page.evaluate(PLAN_JS)
     page.reload()
     page.wait_for_selector(".home")
     if page.evaluate("S.home") != "next":
@@ -584,7 +608,7 @@ def check_lineup(browser, url):
     if slots != ["GK", "1", "2", "3"]:
         out.append(f"bench slots read {slots}, expected GK, 1, 2, 3")
     chk = page.evaluate("""() => {
-      const out = [], g = D.meta.next_gw, t = myTeam(), card = id => document.querySelector(`.view-week .pitch [data-p="${id}"]`);
+      const out = [], g = D.meta.next_gw, t = withPlan(homeTeam().plan, myTeam), card = id => document.querySelector(`.view-week .pitch [data-p="${id}"]`);
       t.xi.forEach(i => { const n = fxFor(P[i].team, g).length, c = card(i).querySelectorAll('.lu-sub .fdr').length;
         if (c !== Math.max(1, n)) out.push(`${P[i].name}: ${c} fixture chips for ${n} fixtures`); });
       if (document.querySelector('.view-week .lu-run, .view-week .lu-price')) out.push("Home shows the Planner's run or prices");

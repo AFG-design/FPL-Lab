@@ -22,6 +22,27 @@ def owned_picks(picks, picks_gw, next_gw, fetch):
     return fetch(picks_gw - 1), picks_gw - 1, True
 
 
+def submitted_slots(own_picks):
+    """{player id: slot 1-15} as you submitted the team, for Home's "your FPL team" (FL-372).
+
+    After a gameweek FPL's picks come back with its automatic substitutions already swapped in, but those last that
+    gameweek only: your team for the next one is still the one you set. Each swap in automatic_subs is undone, so the
+    substitute is back in the bench slot he came from. The slots inside the XI don't matter (the site only reads 1-11
+    against 12-15 and the bench order).
+    Missing: no picks (pre-season) gives {}; no automatic_subs field means none were made. A substitution naming a
+    player who isn't in the picks raises: the lineup would be wrong and nothing would show it.
+    """
+    if not own_picks:
+        return {}
+    slots = {p["element"]: p["position"] for p in own_picks["picks"]}
+    for s in reversed(own_picks.get("automatic_subs") or []):
+        on, off = s["element_in"], s["element_out"]
+        if on not in slots or off not in slots:
+            raise ValueError(f"Automatic substitution {off} -> {on} names a player who isn't in the squad")
+        slots[on], slots[off] = slots[off], slots[on]
+    return slots
+
+
 def team_value(own_picks, bank, now_cost, fh_active):
     """Team value as FPL shows it (bank plus current prices), in £m.
 

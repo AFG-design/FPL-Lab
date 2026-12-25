@@ -169,7 +169,11 @@ function bind() {
   on("[data-rotcap]", b => { S.rotCap = +b.dataset.rotcap; render(); });
   on("[data-ics]", () => deadlinesICS());
   on("[data-statlabels]", b => openStatLabels(b.dataset.statlabels));
-  on("[data-howto]", b => openMovesSummary(+b.dataset.howto));
+  // "home": the team Home shows (locked in), not a plan you've changed since
+  on("[data-howto]", b => { const open = () => openMovesSummary(+b.dataset.howto); if (b.dataset.howtofor === "home") withPlan(homeTeam().plan, open); else open(); });
+  // FL-372: Lock in copies the plan on screen into Home's team; Unlock goes back to your FPL team
+  on("[data-lockin]", () => { const why = lockPlan(); if (why) return toast(why); render(); $("[data-unlock]")?.focus({ preventScroll: true }); toast("Locked in. Home shows this team until you unlock it."); });
+  on("[data-unlock]", () => { unlockPlan(); render(); $("[data-lockin]")?.focus({ preventScroll: true }); toast("Unlocked. Home shows your FPL team."); });
   on("[data-cancel]", () => { const id = SB.sel; SB.sel = null; render(); $(`[data-sbp="${id}"]`)?.focus(); });
   // My team: your FPL team or your plan (FL-365)
   on("[data-teamview]", b => { TEAM.on = b.dataset.teamview === "fpl"; SB.sel = null; render(); $(`[data-teamview="${TEAM.on ? "fpl" : "plan"}"]`)?.focus({ preventScroll: true }); });

@@ -13,6 +13,12 @@ Going back to the old, squashed xP scale was tested and dropped (FL-370): it mak
 best players about 0.25 too low. FL-371 goes after the actual fault instead: players projected 2 to 3.5 points a match lose 0.15,
 because they kept scoring less than projected. On probation until the season-end re-check. Details in `docs/model-log.md`.
 
+## 25 Dec 2026: FL-372, Home shows your real team until you lock changes in
+Owner: "The team on the homepage should be my team without any changes until I make them and lock them in". Home used to fill the
+pitch with the plan, which is the model's recommendation until you make one. This replaces that part of FL-365: Home's pitch, captain,
+bank, points and warnings are now the team you have on FPL, and the plan stays beside it as a suggestion with a Lock in button (also in
+My team). Saving or optimising in the Planner doesn't lock anything in. Rivals and Chips still follow the plan.
+
 ## 24 Dec 2026: FL-368, My team and Build are one tab
 The owner asked whether My team and Build could be one tab. They could: both showed the same pitch, and each had its own way of
 making transfers. My team now becomes a draft when you take a player out or swap him, with the bank, transfers and hit on show and one

@@ -778,6 +778,13 @@ tr.is-rival td { background: var(--sel-bg); }
 .dc-key b { font-family: var(--display); font-size: 22px; font-weight: 700; line-height: 1; color: var(--fg); }
 .dc-key small { font-size: var(--fs-xs); font-weight: 500; color: var(--muted); }
 
+
+/* FL-372: is the plan in your team yet? One line and its button, over Home's decisions and in the Planner's plan card */
+.dc-lock { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; font-size: var(--fs-sm); }
+.dc-lock p { flex: 1 1 180px; margin: 0; }
+.dc-lock > span { display: flex; gap: 8px; }
+.hub .dc-lock { padding: 10px 0 12px; }
+
 .dc-body { display: grid; gap: 8px; align-content: start; min-width: 0; }
 .dc-do { margin: 0; font-size: 17px; font-weight: 650; }
 .dc-sub { margin: 0; font-size: var(--fs-xs); color: var(--muted); }
