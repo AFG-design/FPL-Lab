@@ -47,7 +47,7 @@ function render(w) {
     vm.runInContext(readFileSync(new URL(`../site/js/${file}.js`, import.meta.url), "utf8"), ctx);
   }
   vm.runInContext(`P = Object.fromEntries(Object.keys(w.xp).map(i => [i, { name: 'Player ' + i }]));
-    const PLAN_LABEL = { best: 'Best' };`, ctx);
+    const PLAN_LABEL = { best: 'Best' }, CHIP_NAME = { '3xc': 'Triple Captain' };`, ctx);
   return { html: vm.runInContext("vmWeek(w)", ctx), pitches };
 }
 

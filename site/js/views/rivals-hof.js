@@ -617,7 +617,7 @@ function hofBumpChartHtml(comp) {
       const dash = b.i - a.i > 1 ? ' stroke-dasharray="4 4"' : "";
       segs.push(`<path d="M${a.x},${a.y} C${cx},${a.y} ${cx},${b.y} ${b.x},${b.y}" fill="none" stroke="${col}" stroke-width="${isSpot ? 3.5 : 2}"${dash} />`);
     }
-    const dots = pts.map(p => `<circle cx="${p.x}" cy="${p.y}" r="${isSpot ? 5 : 3.5}" fill="${col}" stroke="var(--surface)" stroke-width="1.5"><title>${esc(m.player)} · ${esc(p.season)}: ${ordn(p.rank)} (${p.pts} pts)</title></circle>`).join("");
+    const dots = pts.map(p => `<circle cx="${p.x}" cy="${p.y}" r="${isSpot ? 5 : 3.5}" fill="${col}" stroke="var(--surface)" stroke-width="1.5"><title>${esc(m.player)} · ${esc(p.season)}: ${ordn(p.rank)} (${rankFmt(p.pts)} pts)</title></circle>`).join("");
     const last = pts[pts.length - 1];
     const endLbl = last.i === seasons.length - 1
       ? `<text x="${last.x + 10}" y="${last.y + 4}" class="hof-end-lbl${isSpot ? " is-spot" : ""}" fill="${col}">${esc(m.player.slice(0, 18))}</text>`
@@ -656,19 +656,19 @@ function hofMatrixHtml(comp) {
       const rec = m.bySeason[s.season];
       const gh = s.ghostByEntry[m.entry];
       if (!rec) {
-        if (gh && HOF.noGhost) return `<td class="n hof-cell hof-c-ghost" title="Excluded ghost season: ${gh.pts} pts (OR #${rankFmt(gh.orRank)})"><span class="muted">Ghost</span></td>`;
+        if (gh && HOF.noGhost) return `<td class="n hof-cell hof-c-ghost" title="Excluded ghost season: ${rankFmt(gh.pts)} pts (OR #${rankFmt(gh.orRank)})"><span class="muted">Ghost</span></td>`;
         return `<td class="n hof-cell"><span class="muted">–</span></td>`;
       }
       const cls = rec.isFirst ? "hof-c-gold" : rec.isSecond ? "hof-c-silver" : rec.isThird ? "hof-c-bronze" : rec.isLast ? "hof-c-last" : "";
       const gBadge = rec.ghost ? ' <sup class="rv-fb" title="Ghost season (>30% below league avg or OR > 5M)">g</sup>' : "";
-      return `<td class="n hof-cell ${cls}" title="${esc(m.player)} · ${esc(s.season)}: ${ordn(rec.rank)} of ${s.activeCount} (${rec.pts} pts${rec.orRank ? ", OR #" + rankFmt(rec.orRank) : ""})">
-        <b class="hof-m-rk">${ordn(rec.rank)}</b><small class="hof-m-pts">${rec.pts}${gBadge}</small>
+      return `<td class="n hof-cell ${cls}" title="${esc(m.player)} · ${esc(s.season)}: ${ordn(rec.rank)} of ${s.activeCount} (${rankFmt(rec.pts)} pts${rec.orRank ? ", OR #" + rankFmt(rec.orRank) : ""})">
+        <b class="hof-m-rk">${ordn(rec.rank)}</b><small class="hof-m-pts">${rankFmt(rec.pts)}${gBadge}</small>
       </td>`;
     }).join("");
     return `<tr class="${m.me ? "mine" : ""}"><th scope="row" class="rv-mgr">${esc(m.player)}${m.me ? ' <span class="pill mut">You</span>' : ""}</th>${cells}</tr>`;
   }).join("");
 
-  const avgCells = seasons.map(s => `<td class="n hof-cell"><b class="hof-m-rk">${Math.round(s.mean)}</b><small class="hof-m-pts muted">${s.activeCount} mgrs</small></td>`).join("");
+  const avgCells = seasons.map(s => `<td class="n hof-cell"><b class="hof-m-rk">${rankFmt(Math.round(s.mean))}</b><small class="hof-m-pts muted">${s.activeCount} mgrs</small></td>`).join("");
 
   return `<section class="panel hof-panel" aria-labelledby="hof-mat-h">
     <div class="bar"><h3 id="hof-mat-h" class="rv-h">Season-by-season matrix</h3>
@@ -887,7 +887,7 @@ function vLeagueHistory(C, lg) {
     ? `<section class="panel"><h3 class="rv-h">League History</h3><p class="note">No completed past FPL seasons were found for these managers${HOF.includeLive ? "" : ". Switch on 'Include current season' above to view this season"}.</p></section>`
     : `${hofSummaryTableHtml(comp)}${hofBumpChartHtml(comp)}${hofMatrixHtml(comp)}`;
 
-  const disclaimer = `<p class="note hof-disclaimer">Historical tables are reconstructed from <b>current</b> league members' official FPL career histories (<code>/api/entry/{id}/history/</code>) only — former members who left the league are not included.${comp.hiddenByMin2 ? ` ${comp.hiddenByMin2} manager${comp.hiddenByMin2 === 1 ? " is" : "s are"} hidden by the 'Min. 2 seasons played' filter.` : ""}${comp.totalGhostsExcluded ? ` ${comp.totalGhostsExcluded} ghost manager-season${comp.totalGhostsExcluded === 1 ? " was" : "s were"} excluded.` : ""}</p>`;
+  const disclaimer = `<p class="note hof-disclaimer">Historical tables are reconstructed from <b>current</b> league members' official FPL career histories (<code>/api/entry/{id}/history/</code>) only; former members who left the league are not included.${comp.hiddenByMin2 ? ` ${comp.hiddenByMin2} manager${comp.hiddenByMin2 === 1 ? " is" : "s are"} hidden by the 'Min. 2 seasons played' filter.` : ""}${comp.totalGhostsExcluded ? ` ${comp.totalGhostsExcluded} ghost manager-season${comp.totalGhostsExcluded === 1 ? " was" : "s were"} excluded.` : ""}</p>`;
 
   return `${customBanner}${hofControlsHtml(activeLg, comp)}${notices.join("")}${empty}${lookupForm}${disclaimer}`;
 }

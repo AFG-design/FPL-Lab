@@ -1,14 +1,14 @@
 // FPL Lab offline cache: the page and your last data stay available without signal.
-const CACHE = "fpl-lab-v55";
+const CACHE = "fpl-lab-v56";
 const SHELL = [
   "./",
   "index.html",
   "manifest.webmanifest",
   "icon-192.png",
   "icon-512.png",
+  "vendor/fonts/barlow-condensed-700-latin-ext.woff2",
   "vendor/fonts/inter-var-latin.woff2",
   "vendor/fonts/barlow-condensed-700-latin.woff2",
-  "vendor/fonts/barlow-condensed-700-latin-ext.woff2",
   "styles/tokens.css",
   "styles/base.css",
   "styles/layout.css",

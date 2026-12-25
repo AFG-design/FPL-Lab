@@ -131,9 +131,12 @@ function vNext() {
     `the plan uses ${freeUsed} free transfer${freeUsed === 1 ? "" : "s"}${w0.hits ? ` with a ${4 * w0.hits}-point hit` : ""}`;
   const summary = n ? `This plan ${comparison} over ${PG.length} gameweek${PG.length === 1 ? "" : "s"} after hits. For GW${g}, ${spend}.` :
     `Roll this week to start GW${g + 1} with ${w0.next} free transfer${w0.next === 1 ? "" : "s"}.`;
+  // used of held: "3 free transfers" alone read as how many you have. No count from FPL, or none used: just the number used
+  const held = D.manager.free_transfers, freeTxt = held == null || !freeUsed ? `${freeUsed || "no"} free transfer${freeUsed === 1 ? "" : "s"}`
+    : freeUsed === held ? `using ${held === 1 ? "your free transfer" : `all ${held} free transfers`}` : `using ${freeUsed} of your ${held} free transfers`;
   // The card says the call in a line; the comparison, the sums and the per-move detail sit behind "Details"
   const call = !n ? (g < 38 ? `Save your transfer${D.manager.free_transfers === 1 ? "" : "s"} this week` : "No transfers planned for the final gameweek.")
-    : `${n} move${n === 1 ? "" : "s"}, ${w0.chip === "wildcard" || w0.chip === "freehit" ? `covered by your ${CHIP_NAME[w0.chip]}` : `${freeUsed} free transfer${freeUsed === 1 ? "" : "s"}${w0.hits ? ` and a −${4 * w0.hits} hit` : ""}`}`;
+    : `${n} move${n === 1 ? "" : "s"}, ${w0.chip === "wildcard" || w0.chip === "freehit" ? `covered by your ${CHIP_NAME[w0.chip]}` : `${freeTxt}${w0.hits ? ` and a −${4 * w0.hits} hit` : ""}`}`;
   const tMain = `<p class="dc-do">${call}</p>${n ? mvList : ""}`;
   const tMore = `<p class="dc-sub">${summary}</p>
       <dl class="dc-nums">

@@ -6,7 +6,7 @@ import vm from 'node:vm';
 
 const src = fs.readFileSync(new URL('../site/js/views/chips.js', import.meta.url), 'utf8');
 function setup(D) {
-  const ctx = { D, P: { 7: { name: 'Haaland' } }, esc: s => String(s), f1: x => (+x).toFixed(1) };
+  const ctx = { D, P: { 7: { name: 'Haaland' } }, esc: s => String(s), f1: x => (+x).toFixed(1), rankFmt: n => n == null ? "–" : n.toLocaleString("en-GB").replace("-", "−") };
   vm.createContext(ctx);
   vm.runInContext(src, ctx);
   return ctx;
@@ -29,7 +29,7 @@ test('ledger shows actual earned figures, explains a missing one, and the GW20 d
   const html = setup(D).chipLedger();
   assert.match(html, /what they earned \(actual\)/);
   assert.match(html, /<b>\+14<\/b>/);
-  assert.match(html, /v your squad before it \(63\)<\/small><\/td><td class="n">GW8<\/td><td class="n">60<\/td><td class="n"><b>-3<\/b>/);
+  assert.match(html, /vs your squad before it \(63\)<\/small><\/td><td class="n">GW8<\/td><td class="n">60<\/td><td class="n"><b>−3<\/b>/);
   assert.match(html, /title="a Wildcard changes every later week too, so there's no fair single number">–/);
   assert.match(html, /Pending: GW22 not finished/);
   assert.match(html, /Chips renew at GW20/);

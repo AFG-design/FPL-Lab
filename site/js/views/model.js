@@ -19,7 +19,7 @@ function vModel() {
       <div class="kpi"><span class="lbl">Typical miss (RMSE)</span><b>${A.rmse.toFixed(2)}</b><span class="delta muted">recent-points average: ${A.base_rmse.toFixed(2)}</span></div>
       <div class="kpi"><span class="lbl">Average miss</span><b>${A.mae.toFixed(2)}</b><span class="delta muted">points per player per GW</span></div></div>
     <h3 style="margin:16px 0 6px">Calibration</h3><p class="note" style="margin-top:0">When the model says a player will score about X, how many did players actually score on average?</p>
-    <div class="tablebox"><table><thead><tr><th>Projected</th><th class="n">Players</th><th class="n">Avg projected</th><th class="n">Avg actual</th></tr></thead><tbody>${A.buckets.map(([b, c, px, pa]) => `<tr><td>${b}–${b + 1} pts</td><td class="n">${c}</td><td class="n">${px.toFixed(2)}</td><td class="n">${pa.toFixed(2)}</td></tr>`).join("")}</tbody></table></div>
+    <div class="tablebox"><table><thead><tr><th>Projected</th><th class="n">Players</th><th class="n">Avg projected</th><th class="n">Avg actual</th></tr></thead><tbody>${A.buckets.map(([b, c, px, pa]) => `<tr><td>${b}–${b + 1} pts</td><td class="n">${rankFmt(c)}</td><td class="n">${px.toFixed(2)}</td><td class="n">${pa.toFixed(2)}</td></tr>`).join("")}</tbody></table></div>
     <p class="note">${noiseNote(A)} The value is in ranking players sensibly and avoiding bad bets, not in calling exact scores.</p>`) + (A.weeks && A.weeks.length ? foldPanel("accweeks", "Accuracy week by week", `${A.weeks.length} gameweek${A.weeks.length === 1 ? "" : "s"}, re-run and live`, `<p class="note" style="margin-top:0"><b>Re-run</b> = the current model projecting each past week from data before it. <b>Live</b> = the projections actually shown before the deadline, saved each week from GW8, next to FPL's own projected points for the same players.</p>
       ${lineChart([{ cls: "s1", vals: A.weeks.map(w => w.corr) }, { cls: "s2", vals: A.weeks.map(w => w.live?.corr ?? null) }, { cls: "s4", vals: A.weeks.map(w => w.live?.fpl_corr ?? null), dash: true }], A.weeks.map(w => "GW" + w.gw), { fit: true, h: 170, yfmt: v => v.toFixed(1) })}
       <div class="legend"><span><i class="s1"></i>Re-run</span><span><i class="s2"></i>Live</span><span><i class="s4"></i>FPL's own (live)</span></div>
@@ -44,10 +44,10 @@ function missesPanel() {
   const M = D.accuracy?.misses; if (!M || !M.length) return "";
   if (!M.some(m => m.gw === S.missGw)) S.missGw = M[M.length - 1].gw;
   const m = M.find(x => x.gw === S.missGw), mx = Math.max(...Object.values(m.blame), 1);
-  const row = r => `<tr><td><button data-p="${r.id}" class="pname linkish">${esc(P[r.id]?.name || r.id)}</button>${MINE.has(r.id) ? ' <span class="tag">Yours</span>' : ""}</td><td class="n">${f1(r.xp)}</td><td class="n"><b>${String(r.pts).replace("-", "−")}</b></td><td class="n ${r.miss > 0 ? "up" : "down"}">${sgn(r.miss)}</td><td>${esc(r.why)}</td></tr>`;
+  const row = r => `<tr><td><button data-p="${r.id}" class="pname linkish">${esc(P[r.id]?.name || r.id)}</button>${squadBadge(r.id)}</td><td class="n">${f1(r.xp)}</td><td class="n"><b>${String(r.pts).replace("-", "−")}</b></td><td class="n ${r.miss > 0 ? "up" : "down"}">${sgn(r.miss)}</td><td>${esc(r.why)}</td></tr>`;
   const tbl = list => `<div class="tablebox"><table><thead><tr><th>Player</th><th class="n">xP</th><th class="n">Pts</th><th class="n">Miss</th><th>Main reason</th></tr></thead><tbody>${list.map(row).join("")}</tbody></table></div>`;
-  return foldPanel("misses", "Biggest misses", `GW${m.gw}: average miss ${m.mae.toFixed(2)} pts`, `<div class="bar"><div class="seg" role="group" aria-label="Gameweek">${M.map(x => `<button data-missgw="${x.gw}" aria-pressed="${x.gw === m.gw}">GW${x.gw}</button>`).join("")}</div></div>
-    <p class="note" style="margin-top:0">GW${m.gw} re-projected from the data before it, against what happened (${m.n} players, average miss ${m.mae.toFixed(2)} pts). The reason is the part of the score that differed most from the projection.</p>
+  return foldPanel("misses", "Biggest misses", `GW${m.gw} re-run: average miss ${m.mae.toFixed(2)} pts, ${rankFmt(m.n)} players`, `<div class="bar"><div class="seg" role="group" aria-label="Gameweek">${M.map(x => `<button data-missgw="${x.gw}" aria-pressed="${x.gw === m.gw}">GW${x.gw}</button>`).join("")}</div></div>
+    <p class="note" style="margin-top:0">GW${m.gw} re-projected from the data before it, against what happened (the ${rankFmt(m.n)} players who played in the previous 3 gameweeks, average miss ${m.mae.toFixed(2)} pts). The reason is the part of the score that differed most from the projection.</p>
     <span class="lbl">Where the error came from</span>
     <div class="capbars" style="margin:6px 0 14px">${Object.entries(m.blame).map(([k, v]) => `<div class="cb"><span class="pname">${esc(k)}</span><div class="track"><div class="fill" style="width:${v / mx * 100}%"></div></div><span class="val">${v}%</span></div>`).join("")}</div>
     <div class="statgrid"><div><h3 style="margin-bottom:8px">Scored less than projected</h3>${tbl(m.over)}</div><div><h3 style="margin-bottom:8px">Scored more than projected</h3>${tbl(m.under)}</div></div>
@@ -91,7 +91,7 @@ function horizonsPanel() {
     <p class="note">The planner looks up to six weeks ahead. Misses grow mainly for players who end up not playing, because injuries and rotation are harder to see further out.</p>`);
 }
 
-/* ---------- head to head: the projections shown before each deadline v FPL's own ---------- */
+/* ---------- head to head: the projections shown before each deadline vs FPL's own ---------- */
 /* FL-346: the running score as Model's opening banner, with the season figures beside it. Nothing scored yet (no miss
    saved for either side): it says so instead of showing 0–0. A missing season figure is a dash, never 0.00, and neither
    side is marked better. */
@@ -113,7 +113,7 @@ function h2hBanner(W, S, t) {
 function h2hPanel() {
   const A = D.accuracy; if (!A) return "";
   const H = A.h2h, W = H?.weeks || [], d = v => v == null ? "–" : v.toFixed(2);
-  const head = `<h2 style="margin-bottom:10px">FPL Lab v FPL's own projection</h2>
+  const head = `<h2 style="margin-bottom:10px">FPL Lab vs FPL's own projection</h2>
     <p class="note" style="margin-top:0">Both sets of projections are saved just before each deadline, exactly as shown, then marked against real points once the gameweek is over. Same players, same week, both knowing the injury news at the time.</p>`;
   if (!W.length) return A.h2h_next ? `<div class="panel">${head}${stateView({ kind: "empty", title: `First result after GW${A.h2h_next}`, body: `GW${A.h2h_next}'s projections are saved. The comparison appears here automatically once its last match is played.` })}</div>` : "";
   // Running score: a gameweek goes to whichever average miss is lower (as shown, 2 dp); equal is level. A week with
@@ -152,16 +152,16 @@ function trackPanel() {
   const V = Object.fromEntries((T.versions || []).map(r => [r.gw, r]));
   const gws = [...new Set([...Object.keys(B), ...Object.keys(M)].map(Number))].sort((a, b) => b - a);
   const rows = gws.map(g => { const b = B[g], m = M[g], v = V[g];
-    return `<tr><td>GW${g}</td><td class="n">${b ? b.brier.toFixed(3) : "–"}</td><td class="n">${b ? `${Math.round(b.chance * 100)}% v ${Math.round(b.started * 100)}%` : "–"}</td><td class="n">${m ? `${m.big} of ${m.n}` : "–"}</td><td class="n">${m ? m.mae.toFixed(2) : "–"}</td><td>${v && v.changes.length ? `${v.changes.length} change${v.changes.length > 1 ? "s" : ""}${v.assumed ? " (assumed)" : ""}` : v ? "none" : "–"}</td></tr>`; }).join("");
+    return `<tr><td>GW${g}</td><td class="n">${b ? b.brier.toFixed(3) : "–"}</td><td class="n">${b ? `${Math.round(b.chance * 100)}% vs ${Math.round(b.started * 100)}%` : "–"}</td><td class="n">${m ? `${m.big} of ${m.n}` : "–"}</td><td class="n">${m ? m.mae.toFixed(2) : "–"}</td><td>${v && v.changes.length ? `${v.changes.length} change${v.changes.length > 1 ? "s" : ""}${v.assumed ? " (assumed)" : ""}` : v ? "none" : "–"}</td></tr>`; }).join("");
   // three changes a week, then "+n more": a busy week (GW11 had 23) would otherwise bury the page. `code` in the log is shown as code
   const vtxt = c => c.map(x => esc(x).replace(/`([^`]+)`/g, "<code>$1</code>")).join("; ");
   const vmore = v => v.changes.length > 3 ? ` <details class="vmore" data-pfold="vc${v.gw}"${FOLDS[`vc${v.gw}`] ? " open" : ""}><summary>+${v.changes.length - 3} more</summary>${vtxt(v.changes.slice(3))}</details>` : "";
   const vlist = (T.versions || []).filter(v => v.changes.length).slice(-3).reverse().map(v => `<li><span><b>GW${v.gw}</b>${v.code ? ` <span class="muted">(code ${esc(v.code)})</span>` : ""}: ${vtxt(v.changes.slice(0, 3))}${v.assumed ? ` <span class="muted">(a change logged on the previous deadline's day is counted here: assumed)</span>` : ""}${vmore(v)}</span></li>`).join("");
   const dl = (T.downloads || []).slice().reverse().map(d => `<a href="${esc(d.proj || d.deadline)}" target="_blank" rel="noopener">GW${d.gw}</a>${d.proj && d.deadline ? ` (<a href="${esc(d.deadline)}" target="_blank" rel="noopener">full</a>)` : ""}`).join(" · ");
   const lm = M[gws[0]];
-  return foldPanel("track", "Track record", lm ? `GW${gws[0]}: mean miss ${lm.mae.toFixed(2)} pts` : "Saved forecasts, scored", `<p class="note" style="margin-top:0">Each gameweek's next-GW forecast (1-GW), exactly as it was saved before the deadline, scored on what actually happened. Start chance from GW10, points from GW8: earlier forecasts weren't saved.</p>
-    ${rows ? `<div class="tablebox"><table><thead><tr><th>GW</th><th class="n">Start Brier</th><th class="n">Start chance v started</th><th class="n">Misses of ${T.big}+ pts</th><th class="n">Mean miss (pts)</th><th>Model changes</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="note">Brier: the average squared gap between the start chance and whether he started (0 = perfect, lower is better). Misses: players projected above 0 or who played.</p>` : `<p class="note">No finished gameweek has a saved forecast yet.</p>`}
+  return foldPanel("track", "Track record", lm ? `GW${gws[0]}: average miss ${lm.mae.toFixed(2)} pts, ${rankFmt(lm.n)} players` : "Saved forecasts, scored", `<p class="note" style="margin-top:0">Each gameweek's next-GW forecast (1-GW), exactly as it was saved before the deadline, scored on what actually happened. Start chance from GW10, points from GW8: earlier forecasts weren't saved.</p>
+    ${rows ? `<div class="tablebox"><table><thead><tr><th>GW</th><th class="n">Start Brier</th><th class="n">Start chance vs started</th><th class="n">Misses of ${T.big}+ pts</th><th class="n">Average miss (pts)</th><th>Model changes</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="note">Brier: the average squared gap between the start chance and whether he started (0 = perfect, lower is better). Misses: players projected above 0 or who played. That counts more low scorers than the head to head, so its average miss is smaller.</p>` : `<p class="note">No finished gameweek has a saved forecast yet.</p>`}
     ${vlist ? `<h3 style="margin:14px 0 6px">Model changes behind each gameweek</h3><ul class="alerts">${vlist}</ul>` : ""}
     ${dl ? `<p class="note">Download the saved forecasts (next-GW xP; "full" adds 5-GW xP, minutes and plans): ${dl}</p>` : ""}`);
 }

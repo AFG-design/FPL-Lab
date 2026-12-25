@@ -164,7 +164,7 @@ function slotMinutesHTML(t) {
   </div>`;
 
   const drillHTML = selSlot ? `<div class="tm-drill">
-    <div class="bar"><h4>${esc(selSlot.label)} slot</h4><span class="muted" style="font-size:var(--fs-xs)">${selSlot.total_mins}' in ${esc(activeForm.name)}${selSlot.total_mins < SLOT_SMALL ? ` · <span class="pill warn tm-bflag">Small sample</span>` : ""}</span></div>
+    <div class="bar"><h4>${esc(selSlot.label)} slot</h4><span class="muted" style="font-size:var(--fs-xs)">${rankFmt(selSlot.total_mins)}' in ${esc(activeForm.name)}${selSlot.total_mins < SLOT_SMALL ? ` · <span class="pill warn tm-bflag">Small sample</span>` : ""}</span></div>
     <ol class="tm-bars" aria-label="${esc(selSlot.label)} minute share breakdown">${selSlot.players.map(pl => {
       const known = pl.id && P[pl.id];
       const nameEl = known
@@ -194,7 +194,7 @@ function slotMinutesHTML(t) {
   const rule = smSrc?.utility_rule || { min_pct: 15, min_mins: 90 };
   const utilHTML = util.size ? `<div class="tm-utility">
     <h4>Utility players <span class="muted" style="font-weight:500;font-size:var(--fs-xs)">${isL5 ? `last ${W.matches} matches` : "season"}</span></h4>
-    <ul class="tm-tlist">${[...util.values()].map(u => `<li><span><button type="button" data-p="${u.id}" class="linkish">${esc(u.name)}</button>${squadBadge(u.id)}</span><span class="tm-usplit">${esc(utilText(u))} <span class="muted">of ${u.mins}'</span></span></li>`).join("")}</ul>
+    <ul class="tm-tlist">${[...util.values()].map(u => `<li><span><button type="button" data-p="${u.id}" class="linkish">${esc(u.name)}</button>${squadBadge(u.id)}</span><span class="tm-usplit">${esc(utilText(u))} <span class="muted">of ${rankFmt(u.mins)}'</span></span></li>`).join("")}</ul>
     <p class="note" style="margin:6px 0 0">A second role with at least ${Math.round(rule.min_pct)}% of his slot minutes and at least ${rule.min_mins}', across all formations. Sides of a central pair and DM/CM count as one role; tactical-sub minutes don't count.</p>
   </div>` : "";
 
@@ -214,7 +214,7 @@ function slotMinutesHTML(t) {
 
   return `<div class="panel">
     <div class="bar tm-sm-head">
-      <div><h3>Formations &amp; minute share by slot</h3><p class="note" style="margin:2px 0 0">${winText} (${W.total_mins}' total) · ${esc(activeForm.name)} started ${activeForm.matches} time${activeForm.matches === 1 ? "" : "s"} (${activeForm.share_pct.toFixed(1)}%)</p></div>
+      <div><h3>Formations &amp; minute share by slot</h3><p class="note" style="margin:2px 0 0">${winText} (${rankFmt(W.total_mins)}' total) · ${esc(activeForm.name)} started ${activeForm.matches} time${activeForm.matches === 1 ? "" : "s"} (${activeForm.share_pct.toFixed(1)}%)</p></div>
       ${winSeg}
     </div>
     ${wantL5 && !l5 ? `<p class="verdict" style="margin:8px 0 0">${l5Why}</p>` : ""}
@@ -293,9 +293,9 @@ function vTeam() {
 
     ${slotMinutesHTML(t)}
 
-    <div class="panel" id="tmStyles" data-tid="${tid}" style="margin-top:var(--gap)"><div class="bar"><h3>Team styles <span class="pill mut">Beta</span></h3></div><p class="note">Loading…</p></div>
+    <div class="panel" id="tmStyles" data-tid="${tid}"><div class="bar"><h3>Team styles <span class="pill mut">Beta</span></h3></div><p class="note">Loading…</p></div>
 
-    <div class="grid2" style="margin-top:var(--gap)">
+    <div class="grid2">
       <div class="panel">
         <h3>Next ${fx.length} fixtures</h3>
         ${fx.length ? `<div class="tablebox"><table><thead><tr><th>GW</th><th>Opponent</th><th class="n">Win</th><th class="n">xG for</th><th class="n">xG ag</th><th class="n">CS</th></tr></thead><tbody>${fx.map(([g, l]) => l.length ? l.map(x => {
@@ -312,7 +312,7 @@ function vTeam() {
       </div>
     </div>
 
-    <div class="panel" style="margin-top:var(--gap)">
+    <div class="panel">
       <h3>Set pieces</h3>
       <div class="brk tm-sp-grid">
         <div><span>Penalties</span><b style="font-size:var(--fs-sm)">${taker("pen")}</b></div>
@@ -322,16 +322,16 @@ function vTeam() {
       </div>
     </div>
 
-    <div class="panel" style="margin-top:var(--gap)">
-      <div class="bar"><h3>Squad &amp; FPL picks</h3><span class="muted" style="font-size:var(--fs-xs)">${squad.length} available players · sorted by ${hLen ? `${hLen}-GW xP` : "start chance"}</span></div>
+    <div class="panel">
+      <div class="bar"><h3>Squad &amp; FPL picks</h3><span class="muted" style="font-size:var(--fs-xs)">${squad.length} available players · sorted by ${hLen ? `xP next ${hLen}` : "start chance"}</span></div>
       <div class="tablebox">
         <table class="tm-squad-tbl">
-          <thead><tr><th>Player</th><th>Pos</th><th class="n">£m</th><th class="n">Mins</th><th class="n">Start %</th><th class="n">Nailed</th>${ngw ? `<th class="n">GW${ngw} xP</th>` : ""}${hLen ? `<th class="n">${hLen} GWs xP</th>` : ""}</tr></thead>
+          <thead><tr><th>Player</th><th>Pos</th><th class="n">£m</th><th class="n">Mins</th><th class="n">Start %</th><th class="n">Nailed</th>${ngw ? `<th class="n">GW${ngw} xP</th>` : ""}${hLen ? `<th class="n">xP next ${hLen}</th>` : ""}</tr></thead>
           <tbody>${squad.map(p => `<tr class="${MINE.has(p.id) ? "mine" : ""}">
             <td>${nm(p)}${squadBadge(p.id)}${p.status !== "a" ? ` <span class="pill ${p.status === "d" ? "warn" : "bad"}">${fplChance(p.chance)}</span>` : ""}${p.pos !== "GKP" && ngw ? ` <span data-sty-pid="${p.id}" data-sty-gw="${ngw}"></span>` : ""}${p.pos !== "GKP" ? ` <span data-rs-pid="${p.id}"></span>` : ""}</td>
             <td><span class="pos pos-${p.pos}">${p.pos}</span></td>
             <td class="n">${p.price.toFixed(1)}</td>
-            <td class="n">${p.mins}</td>
+            <td class="n">${rankFmt(p.mins)}</td>
             <td class="n">${Math.round((p.p_start ?? 0) * 100)}%</td>
             <td class="n">${nailedPill(p)}</td>
             ${ngw ? `<td class="n">${f1(xpg(p.id, ngw))}</td>` : ""}

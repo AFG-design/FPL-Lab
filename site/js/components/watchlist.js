@@ -14,7 +14,7 @@ function mergeStars(remote) {   // called by sync: the newer list wins
 const STATUS_WORD = { a: "Available", d: "Doubtful", i: "Injured", s: "Suspended", u: "Unavailable", n: "Not in squad" };
 const agoTxt = iso => {
   const h = (Date.now() - new Date(iso)) / 36e5;
-  return h < 1 ? `${Math.max(1, Math.round(h * 60))} min ago` : h < 24 ? `${Math.round(h)}h ago` : h < 24 * 14 ? `${Math.round(h / 24)}d ago` : new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  return h < 1 ? `${Math.max(1, Math.round(h * 60))} min ago` : h < 24 ? `${Math.round(h)} h ago` : h < 24 * 14 ? `${Math.round(h / 24)} day${Math.round(h / 24) === 1 ? "" : "s"} ago` : new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 };
 const ukWhen = iso => new Date(iso).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
 const newsCls = st => st === "a" ? "good" : st === "d" ? "warn" : "bad";

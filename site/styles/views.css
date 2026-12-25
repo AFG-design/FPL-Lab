@@ -813,7 +813,7 @@ tr.is-rival td { background: var(--sel-bg); }
 .dcc > b { min-width: 38px; text-align: right; font-family: var(--display); font-size: 22px; font-weight: 700; }
 
 /* Planner's lineup column fits five cards side by side without stretching past 740px on large monitors */
-.grid2.lu-cols { grid-template-columns: minmax(0, var(--pitch-max)) minmax(340px, 1fr); margin-bottom: 16px; }
+.grid2.lu-cols { grid-template-columns: minmax(0, var(--pitch-max)) minmax(340px, 1fr); }
 .grid2.lu-cols .pvrec { margin: 0; }
 .home-pitch { display: grid; gap: 12px; min-width: 0; }
 .home-pitch .bar { margin: 0; }
@@ -1783,7 +1783,6 @@ h4.rv-h { font-size: 18px; }
 .hof-disclaimer { margin-top: -4px; }
 
 /* ---------- Team tab (club picker, formations & minute share by slot) ---------- */
-.tm-picker { margin-bottom: var(--gap); }
 .tm-pick-mobile { display: none; align-items: center; gap: 10px; }
 .tm-pick-lbl { font-size: var(--fs-xs); font-weight: 500; color: var(--muted); }
 .tm-chips { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px; }
@@ -1794,7 +1793,6 @@ h4.rv-h { font-size: 18px; }
 @media (hover: hover) and (pointer: fine) { .tm-chip:hover { border-color: var(--line-strong); } }
 .tm-chip.has-mine { border-color: var(--line-strong); }
 .tm-chip.on { border-color: var(--sel-line); background: var(--sel-bg); color: var(--fg); }
-.tm-hero { margin-bottom: var(--gap); }
 .tm-hero-id { display: flex; align-items: center; gap: 12px; }
 .tm-hero-id h2 { margin: 0; font-size: 28px; }
 .tm-forms { flex-wrap: wrap; }

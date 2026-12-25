@@ -39,6 +39,7 @@ function makeCtx(slots = null) {
     S: { club: 1, teamForm: null, teamSlot: null },
     store: { get: () => null, set: () => {} },
     esc: s => String(s ?? ''),
+    rankFmt: n => n == null ? "–" : n.toLocaleString("en-GB").replace("-", "−"),
     f1: x => Number(x || 0).toFixed(1),
     badge: id => `<img alt="${id}">`,
     statBadge: (l, v) => `<div><dt>${l}</dt><dd>${v}</dd></div>`,

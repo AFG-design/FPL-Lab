@@ -77,7 +77,7 @@ function whyXP(p, g) {
     const def = v("cs") + v("gc") + v("saves");
     out.push(["Defence", `${T[p.team].short} are expected to concede <b>${xga.toFixed(1)}</b>, about a <b>${Math.round(cs * 100)}%</b> clean-sheet chance${fx.length > 1 ? " per game" : ""}.${p.pos === "GKP" && v("saves") ? ` Saves add ${v("saves").toFixed(2)}.` : ""}`, def]);
   }
-  if (p.pos !== "GKP" && v("dc") >= 0.05) out.push(["Defensive contribution", `About a <b>${Math.round(p.dc_rate * 100)}%</b> chance per start of the defensive contribution target (2 points), any length of game.`, v("dc")]);
+  if (p.pos !== "GKP" && v("dc") >= 0.05) out.push(["Defensive contributions", `About a <b>${Math.round(p.dc_rate * 100)}%</b> chance per start of the defensive contribution target (2 points), any length of game.`, v("dc")]);
   if (v("bonus") >= 0.05) out.push(["Bonus", `From his BPS record${p.bf4 ? ` (${p.bf4.bps90.toFixed(0)} BPS per 90 lately)` : ""} and the returns above.`, v("bonus")]);
   if (v("cards") <= -0.05) out.push(["Cards", "Allowance for yellow and red cards.", v("cards")]);
   const rest = (p.xp1 || 0) - out.reduce((a, r) => a + r[2], 0);
@@ -89,7 +89,7 @@ function openPlayer(id) {
   if (!EXTRA.ready && !EXTRA.failed) { withExtra(() => openPlayer(id)); return; }   // failed: open without the detail
   const p = P[id]; if (!p) return;
   const d = p.xp_detail || {}, g = D.meta.next_gw;
-  const labels = { mins: "Appearance", goals: "Goals", assists: "Assists", cs: "Clean sheet", gc: "Conceded", saves: "Saves", dc: "Def. contrib.", bonus: "Bonus", cards: "Cards", appear_adj: "Appearance adj." };
+  const labels = { mins: "Appearance", goals: "Goals", assists: "Assists", cs: "Clean sheet", gc: "Conceded", saves: "Saves", dc: "Defensive contributions", bonus: "Bonus", cards: "Cards", appear_adj: "Appearance adj." };
   const sq = D.squad.find(s => s.id === id);
   const POS = { GKP: "Goalkeeper", DEF: "Defender", MID: "Midfielder", FWD: "Forward" };
   const tile = (l, v) => `<div><span>${l}</span><b>${v}</b></div>`;
@@ -134,7 +134,7 @@ function openPlayer(id) {
     <section class="ph-sec"><h3>Key stats</h3>
       <div class="brk">${tile("Season pts", p.pts)}${tile("Goals, assists", `${p.goals}, ${p.assists}`)}${tile("xG, xA", `${p.xg.toFixed(1)}, ${p.xa.toFixed(1)}`)}${tile("xGI/90 L4", p.xgi90_4.toFixed(2))}${p.st5?.[1] ? tile(`Starts, last ${p.st5[1]}`, `${p.st5[0]} of ${p.st5[1]}`) : ""}${tile("Chance to start next game", `${Math.round(p.p_start * 100)}%`)}${tile("Owned", `${p.own.toFixed(1)}%`)}${p.last ? tile(`${p.last.season} pts`, p.last.pts) : ""}${sq ? tile("Bought at", money(sq.buy)) : ""}</div>
       <details><summary>GW${g} projection breakdown</summary>
-        <div class="brk dbody">${Object.entries(d).filter(([, v]) => Math.abs(v) >= 0.01).map(([k, v]) => tile(labels[k] || k, v.toFixed(2))).join("")}</div></details>
+        <div class="brk dbody">${Object.entries(d).filter(([, v]) => Math.abs(v) >= 0.01).map(([k, v]) => tile(labels[k] || k, v.toFixed(2).replace("-", "−"))).join("")}</div></details>
       ${p.us ? `<details><summary>Shots and chances per 90 (last 4 GWs)</summary><div class="brk dbody">
         ${tile("Shots", p.us.shots90.toFixed(1))}
         ${tile("In the box", `${p.us.sib90.toFixed(1)} <small class="muted">(${p.us.sib90_4.toFixed(1)})</small>`)}
