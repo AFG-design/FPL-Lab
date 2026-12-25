@@ -11,9 +11,14 @@ usual score. Spans longer than one week are named (xP over 5 GWs).
 _Avoid_: prediction, expected score (unqualified)
 
 **Squash**:
-The final calibration that pulls every **xP** towards the middle (`0.95 × raw + 0.04 × chance of playing`, since 3 Dec 2026). How hard
-it pulls is chosen by **squared miss** alone, never to suit the planner.
+The final calibration that pulls every **xP** towards the middle (`0.95 × raw + 0.04 × chance of playing`, 3 to 21 Dec 2026; off
+since, ADR 0004).
 _Avoid_: cap, shrinkage (shrinkage is the earlier pull of a player's rates towards his position's average)
+
+**Mid-range cut**:
+The 0.15 points taken off an **xP** of 2 to 3.5 a match, fading to nothing at 1.5 and 4 (`mid_cut`, FL-371), because players there
+scored less than projected. Unlike the **squash** it leaves top players alone.
+_Avoid_: squash, bend
 
 ## Judging a change
 

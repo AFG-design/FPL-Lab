@@ -79,6 +79,8 @@ DEFAULTS = {
     "cs_k": 0.9,           # P(clean sheet) = exp(-cs_k * mu); real CS rates beat a plain Poisson
     "cal_slope": 1.0,      # final calibration: xP = slope * raw + intercept * P(appears). FL-333 (21 Dec 2026, ADR 0004):
     "cal_int": 0.0,        # owner product decision — show un-squashed raw xP (replaces FL-294 0.95/0.04).
+    "mid_cut": 0.15,       # FL-371: points per match taken off a projection of 2-3.5, fading to 0 at 1.5 and 4 (mid_cut()).
+                           # Players there scored about 0.17 less than projected in 2024/25 and 2025/26. 0.0 = off.
     "sim_sigma": 0.5,      # uncertainty in each player's true scoring rate (log scale) in the simulation
     "sim_match": True,     # shift simulated scores so their average equals the projection
     "fx_out": False,       # FL-223: also return each fixture's simulation inputs (players[pid]["fx"]) for league_sim.py.
@@ -908,6 +910,21 @@ def ban_step(state, q, no):
     return banned, dict(after)
 
 
+def mid_cut(raw, nfx, cut):
+    """FL-371: points to take off a gameweek's raw xP (0 or more) for the mid-range over-projection.
+
+    raw: his points for the gameweek, all matches together; nfx: his club's matches in it (1 or more), so a double is
+    judged per match. Per match: all of cut from 2 to 3.5, none at or below 1.5 or at or above 4, a straight line
+    between. cut stays under 0.5, so players with as many matches keep their order. No new input: nothing to be missing."""
+    x = raw / nfx
+    return cut * nfx * max(0.0, min(1.0, (x - 1.5) / 0.5, (4.0 - x) / 0.5))
+
+
+def final_xp(raw, nfx, pplay, P):
+    """The xP we show for a gameweek with nfx (1 or more) matches: calibration, then the mid-range cut."""
+    return P["cal_slope"] * raw + P["cal_int"] * pplay * nfx - mid_cut(raw, nfx, P["mid_cut"])
+
+
 def project(ctx, as_of, horizon=6, params=None):
     """Projections for every player (see _project). With xi_w on (FL-352) it runs twice: once to read every player's
     start chance after flags, rotation and return ramps, then again with each club's chances made to fit one XI."""
@@ -960,6 +977,9 @@ def _project(ctx, as_of, horizon=6, params=None, xi_seen=None, xi_ps=None):
     gsw = P["goal_share_w"]
     if isinstance(gsw, bool) or not isinstance(gsw, (int, float)) or not math.isfinite(gsw) or not (0.0 <= gsw <= 1.0):
         raise ValueError(f"goal_share_w must be a finite number in [0, 1], got {gsw!r}")
+    mc = P["mid_cut"]
+    if isinstance(mc, bool) or not isinstance(mc, (int, float)) or not math.isfinite(mc) or not (0.0 <= mc < 0.5):
+        raise ValueError(f"mid_cut must be a finite number in [0, 0.5), got {mc!r}")
     elements, teams, pstats, scoring = ctx["elements"], ctx["teams"], ctx["pstats"], ctx["scoring"]
     rating, league = team_ratings(ctx, as_of, P)
     H = P["home"]
@@ -1416,7 +1436,7 @@ def _project(ctx, as_of, horizon=6, params=None, xi_seen=None, xi_ps=None):
             pplay = min(1.0, (p_start + p_sub) * av)
             if cap_pplay is not None and nfx:
                 cap_pplay[(pid, g)] = (pplay, nfx)
-            per_gw[g] = P["cal_slope"] * raw + P["cal_int"] * pplay * nfx if nfx else 0.0
+            per_gw[g] = final_xp(raw, nfx, pplay, P) if nfx else 0.0
             if asm and nfx and per_gw[g] > 0:
                 assumed.add(g)
             detail[g] = dict(comp)
@@ -1457,7 +1477,7 @@ def _project(ctx, as_of, horizon=6, params=None, xi_seen=None, xi_ps=None):
         for (pid, g), scales in touched.items():
             raw_new = sum(out[pid]["detail"][g].values())
             pplay, nfx = cap_pplay[(pid, g)]
-            out[pid]["xp"][g] = P["cal_slope"] * raw_new + P["cal_int"] * pplay * nfx
+            out[pid]["xp"][g] = final_xp(raw_new, nfx, pplay, P)
             if cap_sim is not None and (pid, g) in cap_sim:
                 sim_pts = sim_app = None
                 for j, seed_arg, a in cap_sim[(pid, g)]:

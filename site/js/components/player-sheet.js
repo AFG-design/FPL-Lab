@@ -89,7 +89,7 @@ function openPlayer(id) {
   if (!EXTRA.ready && !EXTRA.failed) { withExtra(() => openPlayer(id)); return; }   // failed: open without the detail
   const p = P[id]; if (!p) return;
   const d = p.xp_detail || {}, g = D.meta.next_gw;
-  const labels = { mins: "Appearance", goals: "Goals", assists: "Assists", cs: "Clean sheet", gc: "Conceded", saves: "Saves", dc: "Defensive contributions", bonus: "Bonus", cards: "Cards", appear_adj: "Appearance adj." };
+  const labels = { mins: "Appearance", goals: "Goals", assists: "Assists", cs: "Clean sheet", gc: "Conceded", saves: "Saves", dc: "Defensive contributions", bonus: "Bonus", cards: "Cards", appear_adj: "Calibration" };
   const sq = D.squad.find(s => s.id === id);
   const POS = { GKP: "Goalkeeper", DEF: "Defender", MID: "Midfielder", FWD: "Forward" };
   const tile = (l, v) => `<div><span>${l}</span><b>${v}</b></div>`;
