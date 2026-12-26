@@ -11,7 +11,7 @@ VIEWS (site/js/core/state.js, so new screens are covered without editing this fi
   - every file the page loads from this site exists (a 404 on a script, stylesheet or data file fails);
   - the starters on one pitch are all the same size, card and shirt, whatever the formation (FL-366).
 It saves a full-page screenshot of every view and width, so a reviewer can look without running anything.
-Views with more than one state behind a remembered switch are also opened in each state (VARIANTS: the Planner's Transfer paths, the Kits lineup style and the homepage's
+Views with more than one state behind a remembered switch are also opened in each state (VARIANTS: the Planner's Transfer paths and the homepage's
 Current GW view), as "<view>-<state>". The Planner is also opened while you edit your team (DRAFT_VARIANTS: a player tapped, a gap, over
 budget, ready to save), here and in tap_check.py and contrast_check.py.
 The Players screen is also checked with its Columns picker open ("players-columns"), since a popover can push the page sideways.
@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 WIDTHS = {"phone": (390, 844), "desktop": (1280, 900), "wide": (1440, 900)}  # wide: FL-203, big monitors
 # extra states to open, set through localStorage before the page loads: (view, name, localStorage key, value)
-VARIANTS = [("week", "current", "fpl.home", "current"), ("planner", "paths", "fpl.pview", "compare"), ("week", "kits", "fpl.lineup", "kits")]
+VARIANTS = [("week", "current", "fpl.home", "current"), ("planner", "paths", "fpl.pview", "compare")]
 # FL-368: My team while you edit it, opened by code because a draft is never saved: as VARIANTS, then the JavaScript
 DRAFT_VARIANTS = [
     ("planner", "tapped", "fpl.pview", "edit", """document.querySelectorAll('[data-sbp]')[4].click()"""),
@@ -40,7 +40,6 @@ DRAFT_VARIANTS = [
     ("planner", "ready", "fpl.pview", "edit", """startRebuild(SB.gw); rbIds().find(i => { const n = D.players.find(p => p.pos === P[i].pos && p.ok !== false
         && !rbIds().includes(p.id) && p.price <= P[i].price - 0.5); return n && !rbSwap(i, n.id); }); render()"""),
 ]
-DRAFT_VARIANTS.append(("planner", "ready-kits", *DRAFT_VARIANTS[-1][2:]))
 DRAFT_STATE = {
     "tapped": "!!SB.sel && !!document.querySelector('.rb-sheet .rb-row')",
     "gap": "rbDiff().empty === 1 && !!document.querySelector('.rb-sheet .rb-row')",
@@ -51,9 +50,9 @@ DRAFT_STATE = {
 
 def open_draft(page, var):
     """Put My team into a draft state and raise if it didn't get there, so a check can't pass on the wrong screen."""
-    page.evaluate("() => { S.lineup = '" + ("kits" if var[1].endswith("-kits") else "cards") + "'; render(); " + var[4] + " }")
+    page.evaluate("() => { " + var[4] + " }")
     page.wait_for_timeout(300)
-    if not page.evaluate(DRAFT_STATE[var[1].removesuffix("-kits")]):
+    if not page.evaluate(DRAFT_STATE[var[1]]):
         raise RuntimeError(f"planner-{var[1]}: My team didn't open in this state, so it wasn't checked")
 
 
@@ -61,8 +60,7 @@ def open_draft(page, var):
 LIVE_VARIANTS = [("week", "live-matchday", "fpl.home", "current"), ("xptable", "live-matchday", "fpl.xlive", False)]
 # FL-245: synthetic flagged-squad states tested by contrast_check.py even when no squad player is flagged live
 FLAG_VARIANTS = [
-    ("week", "flagged-cards", "fpl.lineup", "cards"),
-    ("week", "flagged-kits", "fpl.lineup", "kits"),
+    ("week", "flagged", None, None),
     ("planner", "flagged", "fpl.pview", "edit"),
     ("players", "flagged", None, None),
 ]
@@ -80,7 +78,7 @@ FLAG_STATES = [
 def flagged_squad_variant(data):
     """Return a copy of data.json with every CSS flag state (d 75/50/25%, i, s, u, n) applied to squad players
     and cur_finished=True (so Home opens Next GW), ensuring contrast_check.py always measures every flag pill
-    on Cards, Kits, Planner and Players even when nobody in the live squad is flagged."""
+    on Home, Planner and Players even when nobody in the live squad is flagged."""
     d = json.loads(json.dumps(data))
     if d.get("meta"):
         d["meta"]["cur_finished"] = True

@@ -8,6 +8,10 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 26 Dec 2026: FL-382, the Kits pitch style is retired
+Every pitch is now drawn as Cards, and the Cards | Kits switch is gone. The owner found Kits "abit weird": with no tile behind them
+the shirts seemed to float. Cards already showed everything Kits did. Anyone who had Kits saved sees Cards.
+
 ## 26 Dec 2026: FL-353, FPL LAB's own club shirts replace the official kits
 Second try, after the flat drawings were turned down on 24 December. These are made in 3D, with real folds, in this season's colours, patterns
 and necklines, and carry a Match Engine sponsor and logo. The owner chose the "Match Day" cut over five other styles, and a

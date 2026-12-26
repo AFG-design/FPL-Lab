@@ -219,7 +219,7 @@ function vNext() {
     { lbl: "In the bank", val: money(tm.w0.bank), sub: nT ? "after your moves" : `since the GW${D.meta.squad_gw} deadline`, cls: tm.w0.bank < 0 ? "down" : "" },
   ]);
   const left = `<div class="home-pitch">
-    <div class="bar"><h2>GW${g} team · ${home.locked ? "locked in" : "no changes"}</h2><span class="lu-head">${lineupToggle()}</span></div>
+    <div class="bar"><h2>GW${g} team · ${home.locked ? "locked in" : "no changes"}</h2></div>
     ${mline}${pitch(tm.w0.team.xi, tm.w0.team.bench, g, { cap: tm.w0.team.cap, vice: tm.w0.team.vice, fresh: new Set(tm.moves0.map(m => m.in)), keyFold: true })}</div>`;
 
   // FL-280 follow-up: one "Before the deadline" list in place of Needs attention, Deadline radar, Watchlist & changes and
@@ -396,7 +396,7 @@ function vCurrent() {
     : `Your bench points don't count${!provisional && L.bench_pts != null ? ` (${L.bench_pts} left there)` : ""} unless an auto-sub applies.`;
   const key = liveNum() !== "pts" ? `<span>${LIVE_KEY[liveNum()]}</span><span>${provisional ? "Provisional until FPL confirms" : "Final from FPL"}</span>` : `<span>Big number: actual points, ${capX === 3 ? "Triple Captain ×3" : "captain ×2"} already included (never doubled again)</span><span>${provisional ? "Provisional until FPL confirms" : "Final from FPL"}</span><span>Under it: match state until his match has finished; a double gameweek counts both matches</span>`;
   const pitchCol = `<div class="home-pitch">
-    <div class="bar"><h2>Your GW${cg} team</h2><span class="lu-head">${liveNumToggle()}${lineupToggle()}</span></div>
+    <div class="bar"><h2>Your GW${cg} team</h2><span class="lu-head">${liveNumToggle()}</span></div>
     ${mrow}${livePitch(xi, bench, benchNote, key)}</div>`;
 
   // rival differences: effective ownership around your rank against what you have, this gameweek's file only

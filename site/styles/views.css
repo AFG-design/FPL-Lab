@@ -781,7 +781,6 @@ tr.is-rival td { background: var(--sel-bg); }
 .dc-key b { font-family: var(--display); font-size: 22px; font-weight: 700; line-height: 1; color: var(--fg); }
 .dc-key small { font-size: var(--fs-xs); font-weight: 500; color: var(--muted); }
 
-
 /* FL-372: is the plan in your team yet? One line and its button, over Home's decisions and in the Planner's plan card */
 .dc-lock { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; font-size: var(--fs-sm); }
 .dc-lock p { flex: 1 1 180px; margin: 0; }
@@ -980,9 +979,7 @@ tr.is-rival td { background: var(--sel-bg); }
   .tp-del { margin-left: 0; }
 }
 
-/* ---------- lineup: Cards | Kits (components/pitch.js). Each has its own markup; Review's own pitch is untouched ----------
-   The rules below written for .lu-kits are the earlier card rules, unchanged, now scoped to Kits (its pitch and its
-   bench strip). Cards has its own block after them. */
+/* ---------- lineup (components/pitch.js): the shared parts here, then the cards ---------- */
 .lu-head { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .lu-bar { margin: 0; }
 .lu-bar h3 { font-size: 23px; }
@@ -990,26 +987,8 @@ tr.is-rival td { background: var(--sel-bg); }
 .lu-toggle button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .lu .pitch { gap: 8px; padding: 14px 8px 12px; container: lupitch / inline-size; }
 .lu .row { gap: 6px; }
-.lu-kits .lu-pc { flex: 0 1 156px; width: auto; min-width: 0; padding: 0; text-align: left; container-type: inline-size; border-radius: 8px;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 25%); }
-.lu-kits .lu-box { display: grid; grid-template-columns: 28px minmax(0, 1fr); align-items: center; gap: 7px; box-sizing: border-box; min-height: 62px; padding: 8px 9px; }
-.lu-kits .lu-kit { position: relative; width: 28px; height: 28px; }
-.lu-kits .shirt { display: block; width: 100%; height: 100%; margin: 0; object-fit: contain; }
-.lu-kits .flag { top: -7px; left: -9px; }
 .lu-role { position: absolute; top: -5px; right: -5px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; font-size: 11px; font-weight: 800; line-height: 1; background: var(--hi); color: var(--hi-fg); box-shadow: 0 0 0 2px var(--surface); }
 .lu-role.v { background: var(--fg); color: var(--bg); }
-.lu-kits .lu-txt { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "nm nm" "sub xp" "ex ex"; align-items: center; column-gap: 6px; min-width: 0; }
-.lu-kits .lu-line { display: contents; }
-.lu-kits .nm { grid-area: nm; min-width: 0; overflow: hidden; font-family: var(--display); font-size: 16px; font-weight: 700; letter-spacing: .01em; line-height: 1.1; white-space: nowrap; text-overflow: ellipsis; }
-.lu-kits .nm, .lu-kits .lu-sub { display: block; }
-.lu-kits .nm .lu-in { display: inline-block; margin-left: 4px; vertical-align: 2px; }
-.lu-kits .xp { grid-area: xp; font-size: 21px; line-height: 1; }
-.lu-kits .lu-sub { grid-area: sub; overflow: hidden; font-size: 11px; color: var(--muted); white-space: nowrap; text-overflow: ellipsis; }
-.lu-kits .lu-sub:has(.fdr) { display: flex; flex-wrap: wrap; gap: 2px; text-overflow: clip; }
-.lu-kits .lu-sub .fdr { font-size: 11px; padding: 1px 3px; }
-.lu-kits .lu-sub .fdr .eudot { display: none; }
-.lu-x { margin-left: 2px; font-family: var(--sans, inherit); font-size: 11px; font-weight: 700; color: var(--muted); }
-.lu-kits .lu-ex { grid-area: ex; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1px 4px; min-width: 0; margin-top: 3px; font-size: 11px; color: var(--muted); }
 .lu-price { white-space: nowrap; font-weight: 600; }
 .lu-run { display: inline-flex; gap: 3px; }
 .lu-dot { display: inline-flex; overflow: hidden; width: 9px; height: 9px; border-radius: 50%; box-shadow: 0 0 0 1px rgb(0 0 0 / 25%); }
@@ -1017,56 +996,10 @@ tr.is-rival td { background: var(--sel-bg); }
 .lu-dot.blank { background: none; box-shadow: inset 0 0 0 1.5px var(--faint); }
 .lu-in { flex: none; padding: 0 3px; border-radius: 3px; font-size: 11px; font-weight: 800; letter-spacing: .04em; line-height: 13px; background: var(--good); color: var(--accent-fg); }
 
-/* the bench strip: each chip on its own width (all four are the same) */
-@container (max-width: 134px) {
-  .lu-kits .lu-bn .lu-box { grid-template-columns: auto auto 1fr; grid-template-areas: "slot kit xp" "nm nm nm" "sub sub sub" "ex ex ex"; gap: 2px 4px; min-height: 0; padding: 6px 7px; }
-  .lu-kits .lu-bn .lu-slot { grid-area: slot; }
-  .lu-kits .lu-bn .lu-kit { grid-area: kit; width: 22px; height: 22px; }
-  .lu-kits .lu-bn .lu-txt { display: contents; }
-  .lu-kits .lu-bn .xp { justify-self: end; font-size: 17px; }
-}
-
-/* Kits: the shirt straight on the grass above the same white name bar and dark number bar as Cards, but smaller */
-.lu-kits .pitch .lu-pc { --muted: #a9adb3; --good: #4fcf8a; --bad: #ff8a80; --accent-fg: #04140b;
-
-  flex: 0 1 var(--lu-w, 112px); background: none; border-color: transparent; box-shadow: none; color: #ececee; }
-.lu-kits .pitch .lu-box { display: flex; flex-direction: column; align-items: center; min-height: 0; padding: 2px 0; }
-.lu-kits .pitch .lu-kit { width: 40px; height: 42px; }
-.lu-kits .pitch .shirt { object-fit: cover; object-position: top; }
-.lu-kits .pitch .lu-role { box-shadow: none; }
-.lu-kits .pitch .lu-role.v { background: #ececee; color: #111214; }
-.lu-kits .pitch .lu-txt { display: block; overflow: hidden; box-sizing: border-box; min-width: 76px; max-width: 100%; border-radius: 4px; background: #18191b; text-align: center; }
-.lu-kits .pitch .nm { overflow: hidden; padding: 2px 6px 1px; background: #fff; font-size: 15px; color: #18191b; text-overflow: ellipsis; }
-.lu-kits .pitch .lu-line { display: flex; flex-wrap: wrap; gap: 0 5px; align-items: center; justify-content: center; padding: 2px 5px; }
-.lu-kits .pitch .xp { font-size: 16px; }
-.lu-kits .pitch .lu-ex { justify-content: center; gap: 1px 5px; margin: 0; padding: 0 5px 3px; }
-.lu-kits .pitch .lvc-playing .lu-sub { color: var(--good); }
-.lu-kits .pitch .lvc-dnp .lu-sub { color: var(--bad); }
-.lu-kits .pitch .pc.sel { outline-offset: 2px; }
-
-@container (max-width: 84px) {
-  .lu-kits .pitch .lu-txt { min-width: 0; width: 100%; }
-  .lu-kits .pitch .nm { padding-inline: 1px; font-size: 13px; letter-spacing: 0; }
-  .lu-kits .pitch .lu-line { gap: 0 3px; padding-inline: 1px; }
-  .lu-kits .pitch .lu-long .nm { font-size: 11px; letter-spacing: -.03em; line-height: 14px; }
-}
-
-/* phones: the IN badge sits beside the shirt, as on Cards, so the name keeps the whole bar */
-@media (max-width: 640px) {
-  .lu-kits .pitch .nm .lu-in { position: absolute; z-index: 1; top: 20px; left: 0; margin: 0; }
-}
-
-/* bench: a compact strip in both styles, keeper first, then subs 1, 2, 3 in order */
-.lu-kits .lu-bench { gap: 6px; padding: 8px; }
-.lu-kits .lu-bn { flex: 0 1 172px; }
-.lu-kits .lu-bn .lu-box { grid-template-columns: auto 24px minmax(0, 1fr); min-height: 48px; padding: 6px 8px; gap: 6px; }
-.lu-kits .lu-bn .lu-kit { width: 24px; height: 24px; }
-.lu-kits .lu-bn .nm { overflow-wrap: anywhere; white-space: normal; }   /* a long name takes two lines, so its IN badge isn't cut off */
-.lu-kits .lu-bn .xp { font-size: 18px; }
+/* bench: keeper first, then subs 1, 2, 3 in order */
 .lu-slot { display: grid; place-items: center; min-width: 20px; height: 18px; padding: 0 4px; border-radius: 4px; box-sizing: border-box; font-size: 11px; font-weight: 750; background: var(--sel-bg); color: var(--fg); }
 
-
-/* Cards (components/pitch.js luCardC) and Review's past teams (FL-351), built like the official FPL pitch: a see-through
+/* Cards (components/pitch.js luCard) and Review's past teams (FL-351), built like the official FPL pitch: a see-through
    tile with the shirt filling it, cropped by a white name bar, then a dark bar for the number. Flat colours only.
    Under the number: the fixture as a full-width difficulty bar, or the match result; then a footer for what the screen
    adds (the next-3 run and Sell/Buy price, or a note). The tile is the same in both themes, as the turf is.
@@ -1128,7 +1061,6 @@ tr.is-rival td { background: var(--sel-bg); }
 .lu-cards .lu-in { line-height: 15px; padding: 0 4px; font-size: 11px; }
 .lu-cards .lu-slot { height: 17px; background: var(--bar); color: var(--fg); }
 
-
 /* 1 the shirt, cropped by the name bar */
 .lu-cards .lu-id { display: block; }
 .lu-cards .lu-kit { display: block; width: var(--kit-w); max-width: 100%; height: var(--kit-h); margin: 0 auto; padding-top: 5px; box-sizing: border-box; overflow: hidden; }
@@ -1177,12 +1109,6 @@ tr.is-rival td { background: var(--sel-bg); }
 /* every card in a lineup takes the width its busiest row allows (up to 120px), so a three-card row matches the rest */
 .lu-cards.lu-r4 .pitch :is(.luc, .rb-slot, .rb-empty) { --lu-w: min(120px, calc((100cqw - 3 * var(--lu-gap)) / 4)); }
 .lu-cards.lu-r5 .pitch :is(.luc, .rb-slot, .rb-empty) { --lu-w: min(120px, calc((100cqw - 4 * var(--lu-gap)) / 5)); }
-
-/* Kits the same: the shirt scales with its card, so cards of different widths would mean shirts of different sizes */
-.lu-kits { --lu-gap: 6px; --lu-max: 112px; }
-.lu-kits.rb-wrap { --lu-max: 156px; }
-.lu-kits .pitch :is(.lu-pc, .rb-slot, .rb-empty) { --lu-w: min(var(--lu-max), calc((100cqw - 3 * var(--lu-gap)) / 4)); }
-.lu-kits.lu-r5 .pitch :is(.lu-pc, .rb-slot, .rb-empty) { --lu-w: min(var(--lu-max), calc((100cqw - 4 * var(--lu-gap)) / 5)); }
 
 /* a tablet or a half-width window: the bench stands beside the pitch */
 @media (min-width: 641px) and (max-width: 1100px) {
@@ -1234,7 +1160,6 @@ tr.is-rival td { background: var(--sel-bg); }
 }
 
 /* the players grow with the pitch: a card is a fifth of its width (a quarter on a narrow one), a shirt scales with its card */
-.lu.lu-kits .pitch .lu-kit { width: min(98px, 65cqw); height: min(104px, 69cqw); }
 
 @media (min-width: 641px) {
   .lu.lu-cards .pitch :is(.luc, .rb-slot, .rb-empty) { --lu-w: min(var(--card-max), calc((100cqw - 4 * var(--lu-gap)) / 5)); }
@@ -1243,8 +1168,7 @@ tr.is-rival td { background: var(--sel-bg); }
   .lu.lu-cards .lu-long .nm { font-size: clamp(12px, 12cqw, 17px); }
   .lu.lu-cards .lu-xlong .nm { font-size: clamp(11px, 10.5cqw, 15px); }
   .lu.lu-cards .xp { font-size: clamp(20px, 18cqw, 26px); }
-  .lu.lu-kits .pitch .nm { font-size: clamp(12px, 3cqw, 16px); }
-  .lu.lu-kits .pitch .xp { font-size: 18px; }
+
 }
 
 /* Review's past teams: the same scale. The pitch never gets wider than its players can fill: the bench sits beside it on
@@ -1283,11 +1207,8 @@ tr.is-rival td { background: var(--sel-bg); }
   .gwsel button { padding: 6px 4px; }
   .gwsel button small { font-size: 11px; letter-spacing: -.02em; }
   .lu-cards.lu-r4 .row > :is(.lu-pc.lu-pc, .rb-slot, .rb-empty) { flex-basis: min(66px, calc((100% - 12px) / 4)); }
-  .lu.lu-kits .pitch .nm { font-size: 11.5px; letter-spacing: -.02em; }
-  .lu.lu-kits .pitch .lu-long .nm, .lu.lu-cards :is(.lu-long, .lu-xlong) .nm { font-size: 11px; letter-spacing: -.045em; }
+  .lu.lu-cards :is(.lu-long, .lu-xlong) .nm { font-size: 11px; letter-spacing: -.045em; }
   .lu.lu-r5 { --lu-gap: 2px; }
-  .lu-kits.lu-r5 .row { gap: 2px; }
-  .lu-kits.lu-r5 .pitch .nm.nm { padding-inline: 0; }
   .lu-cards.lu-r5 .luc { padding: 1px; }
   .lu.lu-cards.lu-r5 .lu-bench { gap: 2px; }
   .lu.lu-cards.lu-r5 .lu-bench .lu-bn, .rb-wrap.lu-r5 .lu-bench :is(.rb-slot, .rb-empty) { flex-basis: calc((100% - 8px) / 5); }
@@ -1303,11 +1224,6 @@ tr.is-rival td { background: var(--sel-bg); }
 
 @media (max-width: 640px) {
   .lu .pitch { padding: 12px 4px 10px; gap: 6px; }
-  .lu-kits { --lu-gap: 4px; }
-  .lu-kits .row, .lu-kits .lu-bench { gap: 4px; }
-  .lu-kits .lu-bench { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 6px 4px; }
-  .lu-kits .lu-bn { max-width: none; }
-  .lu-kits .lu-bench .lbl { display: none; }
   .lu-cards { --lu-gap: 4px; }
   .lu-cards .pitch { padding: 10px 4px 8px; gap: 6px; }
   .lu.lu-cards .pitch :is(.luc, .rb-slot, .rb-empty) { --lu-w: min(74px, calc((100cqw - 4 * var(--lu-gap)) / 5)); }
@@ -1496,7 +1412,6 @@ tr.is-rival td { background: var(--sel-bg); }
 .sch-card dt { font-size: var(--fs-label); font-weight: 500; color: var(--faint); }
 .sch-card dd { margin: 2px 0 0; font-weight: 650; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .sch-out { font-weight: 700; color: var(--bad); }
-.lu-kits .pitch .sch-out { color: var(--bad); }
 .lu-np .lu-kit { min-height: 30px; }
 
 @media (max-width: 1000px) {
@@ -1524,7 +1439,6 @@ tr.is-rival td { background: var(--sel-bg); }
 .pe-tool > summary .pe-cur { margin-left: 0; }
 .pe-tool .pt-body { padding-top: 12px; min-width: 0; }
 .pe-fold .note { margin: 6px 0 0; }
-
 
 /* captain planner: one card a gameweek */
 .capwks { display: grid; gap: 12px; }
@@ -1993,17 +1907,6 @@ h4.rv-h { font-size: 18px; }
 .rb-slot { position: relative; display: flex; }
 .rb-slot, .rb-empty { flex: 0 1 var(--lu-w, 120px); min-width: 0; box-sizing: border-box; }
 .rb-wrap .lu-bench :is(.rb-slot, .rb-empty) { flex: 0 1 min(96px, var(--card-max), calc((100% - 56px) / 5)); }
-.lu-kits.rb-wrap .lu-bn .lu-box { padding-right: 24px; }   /* the number clears the take-out button */
-
-/* room for the slot, shirt, number and that button in a line: two rows of two where the pitch is narrow */
-@media (min-width: 641px) {
-  .lu-kits.rb-wrap .lu-bench :is(.rb-slot, .rb-empty) { flex-basis: min(130px, calc((100% - 56px) / 4)); }
-}
-
-@media (min-width: 1001px) and (max-width: 1239px) {
-  .lu-kits.rb-wrap .lu-bench { display: grid; grid-template-columns: auto repeat(2, minmax(0, 130px)); justify-content: center; }
-  .lu-kits.rb-wrap .lu-bench .lbl { grid-row: 1 / 3; align-self: center; }
-}
 
 .rb-wrap .rb-slot > .lu-pc.lu-pc { flex: 1 1 100%; width: 100%; }
 .pe-tools { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
@@ -2126,7 +2029,7 @@ h4.rv-h { font-size: 18px; }
   .tm-squad-tbl th { white-space: normal; }
   .opt-go { width: 100%; }
   .rb-wrap .lu-bench :is(.rb-slot, .rb-empty) { flex: 0 1 min(74px, calc((100% - 16px) / 5)); }
-  .lu-kits.rb-wrap .lu-bench :is(.rb-slot, .rb-empty) { min-height: 0; }
+
   .opt-ks { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
   .opt-k b { font-size: 20px; }
   .explorer > .tablebox, .xptable > .tablebox { max-height: none; }

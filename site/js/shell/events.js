@@ -34,14 +34,6 @@ function bind() {
   on("[data-try]", b => openTry(+b.dataset.try));
   on("[data-plan-replace]", b => { const d = $("#dlg"); if (d?.open) d.close(); S.side = null; planReplace(+b.dataset.planReplace); });
   on("[data-side-cmp]", b => { const id = +b.dataset.sideCmp; if (!S.cmp.includes(id)) { if (S.cmp.length >= 4) S.cmp.shift(); S.cmp.push(id); } render(); $("#cmpPanel")?.scrollIntoView({ behavior: "smooth", block: "start" }); });
-  // lineup style (components/pitch.js): a display preference only; keeps the toggle where it was on screen
-  on("[data-lineup]", b => {
-    const v = b.dataset.lineup; if (v === S.lineup) return;
-    const top = b.getBoundingClientRect().top, idx = [...document.querySelectorAll("[data-lineup]")].indexOf(b);
-    S.lineup = v; store.set("fpl.lineup", v); render();
-    const nb = document.querySelectorAll("[data-lineup]")[idx]; if (!nb) return;
-    window.scrollBy(0, nb.getBoundingClientRect().top - top); nb.focus({ preventScroll: true });
-  });
   on("[data-livenum]", b => { const v = b.dataset.livenum, y = scrollY; S.liveNum = v; store.set("fpl.livenum", v); render(); scrollTo(0, y); $(`[data-livenum="${v}"]`)?.focus({ preventScroll: true }); });
   on("[data-reason]", b => { const [g, o, i, k] = b.dataset.reason.split(":"); openReason(+g, +o, +i, k); });
   on("[data-vmgw]", b => { S.vmgw = b.dataset.vmgw; render(); });

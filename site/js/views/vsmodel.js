@@ -46,11 +46,11 @@ function vmSideItems(side, chip, ptsOf, opt = {}) {
     const fresh = opt.squad ? !opt.squad.has(id) : false;
     const xp = opt.xpOf ? opt.xpOf(id) : null;
     const big = String(counts ? raw * m : raw);
-    const sub = note || (xp != null ? `xP ${f1(xp)}` : "Actual");
+    const sub = note || (xp != null ? `xP ${f1(xp)}` : "");
     const label = `${p.name}, ${raw} actual point${raw === 1 ? "" : "s"}${m > 1 && counts ? `, ×${m} with the armband` : ""}${note ? ", " + note : ""}${xp != null ? `, ${f1(xp)} projected before the deadline` : ""}${fresh ? ", signed by the model" : ""}. Opens player details`;
     const foot = [note && xp != null ? `xP ${f1(xp)}` : ""].filter(Boolean);
-    return { id, big, sub, role, label, fresh, cls: !counts ? "lvc-nocount" : raw * m >= 10 ? "haul" : "",
-      c: { unit: big === "1" ? "pt" : "pts", x2: m > 1 && counts ? `C ×${m}` : "", sub: sub === "Actual" ? "" : sub, foot } };
+    return { id, big, role, label, fresh, cls: !counts ? "lvc-nocount" : raw * m >= 10 ? "haul" : "",
+      c: { unit: big === "1" ? "pt" : "pts", x2: m > 1 && counts ? `C ×${m}` : "", sub, foot } };
   };
   return { xi: side.xi.map(i => item(i, false)).filter(Boolean), bench: (side.bench || []).map(i => item(i, true)).filter(Boolean) };
 }
@@ -61,7 +61,7 @@ function vmModelItems(t, xpOf, squad, mult) {
     const p = P[id]; if (!p) return null;
     const xp = xpOf(id), cap = id === t.cap, m = cap && !onBench ? mult : 1, fresh = !squad.has(id);
     const label = `${p.name}, ${f1(xp)} projected point${xp === 1 ? "" : "s"}${m > 1 ? `, ×${m} as captain` : ""}${fresh ? ", signed by the model" : ""}${cap ? ", captain" : id === t.vice ? ", vice-captain" : ""}. Opens player details`;
-    return { id, big: f1(xp * m), sub: "Projected", role: cap ? "cap" : id === t.vice ? "vice" : "", fresh, label,
+    return { id, big: f1(xp * m), role: cap ? "cap" : id === t.vice ? "vice" : "", fresh, label,
       c: { unit: "xP", x2: m > 1 ? `C ×${m}` : "", sub: "Projected", foot: [] } };
   };
   return { xi: t.xi.map(i => item(i, false)).filter(Boolean), bench: (t.bench || []).map(i => item(i, true)).filter(Boolean) };
@@ -285,8 +285,7 @@ function vVsModel() {
   const w = weeks.find(x => String(x.gw) === S.vmgw);
   return `${head}${vmStreak(V)}<div class="panel vm-intro"><h2 style="margin-bottom:8px">Gameweek comparison</h2>
       <p>Each gameweek your actual points, after hits, against what the model's team actually scored: the plan it recommended before the deadline (Balanced), after its hits, with its bench and FPL's auto-subs. Beat it to win the week.</p>${skipTxt ? `<ul class="alerts"><li class="warn"><span>${skipTxt}</span></li></ul>` : ""}
-      <div class="seg vm-gws" role="group" aria-label="Gameweek">${opts.map(([k, l]) => `<button type="button" data-vmgw="${k}" aria-pressed="${k === S.vmgw}">${l}${k[0] === "n" ? " · to play" : ` · ${vmRes[V.weeks.find(x => String(x.gw) === k).res][0]}`}</button>`).join("")}</div>
-      ${lineupToggle()}</div>
+      <div class="seg vm-gws" role="group" aria-label="Gameweek">${opts.map(([k, l]) => `<button type="button" data-vmgw="${k}" aria-pressed="${k === S.vmgw}">${l}${k[0] === "n" ? " · to play" : ` · ${vmRes[V.weeks.find(x => String(x.gw) === k).res][0]}`}</button>`).join("")}</div></div>
     ${w ? vmWeek(w) : vmNext(n)}
     ${journalPanel(w ? w.gw : n.gw, !w)}
     ${jSummary()}`;

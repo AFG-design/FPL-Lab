@@ -1,28 +1,20 @@
 // PlayerCard and PitchView: one lineup component for Home (Next deadline, Current GW) and the Planner.
-// Two styles share the same items (data, numbers, labels) and actions; each has its own markup and CSS:
-//   Cards  a see-through tile like FPL's own pitch: the shirt (role/flag/IN badges in the corners), a white name bar, then the number
-//          with its unit and this gameweek's fixtures or match state, then a footer for what that screen adds
-//          (the next-3 run and Sell/Buy price in the Planner, auto-sub notes in Current GW)
-//   Kits   a kit above a small dark nameplate, so more of the pitch shows (markup unchanged from before)
-// The style is a display preference (S.lineup, localStorage "fpl.lineup"): Cards when nothing is saved or storage is
-// unavailable. Switching re-draws the same lineup, so the squad, captain, bench order, gameweek and plan don't change.
+// A card is a see-through tile like FPL's own pitch: the shirt (role/flag/IN badges in the corners), a white name bar, then
+// the number with its unit and this gameweek's fixtures or match state, then a footer for what that screen adds (the next-3
+// run and Sell/Buy price in the Planner, auto-sub notes in Current GW). It is the only style: the Kits one (shirts with no
+// tile) was retired on 26 Dec 2026 (FL-382), and a "kits" choice still saved in a browser is ignored.
 // Form and longer fixture runs live in the player panel (tap a player), not on the card.
 // Fixtures are FPL's difficulty chips (number printed, capitals = home), one per match: a double gameweek shows two, a
 // blank shows "No match". The Planner adds a three-week run (o.run) and, in Your plan, each player's price (o.price:
 // your real selling price for players you own, the buying price for planned signings). The captain's projected
 // number shows "×2" beside it; Current GW's actual points already include the armband and are never marked again.
 // Missing or ambiguous data: no difficulty from FPL -> the chip says 3 (fdrChip's default, as everywhere else); an id
-// missing from the data isn't drawn; projections resting on assumptions keep their dotted "assumed" mark (Cards also
-// say "Assumed" in words). A footer line is only drawn when its data exists: no run past the last gameweek in the data,
+// missing from the data isn't drawn; projections resting on assumptions keep their dotted "assumed" mark and
+// say "Assumed" in words. A footer line is only drawn when its data exists: no run past the last gameweek in the data,
 // no price without o.price, no note when nothing applies. Nothing is filled in.
 // A player outside the projections (FPL School's D.school.others) is drawn only when the item says who he is
 // (o.np: { name, pos, team }): a plain card with no shirt and no number, saying "No projection", not tappable (the player
 // panel needs the projections). Every other screen passes ids from P and never sets o.np, so nothing changes there.
-S.lineup = store.get("fpl.lineup") === "kits" ? "kits" : "cards";
-function lineupToggle() {
-  return `<div class="seg lu-toggle" role="group" aria-label="Lineup style">${[["cards", "Cards"], ["kits", "Kits"]].map(([k, l]) =>
-    `<button type="button" data-lineup="${k}" aria-pressed="${S.lineup === k}">${l}</button>`).join("")}</div>`;
-}
 // the gameweek's fixtures as short text, every fixture of a double gameweek included
 function fxShort(p, g) {
   const fx = fxFor(p.team, g);
@@ -30,7 +22,8 @@ function fxShort(p, g) {
   return { txt: fx.map(x => `${T[x.opp].short}${fx.length > 1 ? "" : " "}(${x.home ? "H" : "A"})`).join("+"),
     lbl: `${fx.length > 1 ? `${fx.length} matches in GW${g}: ` : ""}${fx.map(x => `${T[x.opp].name} ${x.home ? "at home" : "away"}`).join(" and ")}` };
 }
-// one card. o: { id, big (the number, HTML), bigCls, sub (text under the name) or subHtml, ex (an extra line, HTML),
+// one card. o: { id, big (the number), bigCls, subHtml (the fixtures, instead of c.sub),
+// c: { unit ("xP" | "pts"), x2 (multiplier beside the number), asm (say "Assumed"), sub (text under the number), foot: [HTML] },
 // role ("cap" | "vice" | "capvice"), act (data attribute, default "p"), sel, fresh, cls, label, bench (its bench slot) }
 // the card's outer tag: a button that opens the player panel, or a plain box for a player with no projection
 const luTag = (o, p, cls) => p.np
@@ -40,19 +33,6 @@ const luShirt = p => p.np ? "" : `<img class="shirt" src="${shirtURL(p)}" srcset
 function luCard(o) {
   const p = P[o.id] || (o.np ? { ...o.np, status: "a", np: true } : null); if (!p) return "";
   const end = p.np ? "</span>" : "</button>";
-  if (S.lineup !== "kits") return luCardC(o, p, end);
-  const role = o.role === "cap" || o.role === "capvice" ? '<span class="lu-role" aria-hidden="true">C</span>' : o.role === "vice" ? '<span class="lu-role v" aria-hidden="true">V</span>' : "";
-  // long names get a slightly smaller face where cards are narrow, instead of breaking mid-word
-  const cls = ["pc", "lu-pc", o.sel ? "sel" : "", o.fresh ? "newin" : "", p.name.length >= 10 ? "lu-long" : "", o.cls || ""].join(" ").trim();
-  return `${luTag(o, p, cls)}
-    <span class="lu-box">${o.bench ? `<span class="lu-slot" aria-hidden="true">${o.bench}</span>` : ""}
-    <span class="lu-kit">${flag(p)}${luShirt(p)}${role}</span>
-    <span class="lu-txt"><span class="nm">${esc(p.name)}${o.fresh ? '<span class="lu-in" aria-hidden="true">IN</span>' : ""}</span>
-      <span class="lu-line"><span class="xp${o.bigCls ? " " + o.bigCls : ""}">${o.big}</span><span class="lu-sub">${o.subHtml ?? esc(o.sub)}</span></span>${o.ex ? `<span class="lu-ex">${o.ex}</span>` : ""}</span></span>${end}`;
-}
-// Cards: the same item as three stacked parts. o.c holds what only this layout shows in words:
-// { big (number without the inline ×2), unit ("xP" | "pts"), x2 (multiplier beside the number), asm, sub, foot: [HTML] }
-function luCardC(o, p, end) {
   const c = o.c || {};
   const role = o.role === "cap" || o.role === "capvice" ? '<span class="lu-role" aria-hidden="true">C</span>' : o.role === "vice" ? '<span class="lu-role v" aria-hidden="true">V</span>' : "";
   const inB = o.fresh ? '<span class="lu-in" aria-hidden="true">IN</span>' : "";
@@ -61,14 +41,13 @@ function luCardC(o, p, end) {
   const left = o.bench ? `<span class="lu-slot" aria-hidden="true">${o.bench}</span>` : inB;
   const right = `${role}${flag(p)}${o.bench ? inB : ""}`;
   const len = p.name.length, size = len >= 13 ? "lu-xlong" : len >= 10 ? "lu-long" : "";
-  const big = c.big ?? o.big;
   const cls = ["pc", "lu-pc", "luc", o.sel ? "sel" : "", o.fresh ? "newin" : "", size, o.cls || ""].join(" ").replace(/\s+/g, " ").trim();
   return `${luTag(o, p, cls)}
     <span class="lu-box">
     <span class="lu-id">${left ? `<span class="lu-bdg l">${left}</span>` : ""}${right ? `<span class="lu-bdg r">${right}</span>` : ""}<span class="lu-kit">${luShirt(p)}</span>
       <span class="nm">${esc(p.name)}</span></span>
-    <span class="lu-pts"><span class="xp${o.bigCls ? " " + o.bigCls : ""}">${big}</span>${c.unit && big !== "–" ? `<span class="lu-unit">${c.unit}</span>` : ""}${c.x2 ? `<span class="lu-mult">${c.x2}</span>` : ""}</span>
-    ${c.asm ? '<span class="lu-asm">Assumed</span>' : ""}${o.subHtml || c.sub !== "" ? `<span class="lu-sub">${o.subHtml ?? esc(c.sub ?? o.sub)}</span>` : ""}
+    <span class="lu-pts"><span class="xp${o.bigCls ? " " + o.bigCls : ""}">${o.big}</span>${c.unit && o.big !== "–" ? `<span class="lu-unit">${c.unit}</span>` : ""}${c.x2 ? `<span class="lu-mult">${c.x2}</span>` : ""}</span>
+    ${c.asm ? '<span class="lu-asm">Assumed</span>' : ""}${o.subHtml || c.sub ? `<span class="lu-sub">${o.subHtml ?? esc(c.sub)}</span>` : ""}
     ${c.foot?.length ? `<span class="lu-foot">${c.foot.map(f => `<span class="lu-fl">${f}</span>`).join("")}</span>` : ""}</span>${end}`;
 }
 // bench slots in FPL's order: the keeper, then outfield subs 1, 2, 3 (an item's own o.np.pos when he isn't in P)
@@ -81,7 +60,7 @@ function luPitch(xi, bench, { key = "", note = "", label = "Starting XI", keyFol
   const slots = benchSlots(bench);
   // the busiest row decides when the whole lineup switches to the stacked card layout, so one lineup never mixes them
   const most = Math.min(5, Math.max(3, ...lines.map(l => l.length)));
-  return `<div class="pitchwrap lu lu-${S.lineup} lu-r${most}"><div class="pitch" role="group" aria-label="${label}">${rows}</div>
+  return `<div class="pitchwrap lu lu-cards lu-r${most}"><div class="pitch" role="group" aria-label="${label}">${rows}</div>
     <div class="bench lu-bench" role="group" aria-label="Bench, in substitution order"><span class="lbl">Bench</span>${bench.map((x, k) => luCard({ ...x, bench: slots[k], cls: (x.cls || "") + " lu-bn" })).join("")}</div>
     ${note ? `<p class="bench-note">${note}</p>` : ""}${keyFold ? `<details class="pitch-keyfold"><summary>Key</summary><div class="pitch-key">${key}</div></details>` : `<div class="pitch-key">${key}</div>`}</div>`;
 }
@@ -110,21 +89,20 @@ function projItem(id, g, o) {
   const fx = fxShort(p, g), fresh = !!o.fresh?.has(id), asm = isAsm(id, g), x = xpg(id, g);
   const run = o.run ? runDots(p, g, o.run) : null;
   const owned = D.squad.some(s => s.id === id);
-  const price = o.price ? (owned ? { txt: `sells ${money(sellPrice(id))}`, lbl: `selling price ${money(sellPrice(id))}` } : { txt: money(p.price), lbl: `costs ${money(p.price)}` }) : null;
-  const ex = run || price ? `${run ? run.html : ""}${price ? `<span class="lu-price">${price.txt}</span>` : ""}` : "";
-  const label = `${p.name}, ${T[p.team].name}, ${f1(x)} projected points in GW${g}${role === "cap" ? `, captain: ${f1(2 * x)} with the armband` : role === "vice" ? ", vice-captain" : ""}${asm ? " (assumed, no official data)" : ""}, ${fx.lbl}${run?.lbl ? `, ${run.lbl}` : ""}${price ? `, ${price.lbl}` : ""}${fresh ? ", new signing in your plan" : ""}${p.status !== "a" ? `, ${p.news || "flagged"}${p.chance != null ? `, ${fplChance(p.chance)} chance of playing` : ", no chance given"}` : ""}. Opens player details`;
-  // Cards footer: the run with its words, and the price saying which one it is (your selling price, never market value)
+  const price = o.price ? (owned ? `selling price ${money(sellPrice(id))}` : `costs ${money(p.price)}`) : null;
+  const label = `${p.name}, ${T[p.team].name}, ${f1(x)} projected points in GW${g}${role === "cap" ? `, captain: ${f1(2 * x)} with the armband` : role === "vice" ? ", vice-captain" : ""}${asm ? " (assumed, no official data)" : ""}, ${fx.lbl}${run?.lbl ? `, ${run.lbl}` : ""}${price ? `, ${price}` : ""}${fresh ? ", new signing in your plan" : ""}${p.status !== "a" ? `, ${p.news || "flagged"}${p.chance != null ? `, ${fplChance(p.chance)} chance of playing` : ", no chance given"}` : ""}. Opens player details`;
+  // the footer: the run with its words, and the price saying which one it is (your selling price, never market value)
   const foot = [];
   if (run?.html) foot.push(`<span class="lu-fk">Next ${run.n}</span>${run.html}`);
   if (price) foot.push(owned ? `<span class="lu-price sell">Sell ${money(sellPrice(id))}</span>` : `<span class="lu-price buy">Buy ${money(p.price)}</span>`);
-  return { id, big: `${f1(x)}${role === "cap" ? '<small class="lu-x">×2</small>' : ""}`, bigCls: asm ? "asm" : "", subHtml: fxChipsGw(p, g), ex, role, act: o.act, sel: o.sel === id, fresh, label,
-    c: { big: f1(x), unit: "xP", x2: role === "cap" ? "×2" : "", asm, foot } };
+  return { id, big: f1(x), bigCls: asm ? "asm" : "", subHtml: fxChipsGw(p, g), role, act: o.act, sel: o.sel === id, fresh, label,
+    c: { unit: "xP", x2: role === "cap" ? "×2" : "", asm, foot } };
 }
 function pitch(xi, bench, g, o = {}) {
   const it = id => projItem(id, g, o);
   return luPitch(xi.map(it).filter(Boolean), bench.map(it).filter(Boolean), {
     keyFold: !!o.keyFold,
-    key: `<span>Big number: projected points for GW${g}; the captain's ×2 is marked, not added</span>${S.lineup !== "kits" ? "<span>Assumed: no official return date or chance, so the projection rests on our defaults</span>" : ""}<span>C captain · V vice · % chance of playing · IN new signing</span>${o.run ? `<span>Dots: the next ${o.run} gameweeks' difficulty (split = double, hollow = blank)</span>` : ""}${o.price ? "<span>Price: your selling price for players you own, the buying price for signings</span>" : ""}${fdrKey()}`,
+    key: `<span>Big number: projected points for GW${g}; the captain's ×2 is marked, not added</span><span>Assumed: no official return date or chance, so the projection rests on our defaults</span><span>C captain · V vice · % chance of playing · IN new signing</span>${o.run ? `<span>Dots: the next ${o.run} gameweeks' difficulty (split = double, hollow = blank)</span>` : ""}${o.price ? "<span>Price: your selling price for players you own, the buying price for signings</span>" : ""}${fdrKey()}`,
   });
 }
 
@@ -183,20 +161,18 @@ function liveStat(x, p) {
 function liveItem(x) {
   const p = P[x.r.id]; if (!p) return null;
   const big = x.st.key === "toplay" && !x.played ? "–" : String(x.pts);
-  const word = x.st.key === "done" ? "" : x.st.label;   // a finished match needs no word for it
-  const sub = x.note || [word, x.mult > 1 ? `C ×${x.mult}` : ""].filter(Boolean).join(" · ");
   const role = x.role === "capvice" ? "capvice" : x.role;
   const label = `${p.name}, ${T[p.team].name}, ${x.st.label}${big === "–" ? "" : `, ${x.pts} actual point${x.pts === 1 ? "" : "s"}${x.mult > 1 ? ` including the ×${x.mult} armband` : ""}`}${x.counts === false ? ", not counted (bench)" : ""}${x.note ? ", " + x.note : ""}${role === "cap" ? ", captain" : role === "capvice" ? ", vice-captain wearing the armband" : role === "vice" ? ", vice-captain" : ""}${p.status !== "a" ? `, ${p.news || "flagged"}` : ""}. Opens player details`;
-  // Cards (FL-351): the match state, only when it adds something (a finished match needs no word for it). A bench player who doesn't count says so in words, or that he didn't play. "C ×2" beside the number marks the
+  // the match state, only when it adds something (a finished match needs no word for it). A bench player who doesn't count says so in words, or that he didn't play. "C ×2" beside the number marks the
   // armband (the key says it's included). The screen-reader label always gives the state in full.
   const state = x.counts === false && !x.note && x.st.key !== "dnp" ? "Not counted" : x.st.key === "done" ? "" : x.st.label;
   const foot = [];
   if (x.note) foot.push(esc(x.note));
   if (liveNum() !== "pts") {
     const m = liveStat(x, p), say = label.replace(/\. Opens player details$/, `${m.say}. Opens player details`);
-    return { id: x.r.id, big: m.big, sub: m.sub, role, label: say, cls: `lvc${m.hot ? " haul" : ""}`, c: { unit: m.unit, sub: m.sub, foot } };
+    return { id: x.r.id, big: m.big, role, label: say, cls: `lvc${m.hot ? " haul" : ""}`, c: { unit: m.unit, sub: m.sub, foot } };
   }
-  return { id: x.r.id, big, sub, role, label, cls: `lvc lvc-${x.st.key}${x.counts === false ? " lvc-nocount" : x.pts >= 10 && big !== "–" ? " haul" : ""}`,
+  return { id: x.r.id, big, role, label, cls: `lvc lvc-${x.st.key}${x.counts === false ? " lvc-nocount" : x.pts >= 10 && big !== "–" ? " haul" : ""}`,
     c: { unit: big === "1" ? "pt" : "pts", x2: x.mult > 1 ? `C ×${x.mult}` : "", sub: state, foot } };
 }
 function livePitch(xi, bench, benchNote, key) {
