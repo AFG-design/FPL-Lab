@@ -8,6 +8,26 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 26 Dec 2026: FL-377, the Planner keeps planning 5 gameweeks ahead
+- **Tested and dropped:** plans of 6 and 8 gameweeks. Over two past seasons and five starting squads, 6 averaged 45 points
+  a pair of seasons worse than 5, and 8 averaged 9 worse. Both are within luck, but the agreed mark was a gain on two sets
+  of squads and neither got past the first. Nothing on the site changes. Details: `docs/model-log.md`.
+
+## 26 Dec 2026: FL-382, the Kits pitch style is retired
+Every pitch is now drawn as Cards, and the Cards | Kits switch is gone. The owner found Kits "abit weird": with no tile behind them
+the shirts seemed to float. Cards already showed everything Kits did. Anyone who had Kits saved sees Cards.
+
+## 26 Dec 2026: FL-353, FPL LAB's own club shirts replace the official kits
+Second try, after the flat drawings were turned down on 24 December. These are made in 3D, with real folds, in this season's colours, patterns
+and necklines, and carry a Match Engine sponsor and logo. The owner chose the "Match Day" cut over five other styles, and a
+two-line lower-case sponsor. A name and number go only on the captain's shirt in Home's banner: on the pitch they'd be too small
+to read. Shirt numbers come from ESPN, because FPL's own list is empty.
+
+## 26 Dec 2026: FL-380, the season review gets its own file
+First pick from a review of how `build.py` is put together. The code that judges past gameweeks moved to `season_review.py`, with
+tests on the owner's real season. Agreed as a move only: the site's data is the same before and after, and any rule that looks wrong
+becomes its own item. It gains no rank by itself; it makes later changes to Review, You vs the model and the journal safer.
+
 ## 25 Dec 2026: FL-370 and FL-371, xP stays un-squashed, with a small cut in the middle
 Going back to the old, squashed xP scale was tested and dropped (FL-370): it makes the average number a little truer but sets the
 best players about 0.25 too low. FL-371 goes after the actual fault instead: players projected 2 to 3.5 points a match lose 0.15,

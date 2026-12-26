@@ -20,7 +20,8 @@ FL-297: a --planner override reaches every optimise.py function that takes that 
 bench_w, gk_bench_w, wc_bench_w, ft_value, hit, max_moves_week; ft_bonus; recommended's margin), not only the module
 name. Before FL-297 those defaults were bound when optimise.py loaded, so the override was silently ignored and the
 replay judged the unchanged planner. --plan-gws / --base-plan-gws set the plan length (strategy_replay.py's H, default
-5); --chips (both sides, default none) and --chip-plan / --base-chip-plan turn chips on.
+5; both sides start with the squad a 5-gameweek plan picks, FL-377); --chips (both sides, default none) and --chip-plan
+/ --base-chip-plan turn chips on.
 
 FL-299: after the verdict it prints each strategy's risk against the field, averaged over the seeds, per side: weekly
 spread, weeks 15+ below / above its own usual lead over the field, and the worst / best 5-GW run against that lead.

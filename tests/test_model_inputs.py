@@ -5,8 +5,10 @@ injury history (it can't tell injured from dropped), and a missing or broken eur
 for European midweeks, with no sign on Data health.
 """
 from pathlib import Path
+from unittest import mock
 import json
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -45,6 +47,61 @@ class Unreadable(unittest.TestCase):
         self.assertEqual(eu["state"], "unreadable")
         self.assertIn("ValueError", eu["error"])
         self.assertTrue(any(w.startswith("europe.json didn't load (ValueError") for w in self.D["health"]["warnings"]))
+
+
+class EuropeBroken(unittest.TestCase):
+    """FL-379: a typo that breaks europe.json itself is a warning too. It was read a second time for the Deadlines page,
+    where only a missing file was caught, so the whole build stopped."""
+
+    def build_with(self, text):
+        _, D, rc, _ = offline_build(type(self), lambda repo: (repo / "europe.json").write_text(text))
+        self.assertEqual(rc, 0, D["health"]["errors"])
+        self.assertEqual(D["meta"]["europe"]["state"], "unreadable")
+        self.assertTrue(any(w.startswith("europe.json didn't load") for w in D["health"]["warnings"]), D["health"]["warnings"])
+
+    def test_bad_json(self):
+        self.build_with('{"competitions": {"UCL": {"teams": ["ARS"], "dates": ["2027-02-17"],}}}')   # a stray comma
+
+    def test_wrong_shape(self):
+        self.build_with('{"competitions": [{"teams": ["ARS"], "dates": ["2027-02-17"]}]}')
+
+
+class DeadlinesEurope(unittest.TestCase):
+    """FL-379: the European dates on the Deadlines page (data.json week.europe). The recorded build has no next
+    gameweek, so the step is run here on its own."""
+
+    def week(self, text):
+        sys.path.insert(0, str(ROOT))
+        try:
+            import build
+        finally:
+            sys.path.remove(str(ROOT))
+        nxt = {"id": 24, "deadline_time": "2099-02-13T11:00:00Z"}
+        out, warned = {"meta": {"price_deadlines": []}}, []
+        with tempfile.TemporaryDirectory() as tmp:
+            if text is not None:
+                (Path(tmp) / "europe.json").write_text(text)
+            with mock.patch.multiple(build, create=True, HERE=tmp, BUILD_WARNINGS=warned, out=out, next_ev=nxt, next_gw=24,
+                                     boot={"teams": [{"short_name": "ARS", "id": 1}]}, events=[nxt], fixtures=[]):
+                build.build_this_week()
+        return out["week"], warned
+
+    def test_dates_listed(self):
+        week, warned = self.week('{"competitions": {"UCL": {"teams": ["ARS"], "dates": ["2099-02-12", "2099-03-12"]}}}')
+        self.assertEqual((week["europe"], warned), ([["UCL", "2099-02-12", [1]]], []))
+
+    def test_broken_file_leaves_the_rest_of_the_week(self):
+        for text in ('{"competitions": ', '{"competitions": []}', '{"competitions": {"UCL": {"teams": ["ARS"], "dates": null}}}'):
+            with self.subTest(text):
+                week, warned = self.week(text)
+                self.assertEqual((week["gw"], week["europe"]), (24, []))
+                self.assertEqual(len(warned), 1)
+                self.assertTrue(warned[0].startswith("European dates on Deadlines"), warned)
+
+    def test_missing_file(self):
+        # validate.py already warns from meta.europe, so no second warning
+        week, warned = self.week(None)
+        self.assertEqual((week["europe"], warned), ([], []))
 
 
 class AllLoaded(unittest.TestCase):

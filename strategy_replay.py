@@ -52,7 +52,8 @@ FL-230 extensions (analysis & replay tooling only; never changes fplmodel.py or 
   - --chip-plan pair (FL-367, with --chips solver): the live site's chip rules, the Wildcard weighed together with a Bench
     Boost after it (chip_coach.pair_rules). The default, off, is the rules before it, kept so older results repeat.
   - --plan-gws N (FL-297): plan length in gameweeks, 1-8 (default 5, the live PLAN_GWS). The projection cache is keyed
-    by it when it isn't 5, so existing caches stay valid.
+    by it when it isn't 5, so existing caches stay valid. The starting squad is always the one a 5-gameweek plan
+    picks (START_GWS, FL-377), so two plan lengths start from the same team.
 
   - Risk against the field (FL-299): each strategy's summary carries vs_field_by_gw and risk {slump, surge}, the worst
     and best 5-GW run of its weekly lead over the field measured around its own usual lead (None if the season is
@@ -78,6 +79,9 @@ import optimise
 from fplmodel import project, POS, DEFAULTS
 
 H = 5
+# FL-377: weeks the starting squad is picked for. Fixed, never the plan length: with --plan-gws 8 the start used to be
+# picked over 8 weeks, so a plan-length comparison judged two different first squads as well as the planning.
+START_GWS = 5
 # FL-296: the replay's solve safety cap in seconds (optimise.SOLVE_TIME_CAP). On 4 Dec, GW5-12 2024-25 seed 0 with no
 # limit: all 59 solves reached the 0.1% gap, the longest in 22.5 s, 157 s in all (115 s with the old 5 s limits).
 REPLAY_TIME_CAP = 300.0
@@ -532,15 +536,16 @@ def _params_tag():
     return "_p" + hashlib.sha1(json.dumps(MODEL_PARAMS, sort_keys=True).encode()).hexdigest()[:10]
 
 
-def make_projections(ctx, team_at, price, k, last, sim, season=None, conf_dates=None):
-    """Compute rolling-origin projections for GW k using strictly data from GWs < k and causal fixtures."""
+def make_projections(ctx, team_at, price, k, last, sim, season=None, conf_dates=None, n=None):
+    """Compute rolling-origin projections for GW k using strictly data from GWs < k and causal fixtures. n: gameweeks
+    to project (default the plan length H; fewer near the season's end)."""
     cx = dict(ctx)
     cx["elements"] = {pid: dict(e, team=team_at(pid, k) or e["team"]) for pid, e in ctx["elements"].items()}
     if season is not None or conf_dates is not None:
         fx_k = causal_fixtures(ctx["fixtures"], season, k, conf_dates=conf_dates, boot=ctx.get("boot"), last_gw=last)
         cx["fixtures"] = fx_k
         cx["team_fix"] = team_fix_from_fixtures(fx_k)
-    gws = list(range(k, min(k + H, last + 1)))
+    gws = list(range(k, min(k + (n or H), last + 1)))
     res = project(cx, k, len(gws), {**MODEL_PARAMS, "use_flags": False, "sim": sim})["players"]
     pl = {}
     for pid, r in res.items():
@@ -1119,9 +1124,14 @@ def replay(season, k_from, k_to, sim, modes=MODES, seed=0, pick="best",
                                      conf_dates=conf_dates)
     t0 = time.time()
 
-    # Starting squad: best £100m squad for the first H weeks. With seed > 0, ban 4 random players of it first.
+    # Starting squad: best £100m squad for the first START_GWS weeks, whatever the plan length (FL-377). With seed > 0,
+    # ban 4 random players of it first. A plan shorter than that has too few weeks projected, so they are made here;
+    # a start near the season's end uses the weeks that are left, as before.
     pl0, gws0 = proj_cache[k_from]
-    pl0 = copy.deepcopy(pl0)
+    if len(gws0) < min(START_GWS, last - k_from + 1):
+        pl0, gws0 = make_projections(ctx, team_at, price, k_from, last, sim, season=season, conf_dates=conf_dates,
+                                     n=START_GWS)
+    pl0, gws0 = copy.deepcopy(pl0), gws0[:START_GWS]
     wc = optimise.solve(pl0, [], {}, 100.0, 1, gws0, hit=0, ft_value=0, ft_scale=None,
                         max_moves_week=15, freeze_after=1, time_limit=60)
     if seed:

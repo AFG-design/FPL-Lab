@@ -19,7 +19,7 @@ footer { margin-top: auto; padding: 0 16px 32px; font-size: var(--fs-xs); color:
   .sidebar {
     display: flex; flex-direction: column; gap: 22px;
     position: sticky; top: 0; height: 100dvh; overflow-y: auto;
-    padding: 22px 20px 16px; background: var(--sunk); border-right: 1px solid var(--line);
+    padding: 22px 20px 16px; background: var(--menu); border-right: 1px solid var(--line);
   }
   .sidebar > .wordmark { padding: 0 10px; }
   #sidenav { display: grid; gap: 18px; }
@@ -55,7 +55,7 @@ footer { margin-top: auto; padding: 0 16px 32px; font-size: var(--fs-xs); color:
 .topbar {
   display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px;
   padding: calc(14px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 14px max(16px, env(safe-area-inset-left));
-  border-bottom: 1px solid var(--line); background: var(--bg);
+  border-bottom: 1px solid var(--line); background: var(--head);
 }
 .team { display: grid; gap: 2px; min-width: 0; margin-right: auto; }
 .team .wordmark { font-size: 12px; margin-bottom: 6px; }
@@ -76,7 +76,7 @@ footer { margin-top: auto; padding: 0 16px 32px; font-size: var(--fs-xs); color:
 .dlpill .stat-sub { font-size: var(--fs-xs); color: var(--muted); white-space: nowrap; }
 
 @media (min-width: 900px) {
-  .topbar { position: sticky; top: 0; z-index: 5; padding-left: var(--gutter); padding-right: var(--gutter); background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); }
+  .topbar { position: sticky; top: 0; z-index: 5; padding-left: var(--gutter); padding-right: var(--gutter); background: color-mix(in srgb, var(--head) 88%, transparent); backdrop-filter: blur(10px); }
 }
 
 @media (max-width: 899px) {

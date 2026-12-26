@@ -30,12 +30,13 @@ as we can get it is how we get there. Choose and order work by what should gain 
 - Sources in use (add a new one here in the PR that starts using it): the public FPL API; PitchAPI (free key,
   `PITCHAPI_KEY`, primary shot-level xG, chances created and PPDA collector, `pitchapi.py`); Understat (fallback
   shot/PPDA collector, `understat.py`); football-data.co.uk odds; The Odds API (free key, `ODDS_API_KEY`); ESPN's
-  public Premier League API (formations and pitch-slot minutes, `slot_minutes.py`) and its FA Cup and League Cup
-  scoreboards (`cup_blanks.py`); football-data.co.uk results for all four divisions (`cup_blanks.py`); BBC and Guardian RSS
+  public Premier League API (formations and pitch-slot minutes, `slot_minutes.py`; shirt numbers, `shirt_numbers.py`) and its FA Cup
+  and League Cup scoreboards (`cup_blanks.py`); football-data.co.uk results for all four divisions (`cup_blanks.py`); BBC and Guardian RSS
   (`team_news.py`); UEFA and openfootball (European fixtures); vaastav's FPL archive on GitHub (past seasons).
 - ESPN's API is public but undocumented, so it can change or go away without notice. `slot_minutes.py` keeps the last
-  cached matches, and `cup_blanks.py` the last forecast, if a request fails. It feeds the Team tab, role shifts, style
-  profiles and the Chips page's cup forecast, never the model or the planner.
+  cached matches, and `cup_blanks.py` the last forecast, if a request fails. `shirt_numbers.py` keeps a club's last numbers.
+  It feeds the Team tab, role shifts, style profiles, the Chips page's cup forecast and the captain's shirt on Home, never
+  the model or the planner.
 - FPL Review is the owner's personal subscription: manual CSV exports for his own use only. Never scrape it, commit
   its data to the repo or publish it on the site.
 - `history/` is write-once: never commit it from a local build (the PR rules check flags any change).
@@ -98,8 +99,10 @@ The owner's design corrections, 24 Dec 2026 (their words in quotes). They apply 
    Size them as a share of the pitch (`--lu-w`, `--kit-w` in `views.css`), not in fixed pixels.
 6. **Look at every changed screen at 320, 390, 768, 1280, 1440, 1920 and 2560px, in dark and light, before showing it.**
    "check your own work i cant keep calling it out", "make sure it works at all screen sizes".
-7. **No cartoon-style artwork; the official kits stay until the owner approves a realistic replacement.** "its looks like
-   a cartoon i dont want that": it makes the site look less serious (FL-353).
+7. **No cartoon-style artwork.** "its looks like a cartoon i dont want that": it makes the site look less serious. Shirts are
+   our own realistic ones in `site/kits/`, made by `tools/kits/` in this season's colours and patterns, with our own sponsor and
+   no club crests, real sponsors or makers' logos (owner, 26 Dec 2026, FL-353). Name and number go on the captain's shirt in
+   Home's banner only.
 8. **Show every visual change as before and after pictures. Before a redesign, look at the official FPL app and
    competitors:** take ideas, don't copy. "let me see before and after", "we dont need to directly" copy.
 

@@ -129,74 +129,103 @@ async function fillStylePills(root = document) {
   });
 }
 
-// Team tab: the league's style map (possession across, pressing up) and the chosen club's concession profile
+// Team tab (FL-378): the league's style map (possession across, pressing up) with each club as its crest, and one strip per
+// measure showing where the chosen club sits among all of them.
+// The map is placed in real pixels at its box's size, so the crests never scale; it's redrawn when that size changes.
+const STYMAP = { pts: null, tid: null, size: "" };
+function styMapLayout(pts, tid, W, H) {
+  const size = W >= 460 ? 26 : 20, big = size + 10, pad = big / 2 + 6;
+  const xs = pts.map(t => t.style.possession), ys = pts.map(t => t.style.press);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const sx = v => pad + (v - x0) / (x1 - x0 || 1) * (W - 2 * pad), sy = v => pad + (v - y0) / (y1 - y0 || 1) * (H - 2 * pad);   // fewer passes allowed = more pressing = higher
+  const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
+  const m = pts.map(t => { const x = sx(t.style.possession), y = sy(t.style.press); return { t, me: t.id === tid, r: (t.id === tid ? big : size) / 2, x, y, x0: x, y0: y }; });
+  // crowded crests are moved apart until none overlap (the chosen club stays put); one moved off its spot keeps a dot there
+  for (let k = 0; k < 200; k++) {
+    let moved = false;
+    for (let i = 0; i < m.length; i++) for (let j = i + 1; j < m.length; j++) {
+      const a = m[i], b = m[j], need = a.r + b.r + 2;
+      let dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+      if (d >= need - 0.1) continue;
+      if (d < 0.01) { dx = 1; dy = 0; d = 1; }
+      const push = need - Math.min(d, need), ux = dx / d, uy = dy / d, wa = a.me ? 0 : b.me ? 1 : 0.5;
+      a.x -= ux * push * wa; a.y -= uy * push * wa; b.x += ux * push * (1 - wa); b.y += uy * push * (1 - wa);
+      moved = true;
+    }
+    m.forEach(p => { p.x = Math.min(W - p.r - 2, Math.max(p.r + 2, p.x)); p.y = Math.min(H - p.r - 2, Math.max(p.r + 2, p.y)); });
+    if (!moved) break;
+  }
+  return { m, size, big, mx: sx(mean(xs)), my: sy(mean(ys)) };
+}
+function drawStyMap() {
+  const el = document.getElementById("styMap"); if (!el || !STYMAP.pts) return;
+  const W = el.clientWidth, H = el.clientHeight; if (W < 120 || H < 120) return;
+  if (el.childElementCount && STYMAP.size === `${W}x${H}`) return;
+  STYMAP.size = `${W}x${H}`;
+  const { m, size, big, mx, my } = styMapLayout(STYMAP.pts, STYMAP.tid, W, H), n = v => v.toFixed(1);
+  const off = m.filter(p => Math.hypot(p.x - p.x0, p.y - p.y0) > p.r * 0.7);
+  el.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">
+      <line class="sty-mid" x1="${n(mx)}" x2="${n(mx)}" y1="0" y2="${H}"/><line class="sty-mid" x1="0" x2="${W}" y1="${n(my)}" y2="${n(my)}"/>
+      ${off.map(p => `<line class="sty-lead" x1="${n(p.x0)}" y1="${n(p.y0)}" x2="${n(p.x)}" y2="${n(p.y)}"/><circle class="sty-spot" cx="${n(p.x0)}" cy="${n(p.y0)}" r="2.5"/>`).join("")}</svg>
+    ${m.slice().sort((a, b) => a.me - b.me).map(({ t, me, x, y }) => {
+      const s = t.style, tip = `${T[t.id].name}: ${s.possession}% possession, ${s.press} opponent passes per defensive action${s.low_sample ? `, only ${s.matches} match${s.matches === 1 ? "" : "es"} so far` : ""}`;
+      return `<span class="sty-crest${me ? " me" : ""}${s.low_sample ? " low" : ""}" style="left:${n(x)}px;top:${n(y)}px" data-fxtip="${esc(tip)}">${badge(t.id, me ? big - 10 : size)}</span>`;
+    }).join("")}`;
+}
+let styMapFrame = 0;
+if (typeof addEventListener === "function") addEventListener("resize", () => { if (!styMapFrame) styMapFrame = requestAnimationFrame(() => { styMapFrame = 0; drawStyMap(); }); });
+
+// one measure as a strip: a dot for every club, lowest to highest left to right, and the chosen club as the yellow mark.
+// flip: the raw number runs the other way (fewer passes allowed = more pressing)
+function styStrip(label, rows, tid, val, { flip = false, rank = null } = {}) {
+  const me = rows.find(r => r.id === tid && r.v != null), all = rows.filter(r => r.v != null).map(r => ({ id: r.id, v: flip ? -r.v : r.v }));
+  if (!me || all.length < 2) return `<li><span class="sty-sl">${label}</span><span class="muted">No data</span></li>`;
+  const lo = Math.min(...all.map(r => r.v)), hi = Math.max(...all.map(r => r.v)), at = v => ((v - lo) / (hi - lo || 1) * 100).toFixed(1);
+  const mine = flip ? -me.v : me.v, rk = rank ?? 1 + all.filter(r => r.v > mine).length;
+  return `<li><span class="sty-sl">${label}</span><span class="sty-sv"><b>${rankWord(rk, all.length)}</b> <span class="muted">${val(me.v)}</span></span>
+    <span class="sty-strip" aria-hidden="true"><span>${all.filter(r => r.id !== tid).map(r => `<i style="left:${at(r.v)}%" title="${esc(T[r.id].name)}"></i>`).join("")}<b style="left:${at(mine)}%"></b></span></span></li>`;
+}
+
 async function fillTeamStyles() {
   const el = document.getElementById("tmStyles"); if (!el) return;
   const tid = +el.dataset.tid;
   const d = await loadStyles();
-  if (!document.getElementById("tmStyles") || +el.dataset.tid !== tid) return;
-  const head = `<div class="bar"><h3>Team styles <span class="pill mut">Beta</span></h3></div>`;
+  if (!document.getElementById("tmStyles") || +el.dataset.tid !== tid || !el.isConnected) return;
+  const head = `<div class="bar"><h3>Style of play <span class="pill mut">Beta</span></h3></div>`;
   if (!d) { el.innerHTML = `${head}<p class="note">Style profiles didn't load. They come from the hourly data update.</p>`; return; }
   const pend = d.meta?.espn_pending;
   const clubs = Object.entries(d.teams || {}).map(([id, t]) => ({ id: +id, ...t })).filter(t => T[t.id]);
   const pts = clubs.filter(t => t.style?.press != null && t.style?.possession != null);
   const pendNote = pend ? ` ESPN match stats are still being collected (${pend} club-matches to go), so some clubs rest on few games.` : "";
-  let chart = `<p class="note">Not enough ESPN match stats yet to draw the map.${pendNote}</p>`;
-  if (pts.length >= 4) {
-    const W = 400, H = 330, padX = 30, top = 28, bot = 48;
-    const xs = pts.map(t => t.style.possession), ys = pts.map(t => t.style.press);
-    const x0 = Math.min(...xs) - 2, x1 = Math.max(...xs) + 2, y0 = Math.min(...ys) - 1, y1 = Math.max(...ys) + 1;
-    const sx = v => padX + (v - x0) / (x1 - x0) * (W - 2 * padX), sy = v => top + (v - y0) / (y1 - y0) * (H - top - bot);   // low press value (more pressing) at the top
-    const mx = xs.reduce((a, b) => a + b, 0) / xs.length, my = ys.reduce((a, b) => a + b, 0) / ys.length;
-    // labels: the chosen club first (always labelled), then each club takes the first spot (above, below, right, left,
-    // then the four diagonals of its mark) that doesn't overlap a label or mark already placed. A club with no free spot is left unlabelled
-    // rather than overlapping: its mark still names it on hover, and the table below lists every club.
-    const placed = [], boxOf = (x, y, w) => [x - w / 2, y - 13, x + w / 2, y + 3];
-    const hit = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
-    const order = pts.slice().sort((a, b) => (b.id === tid) - (a.id === tid));
-    const lab = {};
-    // every mark is registered before any label, so a label never lands on another club's mark (contrast)
-    pts.forEach(t => { const cx = sx(t.style.possession), cy = sy(t.style.press), r = (t.id === tid ? 7 : 5) + 1; placed.push([cx - r, cy - r, cx + r, cy + r]); });
-    order.forEach(t => {
-      const cx = sx(t.style.possession), cy = sy(t.style.press), w = T[t.id].short.length * 9 + 2, r = t.id === tid ? 7 : 5;
-      const spots = [[cx, cy - r - 3], [cx, cy + r + 12], [cx + r + 3 + w / 2, cy + 4], [cx - r - 3 - w / 2, cy + 4],
-        [cx + r + w / 2, cy - r - 2], [cx - r - w / 2, cy - r - 2], [cx + r + w / 2, cy + r + 12], [cx - r - w / 2, cy + r + 12],
-        [cx, cy - r - 15], [cx, cy + r + 24], [cx + r + 12 + w / 2, cy + 4], [cx - r - 12 - w / 2, cy + 4]];
-      const ok = spots.find(([x, y]) => { const bx = boxOf(x, y, w); return bx[0] >= 0 && bx[2] <= W && bx[1] >= top - 4 && bx[3] <= H - bot + 4 && !placed.some(p => hit(p, bx)); })
-        || (t.id === tid ? spots[0] : null);
-      if (ok) placed.push(boxOf(ok[0], ok[1], w));
-      lab[t.id] = ok;
-    });
-    const unlabelled = pts.filter(t => !lab[t.id]).length;
-    const dots = pts.slice().sort((a, b) => (a.id === tid) - (b.id === tid)).map(t => {
-      const cx = sx(t.style.possession), cy = sy(t.style.press), me = t.id === tid, low = t.style.low_sample, at = lab[t.id];
-      return `<g class="sty-pt${me ? " me" : ""}${low ? " low" : ""}"><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${me ? 7 : 5}"/>${at ? `<text x="${at[0].toFixed(1)}" y="${at[1].toFixed(1)}" text-anchor="middle">${esc(T[t.id].short)}</text>` : ""}<title>${esc(T[t.id].name)}: ${t.style.possession}% possession, ${t.style.press} opponent passes per defensive action${low ? `, only ${t.style.matches} matches so far` : ""}</title></g>`;
-    }).join("");
-    chart = `<svg class="sty-map" viewBox="0 0 ${W} ${H}" role="img" aria-label="Team styles map: possession across, pressing up. ${esc(T[tid]?.name || "")} is highlighted. The table below has the same figures.">
-      <text x="${padX}" y="${top - 10}" class="sty-q">Less ball, press</text><text x="${W - padX}" y="${top - 10}" text-anchor="end" class="sty-q">Keep the ball, press</text>
-      <rect x="${padX}" y="${top}" width="${W - 2 * padX}" height="${H - top - bot}" class="sty-frame"/>
-      <line x1="${sx(mx).toFixed(1)}" y1="${top}" x2="${sx(mx).toFixed(1)}" y2="${H - bot}" class="sty-mid"/><line x1="${padX}" y1="${sy(my).toFixed(1)}" x2="${W - padX}" y2="${sy(my).toFixed(1)}" class="sty-mid"/>
-      ${dots}
-      <text x="${padX}" y="${H - bot + 16}" class="sty-q">Less ball, sit off</text><text x="${W - padX}" y="${H - bot + 16}" text-anchor="end" class="sty-q">Keep the ball, sit off</text>
-      <text x="${W / 2}" y="${H - 8}" text-anchor="middle" class="sty-ax">More possession →</text>
-      <text x="12" y="${(top + H - bot) / 2}" text-anchor="middle" class="sty-ax" transform="rotate(-90 12 ${(top + H - bot) / 2})">More pressing →</text></svg>
-    <p class="note">Each club's average this season (ESPN). Pressing here is opponent passes per tackle, interception or foul anywhere on the pitch: fewer passes allowed = more pressing, so higher on the map. Lines mark the league average. Hollow marks have under 3 matches of stats.${unlabelled ? ` ${unlabelled} crowded mark${unlabelled === 1 ? " is" : "s are"} unlabelled — hover or open the table below.` : ""}${pendNote}</p>`;
-  }
-  const me = d.teams?.[tid] || {}, lk = me.leak, st = me.style, ta = me.archetype, nT = styTeamCount(d);
-  const teamArch = ta ? (ta.eligible
-    ? `<p style="margin:0 0 6px"><span class="muted">In possession:</span> <span class="pill sty-pill sty-weak">${esc(ta.attack.label)}</span> <span class="note">${esc(ta.attack.proof)}</span></p>
-       <p style="margin:0 0 8px"><span class="muted">Out of possession:</span> <span class="pill sty-pill rs-side">${esc(ta.defence.label)}</span> <span class="note">${esc(ta.defence.proof)}</span></p>`
-    : `<p class="note" style="margin:0 0 8px">Under 3 matches of ESPN stats (${ta.matches}) — team archetypes need at least 3 matches.</p>`) : "";
-  const leakList = lk ? `<ul class="tm-tlist">${(d.meta?.channels || Object.keys(STY_CH)).map(c => `<li><span>${esc(STY_CH[c]?.short || c)}</span><span><b>${lk.rank[c] <= nT / 2 ? `${styOrd(lk.rank[c])}-most` : `${styOrd(nT - lk.rank[c] + 1)}-fewest`}</b> <span class="muted">of ${nT} · ${lk.xga_pm[c].toFixed(2)} xG a match</span></span></li>`).join("")}</ul>
-    <p class="note" style="margin:6px 0 0">xG conceded by type of chance, from ${lk.games} matches to ${styDate(d.meta?.shots_to)} (Understat), pulled toward the league average while the sample is small.</p>`
+  const name = esc(T[tid]?.name || ""), me = d.teams?.[tid] || {}, lk = me.leak, st = me.style, ta = me.archetype;
+  STYMAP.pts = pts.length >= 4 ? pts : null; STYMAP.tid = tid; STYMAP.size = "";
+  const low = pts.some(t => t.style.low_sample);
+  const chart = STYMAP.pts ? `<div class="sty-mapwrap"><div class="sty-corners"><span>Less ball, press</span><span>Keep the ball, press</span></div>
+      <div class="sty-map" id="styMap" data-neartip role="img" aria-label="Style map: more possession to the right, more pressing towards the top. ${name} is circled. Tap near a crest for its numbers; the table under Details has the same figures."></div>
+      <div class="sty-corners"><span>Less ball, sit off</span><span>Keep the ball, sit off</span></div></div>
+    <p class="note">Right = more possession, up = more pressing; the lines are the league average. Tap a crest for its numbers.${low ? " Faded crests have under 3 matches of stats." : ""}${pendNote}</p>`
+    : `<p class="note">Not enough ESPN match stats yet to draw the map.${pendNote}</p>`;
+  const col = k => clubs.map(t => ({ id: t.id, v: t.style?.[k] ?? null }));
+  const play = st ? `<ul class="sty-strips">${styStrip("Possession", col("possession"), tid, v => `${v}%`)}${styStrip("Pressing", col("press"), tid, v => `${v} passes allowed`, { flip: true })}${styStrip("Long balls", col("long_per100"), tid, v => `${v} per 100 passes`)}${styStrip("Crosses", col("cross_per100"), tid, v => `${v} per 100 passes`)}</ul>`
+    : `<p class="note">No ESPN match stats for this club yet.</p>`;
+  const leak = lk ? `<ul class="sty-strips">${(d.meta?.channels || Object.keys(STY_CH)).map(c => styStrip(esc(STY_CH[c]?.short || c), clubs.map(t => ({ id: t.id, v: t.leak?.xga_pm?.[c] ?? null })), tid, v => `${v.toFixed(2)} xG a match`, { rank: lk.rank[c] })).join("")}</ul>`
     : `<p class="note">No Understat shot data for this club.</p>`;
-  const styleList = st ? `<div class="brk sty-stats" style="margin-top:8px">${[["Possession", st.possession + "%"], ["Pass accuracy", st.pass_pct != null ? st.pass_pct + "%" : "–"], ["Long balls per 100 passes", st.long_per100 ?? "–"], ["Crosses per 100 passes", st.cross_per100 ?? "–"], ["Opp. passes per def. action", st.press ?? "–"], ...(st.fouls_pm != null ? [["Fouls per match", st.fouls_pm]] : []), ...(st.clear_pm != null ? [["Clearances per match", st.clear_pm]] : []), ...(st.ppda_understat != null ? [["PPDA (Understat)", st.ppda_understat]] : [])].map(([l, v]) => `<div><span>${l}</span><b>${v}</b></div>`).join("")}</div><p class="note" style="margin:6px 0 0">From ${st.matches} match${st.matches === 1 ? "" : "es"} of ESPN stats.</p>` : `<p class="note">No ESPN match stats for this club yet.</p>`;
-  const table = pts.length ? `<details class="sty-table"><summary>Show every club as a table</summary><div class="tablebox"><table><thead><tr><th scope="col">Club</th><th scope="col">In possession</th><th scope="col">Out of possession</th><th class="n" scope="col">Possession</th><th class="n" scope="col">Opp. passes / def. action</th><th class="n" scope="col">Long /100</th><th class="n" scope="col">Crosses /100</th><th class="n" scope="col">Matches</th></tr></thead><tbody>${pts.slice().sort((a, b) => a.style.press - b.style.press).map(t => `<tr class="${t.id === tid ? "mine" : ""}"><td>${esc(T[t.id].name)}</td><td>${esc(t.archetype?.attack?.label || "–")}</td><td>${esc(t.archetype?.defence?.label || "–")}</td><td class="n">${t.style.possession}%</td><td class="n">${t.style.press}</td><td class="n">${t.style.long_per100 ?? "–"}</td><td class="n">${t.style.cross_per100 ?? "–"}</td><td class="n">${t.style.matches}</td></tr>`).join("")}</tbody></table></div></details>` : "";
+  const arch = ta ? (ta.eligible
+    ? `<div class="sty-arch"><div><span>With the ball</span><b>${esc(ta.attack.label)}</b></div><div><span>Without the ball</span><b>${esc(ta.defence.label)}</b></div></div>`
+    : `<p class="note" style="margin:0 0 8px">Under 3 matches of ESPN stats (${ta.matches}) — team archetypes need at least 3 matches.</p>`) : "";
+  const stats = st ? `<h4 class="sty-h">${name}: every measure</h4><div class="brk sty-stats">${[["Possession", st.possession + "%"], ["Pass accuracy", st.pass_pct != null ? st.pass_pct + "%" : "–"], ["Long balls per 100 passes", st.long_per100 ?? "–"], ["Crosses per 100 passes", st.cross_per100 ?? "–"], ["Opp. passes per def. action", st.press ?? "–"], ...(st.fouls_pm != null ? [["Fouls per match", st.fouls_pm]] : []), ...(st.clear_pm != null ? [["Clearances per match", st.clear_pm]] : []), ...(st.ppda_understat != null ? [["PPDA (Understat)", st.ppda_understat]] : [])].map(([l, v]) => `<div><span>${l}</span><b>${v}</b></div>`).join("")}</div>` : "";
+  const table = pts.length ? `<h4 class="sty-h">Every club</h4><div class="tablebox"><table><thead><tr><th scope="col" class="sticky-col">Club</th><th scope="col">In possession</th><th scope="col">Out of possession</th><th class="n" scope="col">Possession</th><th class="n" scope="col">Opp. passes / def. action</th><th class="n" scope="col">Long /100</th><th class="n" scope="col">Crosses /100</th><th class="n" scope="col">Matches</th></tr></thead><tbody>${pts.slice().sort((a, b) => a.style.press - b.style.press).map(t => `<tr class="${t.id === tid ? "mine" : ""}"><td class="sticky-col">${esc(T[t.id].name)}</td><td>${esc(t.archetype?.attack?.label || "–")}</td><td>${esc(t.archetype?.defence?.label || "–")}</td><td class="n">${t.style.possession}%</td><td class="n">${t.style.press}</td><td class="n">${t.style.long_per100 ?? "–"}</td><td class="n">${t.style.cross_per100 ?? "–"}</td><td class="n">${t.style.matches}</td></tr>`).join("")}</tbody></table></div>` : "";
   el.innerHTML = `${head}
-    <div class="grid2 sty-grid"><div>${chart}${table}</div>
-      <div><h4 class="sty-h">How ${esc(T[tid]?.name || "")} play</h4>${teamArch}${styleList}
-        <h4 class="sty-h">How they concede</h4>${leakList}</div></div>
+    <div class="grid2 sty-grid"><div class="sty-left">${chart}</div>
+      <div class="sty-right">${arch}<h4 class="sty-h">How ${name} play</h4>${play}<h4 class="sty-h">Chances they concede</h4>${leak}
+        <p class="note sty-key"><i class="sty-kme"></i>${name} <i class="sty-kot"></i>other clubs, fewest on the left to most on the right</p></div></div>
+    ${teamFold("tmsty", "Details: every club as a table, how this is measured", `${stats}${table}
+      <p class="note" style="margin-top:12px">${st ? `Playing style is from ${st.matches} match${st.matches === 1 ? "" : "es"} of ESPN stats. ` : ""}Pressing is opponent passes per tackle, interception or foul anywhere on the pitch: fewer passes allowed = more pressing.${lk ? ` xG conceded by type of chance is from ${lk.games} matches to ${styDate(d.meta?.shots_to)} (Understat), pulled toward the league average while the sample is small.` : ""} Crowded crests on the map are moved apart; a dot marks the true spot of any moved far.</p>`)}
     <p class="note" style="margin-top:10px">Information only: not used in xP or the planner.</p>`;
+  // drawn after render()'s own bind(), so this panel's fold and wide table are wired here
+  el.querySelectorAll("[data-pfold]").forEach(f => { f.ontoggle = () => { FOLDS[f.dataset.pfold] = f.open; }; });
+  el.querySelectorAll(".tablebox").forEach(b => { b.tabIndex = 0; b.setAttribute("role", "region"); b.setAttribute("aria-label", "Style of play, every club"); });
+  drawStyMap();
 }
 
 /* ---------- Role-Shift Detector (Tactical Engine Rank 4, Stage 2; Beta, information only) ---------- */

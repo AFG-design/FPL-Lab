@@ -12,9 +12,9 @@ It measures what the browser draws, not the stylesheet:
     across the boxes of the element's own text (not its padding, rounded corners or borders). Gradients, pseudo-element layers, faded cards and pictures are all measured as drawn.
     It must reach 4.5:1, or 3:1 for large text (24px, or 18.66px bold), at the 10th-percentile sample, so a small dot
     or icon inside the box (a pill's status dot) doesn't decide it, but a stripe behind part of the text does.
-Not checked: text scrolled or clipped out of sight by an overflow box (it can't be seen in that state), and, as WCAG
-exempts them, disabled controls and hidden text (display:none, visibility, closed <details>,
-1px screen-reader text). Animations are switched off (reduced motion) so nothing is caught mid-fade.
+Not checked: text scrolled or clipped out of sight by an overflow box, or completely behind a solid pinned panel such as
+the Planner's player list on a phone (FL-381; neither can be seen in that state), and, as WCAG exempts them, disabled
+controls and hidden text (display:none, visibility, closed <details>, 1px screen-reader text). Animations are switched off (reduced motion) so nothing is caught mid-fade.
 Missing input fails loudly: no site/data.json or site/data-extra.json exits 2, as layout_check.py does; a screen that
 never renders exits 2 too.
 """
@@ -53,6 +53,17 @@ COLLECT = r"""(minPx) => {
     }
     return r > l && btm > t && (r - l) * (btm - t) >= 0.5 * b.width * b.height ? { left: l, top: t, width: r - l, height: btm - t } : null;
   };
+  // FL-381: the tall viewport the page is measured in pushes the footer under a panel pinned to the foot of the screen
+  // (the Planner's player list), so the footer was judged on the rows covering it. A line is left out only when a
+  // position: fixed panel with a solid background is on top of it at both ends and the middle: text under a
+  // see-through layer, or partly in sight, is still measured. On a real phone the footer scrolls clear of the panel.
+  const covered = (el, b) => [0.02, 0.5, 0.98].every(f => {
+    for (let e = document.elementFromPoint(b.left + b.width * f, b.top + b.height / 2); e; e = e.parentElement) {
+      const cs = getComputedStyle(e);
+      if (cs.position === "fixed") return !e.contains(el) && cs.opacity === "1" && rgba(cs.backgroundColor)[3] === 1;
+    }
+    return false;
+  });
   const items = [];
   for (const el of document.querySelectorAll("body *")) {
     if (["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE"].includes(el.tagName)) continue;
@@ -71,7 +82,7 @@ COLLECT = r"""(minPx) => {
       // the boxes of the element's own text, not its padding, rounded corners or borders
       boxes: [...el.childNodes].filter(n => n.nodeType === 3 && n.textContent.trim()).flatMap(n => {
         const rg = document.createRange(); rg.selectNodeContents(n);
-        return [...rg.getClientRects()].map(b => b.width > 1 && b.height > 1 && shown(el, b)).filter(Boolean)
+        return [...rg.getClientRects()].map(b => b.width > 1 && b.height > 1 && shown(el, b)).filter(b => b && !covered(el, b))
           .map(b => [b.left + scrollX, b.top + scrollY, b.width, b.height]);   // only the part in sight is sampled
       }) });
   }
