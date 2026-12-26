@@ -170,6 +170,21 @@ What has been tested on the projection model, with results, so ideas aren't re-t
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
 
+## 26 Dec 2026 — FL-377: planning 6 or 8 gameweeks ahead instead of 5 (planner setting, pre-registered)
+Rules agreed with the owner on 26 Dec and committed before any run. No model change.
+- **Earlier results** (searched "plan length", "plan-gws", "PLAN_GWS", "horizon", "decay"): plan length has never been
+  replayed. Nearest: the per-week discount `DECAY` was a coin flip (29 Oct 2026, entry below, kept at 0.9). Why test it:
+  the leading open-source planner looks 8 weeks ahead (`docs/research-planner-vs-solvers.md`).
+- **Kind:** planner setting change. **Variants:** V1 `--plan-gws 6`, V2 `--plan-gws 8`; base 5. Every other planner
+  setting unchanged, `MIN_PROFIT` included, though a longer plan adds up more weeks of gain against the same bar.
+- **Replay:** `tools/replay_compare.py --modes balanced`, chips off, GW5–38 of 2024-25 and 2025-26, `--sim 150`.
+- **Pass:** average total above zero on seeds 0–4 and again on seeds 5–9, with no clear harm on either. Both variants
+  pass: 6, unless 8 also beats 6 head to head by the same test. Neither passes: keep 5.
+- **Before a passing length goes live:** re-check the Strong / Marginal cut-offs (`tools/verdict_check.py`), and build
+  time for 8 (the live build projects 6 gameweeks). Nothing goes live before the GW20 deadline (5 Jan 2027).
+- **Fixed first:** the replay picked its starting squad over the plan's own length, so two lengths started from
+  different teams. It is now always the squad a 5-gameweek plan picks (`START_GWS`, `tests/test_replay_start_squad.py`).
+
 ## 25 Dec 2026 — FL-371: mid-range cut (`mid_cut = 0.15`) (accuracy change, Adopt as Marginal)
 
 - **Log check:** searched for `p_sub`, `cameo`, `sub chance`, `2–4 xP`, `mid-range`, `compression`, `cal_slope`, `cal_int`. FL-236 (20 Nov) named the sub-chance formula as an error ("combines `xmins`'s conditional `cameo_model` as `p_sub = min(xc, 1 - xs)` rather than `(1 - xs) * xc`") but only tested it inside a bigger minutes rebuild that failed. The nearest calibration test is the "top-end hinge" (24 Nov, `+0.14 × max(0, raw − 2.4)`), which lifted the top instead of lowering the middle: picks −0.027 [−0.070, +0.011], judged as a tweak and not adopted. The others (2 Dec, FL-294, FL-333) were straight lines, which move the top players as well.
