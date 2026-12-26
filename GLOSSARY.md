@@ -77,6 +77,13 @@ _Avoid_: planner fix, rescale (a rescale is one way to do it)
 **Adopt as Marginal**:
 Adopted, but re-checked at season end against the old value and reverted if its gain has gone.
 
+## Planning
+
+**Plan length**:
+How many gameweeks one plan covers, starting with the next one. A plan's gain adds up over all of them, so gains from plans of
+different lengths can't be compared directly.
+_Avoid_: horizon, look-ahead
+
 ## Your team
 
 **Your FPL team**:
