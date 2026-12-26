@@ -165,25 +165,24 @@ function schoolPitch(r) {
   const item = id => {
     const u = r.unprojected?.[id];
     const role = sq.cap === id ? "cap" : sq.vice === id ? "vice" : "";
-    const it = u ? { id, np: u, big: "–", sub: "No xP", role, sel: out === id,
+    const it = u ? { id, np: u, big: "–", role, sel: out === id,
       label: `${u.name}, ${u.pos}, not in the projections${role === "cap" ? ", captain" : role === "vice" ? ", vice-captain" : ""}`,
-      c: { big: "–", sub: "No projection", foot: [] } } : projItem(id, g, o);
+      c: { sub: "No projection", foot: [] } } : projItem(id, g, o);
     if (it && id === out) {
       it.label += ", the suggested move's player out";
       it.c = { ...it.c, foot: [...(it.c?.foot || []), '<span class="sch-out">Out: the one move</span>'] };
-      it.ex = `${it.ex || ""}<span class="sch-out">OUT</span>`;
     }
     return it;
   };
   return luPitch(sq.xi.map(item).filter(Boolean), sq.bench.map(item).filter(Boolean), {
     label: `${r.team || "Their"} GW${r.gw} XI`,
-    key: `<span>Their GW${r.gw} team, captain, vice and bench order as they picked it</span><span>Big number: projected points for GW${g}; the captain's ×2 is marked, not added</span>${S.lineup !== "kits" ? "<span>Assumed: no official return date or chance, so the projection rests on our defaults</span>" : ""}<span>C captain · V vice · % chance of playing${out ? " · outlined: the one move's player out" : ""} · – no projection</span>${fdrKey()}`,
+    key: `<span>Their GW${r.gw} team, captain, vice and bench order as they picked it</span><span>Big number: projected points for GW${g}; the captain's ×2 is marked, not added</span><span>Assumed: no official return date or chance, so the projection rests on our defaults</span><span>C captain · V vice · % chance of playing${out ? " · outlined: the one move's player out" : ""} · – no projection</span>${fdrKey()}`,
   });
 }
 
 /* ---------- share card (FL-014): the review as a PNG, for a thumbnail, post or chat ---------- */
-// Drawn on a canvas from the review itself (no screenshot of the page): FPL's shirt images come from another site and
-// would block saving, so the card uses names, positions and numbers only. Same figures as the tab, never re-worked:
+// Drawn on a canvas from the review itself (no screenshot of the page), with names, positions and numbers only, so it
+// never waits for shirt pictures. Same figures as the tab, never re-worked:
 // their team as picked with the first rating week's xP (the tab's pitch), or the best XI from their 15 when the picks
 // are malformed, the rating once the best 15 is known,
 // the squad's projected points, the top-10k average and the one move. Missing pieces are left off the card, never
@@ -318,7 +317,7 @@ function vSchool() {
       <div class="sch-cols">
         ${schoolCardHtml(r)}
         <div class="sch-pitch">
-          <div class="bar lu-bar"><h3>GW${r.gws[0]} projection</h3>${lineupToggle()}</div>
+          <div class="bar lu-bar"><h3>GW${r.gws[0]} projection</h3></div>
           ${schoolPitch(r)}
         </div>
         <div class="sch-side">

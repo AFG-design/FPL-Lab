@@ -21,8 +21,8 @@ Starts its own static server and a headless Chromium, then runs each check again
     the row active; 3 and 6 GW horizons; selecting cells never changes saved paths; paths from an older squad show no
     totals until recalculated; a missing strategy shows no numbers; Optimise makes a new path without touching the
     others, and an impossible one fails with a reason and changes nothing.
-  - Lineup style (Cards | Kits): Cards by default and when storage is blocked; the choice persists across pages and a
-    reload; switching keeps the plan, gameweek and focus; the bench reads GK, 1, 2, 3; in Current GW the captain's
+  - Lineup cards: drawn as Cards with no style switch, also with the retired Kits style saved (FL-382) and when storage
+    is blocked; the bench reads GK, 1, 2, 3; in Current GW the captain's
     actual points carry the armband once (never doubled again); one difficulty chip per fixture (two in a double, "No
     match" in a blank); the three-week run only in the Planner; prices only while you edit My team, matching the selling price;
     "×2" only on the projected captain.
@@ -585,6 +585,7 @@ def check_tpaths(browser, url):
 def check_lineup(browser, url):
     out = []
     ctx = browser.new_context(service_workers="block")
+    ctx.add_init_script("localStorage.setItem('fpl.lineup', 'kits')")   # someone who had the retired Kits style saved
     page = ctx.new_page()
     errs = []
     page.on("pageerror", lambda e: errs.append(f"lineup uncaught: {e}"))
@@ -595,15 +596,9 @@ def check_lineup(browser, url):
     page.click("#hometab-next")
     page.wait_for_selector(".home-next .pitchwrap")
     if not page.locator(".pitchwrap.lu-cards").count():
-        out.append("lineup doesn't default to Cards")
-    view = "JSON.stringify([" + PLAN_JS + ", SB.gw, S.home])"
-    before = page.evaluate(view)
-    page.click('[data-lineup="kits"]')
-    page.wait_for_selector(".pitchwrap.lu-kits")
-    if not wait_true(page, "document.activeElement?.dataset.lineup === 'kits'"):
-        out.append("focus didn't stay on the Kits button")
-    if page.evaluate(view) != before:
-        out.append("switching lineup style changed the plan or view")
+        out.append("the lineup isn't Cards with the retired Kits style saved")
+    if page.locator("[data-lineup]").count():
+        out.append("the retired Cards | Kits switch is still on the page")
     slots = page.evaluate("[...document.querySelectorAll('.lu-bench .lu-slot')].map(x => x.textContent)")
     if slots != ["GK", "1", "2", "3"]:
         out.append(f"bench slots read {slots}, expected GK, 1, 2, 3")
@@ -612,7 +607,7 @@ def check_lineup(browser, url):
       t.xi.forEach(i => { const n = fxFor(P[i].team, g).length, c = card(i).querySelectorAll('.lu-sub .fdr').length;
         if (c !== Math.max(1, n)) out.push(`${P[i].name}: ${c} fixture chips for ${n} fixtures`); });
       if (document.querySelector('.view-week .lu-run, .view-week .lu-price')) out.push("Home shows the Planner's run or prices");
-      const x2 = [...document.querySelectorAll('.view-week .lu-x')].map(e => e.closest('[data-p]').dataset.p);
+      const x2 = [...document.querySelectorAll('.view-week .lu-mult')].map(e => e.closest('[data-p]').dataset.p);
       if (x2.length !== 1 || +x2[0] !== t.cap) out.push(`×2 shown on ${x2.length} cards, expected only the captain`);
       // a double and a blank
       const a = t.xi.find(i => P[i].pos !== 'GKP'), b = t.xi.find(i => P[i].team !== P[a].team && P[i].pos !== 'GKP');
@@ -633,17 +628,15 @@ def check_lineup(browser, url):
     page.click("[data-rbout]")
     page.wait_for_selector(".view-planner .lu-price")
     bad = page.evaluate("""() => [...document.querySelectorAll('.view-planner .lu-pc')].filter(c => {
-      const id = +(c.dataset.sbp || c.dataset.p), owned = D.squad.some(s => s.id === id), want = owned ? `sells ${money(sellPrice(id))}` : money(P[id].price);
+      const id = +(c.dataset.sbp || c.dataset.p), owned = D.squad.some(s => s.id === id), want = owned ? `Sell ${money(sellPrice(id))}` : `Buy ${money(P[id].price)}`;
       return c.querySelector('.lu-price')?.textContent !== want; }).map(c => c.getAttribute('aria-label').split(',')[0])""")
     if bad:
         out.append(f"The draft's prices don't match the selling-price rule: {bad[:3]}")
     page.wait_for_selector(".view-planner .pitchwrap")
-    if not page.locator(".view-planner .pitchwrap.lu-kits").count():
-        out.append("Kits didn't carry over to the Planner")
+    if not page.locator(".view-planner .pitchwrap.lu-cards").count():
+        out.append("the Planner's lineup isn't Cards")
     page.reload()
     page.wait_for_selector(".pitchwrap")
-    if not page.locator(".pitchwrap.lu-kits").count():
-        out.append("Kits wasn't remembered after a reload")
     # Current GW: the captain's number is his points times the armband, once
     # Switch with the tab, as a visitor does. Setting S.home directly here (the page was reloaded on the Planner, so Home
     # hasn't drawn yet) is replaced by the saved choice ("next", clicked above) when Home first syncs to the gameweek
@@ -653,7 +646,7 @@ def check_lineup(browser, url):
     page.wait_for_selector(".home-current")
     cap = page.evaluate("""() => { const s = liveState(); if (!s) return null; const r = s.capOut ? s.vice : s.cap; if (!r) return null;
       const el = document.querySelector(`.pitch [data-p="${r.id}"] .xp`); return el ? [el.textContent, r.live, s.mult(r)] : null; }""")
-    if page.locator(".home-current .lu-x").count():
+    if page.locator(".home-current .lu-mult").filter(has_not_text="C ×").count():
         out.append("Current GW marks ×2 on a number that already includes the armband")
     if cap and cap[0] not in ("–", str(cap[1] * cap[2])):
         out.append(f"captain card shows {cap[0]}, expected {cap[1]} x {cap[2]} = {cap[1] * cap[2]}")
@@ -668,9 +661,6 @@ def check_lineup(browser, url):
     page.wait_for_load_state("networkidle")
     if not page.locator(".pitchwrap.lu-cards").count():
         out.append("with storage blocked the lineup isn't Cards")
-    page.click('[data-lineup="kits"]')
-    if not page.locator(".pitchwrap.lu-kits").count():
-        out.append("with storage blocked, Kits doesn't switch for the visit")
     ctx.close()
     return out + errs
 

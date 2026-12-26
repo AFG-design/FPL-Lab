@@ -1027,6 +1027,38 @@ def check_chip_coach(D, errors, warnings):
             bad(f"{r['key']} team costs more than you have")
 
 
+def check_kits(D, warnings, site=None):
+    """FL-353: every club has its shirt pictures (front, goalkeeper, and both backs, in site/kits), and the shirt numbers
+    are 1-99 and one to a player within a club. Warnings only: a missing shirt or number leaves a gap on the page but
+    changes no figure. A promoted club has none until tools/kits draws it. Data from before FL-353 has no
+    sources.shirt_numbers key: its numbers aren't checked."""
+    folder = os.path.join(site or os.path.join(HERE, "site"), "kits")
+    none = [t.get("short") or str(tid) for tid, t in (D.get("teams") or {}).items()
+            if not all(os.path.exists(os.path.join(folder, f"{k}_{t.get('code')}{gk}-{w}.webp"))
+                       for gk in ("", "_1") for k, w in (("shirt", 110), ("shirt", 220), ("shirt", 440), ("back", 220), ("back", 440)))]
+    if none:
+        warnings.append(f"No club shirt drawn for {', '.join(none)}, so their players show without one (tools/kits)")
+    src = D.get("sources") or {}
+    if "shirt_numbers" not in src:
+        return
+    m = src["shirt_numbers"]
+    if not m:
+        warnings.append("Shirt numbers not collected or unreadable: Home shows the front of your captain's shirt")
+        return
+    if m.get("error"):
+        warnings.append(f"Shirt numbers didn't fully update ({m['error'].get('message')}): the last ones are shown")
+    seen, bad = set(), []
+    for p in D.get("players") or []:
+        n = p.get("num")
+        if n is None:
+            continue
+        if type(n) is not int or not 1 <= n <= 99 or (p.get("team"), n) in seen:
+            bad.append(f"{p.get('name')} {n}")
+        seen.add((p.get("team"), n))
+    if bad:
+        warnings.append(f"Shirt numbers out of range or shared within a club: {', '.join(bad[:5])}")
+
+
 def check_slot_minutes(D, errors, warnings):
     """Slot minutes (slot_minutes.py -> team.slots): verify minute sums, share percentages, starts, utility splits
     and FPL player ids for the Season window and the Last 5 window (slots.last5).
@@ -1679,6 +1711,7 @@ def main(path):
     check_season_end(D["meta"], errors, warnings)
     check_setpieces(D, errors, warnings)
     check_slot_minutes(D, errors, warnings)
+    check_kits(D, warnings)
     check_cup_blanks(D, errors, warnings)
     check_chip_coach(D, errors, warnings)
     check_picks_sections(D, warnings)

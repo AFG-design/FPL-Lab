@@ -1,5 +1,5 @@
 // FPL Lab offline cache: the page and your last data stay available without signal.
-const CACHE = "fpl-lab-v57";
+const CACHE = "fpl-lab-v58";
 const SHELL = [
   "./",
   "index.html",
@@ -73,7 +73,13 @@ self.addEventListener("activate", e => {
 self.addEventListener("fetch", e => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET") return;
-  if (url.origin === location.origin) {
+  if (url.origin === location.origin && url.pathname.includes("/kits/")) {
+    // club shirts: show the cached one at once but always re-check, so a redrawn kit comes through
+    e.respondWith(caches.open(CACHE).then(c => c.match(e.request).then(hit => {
+      const net = fetch(e.request).then(r => { if (r.ok) c.put(e.request, r.clone()); return r; }).catch(() => hit || Response.error());
+      return hit || net;
+    })));
+  } else if (url.origin === location.origin) {
     // network first, so fresh data and new versions always win; cache as a fallback
     // "no-cache" checks with the server every time, so a new version is never hidden by the browser's 10-minute cache
     // Only a successful response replaces the offline copy. A server error (404, 500, a Pages hiccup mid-deploy)
@@ -85,11 +91,5 @@ self.addEventListener("fetch", e => {
       if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(key, copy)); return r; }
       return cached().then(hit => hit || r);
     }).catch(() => cached().then(r => r || caches.match("index.html"))));
-  } else if (url.hostname === "fantasy.premierleague.com" && url.pathname.includes("/shirts/")) {
-    // show the cached kit instantly but always re-check, so kit updates come through
-    e.respondWith(caches.open(CACHE).then(c => c.match(e.request).then(hit => {
-      const net = fetch(e.request).then(r => { if (r.ok) c.put(e.request, r.clone()); return r; }).catch(() => hit);
-      return hit || net;
-    })));
   }
 });

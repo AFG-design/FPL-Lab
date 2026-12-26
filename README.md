@@ -39,6 +39,8 @@ More: [light mode](docs/screenshots/dashboard-desktop-light.png), [player explor
 | `europe.json` | European fixtures used to flag rotation risk. Edit if dates change |
 | `understat.py` | Shots, shots in the box, big chances (xG ≥ 0.3) and chances created from Understat, cached per match in `understat/`. Runs inside the refresh job |
 | `xmins.py` + `xmins/` | The minutes model, on by default: four pre-trained XGBoost models (start chance, minutes if he starts, bench-appearance chance, minutes from the bench) stored as plain JSON in `xmins/`. Its inputs are rebuilt from FPL data before each gameweek; missing history is left as missing, not filled in. See `docs/archive/xmins-eval.md` |
+| `shirt_numbers.py` | Shirt numbers from ESPN's club squads, once a day, for the captain's shirt on Home |
+| `tools/kits/` + `site/kits/` | The club shirts, and the scripts that draw them. Redraw them each summer (see its README) |
 | `site/plan-solver.js` | The browser version of the optimiser |
 | `odds.py` | Betting-market expected goals per match from football-data.co.uk (match result and over/under odds), blended into team ratings and fixture projections |
 | `odds_archive.py` | The same odds for past seasons (default 2024/25 and 2025/26) into `odds/archive/`, so `bench.py` tests the archive seasons with odds as the live model runs. Fails without writing if the join is incomplete. Re-run from Actions → "Backfill archive odds" |

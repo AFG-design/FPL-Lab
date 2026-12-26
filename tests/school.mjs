@@ -91,11 +91,11 @@ test('plan-solver: freezeAfter holds the squad from that week', () => {
 
 // Squad view: the manager card and their team on the pitch (components/pitch.js), from the same relay answers.
 const pitchSrc = fs.readFileSync(new URL('../site/js/components/pitch.js', import.meta.url), 'utf8');
-function setupPitch(D, lineup = 'cards') {
+function setupPitch(D, saved = null) {
   const P = {}; D.players.forEach(p => { P[p.id] = p; });
   const T = {}; for (let t = 1; t <= 20; t++) T[t] = { id: t, short: 'T' + t, name: 'Club ' + t, fx: {} };
   const ctx = { D: { meta: {}, squad: [], ...D }, P, T, GWS, esc: s => String(s), f1: x => (+x).toFixed(1), money: x => '£' + (+x).toFixed(1) + 'm',
-    sgn: x => (x > 0 ? '+' : '') + (+x).toFixed(1), render: () => {}, S: {}, store: { get: () => lineup },
+    sgn: x => (x > 0 ? '+' : '') + (+x).toFixed(1), render: () => {}, S: {}, store: { get: () => saved },
     fxFor: (t, g) => T[t].fx[g] || [], fdrChip: () => '<i class="fdr"></i>', fdrKey: () => '', isAsm: () => false,
     xpg: (id, g) => P[id]?.xp[g] || 0, clubCol: () => 'red', flag: () => '', fplChance: c => c + '%', sellPrice: () => 0 };
   vm.createContext(ctx); vm.runInContext(pitchSrc + '\n' + src, ctx); return ctx;
@@ -130,22 +130,26 @@ test('manager card: shows what FPL sent and leaves out what it did not', () => {
 });
 
 test('pitch: 11 on the pitch, 4 on the bench in order, captain and vice marked, move-out outlined', () => {
-  for (const style of ['cards', 'kits']) {
-    const c = setupPitch(D, style);
-    const r = c.schoolReview(123, fullEntry, fullPicks(order));
-    assert.deepEqual([...r.squad.bench], [2, 6, 7, 12]);
-    const html = c.schoolPitch(r);
-    const [pitchPart, benchPart] = html.split('lu-bench');
-    assert.equal((pitchPart.match(/data-p="/g) || []).length, 11, style);
-    assert.deepEqual([...benchPart.matchAll(/data-p="(\d+)"/g)].map(m => +m[1]), [2, 6, 7, 12], style);
-    assert.match(html, /data-p="13"[^>]*aria-label="[^"]*captain/);
-    assert.match(html, /data-p="8"[^>]*aria-label="[^"]*vice-captain/);
-    assert.ok(r.move, 'a move is suggested');
-    const out = new RegExp(`class="[^"]*\\bsel\\b[^"]*" data-p="${r.move.out}"`);
-    assert.match(html, out, style);
-    assert.equal((html.match(/\bsel\b/g) || []).length, 1, style);
-    assert.match(html, /sch-out/);
-  }
+  const c = setupPitch(D);
+  const r = c.schoolReview(123, fullEntry, fullPicks(order));
+  assert.deepEqual([...r.squad.bench], [2, 6, 7, 12]);
+  const html = c.schoolPitch(r);
+  const [pitchPart, benchPart] = html.split('lu-bench');
+  assert.equal((pitchPart.match(/data-p="/g) || []).length, 11);
+  assert.deepEqual([...benchPart.matchAll(/data-p="(\d+)"/g)].map(m => +m[1]), [2, 6, 7, 12]);
+  assert.match(html, /data-p="13"[^>]*aria-label="[^"]*captain/);
+  assert.match(html, /data-p="8"[^>]*aria-label="[^"]*vice-captain/);
+  assert.ok(r.move, 'a move is suggested');
+  const out = new RegExp(`class="[^"]*\\bsel\\b[^"]*" data-p="${r.move.out}"`);
+  assert.match(html, out);
+  assert.equal((html.match(/\bsel\b/g) || []).length, 1);
+  assert.match(html, /sch-out/);
+});
+
+test('pitch: someone who had the retired Kits style saved gets the same cards as everyone (FL-382)', () => {
+  const html = saved => { const c = setupPitch(D, saved); return c.schoolPitch(c.schoolReview(123, fullEntry, fullPicks(order))); };
+  assert.match(html('kits'), /class="pitchwrap lu lu-cards /);
+  assert.equal(html('kits'), html(null));
 });
 
 test('pitch: a player outside the projections still gets a card; bad picks draw no pitch', () => {
@@ -154,7 +158,7 @@ test('pitch: a player outside the projections still gets a card; bad picks draw 
   const r = c.schoolReview(123, fullEntry, fullPicks(ids));
   const html = c.schoolPitch(r);
   assert.match(html, /<span class="[^"]*lu-np" role="group"[^>]*aria-label="Newbie, DEF, not in the projections">/);
-  assert.match(html, /No projection/);   // Cards say it in full; Kits (narrow nameplate) say "No xP"
+  assert.match(html, /No projection/);
   assert.equal((html.split('lu-bench')[0].match(/class="pc /g) || []).length, 11);
   // Home and the Planner never pass o.np: an id missing from P still draws nothing
   assert.equal(c.luCard({ id: 4242, label: 'x' }), '');
