@@ -8,6 +8,11 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 26 Dec 2026: FL-377, the Planner keeps planning 5 gameweeks ahead
+- **Tested and dropped:** plans of 6 and 8 gameweeks. Over two past seasons and five starting squads, 6 averaged 45 points
+  a pair of seasons worse than 5, and 8 averaged 9 worse. Both are within luck, but the agreed mark was a gain on two sets
+  of squads and neither got past the first. Nothing on the site changes. Details: `docs/model-log.md`.
+
 ## 26 Dec 2026: FL-380, the season review gets its own file
 First pick from a review of how `build.py` is put together. The code that judges past gameweeks moved to `season_review.py`, with
 tests on the owner's real season. Agreed as a move only: the site's data is the same before and after, and any rule that looks wrong

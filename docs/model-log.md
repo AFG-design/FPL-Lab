@@ -88,6 +88,8 @@ Re-run each with `bench.py` at the stated time, candidate = the old value agains
 One line per lever: what was tried and where the entry is (search the date heading). Before proposing a test, search
 this list and the log for the parameter or part; quote the earlier result in the proposal. Add a line here with every
 "Don't adopt" entry.
+- **Planning 6 or 8 gameweeks ahead instead of 5 (FL-377)** (26 Dec 2026): Balanced, chips off, seeds 0–4: 6 weeks
+  `−44.6 [−91.8, +21.6]`, 8 weeks `−8.8 [−65.8, +48.2]`. Neither averaged above zero, so 5 stays.
 - **Attackers below outside models (FPL Review, Pundit, Solio)**: asked twice. GW8 Haaland (23 Oct, "Haaland
   under-projection"): a Haaland effect, not a top-end one; global fixes all hurt captain picks. GW14 forwards
   (2 Dec, "Less top-end squash"): ~0.35 of the ~0.9 gap is calibration, rest goals and minutes; nothing adopted.
@@ -170,7 +172,7 @@ What has been tested on the projection model, with results, so ideas aren't re-t
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
 
-## 26 Dec 2026 — FL-377: planning 6 or 8 gameweeks ahead instead of 5 (planner setting, pre-registered)
+## 26 Dec 2026 — FL-377: planning 6 or 8 gameweeks ahead instead of 5 (planner setting, pre-registered; Don't adopt, keep 5)
 Rules agreed with the owner on 26 Dec and committed before any run. No model change.
 - **Earlier results** (searched "plan length", "plan-gws", "PLAN_GWS", "horizon", "decay"): plan length has never been
   replayed. Nearest: the per-week discount `DECAY` was a coin flip (29 Oct 2026, entry below, kept at 0.9). Why test it:
@@ -184,6 +186,28 @@ Rules agreed with the owner on 26 Dec and committed before any run. No model cha
   time for 8 (the live build projects 6 gameweeks). Nothing goes live before the GW20 deadline (5 Jan 2027).
 - **Fixed first:** the replay picked its starting squad over the plan's own length, so two lengths started from
   different teams. It is now always the squad a 5-gameweek plan picks (`START_GWS`, `tests/test_replay_start_squad.py`).
+
+**Result, 26 Dec: neither passes, keep 5.** Real points against a 5-gameweek plan, both seasons summed, seeds 0–4:
+
+| Seed | V1: 6 GWs, 2024-25 | 2025-26 | Total | V2: 8 GWs, 2024-25 | 2025-26 | Total |
+|---|---|---|---|---|---|---|
+| 0 | −87 | −18 | −105 | −4 | +99 | +95 |
+| 1 | −39 | −19 | −58 | +0 | −27 | −27 |
+| 2 | +43 | −135 | −92 | +10 | −93 | −83 |
+| 3 | −53 | +1 | −52 | −113 | +45 | −68 |
+| 4 | +111 | −27 | +84 | +51 | −12 | +39 |
+| Average | −5.0 | −39.6 | **−44.6** | −11.2 | +2.4 | **−8.8** |
+| Likely range | | | [−91.8, +21.6] | | | [−65.8, +48.2] |
+
+- Both averages are below zero on the first set, and a variant had to be above zero on both, so seeds 5–9 couldn't change
+  the decision and weren't finished. No clear harm either way: this says a longer plan showed no gain, not that it loses.
+- **Seen but not counted:** V2's seeds 5 and 6 had been started early on spare cores, before seed 4 was in: `+260` and
+  `−46`. Two seeds, one of them the largest swing of the test. They don't change the verdict, but they show how noisy
+  this comparison is: starting-squad luck is far bigger than any likely gain from a longer plan.
+- A longer plan makes the same number of moves (32–37 a season) and no hits, and an 8-gameweek replay takes about four
+  times as long (about 45 minutes against 12). No solve was stopped by the clock.
+- **If revisited:** only with a new reason (e.g. chips planned inside the plan), and on fresh seeds from 10 up with more
+  than five a set. Don't top up seeds 5–9 to look for a pass.
 
 ## 25 Dec 2026 — FL-371: mid-range cut (`mid_cut = 0.15`) (accuracy change, Adopt as Marginal)
 
