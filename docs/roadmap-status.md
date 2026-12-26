@@ -8,6 +8,12 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 26 Dec 2026: FL-353, FPL LAB's own club shirts replace the official kits
+Second try, after the flat drawings were turned down on 24 December. These are made in 3D, with real folds, in this season's colours, patterns
+and necklines, and carry a Match Engine sponsor and logo. The owner chose the "Match Day" cut over five other styles, and a
+two-line lower-case sponsor. A name and number go only on the captain's shirt in Home's banner: on the pitch they'd be too small
+to read. Shirt numbers come from ESPN, because FPL's own list is empty.
+
 ## 25 Dec 2026: FL-370 and FL-371, xP stays un-squashed, with a small cut in the middle
 Going back to the old, squashed xP scale was tested and dropped (FL-370): it makes the average number a little truer but sets the
 best players about 0.25 too low. FL-371 goes after the actual fault instead: players projected 2 to 3.5 points a match lose 0.15,

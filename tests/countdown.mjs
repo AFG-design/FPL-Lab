@@ -25,3 +25,11 @@ test("a passed deadline says so, and a missing one shows a dash", () => {
   assert.equal(left(-5), "Passed");
   assert.equal(ctx.countdown(null), "–");
 });
+test("in a sentence it never says \"Passed left\" (FL-353)", () => {
+  const line = min => ctx.timeLeft(new Date(now + min * 6e4).toISOString());
+  assert.equal(line(52 * 60), "2d 4h left");
+  assert.equal(line(14), "14m left");
+  assert.equal(line(-5), "deadline passed");
+  assert.equal(ctx.timeLeft(null), "no deadline yet");
+  for (const f of ["home", "live"]) assert.doesNotMatch(readFileSync(new URL(`../site/js/views/${f}.js`, import.meta.url), "utf8"), /countdown\([^)]*\)\} left/);
+});

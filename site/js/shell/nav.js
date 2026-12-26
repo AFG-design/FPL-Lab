@@ -6,6 +6,11 @@ function countdown(iso) {
   const d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5), m = Math.floor(ms % 36e5 / 6e4);
   return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`;
 }
+// the countdown as part of a sentence: "2d 4h left", or "deadline passed" once it has gone (never "Passed left")
+function timeLeft(iso) {
+  const c = countdown(iso);
+  return c === "Passed" ? "deadline passed" : c === "–" ? "no deadline yet" : `${c} left`;
+}
 const ukTime = iso => new Date(iso).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
 
 

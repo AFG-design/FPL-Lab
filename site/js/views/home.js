@@ -111,7 +111,8 @@ function vNext() {
   const intro = !WEEK_INTRO_DONE; WEEK_INTRO_DONE = true;   // entrance motion on the first draw only
   // The band across the top (FL-359): captain and shirt, this week's signings, then the week's projected points and the
   // buttons. A wildcard can bring 15 moves, so past three it lists two and counts the rest; no moves is said, not left
-  // blank. A shirt that fails to load is removed. A signing with no projection shows no points figure, never +0.
+  // blank. The captain's shirt is seen from behind, with his name and number (shirtBack); with no number, from the front.
+  // A shirt that fails to load is removed. A signing with no projection shows no points figure, never +0.
   const cp = P[tm.me.cap], shown = nT > 3 ? 2 : nT, ft = D.manager.free_transfers;
   const kit = (p, cls, w) => `<img${cls ? ` class="${cls}"` : ""} src="${shirtURL(p)}" srcset="${shirtSet(p)}" sizes="${w}px" alt="" onerror="this.remove()">`;
   const known = i => P[i]?.xp5 != null;
@@ -120,7 +121,7 @@ function vNext() {
     + (nT > shown ? `<li class="o"><b>+${nT - shown} more moves</b></li>` : "") : home.locked ? `<li class="hb-none"><b>No transfers</b>${g < 38 ? `<span class="o">You'd start GW${g + 1} with ${tm.w0.next} free transfer${tm.w0.next === 1 ? "" : "s"}</span>` : ""}</li>`
     : `<li class="hb-none"><b>No changes locked in</b>${ft != null ? `<span class="o">${ft} free transfer${ft === 1 ? "" : "s"} for GW${g}</span>` : ""}</li>`;
   const hero = `<section class="hero hband${intro ? " intro" : ""}" aria-label="Your team for GW${g}">
-    <div class="hb-cap" style="--fit:${Math.min(1, 10 / cp.name.length).toFixed(2)}">${kit(cp, "hb-kit", 140)}<div><p class="eyebrow"><span class="hero-kind">${home.locked ? "Locked in" : "Your FPL team"}</span> · <em>${countdown(D.meta.deadline)} left</em></p>
+    <div class="hb-cap" style="--fit:${Math.min(1, 10 / cp.name.length).toFixed(2)}">${shirtBack(cp, "hb-kit", 140) || kit(cp, "hb-kit", 140)}<div><p class="eyebrow"><span class="hero-kind">${home.locked ? "Locked in" : "Your FPL team"}</span> · <em>${timeLeft(D.meta.deadline)}</em></p>
       <h1><span class="cap">${esc(cp.name)}</span> <span>captain</span></h1><p class="hb-sub">${f1(xpg(tm.me.cap, g) * 2)} xP as captain, ${fxText(cp, g)}</p></div></div>
     <ul class="hb-mv" aria-label="GW${g} moves">${mvs}</ul>
     <div class="hb-go"><p><b>${f1(tm.w0.team.pts)}</b> xP for GW${g}${tm.w0.hits ? `, before the −${4 * tm.w0.hits} hit` : ""}</p>

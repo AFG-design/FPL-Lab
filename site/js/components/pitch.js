@@ -128,13 +128,24 @@ function pitch(xi, bench, g, o = {}) {
   });
 }
 
-// the same image sources the official FPL app uses this season
-const shirtBase = p => {
-  const special = D.meta.special_shirts && !(D.meta.special_excl || []).includes(p.code);
-  return `https://fantasy.premierleague.com/dist/img/shirts/${special ? "special" : "standard"}/shirt_${p.tcode}${p.pos === "GKP" ? "_1" : ""}`;
-};
-const shirtURL = p => `${shirtBase(p)}-110.webp`;
-const shirtSet = p => `${shirtBase(p)}-66.webp 66w, ${shirtBase(p)}-110.webp 110w, ${shirtBase(p)}-220.webp 220w`;
+// Our own club shirts (FL-353), drawn by tools/kits and named by FPL's club code; _1 is the goalkeeper's. A club with no
+// drawing (a promoted club before its kit is made) shows no shirt, and Data health says which (validate.py check_kits).
+const kitId = p => `${p.tcode}${p.pos === "GKP" ? "_1" : ""}`;
+const shirtURL = p => `kits/shirt_${kitId(p)}-110.webp`;
+const shirtSet = p => [110, 220, 440].map(w => `kits/shirt_${kitId(p)}-${w}.webp ${w}w`).join(", ");
+// The back of the shirt with his name and number, for the captain on Home. The picture is blank; the lettering is drawn on
+// it here, dark on the light shirts below, in the club's own colour for Villa and Chelsea, white on the rest. No shirt
+// number for him in ESPN's squad list (shirt_numbers.py): "", and the caller shows the front instead.
+const KIT_DARK = new Set(["2", "6", "31", "43", "54", "88", "2_1", "3_1", "4_1", "7_1", "11_1", "31_1", "40_1", "56_1", "94_1"]);
+const KIT_INK = { 7: "#a9cdf0", 8: "#e9e050" };
+function shirtBack(p, cls, w) {
+  if (!p.num) return "";
+  const id = kitId(p), nm = p.name.toUpperCase(), gk = p.pos === "GKP";
+  const [ny, ns, y, s, width] = gk ? [150, 38, 330, 178, 150] : [136, 68, 348, 279, 222];   // the keeper's shirt is drawn smaller, to fit its sleeves
+  // the sizes are styles because the site's own rule for text in drawings (components.css) would override attributes
+  return `<span class="${cls} back"><img src="kits/back_${id}-220.webp" srcset="kits/back_${id}-220.webp 220w, kits/back_${id}-440.webp 440w" sizes="${w}px" alt="" onerror="this.parentElement.remove()"><svg viewBox="0 0 440 580" aria-hidden="true" fill="${KIT_INK[id] || (KIT_DARK.has(id) ? "#161828" : "#f8f8f6")}">
+    <text x="220" y="${ny}" style="font-size:${Math.min(ns, Math.round(width / (nm.length * 0.45)))}px">${esc(nm)}</text><text x="220" y="${y}" style="font-size:${s}px">${p.num}</text></svg></span>`;
+}
 const PHOTO_BASE = "https://resources.premierleague.com/premierleague25/photos/players/110x140";
 const photoURL = p => `${PHOTO_BASE}/${p.tmp ? "placeholder" : p.code}.png`;
 
