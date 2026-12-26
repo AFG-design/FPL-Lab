@@ -2,7 +2,8 @@
 
 Draws every shirt in `site/kits/`: 20 clubs, each with an outfield and a goalkeeper's shirt, front and blank back. The site
 adds the captain's name and number to the back itself (`shirtBack` in `site/js/components/pitch.js`). Nothing here runs in the
-refresh; only the finished pictures are published.
+refresh; only the finished pictures are published. Goalkeepers wear short sleeves, in the outfield cut: long ones stuck out stiffly
+and the pitch cards cut them off at the arm (owner, 26 Dec 2026).
 
 | File | What |
 |---|---|

@@ -1,4 +1,4 @@
-"""Cut a shirt pattern, wrap it round a mannequin and let a cloth simulation drape it: drape.py match|matchv|keeper
+"""Cut a shirt pattern, wrap it round a mannequin and let a cloth simulation drape it: drape.py match|matchv
 
 Writes NAME.npz to $KIT_WORK (default ./kit-work). About 15 seconds each. "matchv" is the V-neck cut.
 """
@@ -7,7 +7,6 @@ import numpy as np, triangle, sys, time
 from scipy.ndimage import gaussian_filter
 name=sys.argv[1]; VN=name.endswith('v'); base_=name[:-1] if VN else name; CFG={
  'match':dict(z0=.085,w=.250,hem=.236,slen=.205,cuff=.150,wa=.222,edge=.0065,bend=.10,mu=.35,frames=130,arm=73,neck=.085,drop=.104),
- 'keeper':dict(z0=.085,w=.250,hem=.236,slen=.505,cuff=.105,wa=.222,edge=.0065,bend=.10,mu=.35,frames=140,arm=78,neck=.085,drop=.104,al=.56),
 }[base_]
 if VN: CFG['drop']=.128
 c=CFG
@@ -157,7 +156,7 @@ def run(V,E,re,B,rb,kb,S,org,H,s0,frames,G,sub,mu,TH,damp,sd,a0,a1,al):
                     for a in range(3):U[i,a]*=2.5/sp
     return V
 t=time.time();kb_=np.where(seamedge,.02,c['bend'])
-out=run(V.copy(),Eu,re,B,rb,kb_,S,np.array([gx[0],gy[0],gz[0]]),.008,.05,c['frames'],G,c.get('sub',24),c['mu'],.004,c.get('damp',2.),h*.8,np.radians(44),np.radians(c['arm']),c.get('al',.30))
+out=run(V.copy(),Eu,re,B,rb,kb_,S,np.array([gx[0],gy[0],gz[0]]),.008,.05,c['frames'],G,c.get('sub',24),c['mu'],.004,c.get('damp',2.),h*.8,np.radians(44),np.radians(c['arm']),.30)
 nk=[i for i in range(m) if tg[i]=='neck' or np.allclose(np.abs(F[i]),HPS,atol=1e-6)]
 bk=[remap[i] for i in range(m2) if tg2[i]=='neck' or np.allclose(np.abs(K[i]),HPS,atol=1e-6)]
 ed=np.sort(np.vstack([tris[:,[0,1]],tris[:,[1,2]],tris[:,[2,0]]]),1);ue,ct=np.unique(ed,axis=0,return_counts=True);be=ue[ct==1];adj={}

@@ -118,11 +118,10 @@ const KIT_DARK = new Set(["2", "6", "31", "43", "54", "88", "2_1", "3_1", "4_1",
 const KIT_INK = { 7: "#a9cdf0", 8: "#e9e050" };
 function shirtBack(p, cls, w) {
   if (!p.num) return "";
-  const id = kitId(p), nm = p.name.toUpperCase(), gk = p.pos === "GKP";
-  const [ny, ns, y, s, width] = gk ? [150, 38, 330, 178, 150] : [136, 68, 348, 279, 222];   // the keeper's shirt is drawn smaller, to fit its sleeves
+  const id = kitId(p), nm = p.name.toUpperCase();
   // the sizes are styles because the site's own rule for text in drawings (components.css) would override attributes
   return `<span class="${cls} back"><img src="kits/back_${id}-220.webp" srcset="kits/back_${id}-220.webp 220w, kits/back_${id}-440.webp 440w" sizes="${w}px" alt="" onerror="this.parentElement.remove()"><svg viewBox="0 0 440 580" aria-hidden="true" fill="${KIT_INK[id] || (KIT_DARK.has(id) ? "#161828" : "#f8f8f6")}">
-    <text x="220" y="${ny}" style="font-size:${Math.min(ns, Math.round(width / (nm.length * 0.45)))}px">${esc(nm)}</text><text x="220" y="${y}" style="font-size:${s}px">${p.num}</text></svg></span>`;
+    <text x="220" y="136" style="font-size:${Math.min(68, Math.round(222 / (nm.length * 0.45)))}px">${esc(nm)}</text><text x="220" y="348" style="font-size:279px">${p.num}</text></svg></span>`;
 }
 const PHOTO_BASE = "https://resources.premierleague.com/premierleague25/photos/players/110x140";
 const photoURL = p => `${PHOTO_BASE}/${p.tmp ? "placeholder" : p.code}.png`;

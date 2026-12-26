@@ -1,8 +1,8 @@
 """Dress and photograph the draped shirts: render.py front|back CLUB[_1] ...   (_1 is the goalkeeper's shirt)
 
 Writes shirt_CODE[_1]-WIDTH.webp (front) or back_CODE[_1]-WIDTH.webp (blank back; the site adds name and number) to
-$KIT_OUT (default site/kits). One cut of shirt per run: goalkeepers, V-necks and the rest go in separate runs, and
-only one run at a time (each needs about 8 GB). all.sh does the lot. About 6 seconds a shirt.
+$KIT_OUT (default site/kits). Goalkeepers wear the round-neck cut, short sleeves included. One cut of shirt per run:
+V-necks go apart from the rest, and only one run at a time (each needs about 8 GB). all.sh does the lot. About 6 seconds a shirt.
 """
 import os
 import sys
@@ -22,11 +22,11 @@ import kits  # noqa: E402
 SIZES = {"front": (110, 220, 440), "back": (220, 440)}
 view, specs = sys.argv[1], sys.argv[2:]
 back = view == "back"
-cut = {(s.endswith("_1"), not s.endswith("_1") and kits.NECK.get(s[:3]) == "v") for s in specs}
-assert view in SIZES and len(cut) == 1, "front or back, and one cut per run: goalkeepers, V-necks, the rest"
-keeper, VN = cut.pop()
+cut = {not s.endswith("_1") and kits.NECK.get(s[:3]) == "v" for s in specs}
+assert view in SIZES and len(cut) == 1, "front or back, and one cut per run: V-necks or the rest"
+VN = cut.pop()
 OUT = Path(os.environ.get("KIT_OUT", HERE.parents[1] / "site" / "kits"))
-d = np.load(Path(os.environ.get("KIT_WORK", "kit-work")) / ("keeper.npz" if keeper else "matchv.npz" if VN else "match.npz"))
+d = np.load(Path(os.environ.get("KIT_WORK", "kit-work")) / ("matchv.npz" if VN else "match.npz"))
 V=d['v'];PAT=d['pat'];TR=d['tris'];FR=d['front'];neck=d['neck'];w,hem,slen,cuff,nk,drop,z0=d['cfg'];S=d['S'];org=d['org']
 hx=lambda h:np.minimum(np.array([int(h[i:i+2],16) for i in(1,3,5)],float),240)
 PX=1500;W=int(1.2*PX);H=int(.74*PX)
@@ -203,7 +203,7 @@ def light(loc,e,size,tgt=(0,0,.4)):
     l=bpy.data.lights.new('l','AREA');l.energy=e;l.size=size;o=bpy.data.objects.new('l',l);o.location=(loc[0],loc[1]*sg,loc[2]);sc.collection.objects.link(o);o.rotation_euler=(Vector(tgt)-o.location).to_track_quat('-Z','Y').to_euler()
 light((-1.5,-1.0,1.35),29,.55);light((1.6,-1.5,.6),17,1.2);light((1.2,1.3,1.4),22,.6);light((-1.3,1.3,1.0),10,.6)
 cam=bpy.data.cameras.new('c');cam.type='PERSP';cam.lens=85;co=bpy.data.objects.new('c',cam);sc.collection.objects.link(co);sc.camera=co
-ang,tg,dist,res=180 if back else 22,(0,0,.384),1.95 if keeper else 1.80,(560,640)
+ang,tg,dist,res=180 if back else 22,(0,0,.384),1.80,(560,640)
 a=np.radians(ang);co.location=(tg[0]+dist*np.sin(a),tg[1]-dist*np.cos(a),tg[2]+dist*.10);co.rotation_euler=(Vector(tg)-co.location).to_track_quat('-Z','Y').to_euler()
 sc.render.engine='CYCLES';sc.cycles.samples=32;sc.cycles.use_denoising=True;sc.render.film_transparent=True;sc.render.resolution_x,sc.render.resolution_y=res;sc.view_settings.view_transform='Standard';sc.view_settings.exposure=.36;sc.render.use_persistent_data=False;sc.render.threads_mode='FIXED';sc.render.threads=4
 sc.render.image_settings.file_format='PNG';sc.render.image_settings.color_mode='RGBA'
