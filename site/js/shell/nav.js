@@ -4,7 +4,7 @@ function countdown(iso) {
   const ms = new Date(iso) - new Date();
   if (ms <= 0) return "Passed";
   const d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5), m = Math.floor(ms % 36e5 / 6e4);
-  return d ? `${d}d ${h}h` : `${h}h ${m}m`;
+  return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`;
 }
 const ukTime = iso => new Date(iso).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
 
