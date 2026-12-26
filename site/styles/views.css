@@ -585,7 +585,7 @@ tr.is-rival td { background: var(--sel-bg); }
 .fdt, .hub-rows > .fdt { display: grid; grid-template-columns: minmax(0, 1fr) 52px 46px 56px; gap: 0 8px; align-items: center; }
 :is(.lgt, .fdt) > :nth-child(n + 3), .fdt > :nth-child(2) { text-align: right; font-variant-numeric: tabular-nums; }
 .lg-r { font-family: var(--display); font-size: 17px; font-weight: 700; }
-.lg-r i { margin-left: 3px; font: normal 9px/1 var(--font); vertical-align: 2px; }
+.lg-r i { margin-left: 3px; font: normal 11px/1 var(--font); vertical-align: 2px; }
 .lg-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kv > li { justify-content: space-between; }
 .kv > li > span { color: var(--muted); }
