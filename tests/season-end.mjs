@@ -14,6 +14,7 @@ function load(files, meta) {
     CHIP_SHORT: { wildcard: 'WC', freehit: 'FH', bboost: 'BB', '3xc': 'TC' },   // core/plan.js
     CHIP_NAME: { wildcard: 'Wildcard', freehit: 'Free Hit', bboost: 'Bench Boost', '3xc': 'Triple Captain' }, icon: () => '', term: (_, t) => t, console,
     store: { get: () => 'next', set() {} },
+    homeTeam: () => ({ plan: {}, locked: false, lost: false }), withPlan: (_, fn) => fn(),   // core/plan.js (FL-374)
     myTeam: () => { throw new TypeError('no forecast week: myTeam() called at season end'); },
   });
   for (const f of files) vm.runInContext(src(f), ctx);

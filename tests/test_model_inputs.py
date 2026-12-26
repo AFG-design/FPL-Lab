@@ -5,6 +5,7 @@ injury history (it can't tell injured from dropped), and a missing or broken eur
 for European midweeks, with no sign on Data health.
 """
 from pathlib import Path
+import json
 import sys
 import unittest
 
@@ -58,6 +59,9 @@ class AllLoaded(unittest.TestCase):
         self.assertEqual(m["status_log"]["state"], "ok")
         self.assertGreater(m["status_log"]["gws"], 0)
         self.assertEqual(m["europe"]["state"], "ok")
+        comps = json.loads((ROOT / "europe.json").read_text())["competitions"]   # FL-373: the last date of each one in use
+        self.assertEqual(m["europe"]["last"], {c: max(v["dates"]) if v["dates"] else None for c, v in comps.items()
+                                               if v.get("confirmed") is not False and v["teams"]})
         self.assertFalse(any(e.startswith("Status log") for e in self.D["health"]["errors"]))
         self.assertEqual(self.rc, 0, self.D["health"]["errors"])
 
@@ -94,6 +98,24 @@ class Check(unittest.TestCase):
         self.assertTrue(warnings[0].startswith("europe.json is missing"))
         _, warnings = self.check(cur_gw=5, europe=dict(self.OK_EU, unconfirmed=["UECL"]))
         self.assertTrue(warnings[0].startswith("europe.json: UECL skipped"))
+
+    def test_europe_dates_run_out(self):
+        # FL-373: warns the day after the last date typed in, names only the competitions affected, and not once the
+        # season is over or for data without the field or a build time
+        def warned(built="2027-01-29T03:07:00+00:00", next_gw=24, last=None, cur_gw=23):
+            eu = dict(self.OK_EU, last={"UCL": "2027-01-27", "UEL": "2027-01-28"} if last is None else last)
+            errors, warnings = self.check(cur_gw=cur_gw, next_gw=next_gw, built=built, europe=eu)
+            self.assertEqual(errors, [])
+            return warnings
+        self.assertEqual(warned("2027-01-27T21:00:00+00:00"), [])
+        w = warned("2027-01-28T21:00:00+00:00")
+        self.assertEqual(len(w), 1)
+        self.assertTrue(w[0].startswith("europe.json: no dates left for UCL, so"), w)
+        self.assertIn("no dates left for UCL, UEL,", warned()[0])
+        self.assertIn("no dates left for UEL,", warned(last={"UCL": "2027-02-17", "UEL": None})[0])
+        self.assertEqual(warned(last={}), [])
+        self.assertEqual(warned(next_gw=None, cur_gw=38), [])
+        self.assertEqual(warned(built=None), [])
 
     def test_older_data_not_checked(self):
         self.assertEqual(self.check(cur_gw=11), ([], []))

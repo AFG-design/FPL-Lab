@@ -11,7 +11,11 @@ function chipBadges(chips) {
   const st = chipState(chips); if (!st) return '<span class="muted">–</span>';
   return `<span class="chipset">${st.map(c => `<span class="cbadge ${c.used ? "used" : ""}" title="${CHIP_NAME[c.k]}: ${c.used ? "used GW" + c.used : "still available"}">${CHIP_SHORT[c.k]}</span>`).join("")}</span>`;
 }
-const recTeam = () => seasonOver() ? null : myTeam();   // season over: no planned team, so no field or rival swing
+// Your side of every comparison here is the team Home shows (core/plan.js homeTeam, FL-374): the one you have on FPL, or the
+// plan you locked in, never a suggestion you haven't taken. Season over: no next team, so no field or rival swing. A locked
+// plan that no longer fits: your FPL team, and the page calls it that.
+const recTeam = () => seasonOver() ? null : withPlan(homeTeam().plan, myTeam);
+const recName = () => homeTeam().locked ? "the team you locked in" : "your FPL team (no changes locked in)";
 const field = () => {
   const f = D.crowd?.[S.field === "near" ? "near" : "top10k"];
   return f?.n > 0 && f.eo && f.cap && f.own ? f : null;
@@ -152,13 +156,13 @@ function rvMoment(C, lg, me, R, sc) {
     <div class="rv-pair"><div><span>${ordn(me.rank)} · ${esc(me.player)}</span><b>${rankFmt(me.total)}</b></div><div><span>${ordn(rv.rank)} · ${esc(rv.player)}</span><b>${rankFmt(rv.total)}</b></div></div>
     ${R.pinLost ? `<p class="note">Your pinned rival isn't in this league's latest data, so this is the closest manager instead.</p>` : ""}</section>`;
 }
-/* Where your planned team and a rival's differ: your ACTIVE Planner plan for the next GW (myTeam(): its XI, captain and
-   chip) against the rival's latest public picks. Points are projected (xP) for the next GW. */
+/* Where your team and a rival's differ: yours for the next GW (recTeam(): its XI, captain and chip) against the
+   rival's latest public picks. Points are projected (xP) for the next GW. */
 function cmpDiffs(rv, t) {
   const g = D.meta.next_gw, theirs = {}; rv.picks.forEach(([el, m]) => theirs[el] = m);
   const all = new Set([...Object.keys(theirs).map(Number), ...Object.keys(t.mult).map(Number)]);
   const diffs = [...all].filter(i => P[i]).map(i => ({ id: i, me: t.mult[i] || 0, them: theirs[i] || 0, x: xpg(i, g) })).filter(r => r.me !== r.them).map(r => ({ ...r, sw: (r.me - r.them) * r.x }));
-  return { swing: diffs.reduce((a, r) => a + r.sw, 0), capT: rv.picks.find(([, m]) => m >= 2)?.[0], shared: rv.picks.filter(([el]) => MINE.has(el)).length,
+  return { swing: diffs.reduce((a, r) => a + r.sw, 0), capT: rv.picks.find(([, m]) => m >= 2)?.[0], shared: rv.picks.filter(([el]) => t.xi.includes(el) || t.bench.includes(el)).length,
     mineOnly: diffs.filter(r => r.sw > 0).sort((a, b) => b.sw - a.sw), theirsOnly: diffs.filter(r => r.sw < 0).sort((a, b) => a.sw - b.sw) };
 }
 function rvProjection(C, lg, R) {
@@ -169,7 +173,7 @@ function rvProjection(C, lg, R) {
   else {
     const c = cmpDiffs(rv, t), line = (r, who) => `<li><span><button type="button" data-p="${r.id}" class="pname linkish">${esc(P[r.id].name)}</button> · ${who}</span><b class="${r.sw > 0 ? "up" : "down"}">${sgn(r.sw)}</b></li>`;
     body = `<p class="rv-big ${c.swing >= 0 ? "up" : "down"}">${sgn(c.swing)} pts</p>
-      <p class="note">Projected for GW${g}: your planned XI (active plan: ${esc(planName())}) against ${fn}'s last public picks, from GW${C.gw}.</p>
+      <p class="note">Projected for GW${g}: ${recName()} against ${fn}'s last public picks, from GW${C.gw}.</p>
       <ul class="rv-lines">${c.mineOnly[0] ? line(c.mineOnly[0], "your edge") : ""}${c.theirsOnly[0] ? line(c.theirsOnly[0], `${fn}'s edge`) : ""}</ul>`;
   }
   return `<section class="panel rv-proj" aria-labelledby="rvp-h"><h3 id="rvp-h" class="rv-h">You vs ${fn}</h3><p class="muted">${R.kind} · GW${g ?? ""} projection</p>${body}
@@ -282,7 +286,7 @@ function vH2H(C, lg) {
       <section class="panel"><h3 class="rv-h">Where ${fn} gains</h3><p class="muted">Projected cost to your team</p><ul class="rv-lines">${c.theirsOnly.map(li).join("") || '<li class="muted">Nothing</li>'}</ul></section></div>`;
   return `${back}<div class="bar rv-sec"><h3 class="rv-h" id="h2h-h" tabindex="-1">Head-to-head</h3><span class="muted">${esc(lg.name)}</span></div>
     <section class="panel rv-moment"><span class="rv-eyebrow">${pinned ? "Pinned rival" : "Selected manager"} · GW${g ?? C.gw} outlook</span><h4 class="rv-headline">You vs ${esc(rv.player)}</h4>
-      <p>Your planned GW${g ?? ""} team${t ? ` (active plan: ${esc(planName())})` : ""} against ${fn}'s public GW${C.gw} team.</p>
+      ${t ? `<p>For GW${g}: ${recName()} against ${fn}'s public GW${C.gw} team.</p>` : ""}
       <div class="rv-pair"><div><span>Projected advantage</span><b class="${c && c.swing < 0 ? "down" : ""}">${c ? `${sgn(c.swing)} pts` : "–"}</b></div><div><span>Shared players</span><b>${c ? `${c.shared} / 15` : "–"}</b></div></div></section>
     <section class="panel"><h3 class="rv-h">Rival details</h3><dl class="rv-dl">${dl.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>
       <div class="rv-acts">${pinned ? `<button type="button" class="btn sm" data-rvpin="0">Unpin ${fn}</button>` : `<button type="button" class="btn primary sm" data-rvpin="${rv.entry}">${other ? `Pin ${fn} instead of ${esc(firstName(other, lg.rows))}` : `Pin ${fn} as your rival`}</button>`}
@@ -382,7 +386,7 @@ function vHonours(C, lg) {
     ${notes.map(n => `<p class="note rv-flag">${n}</p>`).join("")}${body}`;
 }
 
-/* ---------- The field: Top 10k or around your rank, against your planned team ---------- */
+/* ---------- The field: Top 10k or around your rank, against your team ---------- */
 function vField(C) {
   const g = D.meta.next_gw, t = recTeam(), F = field();
   const seg = `<div class="seg" role="group" aria-label="Compare with"><button type="button" data-field="top10k" aria-pressed="${S.field !== "near"}">Top 10k</button><button type="button" data-field="near" aria-pressed="${S.field === "near"}">Around your rank</button></div>`;
@@ -405,11 +409,11 @@ function vField(C) {
   let main;
   if (!t) main = `<p class="note">Season over: there is no next gameweek to set your team against the field.</p>`;
   else if (!F) main = `<p class="note">Ownership and captaincy sample unavailable for ${label}. Choose another sample or wait for the next update.</p>`;
-  else main = `<p class="muted rv-fsub">GW${g} plan against ${F.n.toLocaleString("en-GB")} GW${C.gw} teams · ${label}</p>
+  else main = `<p class="muted rv-fsub">Your GW${g} team against ${F.n.toLocaleString("en-GB")} GW${C.gw} teams · ${label}</p>
     <div class="rv-edges"><section class="panel"><h4 class="rv-h">Your edges</h4><p class="muted">Top 3 by projected swing</p><ul class="rv-lines">${edge.slice(0, 3).map(li).join("") || '<li class="muted">None</li>'}</ul></section>
       <section class="panel"><h4 class="rv-h">Field threats</h4><p class="muted">Top 3 by projected swing</p><ul class="rv-lines">${thr.slice(0, 3).map(li).join("") || '<li class="muted">None</li>'}</ul></section></div>
     <details class="rv-more"><summary>Full player tables and swing definitions</summary>
-      <p class="note">What ${label} owned and captained in GW${C.gw} (${F.n.toLocaleString("en-GB")} teams sampled), against your planned GW${g} team (active plan: ${esc(planName())}). ${term("eo", "EO")} (effective ownership) counts captains twice. ${term("swing", "Swing")} = how much a player's projected points move your rank: negative means the field gains on you if he delivers.</p>
+      <p class="note">What ${label} owned and captained in GW${C.gw} (${F.n.toLocaleString("en-GB")} teams sampled), against ${recName()} for GW${g}. ${term("eo", "EO")} (effective ownership) counts captains twice. ${term("swing", "Swing")} = how much a player's projected points move your rank: negative means the field gains on you if he delivers.</p>
       <div class="statgrid"><div><h4 style="margin-bottom:8px">Threats</h4>${tbl(thr, "Owned by the field")}</div><div><h4 style="margin-bottom:8px">Your edges</h4>${tbl(edge, "Your differentials")}</div></div></details>
     <details class="rv-more"><summary>Captaincy split, XI ownership and chips</summary>
       <div class="kpis" style="margin:10px 0 14px">
@@ -430,7 +434,7 @@ function teamCompare(rv, { gw, close }) {
   const { swing, capT, shared, mineOnly, theirsOnly } = cmpDiffs(rv, t);
   const li = r => `<li class="${r.sw > 0 ? "good" : "bad"}"><span><button data-p="${r.id}" class="pname linkish">${esc(P[r.id].name)}</button> ${r.me === 2 ? "(your C)" : r.them === 2 ? "(their C)" : ""} · ${f1(r.x)} xP · ${sgn(r.sw)}</span></li>`;
   return `<div class="panel cmp-panel"><div class="bar"><h3>You vs ${esc(rv.player)}</h3>${close ? `<button class="btn" ${close}>Close</button>` : ""}</div>
-    <p class="verdict">Their GW${gw} team${capT ? ` captained <b>${esc(P[capT]?.name || "?")}</b>` : ""}${rv.chip ? ` with ${esc(CHIP_NAME[rv.chip] || rv.chip)} active` : ""}. You share <b>${shared} of 15</b> players.${rv.chips ? ` Chips used: ${rv.chips.length ? rv.chips.map(c => `${CHIP_NAME[c.name] || c.name} GW${c.event}`).join(", ") : "none"}. Still to play this half: ${chipState(rv.chips).filter(c => !c.used).map(c => CHIP_NAME[c.k]).join(", ") || "none"}.` : ""} Against your planned GW${g} team, the differences are worth <b class="${swing >= 0 ? "up" : "down"}">${sgn(swing)}</b> projected points to you next gameweek.</p>
+    <p class="verdict">Their GW${gw} team${capT ? ` captained <b>${esc(P[capT]?.name || "?")}</b>` : ""}${rv.chip ? ` with ${esc(CHIP_NAME[rv.chip] || rv.chip)} active` : ""}. You share <b>${shared} of 15</b> players.${rv.chips ? ` Chips used: ${rv.chips.length ? rv.chips.map(c => `${CHIP_NAME[c.name] || c.name} GW${c.event}`).join(", ") : "none"}. Still to play this half: ${chipState(rv.chips).filter(c => !c.used).map(c => CHIP_NAME[c.k]).join(", ") || "none"}.` : ""} Against ${recName()}, the differences are worth <b class="${swing >= 0 ? "up" : "down"}">${sgn(swing)}</b> projected points to you next gameweek.</p>
     <div class="statgrid" style="margin-top:12px"><div><span class="lbl">Where you gain</span><ul class="alerts" style="margin-top:6px">${mineOnly.map(li).join("") || "<li><span class='muted'>Nothing</span></li>"}</ul></div>
     <div><span class="lbl">Where they gain</span><ul class="alerts" style="margin-top:6px">${theirsOnly.map(li).join("") || "<li><span class='muted'>Nothing</span></li>"}</ul></div></div>
     <p class="note">Based on their GW${gw} team, the latest that FPL shows. Changes they make before the deadline appear afterwards.</p></div>`;

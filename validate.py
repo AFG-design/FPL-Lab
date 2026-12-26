@@ -354,7 +354,11 @@ def check_model_inputs(meta, errors, warnings):
     europe.json (midweek European fixtures): missing or unreadable is a warning (the rotation allowance and the "also
     plays" flags are missing; an entry that fails part way leaves the competitions after it without them), and so is
     each competition skipped because its dates or teams aren't confirmed.
-    Missing / late / ambiguous: data from a build.py older than FL-072 has neither key and is not checked.
+    A competition with clubs of ours still in it but no dates left (FL-373: meta.europe.last before the build's date) is a
+    warning too: the dates are typed in by hand, so a later round that nobody added gives no allowance and nothing else
+    would say so. It isn't raised on the last date itself, nor once the league season is over (no next gameweek).
+    Missing / late / ambiguous: data from a build.py older than FL-072 has neither key and is not checked; the same for
+    meta.europe.last before FL-373, or no build time to compare it with.
     """
     cur = meta.get("cur_gw") or 0
     sl = meta.get("status_log")
@@ -376,6 +380,11 @@ def check_model_inputs(meta, errors, warnings):
         if eu.get("unconfirmed"):
             warnings.append(f"europe.json: {', '.join(eu['unconfirmed'])} skipped (dates or teams not confirmed), so no "
                             f"rotation allowance for those matches until \"confirmed\" is set")
+        today = (meta.get("built") or "")[:10]
+        out = [c for c, last in (eu.get("last") or {}).items() if today and (last is None or last < today)]
+        if out and meta.get("next_gw"):
+            warnings.append(f"europe.json: no dates left for {', '.join(out)}, so clubs still in it get no rotation allowance. "
+                            f"Add the next round's dates and take out the clubs that are knocked out (no clubs left: empty \"teams\")")
 
 
 def check_overall(D, errors):

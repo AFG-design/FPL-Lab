@@ -5,7 +5,7 @@
 //   Net xP   the path's total after hits (scoreMoves' tot: the sum of the cells minus 4 per hit, taken once).
 //   vs Hold  Net xP minus Hold's Net xP.
 // Each row is scored the way it is scored once it's your plan (plan.js scoreMoves), so Use plan shows the same total in
-// Your plan, This week and Rivals: Hold and the model rows with Balanced's lineup rule (or the optimiser's own lineups
+// Your plan and Home's suggestions: Hold and the model rows with Balanced's lineup rule (or the optimiser's own lineups
 // for the model rows), a saved path with the strategy, lineup and captain choices it was saved with.
 //
 // Missing, late or ambiguous data:
@@ -211,7 +211,7 @@ function vTpaths() {
     <div class="tp-foot"><span class="note">Cell values before hits · totals after hits${valid.some(r => r.filled?.length) ? " · * past the optimiser's plan: no transfers, best XI" : ""}</span>
       <details class="tp-calc"><summary>Calculation</summary>${tpCalc(valid, hold)}</details></div>
   </section>
-  <p class="note">Select a gameweek to inspect its moves. Use plan makes a path your active plan, which This week, Rivals and My team all use. Saving or using a plan never sends transfers to FPL.</p>
+  <p class="note">Select a gameweek to inspect its moves. Use plan makes a path your active plan, which Home's suggestions, Chips and My team all use. Home's team and Rivals change once you lock it in. Saving or using a plan never sends transfers to FPL.</p>
   <details class="panel tp-more"><summary>Strategy details: field ownership, haul chance, free transfers left</summary>${pvCompare()}</details>`;
 }
 function tpCalc(rows, hold) {
@@ -322,7 +322,7 @@ function bindTpaths() {
     TP.armHold = false;
     if (r.problems?.length) { TP.msg = `${r.name} isn't a valid plan (${r.problems.join("; ")}). Fix it in My team first.`; render(); return; }
     tpActivate(r); TP.msg = ""; render();
-    toast(`${r.name} is now your active plan, used by This week, Rivals and My team. Nothing is sent to FPL.`);
+    toast(`${r.name} is now your active plan. Home's team and Rivals change once you lock it in. Nothing is sent to FPL.`);
   });
   on("[data-tpedit]", b => {
     const [key, gw] = b.dataset.tpedit.split("|"), r = tpFind(key); if (!r) return;
