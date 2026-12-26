@@ -224,7 +224,7 @@ def prepare_context():
     except FileNotFoundError:
         euro_state = "missing"
         print("europe.json not found: no European rotation allowance")
-    except (OSError, ValueError, KeyError, TypeError) as ex:
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as ex:   # AttributeError: a list where a table should be
         euro_state, euro_err = "unreadable", f"{type(ex).__name__}: {ex}"[:200]
         print("europe.json not used:", ex)
     ctx["congestion"] = congestion
@@ -2179,21 +2179,27 @@ def build_this_week():
     global c, d, e, f, t, v
     # ---------------------------------------------------------------- this week: deadline, price updates, kick-offs, Europe
     TBS = {t["short_name"]: t["id"] for t in boot["teams"]}
-    try:
-        euro = json.load(open(os.path.join(HERE, "europe.json")))
-    except FileNotFoundError:
-        euro = {"competitions": {}}
     if next_ev:
         nx_fx = sorted([f for f in fixtures if f["event"] == next_gw and f["kickoff_time"]], key=lambda f: f["kickoff_time"])
         after = next((e for e in events if e["id"] == next_gw + 1), None)
         end = max(nx_fx[-1]["kickoff_time"][:10] if nx_fx else next_ev["deadline_time"][:10], (after or next_ev)["deadline_time"][:10])
         start = dt.datetime.now(dt.timezone.utc).date().isoformat()
+        # FL-379: europe.json missing: no European dates here, and validate.py warns from meta.europe. Unreadable or the
+        # wrong shape: none either (never part of a list), with a build warning on Data health; the rest of the week stands.
+        euro_dates = []
+        try:
+            euro = json.load(open(os.path.join(HERE, "europe.json")))["competitions"]
+            euro_dates = [[c + (" (dates unconfirmed)" if v.get("confirmed") is False else ""), d, [TBS[t] for t in v["teams"] if t in TBS]]
+                          for c, v in euro.items() if v.get("teams") for d in v.get("dates", []) if start <= d <= end]
+        except FileNotFoundError:
+            pass
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as ex_:
+            record_build_warning("European dates on Deadlines", ex_)
         out["week"] = {
             "gw": next_gw, "deadline": next_ev["deadline_time"],
             "price_updates": [d for d in out["meta"]["price_deadlines"] if start <= d[:10] <= end],
             "fixtures": [[f["kickoff_time"], f["team_h"], f["team_a"]] for f in nx_fx],
-            "europe": [[c + (" (dates unconfirmed)" if v.get("confirmed") is False else ""), d, [TBS[t] for t in v["teams"] if t in TBS]]
-                       for c, v in euro.get("competitions", {}).items() if v.get("teams") for d in v.get("dates", []) if start <= d <= end],
+            "europe": euro_dates,
             "deadlines": [[e["id"], e["deadline_time"]] for e in events if e["deadline_time"] and e["deadline_time"] > dt.datetime.now(dt.timezone.utc).isoformat()],
         }
 
