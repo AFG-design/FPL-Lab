@@ -8,6 +8,11 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 26 Dec 2026: FL-377, the Planner keeps planning 5 gameweeks ahead
+- **Tested and dropped:** plans of 6 and 8 gameweeks. Over two past seasons and five starting squads, 6 averaged 45 points
+  a pair of seasons worse than 5, and 8 averaged 9 worse. Both are within luck, but the agreed mark was a gain on two sets
+  of squads and neither got past the first. Nothing on the site changes. Details: `docs/model-log.md`.
+
 ## 26 Dec 2026: FL-382, the Kits pitch style is retired
 Every pitch is now drawn as Cards, and the Cards | Kits switch is gone. The owner found Kits "abit weird": with no tile behind them
 the shirts seemed to float. Cards already showed everything Kits did. Anyone who had Kits saved sees Cards.
