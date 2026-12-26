@@ -53,7 +53,7 @@ function bind() {
   on("[data-club-sel]", b => { teamSelectClub(+b.value); render(); $("#clubSelect")?.focus(); }, "onchange");
   on("[data-tform]", b => { S.teamForm = b.dataset.tform; S.teamSlot = null; render(); });
   on("[data-twin]", b => { S.teamWin = b.dataset.twin === "season" ? "season" : "last5"; store.set("fpl.teamWin", S.teamWin); render(); $(`[data-twin="${S.teamWin}"]`)?.focus({ preventScroll: true }); });
-  on("[data-tslot]", b => { S.teamSlot = b.dataset.tslot; S.teamRole = null; render(); $(`[data-tslot="${CSS.escape(S.teamSlot)}"]`)?.focus({ preventScroll: true }); });
+  on("[data-tslot]", b => { const row = b.matches("[data-tsrow]") ? "[data-tsrow]" : ""; S.teamSlot = b.dataset.tslot; S.teamRole = null; render(); $(`${row}[data-tslot="${CSS.escape(S.teamSlot)}"]`)?.focus({ preventScroll: true }); });   // focus stays where you tapped: the pitch or the list
   on("[data-field]", b => { S.field = b.dataset.field; render(); });
   on("[data-sync]", () => openSync());
   on("[data-bbweek]", b => { BB_COMPARE[b.dataset.bbweek] = +b.value; render(); document.querySelector(`[data-bbweek="${b.dataset.bbweek}"]`)?.focus(); }, "onchange");

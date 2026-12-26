@@ -1678,7 +1678,10 @@ def build_team_trends():
                                   # FL-065: a player's xG counts for the club he played for that week (clubs_then)
                                   "xgf": round(ctx["team_gw_xg_then"][tid][g], 2), "xga": round(ctx["team_gw_xg_then"][opp][g], 2),
                                   "gf": f["team_h_score"] if home else f["team_a_score"],
-                                  "ga": f["team_a_score"] if home else f["team_h_score"]})
+                                  "ga": f["team_a_score"] if home else f["team_h_score"],
+                                  # FL-378: still being played, so the score isn't final and xG is 0 or partial. The Team page
+                                  # leaves it out and says so; the key is only there while it's true
+                                  **({} if f.get("finished_provisional") or f.get("finished") else {"live": True})})
         usT = US.get("teams", {}).get(str(tid))
         team_out[tid] = {"id": tid, "short": t["short_name"], "name": t["name"], "code": t["code"],
                          "slots": (SM.get("teams") or {}).get(str(tid)) if SM else None,
