@@ -10,6 +10,8 @@
   --surface: #18191b;
   --raised: #212225;
   --sunk: #0c0d0e;
+  --menu: var(--sunk);                    /* the side menu */
+  --head: var(--bg);                      /* the top bar */
   --line: rgb(255 255 255 / 8%);          /* hairlines: 8% of the text colour, so they sit on any surface */
   --line-strong: rgb(255 255 255 / 18%);
 
@@ -31,6 +33,7 @@
   --hi: #ffd23f;
   --hi-fg: #1d1600;
   --hi-text: #ffd23f;
+  --hi-mark: #ffd23f;   /* bars, edges and stars: "yours" */
   --hi-soft: rgb(255 210 63 / 14%);
   --focus: #ffd23f;
 
@@ -61,7 +64,8 @@
   --turf: #123d29;
   --turf-2: #164831;
   --chalk: rgb(255 255 255 / 20%);
-  --hero-bg: #0f3322;   /* the opening banner (FL-344): plain dark green in both themes, no stripes behind text */
+  --hero-bg: #0f3322;   /* the opening banner (FL-344): plain green, no stripes behind text */
+  --hero-in: color-mix(in srgb, #000 34%, var(--hero-bg));   /* a box inside it */
 
   /* text and marks on the turf (the turf is dark green in both themes, so these do not change) */
   --on-turf: #fff;
@@ -115,33 +119,39 @@
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #f5f5f6;
+
+  /* FL-383: white menu, header and cards on a light grey page, as the official FPL site does it. Nothing big is dark
+     except the pitch and the banner, which are green */
+  --bg: #f0f1f3;
   --surface: #fff;
   --raised: #fff;
-  --sunk: #ececee;
+  --sunk: #eaecef;
+  --menu: #fff;
+  --head: #fff;
   --line: rgb(0 0 0 / 10%);
   --line-strong: rgb(0 0 0 / 22%);
   --fg: #18191b;
   --muted: #5b5c62;
   --faint: #606167;
-  --accent: #17804e;
-  --accent-hover: #126c41;
+  --accent: #0f834b;
+  --accent-hover: #0c6e3f;
   --accent-fg: #fff;
-  --accent-text: #13703f;
-  --accent-soft: rgb(23 128 78 / 10%);
+  --accent-text: #0b7040;
+  --accent-soft: rgb(15 131 75 / 10%);
   --sel-bg: rgb(0 0 0 / 6%);
   --sel-line: rgb(0 0 0 / 50%);
   --hi: #ffd23f;
   --hi-fg: #1d1600;
-  --hi-text: #856000;
-  --hi-soft: rgb(255 210 63 / 28%);
+  --hi-text: #18191b;   /* yellow can't be read on white and dark yellow is brown: the number is black, on yellow where it has a box */
+  --hi-mark: #bd8400;   /* 3:1+ on white */
+  --hi-soft: rgb(255 210 63 / 45%);
   --focus: #856000;
-  --good: #0f6a3a;
-  --warn: #875200;
-  --bad: #b02f26;
+  --good: #0b7040;
+  --warn: #904600;
+  --bad: #bd261d;
   --info: #1f63b5;
   --conceded: #6a55d8;
-  --f3: #5d5f64;
+  --f3: #dcdee3; --f3-fg: #33353a;   /* average: the quietest of the five, not the loudest */
   --heat-1: color-mix(in srgb, var(--accent) 8%, var(--surface));
   --heat-2: color-mix(in srgb, var(--accent) 16%, var(--surface));
   --heat-3: color-mix(in srgb, var(--accent) 25%, var(--surface));
@@ -153,6 +163,8 @@
   --bronze-fg: #8a4a22; --bronze-bg: rgb(190 110 60 / 18%);
 
   /* FL-123: was #1b6440 / #1f7049; muted text on the turf fell to 3.7-3.9:1 */
+  --hero-bg: #10593a;
+  --hero-in: color-mix(in srgb, #000 16%, var(--hero-bg));
   --turf: #155536;
   --turf-2: #175c3d;
   --chalk: rgb(255 255 255 / 35%);

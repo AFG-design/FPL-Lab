@@ -99,6 +99,7 @@ test("every screen renders exactly one h1, with Planner's header.page-title on e
     REFRESH = { busy: false, msg: "" };
     ukTime = iso => String(iso || "");
     countdown = () => "2d 3h";
+    timeLeft = () => "2d 3h left";
     QUIZ.loaded = true;
     QUIZ.questions = [{ date: "2026-11-20", category: "PL", question: "Top 5 scorers", answers: [1, 2, 3, 4, 5].map(r => ({ rank: r, name: "A" + r, stat: "10" })) }];
     QUIZ.dailyQuestion = QUIZ.questions[0];

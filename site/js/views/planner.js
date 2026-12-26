@@ -750,8 +750,8 @@ function plannerDraft() {
     <div style="min-width:0;display:grid;gap:10px;align-content:start">
       <div class="bar lu-bar"><div class="seg rb-view-seg" role="group" aria-label="Team shown">
           <button type="button" data-rbview="draft" aria-pressed="${!real}">Draft</button>
-          <button type="button" data-rbview="real" aria-pressed="${real}">My FPL team</button></div>${lineupToggle()}</div>
-      <div class="pitchwrap lu lu-${S.lineup} lu-r${most} rb-wrap"><div class="pitch" role="group" aria-label="${real ? "Your FPL starting XI" : "Draft starting XI"}">${lines.map(l => `<div class="row">${l.map(slot).join("")}</div>`).join("")}</div>
+          <button type="button" data-rbview="real" aria-pressed="${real}">My FPL team</button></div></div>
+      <div class="pitchwrap lu lu-cards lu-r${most} rb-wrap"><div class="pitch" role="group" aria-label="${real ? "Your FPL starting XI" : "Draft starting XI"}">${lines.map(l => `<div class="row">${l.map(slot).join("")}</div>`).join("")}</div>
         <div class="bench lu-bench" role="group" aria-label="${real ? "Your FPL bench" : "Draft bench"}"><span class="lbl">Bench</span>${at(s => s.bench).map(slot).join("")}</div></div>
       ${real ? `<p class="note" style="margin:0">The team you own on FPL today. OUT marks players your draft sells.</p>` : ""}
     </div>
@@ -938,7 +938,7 @@ function plannerEditor() {
   ${problems.length ? `<p class="verdict" style="border-color:var(--bad)">${problems.map(w => `GW${w.gw}: ${w.bank < 0 ? `over budget by ${money(-w.bank)}` : ""}${w.bank < 0 && w.over.length ? "; " : ""}${w.over.length ? `more than 3 players from ${w.over.join(", ")}` : ""}`).join(". ")}. Adjust the plan before you make it on the FPL site.</p>` : ""}
   <div class="grid2 lu-cols pl-cols">
     <div style="min-width:0;display:grid;gap:10px;align-content:start">
-      <div class="bar lu-bar">${head}${lineupToggle()}</div>
+      <div class="bar lu-bar">${head}</div>
       ${lineupBehindNote(g, wk.sq)}
       ${pitch(t.xi, t.bench, g, { cap: t.cap, vice: t.vice, act: "sbp", sel: SB.sel, fresh, run: 3, keyFold: true })}
       <p class="pe-cap"><span>Captain: <b>${esc(P[t.cap]?.name || "–")}</b> · Vice: <b>${esc(P[t.vice]?.name || "–")}</b>${t.capMine ? " · your pick" : ""}</span><button class="linkish" data-pecap="1">All captains</button></p>
