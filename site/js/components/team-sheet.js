@@ -9,7 +9,7 @@ function likelyXI(tid) {
 }
 function openTeam(tid) {
   const t = T[tid]; if (!t) return;
-  const st = teamStrength(t), tr = t.trend || [], last = tr.slice(-6);
+  const st = teamStrength(t), tr = teamGames(t);
   const res = x => x.gf > x.ga ? "W" : x.gf < x.ga ? "L" : "D";
   const rec = tr.reduce((a, x) => { a[res(x)]++; a.gf += x.gf; a.ga += x.ga; a.xgf += x.xgf; a.xga += x.xga; return a; }, { W: 0, D: 0, L: 0, gf: 0, ga: 0, xgf: 0, xga: 0 });
   const nm = p => `<button data-p="${p.id}" class="linkish">${esc(p.name)}</button>`;
@@ -27,9 +27,8 @@ function openTeam(tid) {
       ${statBadge("Defence", Math.round(st.def) + "%", { sub: "100% = average" })}
       ${statBadge("Record", `${rec.W}-${rec.D}-${rec.L}`, { sub: `goals ${rec.gf}–${rec.ga} · xG ${rec.xgf.toFixed(1)}–${rec.xga.toFixed(1)}` })}
     </dl>
-    <section class="ph-sec"><h3>Recent results</h3>
-      <div class="tm-res">${last.slice().reverse().map(x => `<div class="r-${res(x)}"><b>${res(x)}</b><span>${x.home ? T[x.opp].short : T[x.opp].short.toLowerCase()} ${x.gf}–${x.ga}</span><small>xG ${x.xgf.toFixed(1)}–${x.xga.toFixed(1)}</small></div>`).join("") || '<p class="muted">No games yet.</p>'}</div>
-      ${tr.length >= 3 ? `<div class="legend"><span><i class="s1"></i>xG for</span><span><i class="s4"></i>xG against</span></div>${lineChart([{ cls: "s1", vals: tr.map(x => x.xgf) }, { cls: "s4", vals: tr.map(x => x.xga) }], tr.map(x => x.home ? T[x.opp].short : T[x.opp].short.toLowerCase()), { h: 150, yfmt: v => v.toFixed(1) })}` : ""}</section>
+    <section class="ph-sec"><h3>Results and xG</h3>
+      ${xgMatches(tr)}${teamLiveNote(t)}</section>
     <section class="ph-sec"><h3>Next fixtures</h3>
       <div class="tablebox"><table><thead><tr><th>GW</th><th>Opponent</th><th class="n">Win</th><th class="n">xG for</th><th class="n">xG against</th><th class="n">Clean sheet</th></tr></thead><tbody>${fx.map(([g, l]) => l.length ? l.map(x => { const w = wdl(x.xgf, x.xga);
         return `<tr><td>GW${g}</td><td>${fdrChip(x, { gw: g })} ${esc(T[x.opp].name)}</td><td class="n">${Math.round(w.w * 100)}%</td><td class="n">${x.xgf.toFixed(1)}</td><td class="n">${x.xga.toFixed(1)}</td><td class="n">${Math.round(csChance(x.xga) * 100)}%</td></tr>`; }).join("") : `<tr><td>GW${g}</td><td colspan="5" class="muted">No fixture</td></tr>`).join("")}</tbody></table></div>

@@ -1800,32 +1800,77 @@ h4.rv-h { font-size: 18px; }
 @media (hover: hover) and (pointer: fine) { .tm-chip:hover { border-color: var(--line-strong); } }
 .tm-chip.has-mine { border-color: var(--line-strong); }
 .tm-chip.on { border-color: var(--sel-line); background: var(--sel-bg); color: var(--fg); }
+.tm-hero { display: grid; grid-template-columns: minmax(200px, max-content) minmax(0, 1fr); gap: 20px; align-items: center; }
 .tm-hero-id { display: flex; align-items: center; gap: 12px; }
 .tm-hero-id h2 { margin: 0; font-size: 28px; }
+.tm-hero .stat dd small { font-size: var(--fs-sm); font-weight: 500; color: var(--muted); }
+
+/* the fixtures and results panels end level (Look and feel, rule 3): the chart takes the spare height */
+.grid2.tm-top { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+.grid2.tm-top:has(.tm-more[open]) { align-items: start; }   /* with every match listed, the fixtures keep their own height */
+.tm-top > .panel { display: flex; flex-direction: column; }
+.tm-top .xgm { flex: 1 1 auto; }
+.tm-top > .panel:first-child > .tablebox { display: grid; flex: 1; }   /* its rows share the spare height */
+.tm-top .tm-more, .tm-livenote { margin-top: 12px; }
+.tm-more > summary { min-height: 32px; display: flex; align-items: center; }
+.tm-slot-grid + .pitch-key { border-top: 0; padding-inline: 0; }
+.tm-moreb { padding-top: 8px; }
+.tm-morecols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px 32px; }
 .tm-forms { flex-wrap: wrap; }
 .tm-forms button small { opacity: 0.78; margin-left: 3px; font-variant-numeric: tabular-nums; }
 .tm-oneform { white-space: nowrap; }
-.tm-slot-grid { display: grid; grid-template-columns: minmax(0, 620px) minmax(340px, 1fr); gap: var(--gap); align-items: start; margin-top: 12px; }
-.tm-pitch { display: flex; flex-direction: column; gap: 12px; padding: 18px 12px; border-radius: var(--r); border: 1px solid var(--on-turf-line); background: repeating-linear-gradient(180deg, var(--turf) 0 42px, var(--turf-2) 42px 84px); }
+.tm-slot-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-top: 12px; }
+.tm-pitch { display: flex; flex-direction: column; justify-content: space-between; gap: 10px; padding: 16px 12px; border-radius: var(--r); border: 1px solid var(--on-turf-line); background: repeating-linear-gradient(180deg, var(--turf) 0 42px, var(--turf-2) 42px 84px); }
 .tm-prow { display: flex; justify-content: space-evenly; align-items: stretch; gap: 8px; flex-wrap: nowrap; }
-.tm-slot { flex: 1 1 0; min-width: 0; max-width: 122px; min-height: 66px; padding: 7px 6px; border-radius: var(--r-sm); border: 1px solid var(--on-turf-line); background: var(--on-turf-glass); color: var(--on-turf); display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 2px; text-align: center; cursor: pointer; }
+.tm-slot { flex: 1 1 0; min-width: 0; max-width: clamp(122px, 23%, 180px); min-height: 66px; padding: 7px 8px; border-radius: var(--r-sm); border: 1px solid var(--on-turf-line); background: var(--on-turf-glass); color: var(--on-turf); display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; cursor: pointer; }
 
 @media (hover: hover) and (pointer: fine) { .tm-slot:hover { border-color: var(--on-turf); } }
 .tm-slot.sel { border-color: var(--hi); box-shadow: 0 0 0 2px var(--hi); }
 .tm-slot.mine { border-color: var(--on-turf); }   /* the key under the pitch says so */
 .tm-sl-pos { font-size: 11px; font-weight: 500; color: var(--on-turf-muted); }
-.tm-sl-more { font-size: 11px; font-weight: 600; opacity: 0.85; color: var(--on-turf); }
-.tm-sl-name { font-size: var(--fs-xs); font-weight: 700; line-height: 1.15; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tm-sl-pct { font-family: var(--display); font-size: 18px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
-.tm-slot.nailed .tm-sl-pct { color: var(--on-turf-good); }
-.tm-slot.regular .tm-sl-pct { color: var(--on-turf-warn); }
-.tm-slot.rotated .tm-sl-pct { color: var(--on-turf-bad); }
-.tm-sl-avg { font-size: 11px; font-weight: 600; line-height: 1.1; color: var(--on-turf-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.tm-sl-flag { font-size: 11px; font-weight: 700; line-height: 1.2; padding: 0 5px; border-radius: 999px; border: 1px solid currentcolor; white-space: nowrap; }
+.tm-sl-name { font-size: var(--fs-sm); font-weight: 700; line-height: 1.15; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tm-sl-pct { margin-top: auto; font-family: var(--display); font-size: 18px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.tm-sl-bar { width: 100%; max-width: 72px; height: 4px; border-radius: 999px; background: var(--on-turf-line); overflow: hidden; }
+.tm-sl-bar i { display: block; height: 100%; border-radius: 999px; background: var(--on-turf-good); }
+.tm-slot.regular .tm-sl-bar i { background: var(--on-turf-warn); }
+.tm-slot.rotated .tm-sl-bar i { background: var(--on-turf-bad); }
+.tm-sl-flag { font-size: 11px; font-weight: 700; line-height: 1.2; max-width: 100%; padding: 0 5px; border-radius: 999px; border: 1px solid currentcolor; white-space: nowrap; }
 .tm-sl-flag.warn { color: var(--on-turf-warn); }
 .tm-sl-flag.bad { color: var(--on-turf-bad); }
-.tm-sl-split { font-size: 11px; font-weight: 500; line-height: 1.2; padding: 0 5px; border-radius: 999px; border: 1px solid var(--on-turf-line); color: var(--on-turf-muted); }
+
+/* every position's split: one bar a row, filling the height of the pitch beside it */
+.tm-splits { display: flex; flex-direction: column; min-width: 0; }
+.tm-shead { display: flex; justify-content: space-between; gap: 12px; padding: 0 8px 6px; font-size: var(--fs-xs); color: var(--muted); }
+.tm-splits > ul { list-style: none; margin: 0; padding: 0; flex: 1; display: flex; flex-direction: column; }
+.tm-srow { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; border-top: 1px solid var(--line); }
+.tm-srow.on { padding-bottom: 10px; background: var(--sel-bg); border-radius: var(--r-sm); border-top-color: transparent; }
+.tm-srow.on + .tm-srow { border-top-color: transparent; }
+.tm-srow > button { display: grid; grid-template-columns: 36px minmax(0, 1fr) 62px; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 4px 8px; border: 0; border-radius: var(--r-sm); background: none; color: var(--fg); text-align: left; cursor: pointer; }
+
+@media (hover: hover) and (pointer: fine) { .tm-srow > button:hover .tm-spos { color: var(--fg); } }
+.tm-spos { font-size: var(--fs-xs); font-weight: 650; color: var(--muted); }
+.tm-savg { font-size: var(--fs-xs); text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tm-stack { display: flex; gap: 2px; height: 26px; }
+
+/* a name that doesn't fit wraps under the zero-width strut, out of sight, so it's shown whole or not at all */
+.tm-stack i { flex: 1 1 0; min-width: 4px; display: flex; flex-wrap: wrap; overflow: hidden; border-radius: 4px; font-style: normal; font-size: var(--fs-xs); font-weight: 600; color: var(--fg); white-space: nowrap; }
+.tm-stack i::before { content: ""; width: 0; height: 26px; }
+.tm-stack span { flex: none; padding: 0 5px 0 7px; line-height: 26px; }
+.tm-stack .k0 { background: var(--heat-5); }
+.tm-stack .k1 { background: var(--heat-2); }
+.tm-stack .k2 { background: color-mix(in srgb, var(--fg) 12%, var(--surface)); }
+.tm-split { list-style: none; margin: 4px 8px 0 52px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 8px 24px; }   /* side by side where there's room, so the pitch beside it stays about 60% of a laptop screen */
+.tm-srow > p { margin: 8px 8px 0 52px; }
 .tm-sp-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.tm-sp-grid ol { list-style: none; counter-reset: taker; margin: 4px 0 0; padding: 0; display: grid; gap: 4px; font-size: var(--fs-sm); color: var(--fg); }
+.tm-sp-grid li { counter-increment: taker; }
+.tm-sp-grid li::before { content: counter(taker); display: inline-block; flex: none; width: 10px; margin-right: 6px; color: var(--muted); font-size: var(--fs-xs); }
+.tm-sp-grid p { margin: 4px 0 0; }
+.tm-sp-grid dl { margin: 4px 0 0; display: grid; gap: 4px; }
+.tm-sp-grid dl > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; padding: 0; background: none; font-size: var(--fs-sm); }
+.tm-sp-grid dt { min-width: 48px; }
+.tm-sp-grid dd { margin: 0; }
+.tm-sp-grid dd b { display: inline; }
 .tm-spflag { padding: 0 5px; font-size: 11px; vertical-align: 1px; }
 
 /* FL-284: these pills sit on a --sunk tile, where the usual see-through 15% tint fell to 4.35:1 (bad) and 4.51:1 (warn)
@@ -1839,38 +1884,31 @@ h4.rv-h { font-size: 18px; }
 .tm-bsub { margin-top: 4px; font-size: var(--fs-xs); color: var(--muted); font-variant-numeric: tabular-nums; }
 .tm-bnews { color: var(--fg); }
 
-/* solid, lighter tint: the usual 15% tint stacked on the raised drill panel and the "your player" row highlight (accent-soft) fell below AA */
+/* solid, lighter tint: the usual 15% tint stacked on the open position's highlight fell below AA */
 .tm-bflag.warn { background: color-mix(in srgb, var(--warn) 10%, var(--raised)); }
 .tm-bflag.bad { background: color-mix(in srgb, var(--bad) 10%, var(--raised)); }
 .tm-util { padding: 1px 7px; margin-left: 4px; border: 1px solid var(--line-strong); }
-.tm-utility { margin-top: var(--gap); padding: 14px; border-radius: var(--r); border: 1px solid var(--line); background: var(--raised); }
 .tm-utility h4 { margin: 0 0 8px; font-size: 18px; }
 .tm-usplit { text-align: right; font-size: var(--fs-xs); font-weight: 600; }
-.tm-frec { margin-top: var(--gap); padding-top: 12px; border-top: 1px solid var(--line); }
+.tm-frec { margin-bottom: 16px; }
 .tm-frec h4 { margin: 0 0 8px; font-size: 18px; }
 .tm-frec tr.tm-frec-on td { background: var(--sel-bg); }
 .tm-dot { display: inline-block; width: 8px; height: 8px; border-radius: 999px; margin-right: 4px; vertical-align: middle; }
 .tm-dot.nailed { background: var(--good); }
 .tm-dot.regular { background: var(--warn); }
 .tm-dot.rotated { background: var(--bad); }
-.tm-drill { padding: 14px; border-radius: var(--r); border: 1px solid var(--line); background: var(--raised); }
-.tm-drill h4 { margin: 0; font-size: 18px; }
 .tm-bars { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-.tm-bars li.mine { padding: 6px 8px; margin: -6px -8px; border-radius: var(--r-sm); background: var(--sel-bg); }
 .tm-bhead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: var(--fs-sm); margin-bottom: 4px; }
 .tm-bval { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .tm-btrack { height: 8px; border-radius: 999px; background: var(--sunk); overflow: hidden; }
 .tm-bfill { display: block; height: 100%; border-radius: 999px; }
-.tm-bfill.nailed { background: var(--good); }
-.tm-bfill.regular { background: var(--warn); }
-.tm-bfill.rotated { background: var(--bad); }
-.tm-tactical { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.tm-tactical h4 { margin: 0; font-size: 18px; }
 .tm-tlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-sm); }
 .tm-tlist li { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
 .tm-likely h4 { margin: 0; font-size: 18px; }
 
 /* Style profiles (components/styles.js, Beta): neutral pills with an arrow, never a good/bad colour verdict */
-.sty-grid { grid-template-columns: minmax(0, 560px) minmax(340px, 1fr); }
+.grid2.sty-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
 .sty-stats { grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); }
 .sty-pill { border: 1px solid var(--line-strong); color: var(--fg); margin-left: 4px; }
 .sty-pill.sty-weak { border-color: var(--accent); }
@@ -1886,16 +1924,34 @@ h4.rv-h { font-size: 18px; }
 .sty-fx ul { margin: 4px 0 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px; }
 .sty-dir { font-weight: 700; }
 .sty-dir.sty-weak { color: var(--accent-text); }
-.sty-map { display: block; width: 100%; height: auto; }
-.sty-frame { fill: var(--sunk); stroke: var(--line); }
-.sty-mid { stroke: var(--line-strong); stroke-dasharray: 4 4; }
-.sty-pt circle { fill: var(--accent); stroke: var(--surface); stroke-width: 1.5; }
-.sty-pt.low circle { fill: var(--surface); stroke: var(--accent); stroke-width: 2; }
-.sty-pt.me circle { fill: var(--hi); stroke: var(--fg); stroke-width: 2; }
-.sty-pt text { font-size: 15px; font-weight: 600; fill: var(--fg); }
-.sty-pt.me text { font-size: 16px; font-weight: 800; }
-.sty-q, .sty-ax { font-size: 14.5px; fill: var(--muted); }
-.sty-table { margin-top: 8px; }
+.sty-left { display: flex; flex-direction: column; }
+.sty-mapwrap { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.sty-corners { display: flex; justify-content: space-between; gap: 12px; font-size: var(--fs-xs); color: var(--muted); }
+.sty-map { position: relative; flex: 1 0 340px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--sunk); overflow: hidden; cursor: pointer; }
+.sty-map svg { position: absolute; inset: 0; }
+.sty-mid { stroke: var(--line-strong); }
+.sty-lead { stroke: var(--line-strong); }
+.sty-spot { fill: var(--muted); }
+.sty-crest { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; border-radius: 50%; }
+.sty-crest.me { padding: 5px; background: var(--surface); box-shadow: 0 0 0 2px var(--hi); }
+.sty-crest.low { opacity: .5; }
+.sty-arch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.sty-arch > div { padding: 8px 12px; border-radius: var(--r-sm); background: var(--sunk); font-size: var(--fs-xs); color: var(--muted); }
+.sty-arch b { display: block; font-size: var(--fs-md); color: var(--fg); }
+
+/* a strip a measure: a dot for each club, a yellow one for the chosen club */
+.sty-strips { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.sty-strips li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: baseline; font-size: var(--fs-sm); }
+.sty-sv { text-align: right; font-variant-numeric: tabular-nums; }
+.sty-strip { grid-column: 1 / -1; height: 14px; padding: 0 7px; }
+.sty-strip > span { position: relative; display: block; height: 100%; }
+.sty-strip > span::before { content: ""; position: absolute; inset: 6px -7px; border-radius: 1px; background: var(--line-strong); }
+.sty-strip i { position: absolute; top: 3px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--faint); box-shadow: 0 0 0 1px var(--surface); }
+.sty-strip b { position: absolute; top: 0; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--hi); box-shadow: 0 0 0 2px var(--surface); }
+.sty-key { margin: 12px 0 0; }
+.sty-kme, .sty-kot { display: inline-block; vertical-align: middle; margin-right: 6px; }
+.sty-kme { width: 10px; height: 10px; border-radius: 50%; background: var(--hi); }
+.sty-kot { width: 8px; height: 8px; margin-left: 10px; border-radius: 50%; background: var(--faint); }
 
 /* Planner: Optimise, and the bar while you edit. One main button, one line of words, the rest behind Options */
 .opt { display: grid; gap: 12px; margin: 0; }
@@ -2045,7 +2101,7 @@ h4.rv-h { font-size: 18px; }
 }
 
 @media (max-width: 900px) {
-  .tm-slot-grid, .sty-grid { grid-template-columns: 1fr; }
+  .tm-slot-grid, .grid2:is(.sty-grid, .tm-top), .tm-hero { grid-template-columns: minmax(0, 1fr); }
   .tm-sp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
@@ -2059,6 +2115,12 @@ h4.rv-h { font-size: 18px; }
   .tm-slot { padding: 6px 3px; min-height: 62px; }
   .tm-sl-name { font-size: 11px; }
   .tm-sl-pct { font-size: 16px; }
+  .tm-opp, .tm-pos { display: none; }   /* the coloured chip names the opponent and the pitch above shows positions, so the numbers that matter fit */
+  .tm-fx :is(th, td) { padding-inline: 6px; }
+  .tm-squad-tbl :is(th, td) { padding-inline: 6px; }
+  .tm-squad-tbl .sticky-col { min-width: 116px; max-width: 132px; white-space: normal; }
+  .tm-squad-tbl .sty-pill { margin-left: 0; }
+  .tm-squad-tbl th { white-space: normal; }
   .opt-go { width: 100%; }
   .rb-wrap .lu-bench :is(.rb-slot, .rb-empty) { flex: 0 1 min(74px, calc((100% - 16px) / 5)); }
   .lu-kits.rb-wrap .lu-bench :is(.rb-slot, .rb-empty) { min-height: 0; }
@@ -2066,6 +2128,16 @@ h4.rv-h { font-size: 18px; }
   .opt-k b { font-size: 20px; }
   .explorer > .tablebox, .xptable > .tablebox { max-height: none; }
   .explorer > .tablebox th, .xptable > .tablebox th { transform: translateY(var(--phone-head-offset, 0)); }
+}
+
+/* the narrowest phones: the Team page's tables and strips still show every figure */
+@media (max-width: 370px) {
+  .tm-fx :is(th, td), .tm-squad-tbl :is(th, td) { padding-inline: 3px; }
+  .tm-fx th { white-space: normal; }
+  .xgm-row { padding-left: 12px; }
+  .xgm-scores b { font-size: 11px; }
+  .sty-strips li { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .sty-sv { text-align: left; }
 }
 
 /* Touch screens: iOS zooms the page into any field under 16px and doesn't zoom back, so fields are 16px there.
@@ -2076,6 +2148,10 @@ h4.rv-h { font-size: 18px; }
   .tm-tlist li { min-height: 40px; }
   .side-list li { min-height: 40px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
   .tm-bars { gap: 14px; }
+  .tm-srow > button, .tm-more > summary { min-height: 40px; }
+  .tm-sp-grid ol { gap: 0; }
+  .tm-sp-grid li { min-height: 40px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; }
+  .tm-split .tm-bhead { min-height: 40px; align-items: center; margin-bottom: 0; }
   .pl-del { min-width: 40px; min-height: 40px; }
   .rb-aff { min-height: 40px; }
   .filters select, .filters input, .sel, .search-box input, .st-ce-row input[type="search"], input:not([type="checkbox"], [type="radio"]), select, textarea { font-size: 16px; }

@@ -58,7 +58,7 @@ function vStats() {
   const ou = (list, isHot) => `<div class="tablebox"><table><thead><tr><th class="sticky-col">Player</th><th class="n">Goals</th><th class="n">xG</th><th class="n">Diff</th></tr></thead><tbody>${list.map(p => `<tr class="${MINE.has(p.id) ? "mine" : ""}"><td class="sticky-col"><button data-p="${p.id}" class="pname linkish">${esc(p.name)}</button>${squadBadge(p.id)}${statFlag(p)} <span class="muted">${T[p.team].short}</span></td><td class="n">${p.goals}</td><td class="n">${p.xg.toFixed(1)}</td><td class="n ${isHot ? "warn-t" : "up"}">${p.g_xg >= 0 ? "+" : "−"}${Math.abs(p.g_xg).toFixed(1)}</td></tr>`).join("")}</tbody></table></div>`;
   // team trend
   const tt = T[S.trendTeam];
-  const tr = tt.trend;
+  const tr = tt.trend.filter(x => !x.live);   // FL-378: without a match still being played (see teamGames, views/team.js)
   const trendChart = lineChart([{ cls: "s1", vals: tr.map(x => x.xgf) }, { cls: "s4", vals: tr.map(x => x.xga) }], tr.map(x => (x.home ? T[x.opp].short : T[x.opp].short.toLowerCase())), { title: "xG for and against" });
   const teamOpts = Object.values(T).sort((a, b) => a.name.localeCompare(b.name)).map(t => `<option value="${t.id}" ${String(S.trendTeam) === String(t.id) ? "selected" : ""}>${t.name}</option>`).join("");
   const ratings = Object.values(T).sort((a, b) => (b.att / b.def) - (a.att / a.def));

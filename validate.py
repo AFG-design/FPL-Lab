@@ -293,6 +293,18 @@ def check_awards(D, errors, warnings):
                     break
 
 
+def check_team_results(D, warnings):
+    """FL-378: the Team page's results. A match marked live is left out of the record and the xG chart, so the mark must
+    go once the gameweek has moved on; and a finished match at 0.0-0.0 xG means FPL's xG hasn't arrived, not a dull game."""
+    cur = (D.get("meta") or {}).get("cur_gw")
+    for t in (D.get("teams") or {}).values():
+        for x in t.get("trend") or []:
+            if x.get("live") and cur and x["gw"] < cur:
+                warnings.append(f"{t.get('short')}: the GW{x['gw']} match is still marked as being played, so the Team page leaves it out")
+            elif not x.get("live") and not x["xgf"] and not x["xga"]:
+                warnings.append(f"{t.get('short')}: the GW{x['gw']} match is finished but has no xG yet, so the Team page shows it at 0.0")
+
+
 def check_arrivals(D, errors):
     """FL-030: the arrival guess (new to the PL) only for a player with no prior in priors.json, as a weight in (0, 1],
     with his start chance marked assumed for the site."""
@@ -1620,6 +1632,7 @@ def main(path):
             errors.append(f"{pl.get('name')} ({pl.get('id')}): kept as returning '{why}' but status {pl.get('status')}, "
                           f"chance {pl.get('chance')}, minutes {pl.get('mins')}, news {pl.get('news')!r} don't support it")
     check_arrivals(D, errors)
+    check_team_results(D, warnings)
     check_rival_subs(D, errors)
     check_live_defcon(D, errors)
     check_rival_past(D, errors)
