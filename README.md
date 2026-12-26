@@ -49,6 +49,7 @@ More: [light mode](docs/screenshots/dashboard-desktop-light.png), [player explor
 | `deadline_snapshot.py` | Writes `history/deadline_gw*.json`, what the app knew before each deadline: every player's xP for each plan gameweek, start chance and minutes, simulated outcomes, the odds as they stood and each strategy's plan. Anything it could not save is listed under `missing` |
 | `squad_state.py` | Works out which squad and bank the plans start from. After a Free Hit, that is the squad FPL restores, not the temporary one |
 | `fpl_score.py` | Scores a gameweek team the way FPL does (automatic substitutions, captain and vice, Bench Boost and Triple Captain). Used for You vs the model |
+| `season_review.py` | Judges your past gameweeks: the weekly review, chip ledger, template tracker, You vs the model and the decision journal. Never goes online or writes a file; `build.py` passes in the FPL data |
 | `decision_journal.py` | Builds the decision journal: one entry per gameweek with a deadline snapshot (GW10 on), what you did next to what the model suggested, from files saved before the deadline |
 | `afg.py` | The AFG suggestion: venue, opponent and home/away records since 2019/20 (summarised weekly into `afg/records.json`), the nudges on top of the model, the week's picks and the scoreboard (`history/afg_gw*.json`). `python3 afg.py backtest` re-runs it on 2025/26. Hand-edited inputs (new managers, extra derbies) go in `afg_manual.json` |
 | `make_priors.py` | Downloads every player's previous seasons into `priors.json` (weekly workflow) |

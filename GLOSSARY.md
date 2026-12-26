@@ -89,6 +89,11 @@ Put the plan into the team Home shows and Rivals compares, with its lineups and 
 until you lock in again, unlock, or the gameweek's deadline passes. Nothing is sent to FPL.
 _Avoid_: save (that changes the plan, not Home's team), confirm
 
+**Season review**:
+How your past decisions turned out, gameweek by gameweek: transfers, captains, chips and lineups, against what was known
+before each deadline and against the model.
+_Avoid_: Review (that is one page of it), backtest
+
 ## Chips
 
 **Chip window**:
