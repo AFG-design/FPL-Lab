@@ -34,7 +34,8 @@ function term(key, label) { return `<button type="button" class="term" data-term
 function showTerm(btn) {
   const g = btn.dataset.fxtip ? [btn.dataset.fxtip.split(":")[0], btn.dataset.fxtip.slice(btn.dataset.fxtip.indexOf(":") + 1).trim()] : GLOSS[btn.dataset.term]; if (!g) return;
   let tip = $("#tip");
-  if (!tip) { tip = document.createElement("div"); tip.id = "tip"; tip.setAttribute("role", "dialog"); document.body.appendChild(tip); }
+  if (!tip) { tip = document.createElement("div"); tip.id = "tip"; tip.setAttribute("role", "dialog"); }
+  (btn.closest("dialog") || document.body).appendChild(tip);   // an open pop-up covers the page, so a tip for something in it goes inside it
   tip.innerHTML = `<b>${esc(g[0])}</b><p>${esc(g[1])}</p>`;
   tip.hidden = false;
   const r = btn.getBoundingClientRect(), w = Math.min(320, innerWidth - 32);
@@ -43,8 +44,14 @@ function showTerm(btn) {
   const below = r.bottom + 8, h = tip.offsetHeight;
   tip.style.top = (below + h > innerHeight - 12 ? Math.max(12, r.top - h - 8) : below) + "px";
 }
+// A chart whose marks are too small for a finger ([data-neartip]): a tap anywhere on it picks the nearest mark (FL-378)
+function nearTip(e) {
+  const box = e.target.closest("[data-neartip]"); if (!box) return null;
+  const far = m => { const r = m.getBoundingClientRect(); return Math.hypot(e.clientX - (r.left + r.right) / 2, e.clientY - (r.top + r.bottom) / 2); };
+  return [...box.querySelectorAll("[data-fxtip]")].sort((a, b) => far(a) - far(b))[0] || null;
+}
 document.addEventListener("click", e => {
-  const t = e.target.closest(".term, [data-fxtip]");
+  const t = e.target.closest(".term, [data-fxtip]") || nearTip(e);
   if (t) { e.preventDefault(); e.stopPropagation(); showTerm(t); return; }
   const tip = $("#tip"); if (tip && !tip.hidden && !e.target.closest("#tip")) tip.hidden = true;
 }, true);

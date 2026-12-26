@@ -39,6 +39,7 @@
   --warn: #f2b33d;
   --bad: #ff6b5e;
   --info: #6fb3ff;
+  --conceded: #8b7cf0;   /* xG conceded, beside --accent for created: a pair that stays apart for colour-blind readers */
 
   /* fixture difficulty: 1–2 green, 3 grey, 4–5 red */
   --f1: #2fb36d; --f1-fg: #04140b;
@@ -139,6 +140,7 @@
   --warn: #875200;
   --bad: #b02f26;
   --info: #1f63b5;
+  --conceded: #6a55d8;
   --f3: #5d5f64;
   --heat-1: color-mix(in srgb, var(--accent) 8%, var(--surface));
   --heat-2: color-mix(in srgb, var(--accent) 16%, var(--surface));

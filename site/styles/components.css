@@ -696,15 +696,37 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
 
 @media (max-width: 560px) { .sm-wrap { grid-template-columns: 1fr; } }
 
-/* ---------- team profile ---------- */
-.tm-res { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
+/* ---------- results and xG, match by match (xgMatches, views/team.js; FL-378) ---------- */
 
-@media (max-width: 1440px) { .tm-res { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.tm-res > div { display: grid; justify-items: center; gap: 1px; padding: 6px; border-radius: var(--r-sm); background: var(--sunk); font-size: var(--fs-sm); min-width: 0; }
-.tm-res b { font-size: var(--fs-md); }
-.tm-res small { font-size: 11px; color: var(--muted); }
-.tm-res .r-W b { color: var(--good); }
-.tm-res .r-L b { color: var(--bad); }
+/* one column a match: created goes up, conceded goes down, both from the crest row and on one scale */
+.xgm-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; font-size: var(--fs-sm); color: var(--muted); }
+.xgm-head b { color: var(--fg); font-size: var(--fs-lg); }
+.xgm-key { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+.xgm-key.up, .xgm-zone.up b { background: var(--accent); }
+.xgm-key.dn, .xgm-zone.dn b { background: var(--conceded); }
+.xgm { position: relative; display: grid; grid-template-rows: minmax(84px, 1fr) auto minmax(84px, 1fr) auto; gap: 4px 0; margin-top: 12px; }
+.xgm-row { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); padding-left: 14px; }
+.xgm-row > span { display: grid; justify-items: center; min-width: 0; }
+.xgm-zone { position: relative; }
+.xgm-zone .xgm-row { position: absolute; inset: 0; }
+.xgm-zone .xgm-row > span { align-items: end; }
+.xgm-zone.dn .xgm-row > span { align-items: start; }
+.xgm-zone b { width: min(62%, 24px); min-height: 2px; border-radius: 4px 4px 0 0; }
+.xgm-zone.dn b { border-radius: 0 0 4px 4px; }
+.xgm-line { position: absolute; left: 14px; right: 0; bottom: var(--v); height: 1px; background: var(--line); }
+.xgm-zone.dn .xgm-line { bottom: auto; top: var(--v); }
+.xgm-line small { position: absolute; left: -14px; top: -7px; font-size: 11px; line-height: 14px; font-style: normal; color: var(--muted); }
+.xgm-scores { margin-top: 4px; }
+.xgm-scores b { min-width: min(26px, 100%); padding: 2px 0; white-space: nowrap; border-radius: 5px; font-size: 11.5px; line-height: 1.3; text-align: center; font-variant-numeric: tabular-nums; }
+.xgm-scores small { font-size: 11px; color: var(--muted); }
+.xgm-scores .r-W, .tm-r.r-W { background: var(--f1); color: var(--f1-fg); }
+.xgm-scores .r-D, .tm-r.r-D { background: var(--f3); color: var(--f3-fg); }
+.xgm-scores .r-L, .tm-r.r-L { background: var(--f5); color: var(--f5-fg); }
+.xgm-hits { position: absolute; inset: 0; }
+.xgm-hits span { border-radius: var(--r-sm); cursor: pointer; }
+
+@media (hover: hover) and (pointer: fine) { .xgm-hits span:hover { background: var(--sel-bg); } }
+.tm-r { display: inline-grid; place-items: center; width: 20px; height: 20px; margin-right: 4px; border-radius: 5px; font-size: 11px; }
 
 /* ---------- live gameweek ---------- */
 .live-panel { border-color: var(--line-strong); }
