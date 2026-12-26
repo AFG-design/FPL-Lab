@@ -488,7 +488,7 @@ dialog::backdrop { background: rgb(0 0 0 / 55%); }
 .searchbtn kbd { margin-left: auto; font: inherit; font-size: 11px; border: 1px solid var(--line-strong); border-radius: 4px; padding: 0 5px; }
 
 @media (max-width: 899px) {
-  .searchbtn { min-width: 0; width: 40px; height: 40px; padding: 0; justify-content: center; border-radius: 50%; }
+  .searchbtn { min-width: 0; width: 40px; height: 40px; padding: 0; justify-content: center; border-radius: var(--r-sm); }
   .searchbtn span, .searchbtn kbd { display: none; }
 }
 #searchDlg { width: min(620px, calc(100vw - 32px)); margin: 10dvh auto auto; padding: 0; overflow: hidden; }
