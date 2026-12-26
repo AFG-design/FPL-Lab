@@ -234,7 +234,7 @@ tr:last-child td { border-bottom: 0; }
 tbody tr { transition: background var(--t-fast) var(--ease); }
 
 @media (hover: hover) and (pointer: fine) { tbody tr:hover { background: var(--raised); } }
-tr.mine td:first-child { box-shadow: inset 3px 0 0 var(--hi-text); } /* FL-181: --hi-text, 3:1+ on light surfaces; same yellow as --hi in dark */
+tr.mine td:first-child { box-shadow: inset 3px 0 0 var(--hi-mark); } /* FL-181: --hi-mark, 3:1+ on light surfaces; same yellow as --hi in dark */
 .pname { font-weight: 600; }
 .tick td.fxc { padding: 3px; }
 .fxc > span { display: flex; justify-content: center; align-items: baseline; gap: 4px; border-radius: 4px; padding: 5px 4px; font-weight: 600; font-size: var(--fs-sm); min-width: 62px; }
@@ -264,7 +264,7 @@ tr.mine td:first-child { box-shadow: inset 3px 0 0 var(--hi-text); } /* FL-181: 
 .cb { display: grid; grid-template-columns: minmax(0, 140px) minmax(0, 1fr) 52px; gap: 12px; align-items: center; }
 .cb .track { height: 10px; background: var(--sunk); border-radius: 5px; overflow: hidden; }
 .cb .fill { height: 100%; background: var(--accent); border-radius: 5px; }
-.cb.top .fill { background: var(--hi-text); }
+.cb.top .fill { background: var(--hi-mark); }
 .cb .val { font-family: var(--display); font-weight: 700; font-size: 20px; text-align: right; }
 .cb .why { grid-column: 1 / 4; font-size: var(--fs-xs); color: var(--muted); margin-top: -6px; }
 
