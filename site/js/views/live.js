@@ -91,7 +91,7 @@ function weekTimeline() {
     const n = [...new Set(ts)].reduce((sum, t) => sum + (byTeam[t] || 0), 0);
     return n ? ` <span class="tag">${n} of yours</span>` : "";
   };
-  const items = [[W.deadline, "deadline", `<b>GW${W.gw} deadline</b> · ${countdown(W.deadline)} left`]];
+  const items = [[W.deadline, "deadline", `<b>GW${W.gw} deadline</b> · ${timeLeft(W.deadline)}`]];
   W.price_updates.forEach(d => items.push([d, "price", `Price changes <span class="muted">(${priceUpdateTxt(d, false)})</span>`]));
   W.fixtures.forEach(([ko, h, a]) => items.push([ko, "ko", `<button data-team="${h}" class="linkish">${T[h].name}</button> v <button data-team="${a}" class="linkish">${T[a].name}</button>${yoursTag([h, a])}`]));
   W.europe.forEach(([c, d, ts]) => items.push([d + "T18:00:00Z", "eu", `${c}: ${ts.map(t => T[t]?.short).join(", ")}${yoursTag(ts)}`]));

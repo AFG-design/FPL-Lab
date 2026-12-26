@@ -407,6 +407,16 @@ def build_player_stats():
     except (OSError, ValueError):
         US = {"meta": {}, "players": {}}
 
+    # Shirt numbers (ESPN squads, shirt_numbers.py), for the captain's shirt on Home. Kept per club, so a player who has
+    # moved has none until his new club is read. Missing or unreadable file: every num is None, Home shows the front of
+    # the shirt, and validate.py warns (sources.shirt_numbers).
+    global shirt_nums, SHIRTS
+    try:
+        _sn = json.load(open(os.path.join(HERE, "slot_minutes", "shirt_numbers.json")))
+        shirt_nums, SHIRTS = {int(t): c["numbers"] for t, c in _sn["clubs"].items()}, _sn["meta"]
+    except (OSError, ValueError, KeyError, TypeError):
+        shirt_nums, SHIRTS = {}, None
+
     # Slot minutes (ESPN's free API, slot_minutes.py): optional; each club carries Season plus last5 (None when a
     # match can't be dated, with last5_missing). Missing file -> None ("Not collected");
     # unreadable file -> ok=False so Data health and validate.py warn instead of silently hiding it.
@@ -517,7 +527,7 @@ def build_player_stats():
             "s_pts": series(pid, "total_points", int), "s_min": series(pid, "minutes", int),
             "s_xgi": series(pid, "expected_goal_involvements"),
             "ok": bool(e["can_select"]) and e["status"] in ("a", "d") and r["xmin_base"] > 10,
-            "code": e["code"], "tcode": e["team_code"], "tmp": bool(e.get("has_temporary_code")),
+            "code": e["code"], "tcode": e["team_code"], "num": shirt_nums.get(e["team"], {}).get(str(pid)), "tmp": bool(e.get("has_temporary_code")),
             "bf4": bonus_form(pid, 4), "bf6": bonus_form(pid, 6), "bps_season": e["bps"],
             "us": shot_stats(pid, m4), "dcs": dc_record(pid), "dc6": dc_record(pid, 6), "ga6": ga_window(pid, 6),
             "s_bps": series(pid, "bps", int),
@@ -1646,8 +1656,6 @@ def assemble_output():
                                  "players": sum(len(f["players"]) for f in player_odds.get("fixtures", {}).values()),
                                  "unmatched": len(player_odds.get("unmatched_players", [])),
                                  "credits_left": player_odds.get("credits_left")} if player_odds else None,
-                 "special_shirts": bool(boot["game_config"]["rules"].get("ui_use_special_shirts")),
-                 "special_excl": boot["game_config"]["rules"].get("ui_special_shirt_exclusions", []),
                  "cur_gw": cur_gw, "next_gw": next_gw, "cur_finished": bool(cur_ev and cur_ev["finished"]),
                  # FL-060: True after GW38's deadline (no next gameweek); last_gw lets validate.py tell that from an API fault
                  "season_over": season_over, "last_gw": max((e["id"] for e in events), default=None),
@@ -1907,6 +1915,7 @@ def build_source_health():
             ({"ok": False, "skipped": "slot_minutes/summary.json unreadable"} if SM_OK is False else
              {"ok": None, "skipped": "Not collected yet"})
         ),
+        "shirt_numbers": SHIRTS,
         "cup_blanks": {**CB["meta"], "ok": CB["ok"], "weekends": len(CB["weekends"])},
         "odds": out["meta"].get("odds"),
         "player_odds": {"built": po_.get("built"), "gw": po_.get("gw"), "fixtures": len(po_.get("fixtures") or {}),
