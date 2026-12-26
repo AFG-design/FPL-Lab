@@ -86,7 +86,12 @@ class OneDefinition(unittest.TestCase):
         with open(os.path.join(ROOT, "build.py")) as f:
             build = f.read()
         self.assertNotIn("best_suggestion", build)
-        self.assertEqual(len(re.findall(r"fpl_score\.recommended_suggestion\(", build)), 3)   # target, next, journal
+        # FL-380: You vs the model's target, next week's target and the journal get it from one function
+        with open(os.path.join(ROOT, "season_review.py")) as f:
+            review = f.read()
+        self.assertEqual(len(re.findall(r"recommended_suggestion\(", build)), 0)
+        self.assertEqual(len(re.findall(r"fpl_score\.recommended_suggestion\(", review)), 1)   # in _suggestion
+        self.assertEqual(len(re.findall(r"(?<!def )\b_suggestion\(", review)), 3)   # target, next, journal
         self.assertIn('"recommended": recommended', build)
         with open(os.path.join(ROOT, "site", "js", "core", "plan.js")) as f:
             js = f.read()

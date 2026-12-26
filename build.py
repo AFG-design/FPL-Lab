@@ -21,7 +21,7 @@ import optimise
 import squad_state
 import fpl_score
 import league_sim
-import decision_journal
+import season_review
 import deadline_snapshot
 import setpiece_log
 import scenarios as sc_mod
@@ -1179,48 +1179,9 @@ def build_league_odds():
           f"{len(gws)} GWs x {league_sim.RUNS} runs, {time.time() - t_:.1f}s")
 
 
-def build_weekly_review():
-    """Weekly review of your gameweeks, with the live xP column and per-gameweek picks."""
-    global best_cap, c, cap, chip, e, ev, ex, fh_set, g, h, hist_by, i, ids, mins_of, p, past, pid, pk
-    global pre_deadline_xp, pts_of, review, sx, t, wc_set, xp_cur_meta
-    # ---------------------------------------------------------------- weekly review
-    def pts_of(pid, g):
-        return ctx["pts_gw"].get(pid, {}).get(g, 0)
-
-
-    def mins_of(pid, g):
-        return pstats.get(pid, {}).get(g, {}).get("minutes", 0)
-
-
-    def hindsight(ids, g):
-        """Best XI and captain from a 15-man squad, using real points."""
-        ps = sorted(ids, key=lambda i: -pts_of(i, g))
-        by = defaultdict(list)
-        for i in ps:
-            by[POS[elements[i]["element_type"]]].append(i)
-        xi = by["GKP"][:1] + by["DEF"][:3] + by["MID"][:2] + by["FWD"][:1]
-        lim = {"DEF": 5, "MID": 5, "FWD": 3}
-        for i in ps:
-            if len(xi) == 11:
-                break
-            pos = POS[elements[i]["element_type"]]
-            if i not in xi and pos != "GKP" and sum(1 for j in xi if POS[elements[j]["element_type"]] == pos) < lim[pos]:
-                xi.append(i)
-        return xi, max(xi, key=lambda i: pts_of(i, g))
-
-
-    def pre_deadline_xp(g):
-        """{pid: xP} for gameweek g as saved before its deadline (history/proj_gw{g}.json), or None when there is no
-    snapshot (before GW8). Review uses it so "projected before the deadline" is what the app actually showed."""
-        try:
-            snap = json.load(open(os.path.join(HIST, f"proj_gw{g}.json")))
-        except FileNotFoundError:
-            return None
-        if snap.get("gw") != g:
-            return None
-        return {int(k): v[0] for k, v in snap.get("players", {}).items()}
-
-
+def fill_live_xp_column():
+    """The xP table's live column, for the gameweek in progress."""
+    global pid, xp_cur_meta
     # ---- xP table's live column: every player's projection for the gameweek in progress, as saved before its deadline.
     # Only while that gameweek is in progress. No snapshot (or one for another GW) -> no xp_cur on anyone and
     # meta.xp_cur says why, so the table shows "–" with that reason (never 0) and validate.py warns. The snapshot
@@ -1229,7 +1190,7 @@ def build_weekly_review():
     # absent too and also shows 0, with the same tooltip.)
     xp_cur_meta = None
     if cur_ev and not cur_ev["finished"]:
-        snap_cur = pre_deadline_xp(cur_gw)
+        snap_cur = season_review.saved_xp(HIST, cur_gw)
         if snap_cur is None:
             xp_cur_meta = {"gw": cur_gw, "status": f"missing: no pre-deadline snapshot history/proj_gw{cur_gw}.json"}
         else:
@@ -1239,172 +1200,24 @@ def build_weekly_review():
                     prow["xp_cur_absent"] = True
             xp_cur_meta = {"gw": cur_gw, "status": "snapshot", "in_snapshot": len(snap_cur)}
 
-    review = {"weeks": [], "transfers": [], "totals": {}}
-    fh_set = {c["event"] for c in history["chips"] if c["name"] == "freehit"}
-    wc_set = {c["event"] for c in history["chips"] if c["name"] == "wildcard"}
-    hist_by = {h["event"]: h for h in history["current"]}
+
+def fetch_past_picks():
+    """Your picks in every finished gameweek, for the season review."""
+    global past_picks
     # Each finished gameweek's picks are fetched on their own (FL-070): before, one failed request emptied the whole dict,
     # and Review, You vs the model, the template tracker and the journal all came out empty with no message.
     # Missing / late: a week whose picks can't be fetched (after get()'s retries) is kept as None, so every section skips
-    # just that week and lists it in its own "skipped" (review["skipped"] here); validate.py warns on Data health.
-    past, review_skipped = {}, []
+    # just that week and lists it in its own "skipped" (season_review.py); validate.py warns on Data health.
+    played_gws = {h["event"] for h in history["current"]}
+    past_picks = {}
     for g in finished_gws:
-        if g not in hist_by:
+        if g not in played_gws:
             continue
         try:
-            past[g] = picks if g == picks_gw else get(f"/entry/{TEAM_ID}/event/{g}/picks/")
+            past_picks[g] = picks if g == picks_gw else get(f"/entry/{TEAM_ID}/event/{g}/picks/")
         except (OSError, HTTPException, ValueError) as ex:
             print(f"GW{g} picks not fetched:", type(ex).__name__)
-            past[g] = None
-            review_skipped.append(g)
-    review["skipped"] = review_skipped
-    for g, pk in sorted(past.items()):
-        if not pk:
-            continue
-        ids = [p["element"] for p in pk["picks"]]
-        chip = pk.get("active_chip")
-        cap = next(p for p in pk["picks"] if p["is_captain"])
-        vice = next((p for p in pk["picks"] if p["is_vice_captain"]), cap)
-        cmult = 3 if chip == "3xc" else 2
-        eff_cap = cap["element"] if mins_of(cap["element"], g) > 0 else vice["element"]
-        xi_ids = [p["element"] for p in pk["picks"] if p["position"] <= 11] if chip != "bboost" else ids
-        best_xi, best_cap = hindsight(ids, g)
-        best_cap_in_xi = max(xi_ids, key=lambda i: pts_of(i, g))
-        cap_lost = (pts_of(best_cap_in_xi, g) - pts_of(eff_cap, g)) * (cmult - 1)
-        h = hist_by[g]
-        best_total = (sum(pts_of(i, g) for i in ids) if chip == "bboost" else sum(pts_of(i, g) for i in best_xi)) + pts_of(best_cap, g) * (cmult - 1)
-        tx = [t for t in transfers if t["event"] == g]
-        moves = []
-        if g not in fh_set and g not in wc_set:
-            for t in tx:
-                moves.append({"in": t["element_in"], "out": t["element_out"], "in_pts": pts_of(t["element_in"], g),
-                              "out_pts": pts_of(t["element_out"], g)})
-        # how the model saw this gameweek beforehand: only the projection saved before its deadline
-        # (history/proj_gw{g}.json, GW8 on). Missing (GW1-7, saving began at GW8): no projection, no model captain and
-        # proj_src "none", so Review says "no saved forecast"; never a re-run with today's model, which would know things
-        # the app didn't know at the time (agreed 4 Nov, F1f)
-        sx = pre_deadline_xp(g)
-        if sx is not None:
-            xi_proj = sum(sx.get(i, 0.0) for i in xi_ids)
-            model_cap = max(xi_ids, key=lambda i: sx.get(i, 0.0))
-        else:
-            xi_proj, model_cap = None, None
-        ev = next(e for e in events if e["id"] == g)
-        review["weeks"].append({
-            "gw": g, "pts": h["points"], "hits": h["event_transfers_cost"], "chip": chip, "rank": h["overall_rank"],
-            "avg": ev.get("average_entry_score"), "highest": ev.get("highest_score"),
-            "captain": eff_cap, "cap_pts": pts_of(eff_cap, g) * cmult, "best_cap": best_cap_in_xi,
-            "best_cap_pts": pts_of(best_cap_in_xi, g) * cmult, "cap_lost": cap_lost, "model_cap": model_cap,
-            "bench_pts": h["points_on_bench"], "best_possible": best_total, "left": max(0, best_total - h["points"]),
-            "moves": moves, "wildcard": g in wc_set, "freehit": g in fh_set, "n_tx": len(tx),
-            "xi_proj": round(xi_proj, 1) if xi_proj is not None else None,
-            "proj_src": "snapshot" if sx is not None else "none",   # saved before the deadline, or no saved forecast
-            "xi_actual": sum(pts_of(i, g) for i in xi_ids),
-        })
-
-
-def build_chip_ledger():
-    """What each chip you've played actually earned (FL-143)."""
-    global c, chip_ledger, e, g, p, pid, pk, row, rows_
-    # ---------------------------------------------------------------- chip ledger (FL-143)
-    # What each chip you've played actually earned, on finished gameweeks, from your picks and FPL's points:
-    #   Bench Boost: your bench's points that week; Triple Captain: the third helping of your (effective) captain's points;
-    #   Free Hit: the Free Hit team's points (before hits) minus what your squad before it (the previous gameweek's picks,
-    #   with FPL's auto-sub and vice rules, fpl_score.score_team) would have scored that week.
-    #   Wildcard: no fair yardstick (it reshapes every later week), so its gameweek points are shown and "earned" is None.
-    # Missing / late: the chip's gameweek not finished yet -> "pending"; its picks (or, for Free Hit, the previous week's)
-    # not fetched -> "earned" None with the reason; never estimated.
-    chip_ledger = []
-    _pos_all = {pid: POS[e["element_type"]] for pid, e in elements.items()}
-    for c in sorted(history["chips"], key=lambda c: c["event"]):
-        g, name = c["event"], c["name"]
-        row = {"key": name, "name": chip_names.get(name, name), "gw": g, "earned": None, "pts": None, "why": None,
-               "half": 1 if g <= 19 else 2}
-        pk = past.get(g)
-        if g not in finished_gws:
-            row["why"] = "pending"
-        elif not pk:
-            row["why"] = "picks for that gameweek weren't fetched"
-        else:
-            row["pts"] = hist_by[g]["points"]
-            rows_ = sorted(pk["picks"], key=lambda p: p["position"])
-            if name == "bboost":
-                row["earned"] = sum(pts_of(p["element"], g) for p in rows_[11:])
-            elif name == "3xc":
-                cap_ = next(p["element"] for p in rows_ if p["is_captain"])
-                vic_ = next((p["element"] for p in rows_ if p["is_vice_captain"]), cap_)
-                row["earned"] = pts_of(cap_ if mins_of(cap_, g) > 0 else vic_, g)
-            elif name == "freehit":
-                prev = past.get(g - 1)
-                if not prev:
-                    row["why"] = "the squad before the Free Hit (previous gameweek's picks) isn't available"
-                else:
-                    played_ = fpl_score.played_from_live(live[g])
-                    before = fpl_score.score_team(fpl_score.from_fpl_picks(prev, _pos_all), played_)["total"]
-                    row["earned"] = row["pts"] - before
-                    row["without"] = before
-            else:
-                row["why"] = "a Wildcard changes every later week too, so there's no fair single number"
-        chip_ledger.append(row)
-
-
-def score_decisions():
-    """Each week's choices judged on the projections available before it."""
-    global a, best_cap, cap, chip, g, i, ids, loss, m, p, pk, pr, sx, w, xi
-    # decision score: judge each week's choices on the projections available before it (not on what happened)
-    def best_xi_by(ids, val):
-        ps = sorted(ids, key=lambda i: -val(i))
-        by = defaultdict(list)
-        for i in ps:
-            by[POS[elements[i]["element_type"]]].append(i)
-        xi = by["GKP"][:1] + by["DEF"][:3] + by["MID"][:2] + by["FWD"][:1]
-        lim = {"DEF": 5, "MID": 5, "FWD": 3}
-        for i in ps:
-            if len(xi) == 11:
-                break
-            pos = POS[elements[i]["element_type"]]
-            if i not in xi and pos != "GKP" and sum(1 for j in xi if POS[elements[j]["element_type"]] == pos) < lim[pos]:
-                xi.append(i)
-        return xi
-
-
-    for w in review["weeks"]:
-        g = w["gw"]
-        pk = past.get(g)
-        sx = pre_deadline_xp(g)
-        if sx is None or not pk:   # no saved forecast (GW1-7): not graded, Review says why (F1f)
-            continue
-        pr = project(ctx, g, 3, {"use_flags": False})["players"]
-        # this gameweek as it was projected before the deadline; the two weeks after it (transfers are judged over 3)
-        # from a projection made on data up to that deadline, as before
-        xp1 = lambda i: sx.get(i, 0.0)
-        xp3 = lambda i: sx.get(i, 0.0) + sum(v for k, v in pr.get(i, {}).get("xp", {}).items() if k != g)
-        ids = [p["element"] for p in pk["picks"]]
-        chip = pk.get("active_chip")
-        xi = ids if chip == "bboost" else [p["element"] for p in pk["picks"] if p["position"] <= 11]
-        cap = next(p["element"] for p in pk["picks"] if p["is_captain"])
-        cm = 2 if chip == "3xc" else 1
-        best_cap = max(xi, key=xp1)
-        cap_loss = (xp1(best_cap) - xp1(cap)) * cm
-        lineup_loss = 0.0 if chip == "bboost" else sum(xp1(i) for i in best_xi_by(ids, xp1)) - sum(xp1(i) for i in xi)
-        tx_gain = sum(xp3(m["in"]) - xp3(m["out"]) for m in w["moves"]) - w["hits"]
-        proj_total = sum(xp1(i) for i in xi) + xp1(cap) * cm
-        loss = cap_loss + lineup_loss - min(0.0, tx_gain)
-        grade = "A" if loss <= 0.5 and tx_gain >= -0.5 else "B" if loss <= 1.5 else "C" if loss <= 3 else "D"
-        w["decision"] = {"cap_loss": round(cap_loss, 2), "model_cap": best_cap, "lineup_loss": round(max(0.0, lineup_loss), 2),
-                         "tx_gain": round(tx_gain, 2) if w["moves"] else None, "proj": round(proj_total, 1),
-                         "luck": round(w["pts"] - proj_total, 1), "grade": grade, "src": "snapshot"}
-
-    # each past team as picked: slot, multiplier, real points, and the projection made before that deadline
-    for w in review["weeks"]:
-        pk = past.get(w["gw"])
-        if not pk:
-            continue
-        g = w["gw"]
-        sx = pre_deadline_xp(g)   # no saved forecast -> no xP on the cards (None), never a re-run
-        w["team"] = [[p["element"], p["position"], p["multiplier"], pts_of(p["element"], g), mins_of(p["element"], g),
-                      round(sx.get(p["element"], 0.0), 2) if sx is not None else None] for p in pk["picks"]]
-        w["autosubs"] = [[a["element_in"], a["element_out"]] for a in pk.get("automatic_subs", [])]
+            past_picks[g] = None
 
 
 def define_log_helpers():
@@ -1438,10 +1251,9 @@ def define_log_helpers():
         os.replace(tmp, path)            # atomic: a crash mid-write can't leave a half-written log
 
 
-def track_template():
-    """Your team against the top-10k template, week by week."""
-    global TPL, d, diffs, g, gain, i, k, loss, m, mult, own, pk, template, tpl_ok, v, w, x, xi
-    # ---- template tracker: your team against the top-10k template, week by week
+def save_template_sample():
+    """Keep this week's top-10k sample in crowd/history.json."""
+    global TPL, tpl_ok
     # crowd/history.json can't be rebuilt (FL-152): template_backfill.py only re-creates "backfill" weeks from managers who
     # are top-10k now (survivorship), never the real weekly samples (crowd.py), which are gone once the gameweek is.
     # Missing (first run): starts empty, ok. Unreadable or the wrong shape: this build's tracker starts from nothing, the
@@ -1454,196 +1266,18 @@ def track_template():
         TPL["gws"][str(crowd["gw"])] = {"n": t10["n"], "source": "sample",
                                         **{k: {i: v for i, v in t10[k].items() if v >= 0.5} for k in ("own", "eo", "cap")}}
         save_log(TPL_F, TPL, tpl_ok)
-    template = []
-    for w in review["weeks"]:
-        g, pk, tg = w["gw"], past.get(w["gw"]), TPL["gws"].get(str(w["gw"]))
-        if not pk or not tg:
-            continue
-        own, eo = {int(k): v for k, v in tg["own"].items()}, {int(k): v / 100 for k, v in tg["eo"].items()}
-        mult = {x["element"]: x["multiplier"] for x in pk["picks"]}
-        squad15 = set(mult)
-        gain = loss = 0.0
-        for i in set(mult) | set(eo):
-            d = (min(mult.get(i, 0), 3) - eo.get(i, 0.0)) * pts_of(i, g)
-            if d > 0:
-                gain += d
-            else:
-                loss += d
-        xi = [i for i, m in mult.items() if m > 0]
-        missing = sorted([i for i, v in own.items() if v >= 40 and i not in squad15], key=lambda i: -own[i])
-        diffs = [i for i in xi if own.get(i, 0) < 15]
-        template.append({"gw": g, "source": tg["source"], "n": tg["n"],
-                         "overlap": round(sum(own.get(i, 0) for i in xi) / max(1, len(xi)), 1),
-                         "shared": sum(1 for i in squad15 if own.get(i, 0) >= 40), "tpl_size": sum(1 for v in own.values() if v >= 40),
-                         "gain": round(gain, 1), "loss": round(loss, 1), "net": round(gain + loss, 1),
-                         "missing": [[i, round(own[i]), pts_of(i, g)] for i in missing[:6]],
-                         "diffs": [[i, round(own.get(i, 0), 1), pts_of(i, g) * mult[i]] for i in sorted(diffs, key=lambda i: -pts_of(i, g))]})
 
 
-def build_season_ledger():
-    """Every transfer, judged on points while the new player stayed in the team."""
-    global g, gain, k, t, u, w, x
-    # season ledger: every transfer, judged on points while the new player stayed in the team
-    ledger = []
-    real_tx = sorted([t for t in transfers if t["event"] not in fh_set], key=lambda t: t["time"])
-    for k, t in enumerate(real_tx):
-        sold = next((u["event"] for u in real_tx[k + 1:] if u["element_out"] == t["element_in"]), cur_gw + 1)
-        window = [g for g in range(t["event"], min(sold, cur_gw + 1)) if g in finished_gws or g == cur_gw]
-        gain = sum(pts_of(t["element_in"], g) - pts_of(t["element_out"], g) for g in window)
-        ledger.append({"gw": t["event"], "in": t["element_in"], "out": t["element_out"], "gws": len(window), "gain": gain,
-                       "wildcard": t["event"] in wc_set})
-    review["transfers"] = ledger
-    review["no_forecast"] = [w["gw"] for w in review["weeks"] if w["proj_src"] == "none"]
-    review["totals"] = {
-        "cap_lost": sum(w["cap_lost"] for w in review["weeks"]),
-        "bench": sum(w["bench_pts"] for w in review["weeks"] if w["chip"] != "bboost"),
-        "hits": sum(w["hits"] for w in review["weeks"]),
-        "tx_gain": sum(x["gain"] for x in ledger if not x["wildcard"]),
-        "wc_gain": sum(x["gain"] for x in ledger if x["wildcard"]),
-        "left": sum(w["left"] for w in review["weeks"]),
-    }
-    for x in [t["element_in"] for t in transfers] + [t["element_out"] for t in transfers] + \
-            [w[k] for w in review["weeks"] for k in ("captain", "best_cap", "model_cap") if w.get(k)]:
-        pass  # players referenced in the review are kept below
-
-
-def score_you_vs_model():
-    """You vs the model on your own 15 (F1)."""
-    global a, b, chip, dl_, dl_f, e, ex, f_, g, i, k, pid, pk, pos_all, side, st_, sx, v, vs_model, w
-    # ---------------------------------------------------------------- you vs the model on your own 15 (F1)
-    # Each finished gameweek, YOUR ACTUAL points (after hits) against what the model's suggested team ACTUALLY scored (after
-    # its hits): actual v actual (FL-109, decided 12 Nov; it replaced the 4 Nov rule that used the suggestion's projected
-    # score, so the record and streak were recomputed from GW8 under it). The suggested team is the plan the model
-    # recommended before the deadline (FL-108: the Balanced recommendation Home showed, from history/deadline_gwN.json via
-    # fpl_score.recommended_suggestion), scored by FPL's rules with its bench, so auto-subs and the vice apply
-    # (fpl_score.suggested_team, score_team). It is scored without your chip: the saved plans don't use one (FL-035).
-    # Beat it: win; equal: draw; below: defeat. Then the record and winning run (fpl_score.streak).
-    # Missing / late / ambiguous:
-    #   - no saved suggestion for the week (history/deadline_gwN.json starts at GW10): the target is assumed instead: the
-    #     model's best pick from your own 15 with the forecast saved before that deadline (proj_gwN.json, no transfers),
-    #     scored the same way on what happened, with your chip; marked target.basis = "your 15", target.assumed = True;
-    #   - a snapshot saved before FL-109 has no bench: it is rebuilt in the optimiser's order and marked
-    #     target.bench_src = "derived"; if the squad can't be rebuilt, the XI is scored without auto-subs and marked
-    #     "missing" (the tab says so);
-    #   - weeks before fpl_score.RECORD_FROM_GW (GW10, the first saved suggestion) aren't scored at all: GW8 and GW9 were
-    #     draws by construction (the model's pick from your 15 was your own XI), so the record starts at GW10;
-    #   - no saved forecast at all -> no head-to-head for that week, never a re-run with today's model;
-    #   - a gameweek not finished yet -> not scored (players still to play would look like non-starters);
-    #   - picks or live data that couldn't be fetched -> that week is skipped and counted in "skipped".
-    # The suggestion's projected score (target.exp) is kept for information, labelled as projected. Your side is checked
-    # against FPL's own points ("fpl_pts") in validate.py.
-    vs_model = None
-    try:
-        pos_all = {pid: POS[e["element_type"]] for pid, e in elements.items()}
-        vm_weeks, vm_skipped = [], []
-        for g, pk in sorted(past.items()):
-            if not fpl_score.counts_for_record(g):   # the record starts at GW10 (fpl_score.RECORD_FROM_GW)
-                continue
-            f_ = os.path.join(HERE, "history", f"proj_gw{g}.json")
-            if not os.path.exists(f_):
-                continue
-            if not pk or g not in live:
-                vm_skipped.append(g)
-                continue
-            sx = {int(k): v[0] for k, v in json.load(open(f_))["players"].items()}
-            played_g = fpl_score.played_from_live(live[g])
-            chip = pk.get("active_chip")
-            you_t = fpl_score.as_submitted(pk, pos_all)
-            squad_g = you_t["xi"] + you_t["bench"]
-            mod_t = fpl_score.supercomputer_pick(squad_g, pos_all, sx)
-            a, b = fpl_score.score_team(you_t, played_g, chip), fpl_score.score_team(mod_t, played_g, chip)
-            side = lambda t, r: {"pts": r["total"], "xi": t["xi"], "bench": t["bench"], "cap": t["captain"], "vice": t["vice"],
-                                 "armband": r["captain"], "captain_multiplier": r["captain_multiplier"], "subs": r["subs"], "formation": "-".join(
-                                     str(sum(pos_all[i] == k for i in r["xi"])) for k in ("DEF", "MID", "FWD"))}
-            hits_g = pk["entry_history"].get("event_transfers_cost", 0) or 0
-            dl_f = os.path.join(HERE, "history", f"deadline_gw{g}.json")
-            dl_ = json.load(open(dl_f)) if os.path.exists(dl_f) else {}
-            sug = fpl_score.recommended_suggestion(dl_, g)
-            if sug:   # out[k] -> in[k] like for like (the optimiser doesn't pair them)
-                sug["out"], sug["in"] = fpl_score.pair_moves(sug["out"], sug["in"], pos_all)
-                tgt = fpl_score.suggested_target(dl_, sug, g, played_g, pos_all)
-            else:
-                tgt = {"basis": "your 15", "assumed": True, "captain_multiplier": fpl_score.captain_multiplier(chip),
-                       "exp": round(fpl_score.expected(mod_t, sx, chip), 1), "pts": b["total"], "actual": b["total"]}
-            tgt["par"] = tgt["actual"]   # FL-109: the score to beat is what the model's team actually scored, after hits
-            you_net = a["total"] - hits_g
-            vm_weeks.append({"gw": g, "chip": chip, "res": fpl_score.result(you_net, tgt["par"]), "target": tgt,
-                             "you_net": you_net, "hits": hits_g,
-                             "you": side(you_t, a), "model": side(mod_t, b), "fpl_pts": pk["entry_history"]["points"],
-                             "xp": {str(i): round(sx.get(i, 0.0), 2) for i in squad_g},
-                             "pts": {str(i): played_g.get(i, (0, 0))[1] for i in squad_g}})
-        # the week to come (F1d): the model's best suggestion so far. The deadline snapshot is rewritten every build until
-        # the deadline, so this target can still move until then; missing snapshot or plans -> "target": None (tab says so)
-        vm_next = {"gw": next_gw, "deadline": next_ev["deadline_time"] if next_ev else None, "target": None}
-        nf_ = os.path.join(HERE, "history", f"deadline_gw{next_gw}.json") if next_gw else None
-        if nf_ and os.path.exists(nf_):
-            nd_ = json.load(open(nf_))
-            ns_ = fpl_score.recommended_suggestion(nd_, next_gw)
-            if ns_:
-                ns_["out"], ns_["in"] = fpl_score.pair_moves(ns_["out"], ns_["in"], pos_all)
-                # not played yet: no actual score to beat, so no par; exp is its projected score, shown as projected
-                vm_next["target"] = {"exp": round(ns_["exp"], 1), "par": None, "plan": ns_["plan"],
-                                     "captain_multiplier": ns_["captain_multiplier"], "hits": ns_["hits"], "out": ns_["out"], "in": ns_["in"], "captain": ns_["captain"],
-                                     "xi": ns_["xi"], "built": nd_.get("built")}
-                nt_ = fpl_score.suggested_team(nd_, ns_, next_gw, pos_all)
-                vm_next["target"].update(bench=nt_["bench"], vice=nt_["vice"], bench_src=nt_["bench_src"])
-        if vm_weeks:
-            st_ = fpl_score.streak([w["res"] for w in vm_weeks], season_from_gw1=vm_weeks[0]["gw"] == 1)
-            vs_model = {"from_gw": vm_weeks[0]["gw"], "weeks": vm_weeks, "skipped": vm_skipped, **st_,
-                        "next": vm_next}
-    except (OSError, ValueError) as ex:
-        record_build_warning("You vs the model", ex)
-        print("you vs the model not built:", ex)
-        vs_model = None
-
-
-def build_decision_journal():
-    """Decision journal (D5a)."""
-    global dl_, dl_f, e, el, ex, g, journal, pid, pk, t
-    # ---------------------------------------------------------------- decision journal (D5a)
-    # Each gameweek whose deadline has passed and that has a deadline snapshot (history/deadline_gwN.json, GW10 on): your
-    # transfers and captain next to the model's recommended plan for that week (FL-108: the same plan as Home, the Planner
-    # and the You vs the model target),
-    # with what the app knew about every player involved before the deadline (decision_journal.py has the rules).
-    # Missing / late / ambiguous: no snapshot -> no entry, the week is listed in "no_snapshot" (GW8 and GW9: saving began at
-    # GW10); picks for the week not fetched -> skipped and listed in "skipped"; the gameweek in progress counts once its
-    # deadline has passed (its picks are then final). Never stops the build: on an error, journal is None and the tab says so.
-    journal = None
-    try:
-        jw, j_none, j_skip = [], [], []
-        j_picks = dict(past)
-        if picks and picks_gw and picks_gw not in j_picks:
-            j_picks[picks_gw] = picks
-        for g in sorted(set(j_picks) | ({picks_gw} if picks_gw else set())):
-            if g < 8:
-                continue
-            dl_f = os.path.join(HIST, f"deadline_gw{g}.json")
-            if not os.path.exists(dl_f):
-                j_none.append(g)
-                continue
-            pk = j_picks.get(g)
-            if not pk:
-                j_skip.append(g)
-                continue
-            dl_ = json.load(open(dl_f))
-            pj_f = os.path.join(HIST, f"proj_gw{g}.json")
-            mine = [[t["element_out"], t["element_in"]] for t in sorted(transfers, key=lambda t: t["time"]) if t["event"] == g]
-            best_ = fpl_score.recommended_suggestion(dl_, g)
-            if best_:
-                best_["out"], best_["in"] = fpl_score.pair_moves(best_["out"], best_["in"], pos_all)
-            jw.append(decision_journal.entry(g, dl_, json.load(open(pj_f)) if os.path.exists(pj_f) else None, mine, pk,
-                                             fixtures, best_,
-                                             {pid: e["team"] for pid, e in elements.items()}))
-        # how each call turned out so far (D5c): every finished gameweek's minutes, points and starts from FPL's live data
-        j_played = {g: {el["id"]: (el["stats"]["minutes"], el["stats"]["total_points"], el["stats"].get("starts", 0))
-                        for el in live[g]["elements"]} for g in finished_gws if g in live}
-        for e_ in jw:
-            e_["outcome"] = decision_journal.outcome(e_, j_played, finished_gws)
-        journal = {"weeks": jw, "no_snapshot": j_none, "skipped": j_skip}
-    except (OSError, ValueError) as ex:
-        record_build_warning("Decision journal", ex)
-        print("decision journal not built:", ex)
-        journal = None
+def review_season():
+    """How your past decisions turned out, gameweek by gameweek (season_review.py)."""
+    global chip_ledger, journal, review, template, vs_model
+    sections = season_review.build(season_review.Season(
+        entry_history=history, transfers=transfers, past_picks=past_picks, picks=picks, picks_gw=picks_gw, elements=elements,
+        events=events, fixtures=fixtures, live=live, finished_gws=finished_gws, cur_gw=cur_gw, next_event=next_ev,
+        points=ctx["pts_gw"], stats=pstats, chip_names=chip_names, template_weeks=TPL["gws"],
+        project=lambda g: project(ctx, g, 3, {"use_flags": False})["players"], history_dir=HIST), record_build_warning)
+    review, chip_ledger, template = sections["review"], sections["chip_ledger"], sections["template"]
+    vs_model, journal = sections["vs_model"], sections["journal"]
 
 
 def track_set_pieces():
@@ -2366,9 +2000,8 @@ def write_output():
 
 STEPS = (fetch_fpl, load_sources, prepare_context, project_players, read_squad, build_player_stats, make_plans,
          measure_accuracy, log_weekly_accuracy, score_head_to_head, check_absence_rule, find_biggest_misses,
-         list_chips_and_gameweeks, coach_chips, build_live_gameweek, build_field_and_leagues, build_league_odds, build_weekly_review,
-         build_chip_ledger, score_decisions, define_log_helpers, track_template, build_season_ledger,
-         score_you_vs_model, build_decision_journal, track_set_pieces, build_team_trends, build_afg_suggestion,
+         list_chips_and_gameweeks, coach_chips, build_live_gameweek, build_field_and_leagues, build_league_odds, fill_live_xp_column,
+         fetch_past_picks, define_log_helpers, save_template_sample, review_season, track_set_pieces, build_team_trends, build_afg_suggestion,
          log_news_history, keep_returners, track_prices, rate_squad, fetch_watch_teams, assemble_output,
          fetch_badges, write_shot_maps, write_role_shifts, write_styles, build_this_week, read_source_stamps, build_model_track, build_fpl_school,
          build_source_health, publish_league_awards, write_output)
