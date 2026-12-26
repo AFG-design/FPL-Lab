@@ -7,11 +7,11 @@ const THEME = {
     THEME.paint();
   },
   // the phone's status bar and browser chrome follow the theme: on every paint, so a page that opens in light mode
-  // (saved choice) gets the light colour too, not only after a toggle. Colours are the two themes' --bg.
+  // (saved choice) gets the light colour too, not only after a toggle. Colours are the two themes' --head.
   paint() {
     const light = THEME.get() === "light";
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = light ? "#f5f5f6" : "#111214";
+    if (meta) meta.content = light ? "#ffffff" : "#111214";
     document.querySelectorAll("[data-theme-toggle]").forEach(b => {
       b.setAttribute("aria-pressed", String(light));
       b.setAttribute("aria-label", "Light mode");
