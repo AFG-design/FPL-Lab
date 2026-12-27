@@ -1171,7 +1171,7 @@ PLANNER_FLOWS = r"""async () => {
     for (const k of names) {
       const b = row().find(x => x.dataset.choice === k), shown = num(b.querySelector("b").textContent), label = b.querySelector("span").textContent;
       b.click();
-      const now = SB.moves.filter(m => m.gw === PG[0]).length, real = sandboxSummary().gain - (wait ? wait.gain : 0);
+      const now = SB.moves.filter(m => m.gw === PG[0]).length, real = r1(r1(sandboxSummary().gain) - r1(wait ? wait.gain : 0));   // as shown, to one decimal
       if (!near(real, shown)) out.push(`${label}: the row says ${shown}, the plan gains ${real.toFixed(2)}`);
       if (label !== (now ? `${now} move${now === 1 ? "" : "s"}` : "Wait")) out.push(`${label}: the plan makes ${now} moves this gameweek`);
       if (row().find(x => x.dataset.choice === k).getAttribute("aria-pressed") !== "true") out.push(`${label}: not shown as chosen`);

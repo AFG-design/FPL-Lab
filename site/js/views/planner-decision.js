@@ -22,6 +22,8 @@ const nMoves = n => `${n} move${n === 1 ? "" : "s"}`;
 const andList = a => a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}`;
 const gainCls = x => x > 0.05 ? "up" : x < -0.05 ? "down" : "";
 const screenW = () => typeof innerWidth === "number" ? innerWidth : 1280;
+// a gain against another, from the figures as shown to one decimal, so the row, Details and Compare always add up
+const gainDiff = (a, b) => r1(r1(a) - r1(b));
 const nowMoves = mv => mv.filter(m => m.gw === PG[0]);
 
 /* ---------- the row ---------- */
@@ -79,23 +81,24 @@ const laterInDetails = moves => { const l = laterMoves(moves); return screenW() 
 const moveSpan = g => `<small>xP ${g === PG[PG.length - 1] ? `in GW${g}` : `to GW${PG[PG.length - 1]}`}</small>`;
 function movesHTML(moves, edit) {
   const now = nowMoves(moves), later = laterMoves(moves), weeks = [...new Set(later.map(m => m.gw))].sort((a, b) => a - b);
-  const rows = l => l.map(m => moveRow(m, moves, edit)).join(""), open = MOVES.later ?? (!now.length || (screenW() > 1000 && !D.squad.some(s => flagged(P[s.id]))));   // a flag's note needs the room beside the pitch
+  const rows = l => l.map(m => moveRow(m, moves, edit)).join(""), open = MOVES.later ?? (!now.length || (screenW() > 1000 && !(TEAM.on && TEAM.plan && !SB.auto) && !D.squad.some(s => flagged(P[s.id]))));   // a flag, or the note on your own plan, needs the room beside the pitch
   return `${now.length ? `<div class="mv-wk"><h4><span>GW${PG[0]}</span>${moveSpan(PG[0])}</h4>${rows(now)}</div>` : ""}
     ${later.length && !laterInDetails(moves) ? `<details class="mv-later" ${open ? "open" : ""}><summary>Then ${weeks.map(g => `${nMoves(later.filter(m => m.gw === g).length)} in GW${g}`).join(", ")} <small>can still change</small></summary>${rows(later)}</details>` : ""}`;
 }
 
 /* ---------- the words ---------- */
-// Why now, or why not. Differences are taken between the figures as shown (r1), so they always match the row above.
-function decisionWhy(c, pick, wait, cur, gain, on) {
+// Why now, or why not. Differences are taken between the figures as shown (gainDiff), so they always match the row above.
+function decisionWhy(c, pick, wait, cur, total, on) {
   const ask = D.plan_rules?.min_profit, ref = wait ? wait.gain : 0, w0 = pick.sc.weeks[0];
   if (on && cur !== pick) {
-    const d = r1(r1(pick.gain - ref) - r1(gain));
+    const d = gainDiff(pick.gain, total);
+    if (!SB.moves.length) return `No transfers in any of these weeks.${d > 0.05 ? ` The model's pick scores ${f1(d)} more.` : ""}`;   // not the row's Wait, which moves later
     return d > 0.05 ? `The model's pick scores ${f1(d)} more.` : d < -0.05 ? `Scores ${f1(-d)} more than the model's pick, for a different set of moves.` : "Scores the same as the model's pick.";
   }
   if (w0.hits) return `Takes ${w0.hits === 1 ? "one hit" : `${w0.hits} hits`} (−${4 * w0.hits}), already counted. Without it, you can't field eleven players with a chance of playing.`;
   if (!wait) return "";
   if (pick.n) return w0.ft >= 5 ? `You hold ${w0.ft} free transfers, the limit: waiting wastes one.` : `Waiting would give you ${Math.min(5, w0.ft + 1)} free transfers next week, but these moves are worth more.`;
-  const best = c.list.filter(x => x.n).sort((a, b) => b.gain - a.gain)[0], d = best ? r1(best.gain - ref) : null;
+  const best = c.list.filter(x => x.n).sort((a, b) => b.gain - a.gain)[0], d = best ? gainDiff(best.gain, ref) : null;
   // the pick is made on the optimiser's own total, which also counts the bench and weighs later weeks a little less
   const why = d == null ? "No legal move fits your budget and settings." : d <= 0.05 ? "No move now beats waiting."
     : ask != null && d < ask ? `The best move now gains only ${f1(d)}, and we ask for ${f1(ask)}.` : `The best move now gains ${f1(d)} here, but not enough once your bench and less certain later weeks are weighed.`;
@@ -120,7 +123,7 @@ function decisionRow(c, pick, wait, cur) {
   const ref = wait ? wait.gain : 0;
   if (c.list.length < 2) return "";
   return `<div class="dec-row" style="--n:${c.list.length}" role="group" aria-label="Moves in GW${PG[0]}: projected points against ${wait ? "waiting a week" : "no transfers"}">${c.list.map(x => {
-    const v = x === wait ? "0" : sgn(x.gain - ref), name = x.n ? nMoves(x.n) : "Wait";
+    const v = x === wait ? "0" : sgn(gainDiff(x.gain, ref)), name = x.n ? nMoves(x.n) : "Wait";
     return `<button type="button" data-choice="${x.k}" aria-pressed="${x === cur}" ${SOLVE.busy ? "disabled" : ""} class="${x === pick ? "rec" : ""}" aria-label="${name}, ${v}${x === pick ? ", the model's pick" : ""}"><span>${name}</span>${x === pick ? `<i aria-hidden="true">★</i>` : ""}<b>${v}</b></button>`;
   }).join("")}</div>`;
 }
@@ -129,22 +132,22 @@ function moveDecision(sum) {
   const cur = c && on ? c.list.find(x => sameMoves(x.moves, SB.moves)) : null, ref = wait ? wait.gain : 0;
   const moves = on ? SB.moves : pick ? pick.moves : [], n = nowMoves(moves).length, sc = on || !pick ? sum : pick.sc, w0 = sc.weeks[0];
   // the plan on screen; the same moves as a button in the row show that button's figure
-  const total = (cur || (on ? sum : pick || sum)).gain, gain = total - ref;
+  const total = (cur || (on ? sum : pick || sum)).gain, gain = gainDiff(total, ref);
   const home = homeTeam().locked, same = home && sameAsHome(), over = on ? lockProblem() : "", locked = on && same, chip = Object.entries(SB.chips || {}).map(([k, g]) => `${CHIP_NAME[k]} in GW${g}`);
-  const optimise = l => `<button type="button" class="btn primary opt-go" data-optimise="1">${l}</button>`;
-  const main = SOLVE.busy ? solveBusy() : over ? optimise("Optimise again") : !on ? optimise("Optimise my team")
-    : locked ? `<button type="button" class="btn primary opt-go" data-howto="${g0}">${howtoLabel(g0)}</button>` : `<button type="button" class="btn primary opt-go" data-lockin="1">Lock in</button>`;
-  const say = over ? "Finds the best plan at today's prices." : !on ? "Shows the plan on the pitch. Nothing changes on FPL." : locked ? "Locked in. Home shows this team." : home ? "Home shows an earlier version you locked in." : "Home shows your FPL team until you lock this in.";
-  const what = optSay();
   // your FPL team is on the pitch but you have a plan of your own (the Planner opens this way after a reload): say so, and
   // offer the way back, so the model's pick isn't taken for it. The build's own plan, never used, isn't yours.
-  const mine = !on && TEAM.plan && !SB.auto ? TEAM.plan.moves : null;
+  const mine = !on && TEAM.plan && !SB.auto ? TEAM.plan.moves : null, mineLocked = !!mine?.length && home && sameMoves(mine, homeTeam().plan.moves);
+  const optimise = l => `<button type="button" class="btn primary opt-go" data-optimise="1">${l}</button>`;
+  const main = SOLVE.busy ? solveBusy() : over ? optimise("Optimise again") : mineLocked ? `<button type="button" class="btn primary opt-go" data-teamview="plan">Show my plan</button>` : !on ? optimise("Optimise my team")
+    : locked ? `<button type="button" class="btn primary opt-go" data-howto="${g0}">${howtoLabel(g0)}</button>` : `<button type="button" class="btn primary opt-go" data-lockin="1">Lock in</button>`;
+  const say = over ? "Finds the best plan at today's prices." : mineLocked ? "Then follow the steps to make its moves on FPL." : !on ? "Shows the plan on the pitch. Nothing changes on FPL." : locked ? "Locked in. Home shows this team." : home ? "Home shows an earlier version you locked in." : "Home shows your FPL team until you lock this in.";
+  const what = optSay();
   const title = !on && !pick ? "Find your best moves" : n ? `Make ${nMoves(n)} now` : "Wait this week";
   const label = on ? (cur && cur === pick ? "Your plan, the model's pick" : "Your plan") : pick ? "Model's pick" : `GW${g0}`;
-  const why = over ? "" : c ? decisionWhy(c, pick, wait, cur, gain, on)
+  const why = over ? "" : c ? decisionWhy(c, pick, wait, cur, total, on)
     : optLimits().length ? `Set in Options: ${optLimits().map(esc).join(", ")}. Optimise to compare waiting with making moves on those terms.`
       : `This update has no ready-made plan for these ${PG.length} gameweeks. Optimise works one out here in your browser.`;
-  const acts = [mine?.length ? `<button type="button" class="btn sm" data-teamview="plan">Show my plan</button>` : "",
+  const acts = [mineLocked ? `<button type="button" class="btn sm" data-optimise="1">Optimise my team</button>` : mine?.length ? `<button type="button" class="btn sm" data-teamview="plan">Show my plan</button>` : "",
     on && !over && !locked && c && cur !== pick ? `<button type="button" class="btn sm" ${c.solved ? `data-choice="${pick.k}"` : `data-optimise="1"`}>Use the model's pick</button>` : "",
     on && !over && !c ? `<button type="button" class="btn sm" data-optimise="1">Optimise again</button>` : "",
     home ? `<button type="button" class="btn sm" data-unlock="1">Unlock</button>` : "",
@@ -156,7 +159,7 @@ function moveDecision(sum) {
       ${(on ? moves.length && (n || !c) : n) && !over ? `<p class="dec-gain"><b class="${gainCls(gain)}">${sgn(gain)}</b><small>projected points<br>vs ${wait ? "waiting a week" : "no transfers"}</small></p>` : ""}</div>
     ${c ? decisionRow(c, pick, wait, cur) : ""}
     ${over ? `<p class="dec-flag bad"><b>${esc(over)}</b> FPL won't accept it until that's fixed.</p>` : why ? `<p class="dec-why">${why}</p>` : ""}
-    ${mine?.length ? `<p class="dec-why">Your own plan, ${nMoves(mine.length)} over ${planSpan(g0)}, is still saved.</p>` : ""}
+    ${mine?.length ? `<p class="dec-why">Your own plan (${nMoves(mine.length)}) is ${mineLocked ? "locked in" : "still saved"}.</p>` : ""}
     ${decisionFlags(on || pick ? moves : null)}
     ${moves.length ? `<div class="mv-list">${movesHTML(moves, on && !SOLVE.busy)}</div>` : ""}
     ${on || pick ? decisionDetails({ c, pick, wait, on, moves, sc, w0, total, same }) : ""}
@@ -164,13 +167,15 @@ function moveDecision(sum) {
     ${acts && !SOLVE.busy ? `<div class="acts">${acts}</div>` : ""}
   </section>`;
 }
+// The pick's margin is measured on the optimiser's own total (bench counted, later weeks weighed a little less), not on
+// the figures in the row, so a choice with more moves can show more than the margin above it: the text says why.
 function decisionDetails({ c, pick, wait, on, moves, sc, w0, total, same }) {
   const margin = D.plan_rules?.recommend_margin, ref = wait ? wait.gain : 0, later = laterMoves(moves), folded = laterInDetails(moves), weeks = [...new Set(later.map(m => m.gw))];
-  const more = c?.list.filter(x => x.n > pick.n).sort((a, b) => b.gain - a.gain)[0], d = more ? r1(r1(more.gain - ref) - r1(pick.gain - ref)) : 0;
+  const more = c?.list.filter(x => x.n > pick.n).sort((a, b) => b.gain - a.gain)[0], d = more ? gainDiff(more.gain, pick.gain) : 0;
   const free = `${w0.hits ? `${nMoves(w0.n)}, ${w0.ft} free` : `${w0.n} of ${w0.ft} free used`}${w0.hits ? ` · <span class="down">${w0.hits} hit${w0.hits === 1 ? "" : "s"} (−${4 * w0.hits})</span>` : ""} · ${w0.bank < 0 ? `<span class="down">${money(-w0.bank)} over</span>` : `${money(w0.bank)} left`}`;
   return `<details class="dec-det" data-pefold="weeks" ${PE.weeks ? "open" : ""}><summary><span class="note">${free}</span><span class="dec-more">${folded ? `${weeks.length === 1 ? `GW${weeks[0]}` : "Later"} moves, details` : "Details"}</span></summary><div class="dec-body">
     ${folded ? `<div class="mv-wk"><h4><span>${andList(weeks.map(g => `GW${g}`))}</span><small>can still change</small></h4>${later.map(m => moveRow(m, moves, on && !SOLVE.busy)).join("")}</div>` : ""}
-    ${c && c.list.length > 1 && margin != null ? `<p class="note">★ is the model's pick: the fewest moves within ${f1(margin)} points of the best.${d > 0.05 ? ` Making ${more.n} projects ${f1(d)} more, too little to use another transfer.` : ""}</p>` : ""}
+    ${c && c.list.length > 1 && margin != null ? `<p class="note">★ is the model's pick: the fewest moves within ${f1(margin)} points of the best.${d <= 0.05 ? "" : ` Making ${more.n} projects ${f1(d)} more${d > margin ? " here, but not once your bench and less certain later weeks are weighed." : ", too little to use another transfer."}`}</p>` : ""}
     ${wait?.moves.length ? `<p class="note">Waiting still makes moves in later weeks, so it already gains ${f1(wait.gain)} on never transferring. This plan gains ${f1(total)}. The difference is what acting now is worth.</p>` : ""}
     <p class="note">Gains cover ${planSpan(PG[0])}, ${GAIN_NOTE()}.</p>
     ${pvSolveNote(pick && !c.solved ? D.plans[pick.k] : null)}${pvIfFixtures()}

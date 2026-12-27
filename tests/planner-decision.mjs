@@ -46,7 +46,7 @@ test("before you optimise: the build's plans in a row against waiting, which is 
   assert.deepEqual(r.map(x => x.rec), [false, true, false]);
   assert.ok(r.every(x => !x.on));
   const want = run(`(() => { const g = k => pvKeyScore(k); return gainVsNone(g("one").sc, pvBase()) - gainVsNone(g("roll").sc, pvBase()); })()`);
-  assert.equal(r[1].v, run(`sgn(${want})`));
+  assert.equal(r[1].v, run(`(() => { const g = k => r1(gainVsNone(pvKeyScore(k).sc, pvBase())); return sgn(g("one") - g("roll")); })()`), "the figures as shown add up");
   assert.ok(want > 0 && want < run(`gainVsNone(pvKeyScore("one").sc, pvBase())`), "waiting makes its move later, so it isn't worth nothing");
   assert.match(text(html), /Model's pick Make 1 move now .* vs waiting a week/);
   assert.match(html, /data-optimise="1">Optimise my team/);
@@ -149,6 +149,29 @@ test("your FPL team on the pitch with a plan of your own saved: it says so and o
   assert.doesNotMatch(panel(run), /Show my plan/);
   run(`TEAM.on = false; teamFirst(); useChoice("two"); TEAM.on = true; teamFirst()`);
   const html = panel(run);
-  assert.match(text(html), /Model's pick .*Your own plan, 2 moves over GW10–GW11, is still saved\./);
+  assert.match(text(html), /Model's pick .*Your own plan \(2 moves\) is still saved\./);
   assert.match(html, /data-teamview="plan">Show my plan/);
+});
+
+test("a plan you've locked in: after a reload the main button leads back to it, not to a new one", () => {
+  const run = app();
+  run(`S.view = "planner"; S.pview = "edit"; useChoice("two"); lockPlan(); TEAM.on = true; teamFirst()`);
+  const html = panel(run);
+  assert.match(text(html), /Your own plan \(2 moves\) is locked in\./);
+  assert.match(html, /class="btn primary opt-go" data-teamview="plan">Show my plan/);
+  assert.equal([...html.matchAll(/btn primary/g)].length, 1);
+});
+
+test("no transfers at all isn't the row's Wait, and the panel says so", () => {
+  const run = app();
+  run(`setPlan([], "custom"); TEAM.on = false`);
+  const html = panel(run);
+  assert.ok(row(html).every(x => !x.on));
+  assert.match(html, /No transfers in any of these weeks\. The model's pick scores [\d.]+ more\./);
+});
+
+test("more moves that show more than the margin above the pick are never called too little", () => {
+  const run = app(), note = gap => { run(`CHOICE.key = choiceKey(); CHOICE.rec = "a"; CHOICE.list = [["w", 0, 1], ["a", 1, 3], ["b", 2, 3 + ${gap}]].map(([k, n, gain]) => ({ k, n, gain, moves: [], solved: null, sc: pvBase() }))`); return text(panel(run)); };
+  assert.match(note(1), /Making 2 projects 1\.0 more, too little to use another transfer/);
+  assert.match(note(1.8), /Making 2 projects 1\.8 more here, but not once your bench and less certain later weeks are weighed/);
 });

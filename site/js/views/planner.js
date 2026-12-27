@@ -656,7 +656,7 @@ function plannerDraft() {
   const ask = `<span class="rb-ask">${diff.valid ? `<button type="button" class="btn sm" data-rbleave="save">Save</button>` : ""}<button type="button" class="btn sm" data-rbleave="drop">Throw away</button><button type="button" class="btn sm" data-rbleave="stay">Keep editing</button></span>`;
   const why = diff.over.length ? `More than 3 players from ${diff.over.join(", ")}` : diff.bank < -0.001 ? `${money(-diff.bank)} over budget` : "";
   const say = RB.ask ? `<b>GW${g} has unsaved changes.</b> <span class="rb-wideonly">${ask}</span>`
-    : busy ? "Finding the best players for the money. Usually 5 to 20 seconds."
+    : busy ? "Finding the best players for the money. Usually 5 to 20 seconds, longer with a chip set."
     : why ? `<b class="down">${why}.</b> ${RB.msg ? esc(RB.msg) : `Take someone else out, or pick ${diff.over.length ? "from another club" : "a cheaper player"}.`}`
     : RB.msg ? esc(RB.msg)
     : diff.empty ? "<b>Pick a player for each gap</b>, or let it fill them for you."
@@ -762,7 +762,7 @@ function solveTick() {
 const solveBusy = () => `<span class="opt-busy" role="status"><span class="opt-spin" aria-hidden="true"></span>Optimising… <span class="solve-secs">${Math.round((performance.now() - (SOLVE.at || performance.now())) / 1000)}s</span></span>${pool.off ? "" : `<button type="button" class="btn sm" data-optstop="1">Stop</button>`}`;
 // what the last solve or edit did, beside the main button; "" when the panel already shows it (a new plan)
 function optSay() {
-  if (SOLVE.busy) return "Comparing waiting with making moves, over every week of the plan. Usually 5 to 20 seconds.";
+  if (SOLVE.busy) return "Comparing waiting with making moves, over every week of the plan. Usually 5 to 20 seconds, longer with a chip set.";
   if (SOLVE.key === optResKey() && /^Re-plan failed/.test(SOLVE.msg)) return `<b>${esc(SOLVE.msg.replace("Re-plan failed", "Couldn't optimise"))}</b>`;
   if (SOLVE.key === optResKey() && SOLVE.msg === "stopped") return "Stopped. Your plan hasn't changed.";
   if (RB.msg) return esc(RB.msg);   // what became of your last edit: saved, or dropped and why
