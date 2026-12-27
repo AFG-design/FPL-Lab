@@ -172,6 +172,32 @@ What has been tested on the projection model, with results, so ideas aren't re-t
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
 
+## 27 Dec 2026 — FL-321: predicted line-ups, the test agreed before the data (accuracy change, pre-registered; judged after GW23)
+Rules agreed with the owner on 27 Dec, before GW18's deadline. Nothing live changes until this passes.
+- **Earlier results** (searched "predicted line-up", "lineup", "start chance", "xmins_sell", "crowd selling"): predicted line-ups
+  have never been tested. Nearest: FL-131 (late selling, 13 Dec) and FL-310 (crowd selling and player odds) as start signals,
+  neither adopted.
+- **Question:** does PitchAPI's predicted line-up make our start chances for the next gameweek more accurate? Later gameweeks are untouched.
+- **Kind:** accuracy change. **Variants:** V1 25% line-up, V2 50%. A player in it counts as 0.86, one left out as 0.11.
+- **Where the rates come from:** GW17, 14 clubs, unflagged players: 132 of 154 in the line-up started, 22 of 199 left out did. So GW17
+  isn't scored. The 0.08 first discussed counted ruled-out players as well, and FPL's flag already decides those.
+- **Order:** FPL's flag wins, then the line-up, then each club is made to add up to one XI (`xi_w`). Being in the line-up never lowers a
+  chance and being left out never raises one, so a 95% starter isn't marked down to 0.86 for being in it.
+- **Which line-up:** the one saved 3 hours before the deadline, else 24 hours. Neither saved: the gameweek isn't counted and the test runs
+  one longer. A club without eleven matched players, or without exactly one finished match, is left out that week.
+- **Pass:** start-chance Brier 95% range wholly below zero, and next-gameweek squared miss no worse on average. Pool: players with minutes
+  in the 3 gameweeks before. Range from resampling whole club-matches, because a club's eleven places link its players. If both pass, the
+  lower Brier goes live.
+- **Looks:** after 6 counted gameweeks (GW18–23), then only if unclear after 12 (GW18–29). Both versions clearly worse at the first look, or
+  still unclear at the second: don't adopt, stop collecting, drop the idea. No scores are printed before a look is due.
+- **One-off exception to `docs/model-changes.md`:** no past season has saved predicted line-ups, so steps 3 to 5 can't judge this on 2024/25
+  and 2025/26. This season's test replaces them, for this change only. A pass is therefore **Adopt as Marginal**, re-checked at season end.
+- **How often luck would pass it** (`--null 1000`, GW11–16, true effect set to nil): V1 2.7%, V2 3.1%, either 3.7%, on start chance alone.
+- **Before the rules, GW17 only (not part of the test):** Brier V1 `−0.0101 [−0.0203, −0.0007]`, V2 `−0.0119 [−0.0313, +0.0055]`. The rates
+  were set on the same matches, so this flatters both.
+- **If it goes live:** one line in the player panel, a club without a line-up named on Data health, and locked-in plans untouched.
+- **Run it:** `python3 scripts/fetch_raw.py && python3 tools/pred_lineups_eval.py`.
+
 ## 26 Dec 2026 — FL-377: planning 6 or 8 gameweeks ahead instead of 5 (planner setting, pre-registered; Don't adopt, keep 5)
 Rules agreed with the owner on 26 Dec and committed before any run. No model change.
 - **Earlier results** (searched "plan length", "plan-gws", "PLAN_GWS", "horizon", "decay"): plan length has never been
