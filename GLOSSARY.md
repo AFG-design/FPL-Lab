@@ -113,6 +113,11 @@ What a plan is projected to score above the best plan that makes no move this ga
 later, so this is smaller than the gain over never making a transfer, which Compare shows as "vs none".
 _Avoid_: gain on its own, profit
 
+**Try a move**:
+The best plan built around one swap you choose, set against the model's pick, with as many moves this gameweek as the pick
+makes. It answers "what does he cost me?". Nothing in your plan changes until you use it.
+_Avoid_: simulate, what-if
+
 **Season review**:
 How your past decisions turned out, gameweek by gameweek: transfers, captains, chips and lineups, against what was known
 before each deadline and against the model.

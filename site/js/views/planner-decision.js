@@ -118,6 +118,123 @@ function decisionFlags(moves) {
   return `<p class="dec-flag${out.length ? " bad" : ""}"><b>${head}</b> ${ps.length === 1 && ps[0].news ? `${esc(ps[0].news)}. ` : ""}${does}</p>`;
 }
 
+/* ---------- try a move (FL-386) ---------- */
+// Tap a player, try a replacement: the best plan built around that swap, against the model's pick (the ★ in the row).
+// The swap is booked (rules.bookings) and the rest is solved again with your own settings, making as many moves this
+// week as the pick does (more only when the swap can't be paid for otherwise), so the difference is the swap's and not
+// an extra transfer's. Nothing of yours changes until you press Use this plan.
+//   - No row for these settings yet (a chip or rule set, no plans in the data): the pick is found first, and kept as the
+//     row, so there's always something to compare with. If that fails, or no plan fits the swap, the card says why.
+//   - The swap is already in the pick: said so, nothing is solved.
+//   - A player your plan signed: the transfer that brought him in is booked too, or replaced if it's the same gameweek.
+//   - A player your plan sells that same week: there's nothing to buy, so his row says Swap in and edits by hand.
+//   - A Free Hit week, or a team with unsaved changes: there's no Try there (a Free Hit's moves can't be booked), only
+//     Swap in. The plan or settings change while it runs, or you leave the player: it's stopped and dropped.
+const SWAP = { n: 0, busy: false, key: "" };
+const tryKey = () => JSON.stringify([D.meta.built, sbKey(), PG, SB.rules, SB.ov, SB.chips, OPT.keep, TEAM.on, SB.moves]);
+const tryOpen = () => SWAP.out != null && SWAP.out === SB.sel && SWAP.gw === SB.gw && SWAP.key === tryKey();
+const canTry = (g, inn = null) => !rbDirty() && SB.chips?.freehit !== g && !SB.moves.some(m => m.gw === g && m.out === inn);
+function tryStop() { if (!SWAP.busy) return; SWAP.n++; SWAP.busy = false; SWAP.out = null; stopSolve(); }
+// the transfers to book for "sell out, buy inn in gw": your plan's earlier ones that he needs, then the swap itself
+function tryBookings(gw, out, inn) {
+  const before = [], from = (o, g) => SB.moves.filter(m => m.in === o && m.gw <= g).sort((a, b) => b.gw - a.gw)[0];
+  let o = out, m = from(o, gw);
+  if (m?.gw === gw) { o = m.out; m = from(o, gw - 1); }
+  const swap = { gw, out: o, in: inn };
+  for (; m; m = from(m.out, m.gw - 1)) before.unshift({ gw: m.gw, out: m.out, in: m.in });
+  return [...before, swap];
+}
+async function tryMove(out, inn) {
+  if (SOLVE.busy) return toast("Optimise is still running. Try him when it's done, or stop it first.");
+  tryStop();
+  const g = SB.gw, g0 = PG[0], id = ++SWAP.n, book = tryBookings(g, out, inn), swap = book[book.length - 1], chips = SB.chips || {};
+  Object.assign(SWAP, { busy: true, at: performance.now(), key: tryKey(), gw: g, out, in: inn, swap, err: "", res: null, same: false, first: !planChoices() });
+  const live = () => SWAP.n === id && SWAP.busy, done = o => { if (live()) { Object.assign(SWAP, o, { busy: false }); render(); } };
+  render(); setTimeout(tryTick, 500);
+  try {
+    if (SWAP.first) {
+      const res = await optimiseMoves(S.mode, optInputs());
+      if (!live() || !tryOpen()) return;
+      keepChoices(res); SWAP.first = false; render();
+    }
+    const c = planChoices(), pick = c.list.find(x => x.k === c.rec);
+    if (pick.moves.some(m => m.gw === g && m.out === swap.out && m.in === inn)) return done({ same: true, pick: pick.k });
+    const base = optInputs().rules, clash = b => book.some(x => x.out === b.out || x.in === b.in);
+    const rules = { ...base, bookings: [...(base.bookings || []).filter(b => !clash(b)), ...book] };
+    // a captain you set who is being sold can't be kept from then on
+    const ov = Object.fromEntries(Object.entries(SB.ov).map(([w, o]) => [w, +w >= g && o.cap === swap.out ? { ...o, cap: null } : o]));
+    const free = chips.wildcard === g0 || chips.freehit === g0, booked = rules.bookings.filter(b => b.gw === g0).length;
+    const least = Math.max(pick.n, booked), most = Math.max(least, Math.min(5, D.manager.free_transfers));
+    let r = null, why = null;
+    for (let n = least; !r && n <= (free ? least : most); n++) {
+      try { r = await optimiseMoves(S.mode, { ov, rules, poolExtra: book.map(b => b.in), chips, week1Moves: free ? null : n, skipProfitRule: true }); }
+      catch (e) { if (e.message === "stopped") throw e; why ||= e; }
+      if (!live()) return;
+    }
+    if (!r) throw why;
+    done({ res: asChoice("try", r.moves, r.solved, scoreMoves(r.moves, r.solved, chips), baseScore()), pick: pick.k });
+  } catch (e) { done({ err: e.message || String(e) }); }
+}
+function tryTick() {
+  if (!SWAP.busy) return;
+  document.querySelectorAll(".try-secs").forEach(el => { el.textContent = `${Math.round((performance.now() - SWAP.at) / 1000)}s`; });
+  setTimeout(tryTick, 500);
+}
+const trySwapText = (m, gw) => `${esc(P[m.out].name)} → ${esc(P[m.in].name)}${gw ? ` in GW${m.gw}` : ""}`;
+function tryCard() {
+  if (!tryOpen()) return "";
+  const s = SWAP.swap, left = planLeft(s.gw), alone = xpFrom(s.in, s.gw, left) - xpFrom(s.out, s.gw, left), last = PG[PG.length - 1];
+  const wrap = (top, body, acts) => `<section class="try" id="tryCard" tabindex="-1" aria-label="Trying ${trySwapText(s)}">${top}${body}<div class="acts">${acts}</div></section>`;
+  const head = (v, cls, what) => `<p class="try-h"><b class="${cls}">${v}</b><span><strong>${trySwapText(s, s.gw !== PG[0])}</strong><small>${what}</small></span></p>`;
+  const onlyHim = `<button type="button" class="btn sm" data-rbswap="${s.in}">Just swap him in</button>`, close = `<button type="button" class="btn sm" data-tryclose="1">Close</button>`;
+  if (SWAP.busy) return wrap(head(sgn(alone), gainCls(alone), `his xP against ${esc(P[s.out].name)}'s, ${s.gw === last ? `GW${s.gw}` : `GW${s.gw} to GW${last}`}`),
+    `<p class="note" role="status"><span class="opt-spin" aria-hidden="true"></span> ${SWAP.first ? "Finding the model's pick to compare with" : "Building the best plan around him"}… <span class="try-secs">${Math.round((performance.now() - SWAP.at) / 1000)}s</span></p>`,
+    `${onlyHim}${pool.off ? "" : `<button type="button" class="btn sm" data-trystop="1">Stop</button>`}`);
+  if (SWAP.err) return wrap(`<p class="try-h"><span><strong>${trySwapText(s, s.gw !== PG[0])}: no plan fits</strong></span></p>`, `<p class="note" role="status">${esc(SWAP.err.charAt(0).toUpperCase() + SWAP.err.slice(1))}.</p>`, onlyHim + close);
+  const c = planChoices(), pick = c?.list.find(x => x.k === SWAP.pick);
+  if (!pick) return "";
+  if (SWAP.same) return wrap(`<p class="try-h"><span><strong>${trySwapText(s, s.gw !== PG[0])}</strong></span></p>`, `<p class="note" role="status">The model's pick already makes this move.</p>`, `<button type="button" class="btn sm primary" data-choice="${pick.k}">Use the model's pick</button>${onlyHim}${close}`);
+  const x = SWAP.res, d = gainDiff(x.gain, pick.gain), level = Math.abs(d) <= 0.05;
+  const rest = x.moves.filter(m => !(m.gw === s.gw && m.in === s.in)), now = nowMoves(rest), later = rest.length - now.length, hits = x.sc.weeks.reduce((a, w) => a + w.hits, 0);
+  const extra = x.n > pick.n ? ` It makes ${nMoves(x.n)} in GW${PG[0]}, the pick ${pick.n || "none"}.` : "";
+  const also = rest.length ? `With it: ${andList([...now.map(m => trySwapText(m)), later && `${nMoves(later)} later`].filter(Boolean))}.` : "No other moves with it.";
+  return wrap(head(level ? "±0.0" : sgn(d), level ? "" : gainCls(d), "projected points against the model's pick, with the best plan around this move"),
+    `<p class="note" role="status">${also}${extra}${hits ? ` Takes ${hits === 1 ? "one hit" : `${hits} hits`} (−${4 * hits}), already counted.` : ""}${d > 0.05 ? " The pick also weighs your bench and less certain later weeks, which these points don't show." : ""}</p>`,
+    `<button type="button" class="btn sm primary" data-tryuse="1">Use this plan</button>${onlyHim}${close}`);
+}
+function tryUse() {
+  if (!tryOpen() || !SWAP.res) return;
+  const { moves, solved } = SWAP.res;
+  SWAP.out = null; setPlan(moves, "custom", solved); SB.sel = null;
+}
+
+/* ---------- a chip for the gameweek on the pitch (FL-386) ---------- */
+// The chips you can still play in gameweek g, beside the pitch. Choosing one, or taking it off, works the plan out again
+// with it; Undo takes both back, and so does stopping it or finding no plan, so a chip is never left on a plan that
+// wasn't made for it. No chip data: nothing is shown. None open that week: says from when, or that none are left.
+function chipControl(g) {
+  const all = D.chips || [], have = chipAt(g), open = Object.keys(CHIP_NAME).filter(k => chipWindow(k, g));
+  if (!all.length) return "";
+  if (SOLVE.busy) return `<span class="note chip-ctl">Optimising… <span class="solve-secs">${Math.round((performance.now() - (SOLVE.at || performance.now())) / 1000)}s</span></span>`;
+  if (have) return `<button type="button" class="btn sm chip-ctl" data-chipset="" aria-label="Take ${CHIP_NAME[have]} off GW${g}">${CHIP_NAME[have]} ✕</button>`;
+  if (open.length) return `<select class="sel chip-ctl" data-chippick="1" aria-label="Chip in GW${g}"><option value="">Add a chip</option>${open.map(k => `<option value="${k}">${CHIP_NAME[k]}${SB.chips?.[k] ? ` (move from GW${SB.chips[k]})` : ""}</option>`).join("")}</select>`;
+  const next = Math.min(...all.filter(c => c.available && c.from > g).map(c => c.from));
+  return !Number.isFinite(next) ? `<span class="note chip-ctl">No chips left</span>` : PG.includes(next) ? `<button type="button" class="btn sm chip-ctl" data-sbgw="${next}">Chips from GW${next}</button>` : `<span class="note chip-ctl">Chips from GW${next}</span>`;
+}
+async function playChip(k, g) {
+  if (SOLVE.busy) return;
+  const has = chipAt(g), before = () => JSON.stringify(fullPlan());
+  tryStop();
+  setChipPin(k || has, k ? g : null);
+  const back = SB.prev, was = before();
+  await optimiseTeam();
+  if (SOLVE.busy || !back) return;
+  const failed = /^(stopped|Re-plan failed)/.test(SOLVE.msg) && before() === was;
+  if (failed) { SB.prev = back; undoPlan(); SOLVE.key = optResKey(); render(); return toast(SOLVE.msg === "stopped" ? "Stopped. Your plan hasn't changed." : `No plan found with ${CHIP_NAME[k || has]}. Your plan hasn't changed.`); }
+  SB.prev = back; render();
+  toast(k ? `Plan worked out again with ${CHIP_NAME[k]} in GW${g}.` : `Plan worked out again without ${CHIP_NAME[has]}.`);
+}
+
 /* ---------- the panel ---------- */
 function decisionRow(c, pick, wait, cur) {
   const ref = wait ? wait.gain : 0;
@@ -143,7 +260,7 @@ function moveDecision(sum) {
   const say = over ? "Finds the best plan at today's prices." : mineLocked ? "Then follow the steps to make its moves on FPL." : !on ? "Shows the plan on the pitch. Nothing changes on FPL." : locked ? "Locked in. Home shows this team." : home ? "Home shows an earlier version you locked in." : "Home shows your FPL team until you lock this in.";
   const what = optSay();
   const title = !on && !pick ? "Find your best moves" : n ? `Make ${nMoves(n)} now` : "Wait this week";
-  const label = on ? (cur && cur === pick ? "Your plan, the model's pick" : "Your plan") : pick ? "Model's pick" : `GW${g0}`;
+  const label = on ? (cur && cur === pick && !chip.length ? "Your plan, the model's pick" : "Your plan") : pick ? "Model's pick" : `GW${g0}`;
   const why = over ? "" : c ? decisionWhy(c, pick, wait, cur, total, on)
     : optLimits().length ? `Set in Options: ${optLimits().map(esc).join(", ")}. Optimise to compare waiting with making moves on those terms.`
       : `This update has no ready-made plan for these ${PG.length} gameweeks. Optimise works one out here in your browser.`;
@@ -186,5 +303,13 @@ function decisionDetails({ c, pick, wait, on, moves, sc, w0, total, same }) {
 }
 function bindDecision() {
   document.querySelectorAll("[data-choice]").forEach(b => { b.onclick = () => { const k = b.dataset.choice, inRow = !!b.closest(".dec-row"); useChoice(k); render(); (inRow && document.querySelector(`.dec-row [data-choice="${k}"]`) || $("#decH"))?.focus({ preventScroll: true }); }; });
+  const on = (sel, fn) => document.querySelectorAll(sel).forEach(b => { b.onclick = () => fn(b); });
+  if (SWAP.busy && !tryOpen()) tryStop();
+  on("[data-try]", b => { tryMove(SB.sel, +b.dataset.try); $("#tryCard")?.focus({ preventScroll: true }); });
+  on("[data-trystop]", () => { tryStop(); render(); $("#selHead")?.focus({ preventScroll: true }); });
+  on("[data-tryclose]", () => { SWAP.out = null; render(); $("#selHead")?.focus({ preventScroll: true }); });
+  on("[data-tryuse]", () => { tryUse(); render(); $("#decH")?.focus(); });
+  on("[data-chipset]", () => playChip(null, SB.gw));
+  document.querySelectorAll("[data-chippick]").forEach(el => { el.onchange = () => { if (el.value) playChip(el.value, SB.gw); }; });
   document.querySelectorAll(".mv-later").forEach(d => { d.ontoggle = () => { MOVES.later = d.open; }; });
 }

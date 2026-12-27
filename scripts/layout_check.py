@@ -35,6 +35,9 @@ DRAFT_VARIANTS = [
     # FL-385: a choice from the decision panel's row on the pitch, with Details open (no row without plans: the plain panel)
     ("planner", "chosen", "fpl.pview", "edit", """document.querySelector('.dec-row [data-choice]:last-of-type')?.click(); document.querySelector('.dec-det')?.setAttribute('open', '')"""),
     ("planner", "tapped", "fpl.pview", "edit", """document.querySelectorAll('[data-sbp]')[4].click()"""),
+    # FL-386: a tried swap's answer, filled in from the row's last plan so no solve is waited for (no plans: the list alone)
+    ("planner", "trying", "fpl.pview", "edit", """document.querySelectorAll('[data-sbp]')[4].click(); const c = planChoices(), b = document.querySelector('[data-try]:not([disabled])');
+        if (c) { const x = c.list[c.list.length - 1]; Object.assign(SWAP, { busy: false, key: tryKey(), gw: SB.gw, out: SB.sel, in: +b.dataset.try, swap: { gw: SB.gw, out: SB.sel, in: +b.dataset.try }, err: '', same: false, res: x, pick: c.rec }); render(); }"""),
     ("planner", "gap", "fpl.pview", "edit", """document.querySelectorAll('[data-sbp]')[4].click(); document.querySelector('[data-rbout]').click();
         document.querySelector('.rb-empty').click(); document.querySelector('.rb-empty.on') || document.querySelector('.rb-empty').click()"""),
     ("planner", "over-budget", "fpl.pview", "edit", """startRebuild(SB.gw); const o = rbIds().find(i => P[i].pos === 'MID' && !rbSwap(i,
@@ -45,6 +48,7 @@ DRAFT_VARIANTS = [
 DRAFT_STATE = {
     "chosen": "!TEAM.on && !!document.querySelector('.dec-det[open]') && (!planChoices() || !!document.querySelector('.dec-row [aria-pressed=\"true\"]'))",
     "tapped": "!!SB.sel && !!document.querySelector('.rb-sheet .rb-row')",
+    "trying": "!!SB.sel && (!planChoices() || !!document.querySelector('#tryCard [data-tryuse]'))",
     "gap": "rbDiff().empty === 1 && !!document.querySelector('.rb-sheet .rb-row')",
     "over-budget": "rbDiff().bank < 0 && !!document.querySelector('.rb-fix')",
     "ready": "rbDiff().valid && !!document.querySelector('.rb-gain')",

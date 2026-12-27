@@ -594,7 +594,7 @@ function rbMarket(g, out) {
       return `<div class="rb-row" ${out ? `data-cand="${p.id}"` : ""}><div class="rb-who"><button type="button" class="pname linkish" data-p="${p.id}">${esc(p.name)}</button> <span class="muted">${T[p.team].short}${pos === "ALL" ? " · " + p.pos : ""}</span>${rbTag(p)}<small>${GWS.filter(x => x >= g).slice(0, 3).map(x => fxFor(p.team, x).map(oppTxt).join("+") || "–").join(", ")}</small></div>
         <div class="rb-n"><b>${f1(byGw ? x1 : v)}</b><small>${byGw || base == null ? `${byGw ? `GW${g}` : `${H}-GW`} xP` : `<span class="${v > base ? "up" : "down"}">${sgn(v - base)}</span>`}</small></div>
         <div class="rb-n"><b>${money(p.price)}</b><small class="${short > 0.001 ? "down" : ""}">${short > 0.001 ? `${money(short)} short` : `${money(Math.max(0, -short))} left`}</small></div>
-        <button type="button" class="btn sm" ${out ? `data-rbswap="${p.id}"` : `data-rbadd="${p.id}"`} ${full ? "disabled" : ""} aria-label="${full ? `You already have 3 from ${esc(T[p.team].name)}` : out ? `Swap in ${esc(p.name)} for ${esc(P[out].name)}` : `Add ${esc(p.name)}`}">${full ? "3 owned" : out ? "Swap in" : "Add"}</button></div>`;
+        <button type="button" class="btn sm" ${!out ? `data-rbadd="${p.id}"` : canTry(g, p.id) ? `data-try="${p.id}"` : `data-rbswap="${p.id}"`} ${full ? "disabled" : ""} aria-label="${full ? `You already have 3 from ${esc(T[p.team].name)}` : out ? `${canTry(g, p.id) ? "Try" : "Swap in"} ${esc(p.name)} for ${esc(P[out].name)}` : `Add ${esc(p.name)}`}">${full ? "3 owned" : !out ? "Add" : canTry(g, p.id) ? "Try" : "Swap in"}</button></div>`;
     }).join("") || `<p class="muted">No players match.</p>`}</div>`;
 }
 /* ---------- the draft on screen ---------- */
@@ -813,7 +813,7 @@ function plannerEditor() {
     <div class="plan-dec">${moveDecision(sum)}</div>
     <div class="plan-pitch">
       <div class="gwsel" role="group" aria-label="Gameweek">${plGwButtons(g)}</div>
-      <div class="bar lu-bar">${head}<span class="note plan-tip">Tap a player to swap, captain or bench him</span></div>
+      <div class="bar lu-bar">${head}<span class="note plan-tip">Tap a player to try a swap</span>${chipControl(g)}</div>
       ${lineupBehindNote(g, wk.sq)}
       ${pitch(t.xi, t.bench, g, { cap: t.cap, vice: t.vice, act: "sbp", sel: SB.sel, fresh, run: 3, keyFold: true })}
     </div>
@@ -837,7 +837,7 @@ function selPanel() {
   return `<div class="bar"><h3 id="selHead" tabindex="-1">${esc(p.name)} <span class="muted">${T[p.team].short} · sells for ${money(rbSellVal(id, g))}</span></h3><button type="button" class="btn sm" data-cancel="1">Close</button></div>
     <div class="acts rb-pacts"><button type="button" class="btn sm rb-take" data-rbout="${id}">Take out</button>${lineup}</div>
     ${set ? `<p class="note rb-set">You chose to ${inXI ? "start" : "bench"} him in GW${g}.</p>` : ""}
-    ${edit ? "" : pickHint(id)}<h4 class="rb-h4">Or swap him for</h4>${rbMarket(g, id)}`;
+    ${edit ? "" : tryCard() || pickHint(id)}<h4 class="rb-h4">${!canTry(g) ? "Or swap him for" : tryOpen() ? "Try someone else" : "Try a swap"}</h4>${rbMarket(g, id)}`;
 }
 // Bookings are squad-scoped rules. Keep out-of-horizon bookings visible so the manager can edit them.
 function bookedTransfersHTML() {
@@ -1164,17 +1164,21 @@ async function optimiseMoves(mode, { ov = {}, rules = SB.rules, poolExtra = [], 
   return { ...finish(res), none, choices: row };
 }
 // Solve in the browser with your options (optimiseTeam calls this when the build's own plan doesn't already answer it).
+// "Keep my moves": they become booked transfers for this solve (a Free Hit week's moves can't be booked, so they're left
+// to the solver); a move already booked isn't booked twice. Shared by Optimise and Try, which must ask the same question.
+function optInputs() {
+  const chips = SB.chips || {}, has = SB.rules.bookings || [];
+  const mine = OPT.keep ? SB.moves.filter(m => chips.freehit !== m.gw && PG.includes(m.gw) && !has.some(b => b.gw === m.gw && b.in === m.in && b.out === m.out)) : [];
+  return { ov: SB.ov, rules: mine.length ? { ...SB.rules, bookings: [...has, ...mine] } : SB.rules, poolExtra: SB.moves.map(m => m.in), chips, fewest: true, choices: true };
+}
 async function runReplan() {
   if (SOLVE.busy) return;
+  tryStop();
   SOLVE.busy = true; SOLVE.at = performance.now(); SOLVE.msg = ""; render(); setTimeout(solveTick, 500);
   try {
-    const scope = sbKey(), chips = SB.chips || {}, was = optBefore();
-    // "Keep my moves": they become booked transfers for this solve (a Free Hit week's moves can't be booked, so they're
-    // left to the solver); a move already booked isn't booked twice
-    const has = SB.rules.bookings || [], mine = OPT.keep ? SB.moves.filter(m => chips.freehit !== m.gw && PG.includes(m.gw) && !has.some(b => b.gw === m.gw && b.in === m.in && b.out === m.out)) : [];
-    const rules = mine.length ? { ...SB.rules, bookings: [...has, ...mine] } : SB.rules;
+    const scope = sbKey(), was = optBefore();
     const asked = () => JSON.stringify([S.mode, SB.rules, fullPlan(), PG, TEAM.on]), request = asked();
-    const res = await optimiseMoves(S.mode, { ov: SB.ov, rules, poolExtra: SB.moves.map(m => m.in), chips, fewest: true, choices: true, status: m => { SOLVE.msg = m; } });
+    const res = await optimiseMoves(S.mode, { ...optInputs(), status: m => { SOLVE.msg = m; } });
     if (scope !== sbKey()) throw new Error("Your starting squad changed during Re-plan");
     if (request !== asked()) throw new Error("Your plan settings changed during Re-plan");
     setPlan(res.moves, "replan:" + S.mode, res.solved);

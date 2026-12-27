@@ -175,3 +175,94 @@ test("more moves that show more than the margin above the pick are never called 
   assert.match(note(1), /Making 2 projects 1\.0 more, too little to use another transfer/);
   assert.match(note(1.8), /Making 2 projects 1\.8 more here, but not once your bench and less certain later weeks are weighed/);
 });
+
+/* ---------- FL-386: try a move, and a chip beside the pitch ---------- */
+const start = (run, out) => run(`S.view = "planner"; S.pview = "edit"; TEAM.on = true; teamFirst(); SB.gw = 10; SB.sel = ${out}; toasts = []; toast = t => toasts.push(t)`);
+const card = run => text(run("tryCard()"));
+
+test("trying a swap: the best plan around it, with as many moves now as the pick, set against the pick; your plan is untouched", async () => {
+  const run = app({ small: 1 });
+  start(run, 3);
+  const plan = run("JSON.stringify([fullPlan(), TEAM.on, SB.prev])");
+  await run("tryMove(3, 17)");
+  const r = JSON.parse(run(`JSON.stringify({ now: SWAP.res.moves.filter(m => m.gw === 10), later: SWAP.res.moves.filter(m => m.gw === 11), n: planChoices().list.find(x => x.k === planChoices().rec).n,
+    d: r1(r1(SWAP.res.gain) - r1(planChoices().list.find(x => x.k === planChoices().rec).gain)) })`));
+  assert.deepEqual(r.now, [{ gw: 10, out: 3, in: 17 }]);
+  assert.equal(r.n, 1, "the pick makes one move, so the try does too");
+  assert.ok(r.later.some(m => m.in === 16), "the rest of the plan is worked out again around the swap");
+  assert.ok(r.d < 0);
+  assert.match(card(run), new RegExp(`^−${Math.abs(r.d).toFixed(1)} P3 → P17 projected points against the model's pick`));
+  assert.equal(run("JSON.stringify([fullPlan(), TEAM.on, SB.prev])"), plan);
+  run("tryUse()");
+  assert.deepEqual(JSON.parse(run("JSON.stringify(SB.moves.filter(m => m.gw === 10))")), [{ gw: 10, out: 3, in: 17 }]);
+  assert.match(panel(run), new RegExp(`The model's pick scores ${Math.abs(r.d).toFixed(1)} more\\.`), "the panel agrees with the card");
+});
+
+test("a swap the pick already makes says so; one no plan can hold says why", async () => {
+  const run = app();
+  start(run, 9);
+  await run("tryMove(9, 16)");
+  assert.match(card(run), /The model's pick already makes this move\./);
+  run("SB.rules.locked = [3]; SB.sel = 3");
+  await run("tryMove(3, 17)");
+  assert.match(card(run), /P3 → P17: no plan fits .*locked/);
+  assert.doesNotMatch(run("tryCard()"), /data-tryuse/);
+});
+
+test("a player your plan signed: same week, his transfer is replaced; earlier, it is booked too", () => {
+  const run = app();
+  run("useChoice('one'); TEAM.on = false");
+  const book = (gw, out, inn) => JSON.parse(run(`JSON.stringify(tryBookings(${gw}, ${out}, ${inn}))`));
+  assert.deepEqual(book(10, 16, 8), [{ gw: 10, out: 9, in: 8 }]);
+  assert.deepEqual(book(11, 16, 8), [{ gw: 10, out: 9, in: 16 }, { gw: 11, out: 16, in: 8 }]);
+  assert.deepEqual(book(11, 3, 17), [{ gw: 11, out: 3, in: 17 }]);
+  assert.equal(run("canTry(10, 9)"), false, "the man he replaced isn't a signing");
+  run("SB.chips = { freehit: 10 }");
+  assert.equal(run("canTry(10, 17)"), false, "a Free Hit's moves can't be booked");
+  assert.equal(run("canTry(11, 17)"), true);
+});
+
+test("a try is dropped when your settings change while it runs, and never shown for another player", async () => {
+  const run = app();
+  start(run, 3);
+  const p = run("tryMove(3, 17)");
+  run("SB.rules.banned = [16]; tryStop()");
+  await p;
+  assert.equal(run("SWAP.busy"), false);
+  assert.equal(card(run), "");
+  await run("tryMove(3, 17)");
+  assert.notEqual(card(run), "");
+  run("SB.sel = 4");
+  assert.equal(card(run), "");
+});
+
+test("the chip beside the pitch: only chips open that week, when the next ones open, and nothing without the data", () => {
+  const run = app(), ctl = g => run(`chipControl(${g})`);
+  assert.equal(ctl(10), "", "no chip data");
+  run(`D.chips = [{ key: "bboost", available: true, from: 11, to: 19 }, { key: "3xc", available: false, used: 4, from: 1, to: 19 }]`);
+  assert.match(ctl(10), /data-sbgw="11">Chips from GW11</);
+  assert.match(ctl(11), /<option value="bboost">Bench Boost<\/option>/);
+  assert.doesNotMatch(ctl(11), /Triple Captain/);
+  run("SB.chips = { bboost: 11 }");
+  assert.match(ctl(11), /Bench Boost ✕/);
+  run("D.chips[0].from = 20; SB.chips = {}");
+  assert.match(text(ctl(10)), /^Chips from GW20$/);
+  assert.doesNotMatch(ctl(10), /data-sbgw/, "outside the plan's weeks there's no gameweek to open");
+  run("D.chips[0].available = false");
+  assert.match(text(ctl(10)), /^No chips left$/);
+});
+
+test("adding a chip works the plan out again; one Undo takes back both; a failed solve leaves no chip behind", async () => {
+  const run = app();
+  run(`D.chips = [{ key: "bboost", available: true, from: 1, to: 19 }]`);
+  start(run, null);
+  await run(`playChip("bboost", 11)`);
+  assert.deepEqual(JSON.parse(run("JSON.stringify([SB.chips, TEAM.on, SB.moves.length > 0, planChoices().solved])")), [{ bboost: 11 }, false, true, true]);
+  assert.match(run("toasts.at(-1)"), /with Bench Boost in GW11/);
+  run("undoPlan()");
+  assert.deepEqual(JSON.parse(run("JSON.stringify([SB.chips, TEAM.on])")), [{}, true]);
+  run(`optimiseMoves = async () => { throw new Error("no plan") }`);
+  await run(`playChip("bboost", 11)`);
+  assert.deepEqual(JSON.parse(run("JSON.stringify([SB.chips, TEAM.on])")), [{}, true]);
+  assert.match(run("toasts.at(-1)"), /No plan found with Bench Boost\. Your plan hasn't changed\./);
+});
