@@ -115,14 +115,15 @@ function vNext() {
   // A shirt that fails to load is removed. A signing with no projection shows no points figure, never +0.
   const cp = P[tm.me.cap], shown = nT > 3 ? 2 : nT, ft = D.manager.free_transfers;
   const kit = (p, cls, w) => `<img${cls ? ` class="${cls}"` : ""} src="${shirtURL(p)}" srcset="${shirtSet(p)}" sizes="${w}px" alt="" onerror="this.remove()">`;
+  const nW = inTeam(() => planLeft(g));   // a Free Hit's players stay one gameweek
   const known = i => P[i]?.xp5 != null;
-  const mvs = nT ? tm.moves0.slice(0, shown).map(m => { const d = xpFrom(m.in, g, PG.length) - xpFrom(m.out, g, PG.length);
-    return `<li>${kit(P[m.in], "", 44)}<span class="hb-t"><span class="o"><span class="sr">Out: </span>${esc(P[m.out].name)} <span aria-hidden="true">→</span></span><b><span class="sr">In: </span>${esc(P[m.in].name)}</b>${known(m.in) && known(m.out) ? `<small class="${d < 0 ? "dn" : ""}">${sgn(d)} xP, ${PG.length} GW${PG.length === 1 ? "" : "s"}</small>` : ""}</span></li>`; }).join("")
+  const mvs = nT ? tm.moves0.slice(0, shown).map(m => { const d = xpFrom(m.in, g, nW) - xpFrom(m.out, g, nW);
+    return `<li>${kit(P[m.in], "", 44)}<span class="hb-t"><span class="o"><span class="sr">Out: </span>${esc(P[m.out].name)} <span aria-hidden="true">→</span></span><b><span class="sr">In: </span>${esc(P[m.in].name)}</b>${known(m.in) && known(m.out) ? `<small class="${d < 0 ? "dn" : ""}">${sgn(d)} xP, ${nW} GW${nW === 1 ? "" : "s"}</small>` : ""}</span></li>`; }).join("")
     + (nT > shown ? `<li class="o"><b>+${nT - shown} more moves</b></li>` : "") : home.locked ? `<li class="hb-none"><b>No transfers</b>${g < 38 ? `<span class="o">You'd start GW${g + 1} with ${tm.w0.next} free transfer${tm.w0.next === 1 ? "" : "s"}</span>` : ""}</li>`
     : `<li class="hb-none"><b>No changes locked in</b>${ft != null ? `<span class="o">${ft} free transfer${ft === 1 ? "" : "s"} for GW${g}</span>` : ""}</li>`;
   const hero = `<section class="hero hband${intro ? " intro" : ""}" aria-label="Your team for GW${g}">
-    <div class="hb-cap" style="--fit:${Math.min(1, 10 / cp.name.length).toFixed(2)}">${shirtBack(cp, "hb-kit", 140) || kit(cp, "hb-kit", 140)}<div><p class="eyebrow"><span class="hero-kind">${home.locked ? "Locked in" : "Your FPL team"}</span> · <em>${timeLeft(D.meta.deadline)}</em></p>
-      <h1><span class="cap">${esc(cp.name)}</span> <span>captain</span></h1><p class="hb-sub">${f1(xpg(tm.me.cap, g) * 2)} xP as captain, ${fxText(cp, g)}</p></div></div>
+    <div class="hb-cap" style="--fit:${Math.min(1, 10 / cp.name.length).toFixed(2)}">${shirtBack(cp, "hb-kit", 140) || kit(cp, "hb-kit", 140)}<div><p class="eyebrow"><span class="hero-kind">${home.locked ? "Locked in" : "Your FPL team"}${tm.w0.chip ? ` with ${CHIP_NAME[tm.w0.chip]}` : ""}</span> · <em>${timeLeft(D.meta.deadline)}</em></p>
+      <h1><span class="cap">${esc(cp.name)}</span> <span>captain</span></h1><p class="hb-sub">${f1(xpg(tm.me.cap, g) * (tm.w0.chip === "3xc" ? 3 : 2))} xP as ${tm.w0.chip === "3xc" ? "triple " : ""}captain, ${fxText(cp, g)}</p></div></div>
     <ul class="hb-mv" aria-label="GW${g} moves">${mvs}</ul>
     <div class="hb-go"><p><b>${f1(tm.w0.team.pts)}</b> xP for GW${g}${tm.w0.hits ? `, before the −${4 * tm.w0.hits} hit` : ""}</p>
       <div class="hero-acts">${home.locked ? `<button class="btn primary" data-howto="${g}" data-howtofor="home">${inTeam(() => howtoLabel(g))}</button><button class="btn" data-plgo="edit">Open planner</button>` : `<button class="btn primary" data-plgo="edit">Open planner</button>`}</div></div>
@@ -133,8 +134,8 @@ function vNext() {
   // one-line reason per move (U2): the two players' own xP over the plan length and the money it frees or costs, using
   // your real selling price. It's the player swap alone; the card's totals below include lineup, captain and hits.
   // A player with no projection counts as 0 xP.
-  const why1 = m => { const d = xpFrom(m.in, g, PG.length) - xpFrom(m.out, g, PG.length), cash = Math.round((sellPrice(m.out) - P[m.in].price) * 10) / 10;
-    return `<span class="sr">${esc(P[m.in].name)} for ${esc(P[m.out].name)}: </span>${sgn(d)} xP over ${PG.length} GW${PG.length === 1 ? "" : "s"}${cash > 0 ? `, frees ${money(cash)}` : cash < 0 ? `, costs ${money(-cash)}` : ", same money"}`; };
+  const why1 = m => { const w = planLeft(g), d = xpFrom(m.in, g, w) - xpFrom(m.out, g, w), cash = Math.round((sellPrice(m.out) - P[m.in].price) * 10) / 10;
+    return `<span class="sr">${esc(P[m.in].name)} for ${esc(P[m.out].name)}: </span>${sgn(d)} xP over ${w} GW${w === 1 ? "" : "s"}${cash > 0 ? `, frees ${money(cash)}` : cash < 0 ? `, costs ${money(-cash)}` : ", same money"}`; };
   const mvRow = m => `<li><span class="dc-mv"><span class="out"><span class="sr">Out: </span>${esc(P[m.out].name)}</span> <span class="arr" aria-hidden="true">→</span> <span class="in"><span class="sr">In: </span>${esc(P[m.in].name)}</span></span><button class="btn sm dc-keep" data-decision="keep" data-keep="${m.out}" aria-label="What if I keep ${esc(P[m.out].name)}?">Keep him?</button><small class="dc-why">${why1(m)}</small></li>`;
   // past four (a wildcard), the rest fold so the column stays level with the pitch
   const mvUl = l => `<ul class="dc-moves">${l.map(mvRow).join("")}</ul>`, nMv = n > 5 ? 4 : n;
@@ -165,7 +166,8 @@ function vNext() {
       <button class="linkish" data-plgo="edit:suggest">Compare transfers in the Planner →</button>`;
   const tAct = n || decisionAlternative() ? `<button class="btn sm" data-decision="roll">${n ? "Compare with saving" : "Compare with a transfer"}</button>` : '<span class="note">No valid transfer beats saving.</span>';
 
-  // captain: your captain and the best other starter, both as captain (xP × 2)
+  // captain: your captain and the best other starter, both as captain (xP × 2, or × 3 with a Triple Captain on)
+  const capX = w0.chip === "3xc" ? 3 : 2;
   const capRows = [me.cap, c.alt].filter(i => i != null);
   // the table under it: yours first, then the other starters by xP: three rows,
   // or five when there are no moves to list above
@@ -186,9 +188,9 @@ function vNext() {
   }
   const cMain = `<div class="dc-caps">${capList.map((i, j) => `<button type="button" class="dcc${j ? "" : " top"}" data-p="${i}">
       <span class="dcc-n">${j ? `<span class="dcc-alt">${j + 1}</span>` : '<span class="badge inline" aria-label="Captain">C</span>'}<span class="dcc-nm">${esc(P[i].name)}</span><span class="muted dcc-fx">${fxText(P[i], g)}</span></span>
-      <span class="dcc-bar"><i style="width:${(xpg(i, g) / cmax * 100).toFixed(0)}%"></i></span><b>${f1(xpg(i, g) * 2)}</b></button>`).join("")}</div>
+      <span class="dcc-bar"><i style="width:${(xpg(i, g) / cmax * 100).toFixed(0)}%"></i></span><b>${f1(xpg(i, g) * capX)}</b></button>`).join("")}</div>
     <p class="dc-sub">${c.capEO != null ? `${c.capEO.toFixed(0)}% of ${c.capSample.label} captained ${esc(P[me.cap].name)} in GW${c.capSample.gw}.` : "Captaincy sample unavailable: neither managers near your rank nor the top 10k has a usable sample."}</p>`;
-  const cMore = `${cLead}<p class="dc-sub">The numbers are projected captain points for GW${g} (xP × 2).${me.capMine ? ` Your choice; the model's pick is ${esc(P[capPick(me.xi, g).cap].name)}.` : ""} Vice: ${esc(P[me.vice].name)}.</p>
+  const cMore = `${cLead}<p class="dc-sub">The numbers are projected captain points for GW${g} (xP × ${capX}${capX === 3 ? ", your Triple Captain is on" : ""}).${me.capMine ? ` Your choice; the model's pick is ${esc(P[capPick(me.xi, g).cap].name)}.` : ""} Vice: ${esc(P[me.vice].name)}.</p>
     <button class="linkish" data-plgo="edit:captains">Compare captains in the Planner →</button>`;
   const cAct = `<button class="btn sm" data-decision="captain">Compare captains</button>`;
 
@@ -204,7 +206,7 @@ function vNext() {
   // (benchGap 9, see weekCalls) shows no number rather than a made-up gap.
   const key = (v, lbl) => `<span class="dc-key"><b>${v}</b><small>${lbl}</small></span>`;
   const tKey = n ? key(`${sgn(c.ptsVsRoll)}`, "xP vs rolling") : g < 38 ? key(String(w0.next), `free for GW${g + 1}`) : "";
-  const cKey = key(f1(xpg(me.cap, g) * 2), "captain xP");
+  const cKey = key(f1(xpg(me.cap, g) * capX), capX === 3 ? "triple captain xP" : "captain xP");
   const lKey = c.benchFirst && c.weakest ? key(f1(c.benchGap), "xP closest gap") : "";
   const dcard = (t, v, kv, main, act, more) => `<article class="dcard"><p class="dc-head">${t}<span class="pillwrap">${vPill(v)}</span>${kv}</p><div class="dc-body">${main}</div><div class="dc-acts">${act}<details class="dc-fold" name="dc"><summary>Details</summary><div class="dc-more">${more}</div></details></div></article>`;
   const board = `<section class="panel dboard" aria-label="GW${g} decisions"><h3>GW${g} decisions</h3>${lockStrip(home)}
@@ -220,7 +222,7 @@ function vNext() {
   ]);
   const left = `<div class="home-pitch">
     <div class="bar"><h2>GW${g} team · ${home.locked ? "locked in" : "no changes"}</h2></div>
-    ${mline}${pitch(tm.w0.team.xi, tm.w0.team.bench, g, { cap: tm.w0.team.cap, vice: tm.w0.team.vice, fresh: new Set(tm.moves0.map(m => m.in)), keyFold: true })}</div>`;
+    ${mline}${pitch(tm.w0.team.xi, tm.w0.team.bench, g, { cap: tm.w0.team.cap, vice: tm.w0.team.vice, tc: tm.w0.chip === "3xc", fresh: new Set(tm.moves0.map(m => m.in)), keyFold: true })}</div>`;
 
   // FL-280 follow-up: one "Before the deadline" list in place of Needs attention, Deadline radar, Watchlist & changes and
   // the Rotation & bench panel. Order: plan problems and flags (bad, then warn), then the rotation traps, price moves
@@ -229,7 +231,9 @@ function vNext() {
   // rotation "clear" line. The count is the plan problems plus the traps, as the two panels counted before.
   // Missing: no price projection -> no price line; role-shift or style data that didn't load says so (fillDeadlineRadar).
   const att = tm.risks.filter(r => r[0] === "bad" || r[0] === "warn").sort((a, b) => (a[0] === "bad" ? 0 : 1) - (b[0] === "bad" ? 0 : 1));
-  if (c.chipPlay) att.push(["info", `Chip Coach: play your <b>${esc(D.chips.find(x => x.key === c.chipPlay.key).name)}</b> this week (${sgn(c.chipPlay.gain)} projected). See Chips.`]);
+  // the Chip Coach's call goes first, so warnings can't push it behind Show all; gone once your locked-in team plays it
+  const chip = c.chipPlay && tm.w0.chip !== c.chipPlay.key ? c.chipPlay : null;
+  if (chip) att.unshift(["info", `Chip Coach: play your <b>${CHIP_NAME[chip.key]}</b> in GW${g} (${sgn(chip.gain)} projected). <button class="linkish" data-chipplan="${coachPin(chip, g)}">Open it in the Planner</button>`]);
   const traps = squadTrapsItems(tm.me, tm.w0);
   const stars = Object.keys(STARS.ids).map(Number).filter(i => P[i]);
   const sqSet = new Set(tm.w0.sq), watchOnly = stars.filter(i => !sqSet.has(i)), tracked = [...tm.w0.sq, ...watchOnly];
@@ -245,7 +249,7 @@ function vNext() {
   const newsItems = newsFor(7).filter(([, id]) => P[id] && (sqSet.has(id) || STARS.ids[id]) && !named.has(id) && !attText.includes(P[id].name))
     .slice(0, 3).map(([t, id, , cur]) => [newsCls(cur[0]), `${who(id)}: ${newsLine(cur)} <span class="muted">· ${agoTxt(t)}</span>`]);
   const items = [...att.map(r => [r[0], r[1]]), ...traps.filter(t => t[2]), ...priceItems, ...newsItems];
-  const nCheck = att.filter(r => r[0] !== "info").length + traps.filter(t => t[2]).length;
+  const nCheck = att.filter(r => r[0] !== "info").length + (chip ? 1 : 0) + traps.filter(t => t[2]).length;
   const li = ([cls, html], k) => `<li class="${cls}"${k >= 3 ? " hidden" : ""}><span>${html}</span></li>`;
   const clear = traps.filter(t => !t[2]).map(t => `<li class="${t[0]}"><span>${t[1]}</span></li>`).join("");
   const deadline = `<section class="panel side deadline-list" aria-labelledby="dlH"><div class="side-h"><h3 id="dlH">Before the deadline</h3>${nCheck ? `<span class="pill warn">${nCheck} to check</span>` : `<span class="pill good">Nothing to fix</span>`}</div>

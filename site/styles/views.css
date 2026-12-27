@@ -1499,6 +1499,8 @@ tr.is-rival td { background: var(--sel-bg); }
 .dec-why, .dec-flag { font-size: var(--fs-sm); }
 .dec-flag { padding: 8px 12px; border-left: 3px solid var(--warn); border-radius: 0 var(--r-sm) var(--r-sm) 0; background: var(--sunk); }
 .dec-flag.bad { border-left-color: var(--bad); }
+.dec .dec-coach { max-width: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; border-left-color: var(--info); }
+.dec-coach > span { flex: 1 1 220px; }
 .dec-det > summary { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; cursor: pointer; list-style: none; }
 .dec-det > summary::before, .dec-det > summary::-webkit-details-marker { display: none; }
 .dec-det > summary .note { margin: 0; }

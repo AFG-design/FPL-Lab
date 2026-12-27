@@ -78,12 +78,12 @@ function moveRow(m, moves, edit) {
 // up the page (laterInDetails).
 const laterMoves = moves => moves.filter(m => m.gw !== PG[0]);
 const laterInDetails = moves => { const l = laterMoves(moves); return screenW() <= 640 && l.length > 0 && l.length < moves.length; };
-const moveSpan = g => `<small>xP ${g === PG[PG.length - 1] ? `in GW${g}` : `to GW${PG[PG.length - 1]}`}</small>`;
+const moveSpan = g => `<small>xP ${planLeft(g) === 1 ? `in GW${g}` : `to GW${PG[PG.length - 1]}`}</small>`;
 function movesHTML(moves, edit) {
   const now = nowMoves(moves), later = laterMoves(moves), weeks = [...new Set(later.map(m => m.gw))].sort((a, b) => a - b);
   const rows = l => l.map(m => moveRow(m, moves, edit)).join(""), open = MOVES.later ?? (!now.length || (screenW() > 1000 && !(TEAM.on && TEAM.plan && !SB.auto) && !D.squad.some(s => flagged(P[s.id]))));   // a flag, or the note on your own plan, needs the room beside the pitch
   return `${now.length ? `<div class="mv-wk"><h4><span>GW${PG[0]}</span>${moveSpan(PG[0])}</h4>${rows(now)}</div>` : ""}
-    ${later.length && !laterInDetails(moves) ? `<details class="mv-later" ${open ? "open" : ""}><summary>Then ${weeks.map(g => `${nMoves(later.filter(m => m.gw === g).length)} in GW${g}`).join(", ")} <small>can still change</small></summary>${rows(later)}</details>` : ""}`;
+    ${later.length && !laterInDetails(moves) ? `<details class="mv-later" ${open ? "open" : ""}><summary>Then ${weeks.map(g => `${nMoves(later.filter(m => m.gw === g).length)} in GW${g}${SB.chips?.freehit === g ? " (Free Hit, xP for that week only)" : ""}`).join(", ")} <small>can still change</small></summary>${rows(later)}</details>` : ""}`;
 }
 
 /* ---------- the words ---------- */
@@ -116,6 +116,14 @@ function decisionFlags(moves) {
   const does = !moves ? "" : ps.length === 1 ? (now.length ? "This plan sells him now." : later.length ? `This plan sells him in GW${when(ps[0])}.` : "This plan keeps him.")
     : `This plan ${andList([now.length && `sells ${names(now)} now`, later.length && `sells ${names(later)} later`, stay.length && `keeps ${names(stay)}`].filter(Boolean))}.`;
   return `<p class="dec-flag${out.length ? " bad" : ""}"><b>${head}</b> ${ps.length === 1 && ps[0].news ? `${esc(ps[0].news)}. ` : ""}${does}</p>`;
+}
+
+// The Chip Coach says to play a chip this gameweek and your plan doesn't (FL-387): said here too, with the button that adds it.
+// It weighs the build's pick, not your changes, so nothing more is claimed. Hold, or no advice: nothing.
+function coachLine(g) {
+  const r = coachPlay(g);
+  if (!r || SB.chips?.[r.key] === g || SOLVE.busy) return "";
+  return `<p class="dec-flag dec-coach"><span><b>Chip Coach: play your ${CHIP_NAME[r.key]} in GW${g}.</b> ${r.forced ? `Use it now or lose a chip after GW${r.to}.` : `Projected gain: ${sgn(r.gain)} points.`}</span><button type="button" class="btn sm" data-chipplan="${coachPin(r, g)}">Add it</button></p>`;
 }
 
 /* ---------- try a move (FL-386) ---------- */
@@ -221,18 +229,18 @@ function chipControl(g) {
   const next = Math.min(...all.filter(c => c.available && c.from > g).map(c => c.from));
   return !Number.isFinite(next) ? `<span class="note chip-ctl">No chips left</span>` : PG.includes(next) ? `<button type="button" class="btn sm chip-ctl" data-sbgw="${next}">Chips from GW${next}</button>` : `<span class="note chip-ctl">Chips from GW${next}</span>`;
 }
-async function playChip(k, g) {
+async function playChip(k, g, also = {}) {   // also: more chips to set with it ({key: gw}), as the Chip Coach pairs a Wildcard with a Bench Boost
   if (SOLVE.busy) return;
   const has = chipAt(g), before = () => JSON.stringify(fullPlan());
   tryStop();
-  setChipPin(k || has, k ? g : null);
+  setChipPin(k || has, k ? g : null, also);
   const back = SB.prev, was = before();
   await optimiseTeam();
   if (SOLVE.busy || !back) return;
   const failed = /^(stopped|Re-plan failed)/.test(SOLVE.msg) && before() === was;
   if (failed) { SB.prev = back; undoPlan(); SOLVE.key = optResKey(); render(); return toast(SOLVE.msg === "stopped" ? "Stopped. Your plan hasn't changed." : `No plan found with ${CHIP_NAME[k || has]}. Your plan hasn't changed.`); }
   SB.prev = back; render();
-  toast(k ? `Plan worked out again with ${CHIP_NAME[k]} in GW${g}.` : `Plan worked out again without ${CHIP_NAME[has]}.`);
+  toast(k ? `Plan worked out again with ${andList([[k, g], ...Object.entries(also)].map(([x, w]) => `${CHIP_NAME[x]} in GW${w}`))}.` : `Plan worked out again without ${CHIP_NAME[has]}.`);
 }
 
 /* ---------- the panel ---------- */
@@ -250,7 +258,7 @@ function moveDecision(sum) {
   const moves = on ? SB.moves : pick ? pick.moves : [], n = nowMoves(moves).length, sc = on || !pick ? sum : pick.sc, w0 = sc.weeks[0];
   // the plan on screen; the same moves as a button in the row show that button's figure
   const total = (cur || (on ? sum : pick || sum)).gain, gain = gainDiff(total, ref);
-  const home = homeTeam().locked, same = home && sameAsHome(), over = on ? lockProblem() : "", locked = on && same, chip = Object.entries(SB.chips || {}).map(([k, g]) => `${CHIP_NAME[k]} in GW${g}`);
+  const home = homeTeam().locked, same = home && sameAsHome(), over = on ? lockProblem() : "", locked = on && same, chip = Object.entries(SB.chips || {}).sort((a, b) => a[1] - b[1]).map(([k, g]) => `${CHIP_NAME[k]} in GW${g}`);
   // your FPL team is on the pitch but you have a plan of your own (the Planner opens this way after a reload): say so, and
   // offer the way back, so the model's pick isn't taken for it. The build's own plan, never used, isn't yours.
   const mine = !on && TEAM.plan && !SB.auto ? TEAM.plan.moves : null, mineLocked = !!mine?.length && home && sameMoves(mine, homeTeam().plan.moves);
@@ -277,6 +285,7 @@ function moveDecision(sum) {
     ${c ? decisionRow(c, pick, wait, cur) : ""}
     ${over ? `<p class="dec-flag bad"><b>${esc(over)}</b> FPL won't accept it until that's fixed.</p>` : why ? `<p class="dec-why">${why}</p>` : ""}
     ${mine?.length ? `<p class="dec-why">Your own plan (${nMoves(mine.length)}) is ${mineLocked ? "locked in" : "still saved"}.</p>` : ""}
+    ${coachLine(g0)}
     ${decisionFlags(on || pick ? moves : null)}
     ${moves.length ? `<div class="mv-list">${movesHTML(moves, on && !SOLVE.busy)}</div>` : ""}
     ${on || pick ? decisionDetails({ c, pick, wait, on, moves, sc, w0, total, same }) : ""}
@@ -289,12 +298,12 @@ function moveDecision(sum) {
 function decisionDetails({ c, pick, wait, on, moves, sc, w0, total, same }) {
   const margin = D.plan_rules?.recommend_margin, ref = wait ? wait.gain : 0, later = laterMoves(moves), folded = laterInDetails(moves), weeks = [...new Set(later.map(m => m.gw))];
   const more = c?.list.filter(x => x.n > pick.n).sort((a, b) => b.gain - a.gain)[0], d = more ? gainDiff(more.gain, pick.gain) : 0;
-  const free = `${w0.hits ? `${nMoves(w0.n)}, ${w0.ft} free` : `${w0.n} of ${w0.ft} free used`}${w0.hits ? ` · <span class="down">${w0.hits} hit${w0.hits === 1 ? "" : "s"} (−${4 * w0.hits})</span>` : ""} · ${w0.bank < 0 ? `<span class="down">${money(-w0.bank)} over</span>` : `${money(w0.bank)} left`}`;
+  const free = `${w0.chip === "wildcard" || w0.chip === "freehit" ? `${nMoves(w0.n)}, covered by your ${CHIP_NAME[w0.chip]}` : w0.hits ? `${nMoves(w0.n)}, ${w0.ft} free` : `${w0.n} of ${w0.ft} free used`}${w0.hits ? ` · <span class="down">${w0.hits} hit${w0.hits === 1 ? "" : "s"} (−${4 * w0.hits})</span>` : ""} · ${w0.bank < 0 ? `<span class="down">${money(-w0.bank)} over</span>` : `${money(w0.bank)} left`}`;
   return `<details class="dec-det" data-pefold="weeks" ${PE.weeks ? "open" : ""}><summary><span class="note">${free}</span><span class="dec-more">${folded ? `${weeks.length === 1 ? `GW${weeks[0]}` : "Later"} moves, details` : "Details"}</span></summary><div class="dec-body">
     ${folded ? `<div class="mv-wk"><h4><span>${andList(weeks.map(g => `GW${g}`))}</span><small>can still change</small></h4>${later.map(m => moveRow(m, moves, on && !SOLVE.busy)).join("")}</div>` : ""}
     ${c && c.list.length > 1 && margin != null ? `<p class="note">★ is the model's pick: the fewest moves within ${f1(margin)} points of the best.${d <= 0.05 ? "" : ` Making ${more.n} projects ${f1(d)} more${d > margin ? " here, but not once your bench and less certain later weeks are weighed." : ", too little to use another transfer."}`}</p>` : ""}
     ${wait?.moves.length ? `<p class="note">Waiting still makes moves in later weeks, so it already gains ${f1(wait.gain)} on never transferring. This plan gains ${f1(total)}. The difference is what acting now is worth.</p>` : ""}
-    <p class="note">Gains cover ${planSpan(PG[0])}, ${GAIN_NOTE()}.</p>
+    <p class="note">Gains cover ${PG.length > 1 ? `GW${PG[0]}–GW${PG[PG.length - 1]}` : `GW${PG[0]}`}, ${GAIN_NOTE()}.</p>
     ${pvSolveNote(pick && !c.solved ? D.plans[pick.k] : null)}${pvIfFixtures()}
     <div class="tablebox"><table><thead><tr><th>GW</th><th class="n">FT</th><th class="n">Moves</th><th class="n">Bank</th><th>Captain</th><th class="n">xP</th></tr></thead><tbody>${sc.weeks.map(w => `<tr><td>GW${w.gw}</td><td class="n">${w.ft}</td><td class="n">${w.n}</td><td class="n">${w.bank.toFixed(1)}</td><td>${esc(P[w.team.cap]?.name || "–")}</td><td class="n">${f1(w.team.pts)}</td></tr>`).join("")}</tbody></table></div>
     ${nowMoves(moves).map(m => `<div class="sg-why"><b>${esc(P[m.out].name)} → ${esc(P[m.in].name)}</b><br><b>Out:</b> ${whyOut(m.out, PG[0])}<br><b>In:</b> ${whyIn(m.in, PG[0])}</div>`).join("")}

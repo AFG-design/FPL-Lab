@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 
-const source = readFileSync(new URL('../site/js/views/chips.js', import.meta.url), 'utf8');
+const read = f => readFileSync(new URL(`../site/js/${f}.js`, import.meta.url), 'utf8');
+const source = read('core/plan').match(/^const coach(Play|Pin) = .*$/gm).join('\n') + '\n' + read('views/chips');   // the shared helpers, not a copy
 const names = { wildcard: 'Wildcard', freehit: 'Free Hit', bboost: 'Bench Boost', '3xc': 'Triple Captain' };
 const chip = key => ({ key, name: names[key], from: 20, to: 38, used: null, available: true });
 const row = (key, state, o = {}) => ({ key, from: 20, to: 38, state, gain: 4, hold: 10.5, forced: false, later: null, ...o });

@@ -266,3 +266,61 @@ test("adding a chip works the plan out again; one Undo takes back both; a failed
   assert.deepEqual(JSON.parse(run("JSON.stringify([SB.chips, TEAM.on])")), [{}, true]);
   assert.match(run("toasts.at(-1)"), /No plan found with Bench Boost\. Your plan hasn't changed\./);
 });
+
+// FL-387: the second set of chips, seen from the Planner and the steps to follow on FPL
+const CHIPS = `D.chips = ["wildcard", "freehit", "bboost", "3xc"].map(key => ({ key, available: true, from: 9, to: 38 }))`;
+const COACH = (key, o = "") => `D.chip_coach = { gw: 10, play: "${key}", rows: [{ key: "${key}", state: "play", gain: 12.1, from: 9, to: 38, ${o} }] }`;
+
+test("the Planner repeats the Chip Coach's call with a button, until the plan plays that chip", () => {
+  const run = app();
+  run(CHIPS);
+  assert.doesNotMatch(text(panel(run)), /Chip Coach/, "no advice in the data");
+  run(COACH("3xc"));
+  assert.match(text(panel(run)), /Chip Coach: play your Triple Captain in GW10\. Projected gain: \+12\.1 points\./);
+  assert.match(panel(run), /data-chipplan="3xc:10"/);
+  run("SB.chips = { '3xc': 10 }");
+  assert.doesNotMatch(text(panel(run)), /Chip Coach/);
+  run(`SB.chips = {}; ${COACH("wildcard", "bb_gw: 11")}`);
+  assert.match(panel(run), /data-chipplan="wildcard:10,bboost:11"/);
+  run(COACH("bboost", "forced: true"));
+  assert.match(text(panel(run)), /Use it now or lose a chip after GW38/);
+  run(`D.chip_coach.rows[0].state = "hold"`);
+  assert.doesNotMatch(text(panel(run)), /Chip Coach/, "hold: nothing to do here");
+  run(`${COACH("3xc")}; D.chip_coach.gw = 9`);
+  assert.doesNotMatch(text(panel(run)), /Chip Coach/, "advice for another gameweek");
+});
+
+test("one chip a gameweek: the one you add replaces the one that was there", () => {
+  const run = app(), chips = () => JSON.parse(run("JSON.stringify(SB.chips)"));
+  run(`${CHIPS}; SB.chips = { bboost: 10, '3xc': 11 }; setChipPin("freehit", 10)`);
+  assert.deepEqual(chips(), { "3xc": 11, freehit: 10 });
+  run(`setChipPin("wildcard", 10, { bboost: 11 })`);
+  assert.deepEqual(chips(), { bboost: 11, wildcard: 10 });
+  run(`setChipPin("wildcard", null)`);
+  assert.deepEqual(chips(), { bboost: 11 });
+});
+
+test("a Free Hit's moves count that gameweek only, and never as free transfers used", () => {
+  const run = app();
+  run(`${CHIPS}; editPlan(() => { SB.moves = [{ gw: 10, out: 9, in: 16 }]; })`);
+  assert.match(text(panel(run)), /xP to GW11.*P9 → P16 \+10\.0/);
+  assert.match(text(panel(run)), /1 of 2 free used/);
+  run("SB.chips = { freehit: 10 }");
+  assert.match(text(panel(run)), /xP in GW10.*P9 → P16 \+5\.0/);
+  assert.match(text(panel(run)), /1 move, covered by your Free Hit/);
+  assert.doesNotMatch(text(panel(run)), /free used/);
+  assert.match(text(panel(run)), /Gains cover GW10–GW11/, "the plan's own gain still covers every week");
+});
+
+test("the steps for FPL say to turn the chip on, and what the moves cost without it", () => {
+  const run = app({ ft: 1 }), steps = () => run("movesSummaryText(10)");
+  run(`${CHIPS}; editPlan(() => { SB.moves = [{ gw: 10, out: 9, in: 16 }, { gw: 10, out: 3, in: 17 }]; })`);
+  assert.match(steps(), /Transfers \(2, −4 hit\)/);
+  assert.doesNotMatch(steps(), /Turn on/);
+  run("SB.chips = { freehit: 10 }");
+  assert.match(steps(), /Transfers \(2, covered by your Free Hit\):\nTurn on your Free Hit before you confirm these transfers\. Without it, they cost 4 points\. Your own squad comes back for GW11\./);
+  run("SB.chips = { wildcard: 10 }");
+  assert.match(steps(), /Turn on your Wildcard before you confirm these transfers\. Without it, they cost 4 points\.\n/);
+  run("SB.chips = { '3xc': 10 }; SB.moves.pop()");
+  assert.match(steps(), /Transfers \(1, free\)[\s\S]*Turn on your Triple Captain on FPL's Pick Team page, then save your team\.$/);
+});

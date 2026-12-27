@@ -86,7 +86,7 @@ function chipCoach(g) {
   const panel = (title, body) => `<section class="panel chips-panel coach"><div class="bar"><h2>Chip Coach</h2>${g ? `<span class="tag">GW${g}</span>` : ""}</div><p class="coach-say">${title}</p>${body}</section>`;
   if (!C) return panel("No advice yet", `<p class="note">There's no squad or no next gameweek to work from.</p>`);
   if (C.missing || noWeeks) return panel("No advice this update", `<p class="note">No projection for the best week yet: ${esc(C.missing || "no plan for the next gameweeks")}. It comes back once a plan can be worked out.</p>`);
-  const open = C.rows.filter(r => r.state !== "locked"), locked = C.rows.filter(r => r.state === "locked"), play = open.find(r => r.state === "play");
+  const open = C.rows.filter(r => r.state !== "locked"), locked = C.rows.filter(r => r.state === "locked"), play = coachPlay(g);
   if (!open.length) return panel("No chip to play this week", `<p class="note">${locked.length ? `Your next ${locked.length} unlock in GW${Math.min(...locked.map(r => r.from))}. From then on, each one is weighed here before every deadline.` : "You've played every chip this season."}</p>`);
   const row = r => `<tr${r === play ? ' class="on"' : ""}><td><b>${coachName(r)}</b> <span class="pill ${r === play ? "good" : "mut"}">${r === play ? "Play" : "Hold"}</span>${coachWhy(r, g) ? `<small class="muted">${coachWhy(r, g)}</small>` : ""}</td><td class="n">${r.gain == null ? "–" : `<b>${sgn(r.gain)}</b>`}</td><td class="n">${r.waits ? "Wildcard" : r.best_gw ? (r.state === "play" ? "–" : `GW${r.best_gw}`) : r.hold == null ? "–" : r.forced ? "Expires" : f1(r.hold)}</td></tr>`;
   const left = Math.min(...open.map(r => r.to)) - g;
@@ -95,11 +95,11 @@ function chipCoach(g) {
   const teams = open.filter(r => r.team && r !== play).map(r => `<details class="coach-team"><summary>Best ${coachName(r)} team if you played it now</summary>${coachTeam(r, g)}</details>`).join("");
   const lead = `<p class="verdict">${sub}</p>
     <div class="tablebox"><table><thead><tr><th>Chip</th><th class="n">Gain now</th><th class="n">Wait for</th></tr></thead><tbody>${open.map(row).join("")}</tbody></table></div>
-    ${play ? `<button class="btn primary" data-chipplan="${play.key}:${g}${play.bb_gw ? `,bboost:${play.bb_gw}` : ""}">Open it in the Planner</button>` : ""}`;
+    ${play ? `<button class="btn primary" data-chipplan="${coachPin(play, g)}">Open it in the Planner</button>` : ""}`;
   return panel(say, `${play?.team ? coachTeam(play, g, `${lead}<h3 class="coach-h">Your ${coachName(play)} team</h3>`) : lead}
     <details class="coach-more"><summary>Details</summary>${chipBestWeeks(g)}${teams}
       <ul class="note">${open.map(r => `<li>${coachName(r)}: ${COACH_GAIN[r.key]}.</li>`).join("")}</ul>
-      <p class="note">All points are projected. "Wait for" is the gain a chip needs before playing it beats keeping it, or for a Bench Boost, the Wildcard or gameweek it goes with. Waiting is worth more while more gameweeks are left, or when FPL has confirmed a big double or blank; the cup forecast below isn't used. Replaying GW20–38 of the last two seasons, chip rules like these added about 69 points a season over playing no chips at all. Playing the Bench Boost soon after the Wildcard, as here, added about 14 more a season, over the last three. It starts from the recommended plan for this team, so changes you make in the Planner don't move it. The Planner works a new team out again and can also plan later moves, so a player or two may differ.</p></details>`);
+      <p class="note">All points are projected. "Wait for" is the gain a chip needs before playing it beats keeping it, or for a Bench Boost, the Wildcard or gameweek it goes with. Waiting is worth more while more gameweeks are left, or when FPL has confirmed a big double or blank; the cup forecast below isn't used. Replaying GW20–38 of the last two seasons, chip rules like these added about 69 points a season over playing no chips at all. Playing the Bench Boost soon after the Wildcard, as here, added about 14 more a season, over the last three. It starts from the recommended plan for this team, so changes you make in the Planner don't move it. The Planner works a new team out again and can also plan later moves, so a few players may differ.</p></details>`);
 }
 
 /* FL-143: Bench Boost and Triple Captain, this week v the best week in the plan (xP from the Roll plan's weeks,
