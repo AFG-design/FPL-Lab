@@ -103,6 +103,8 @@ The owner's design corrections, 24 Dec 2026 (their words in quotes). They apply 
    our own realistic ones in `site/kits/`, made by `tools/kits/` in this season's colours and patterns, with our own sponsor and
    no club crests, real sponsors or makers' logos (owner, 26 Dec 2026, FL-353). Name and number go on the captain's shirt in
    Home's banner only.
+   On the Players tab (Players, Stats, xP table) shirts show on Points leaders only, never in the other tables (owner,
+   27 Dec 2026, FL-384). Tested in `tests/players-tab-cohesion.mjs`.
 8. **Show every visual change as before and after pictures. Before a redesign, look at the official FPL app and
    competitors:** take ideas, don't copy. "let me see before and after", "we dont need to directly" copy.
 
