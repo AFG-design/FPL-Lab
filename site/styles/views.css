@@ -1320,8 +1320,30 @@ tr.is-rival td { background: var(--sel-bg); }
 
 @media (max-width: 380px) {
   /* FL-202: the 18px panel padding left 4-across pitch cards 57px wide at 320px, clipping long names; trim it around the pitch only */
-  .view-vsmodel .panel:has(.lu) { padding-inline: 4px; }
-  .view-vsmodel .panel:has(.lu) > :not(.lu) { padding-inline: 12px; }
+  .view-vsmodel .panel:has(> .lu) { padding-inline: 4px; }
+  .view-vsmodel .panel:has(> .lu) > :not(.lu) { padding-inline: 12px; }
+}
+
+/* ---------- You vs the model: the model scoreboard (FL-388) ---------- */
+.vm-board .vm-sumline { margin: 0 0 12px; }
+.vm-board .tablebox { max-height: none; }
+.vm-more { margin-top: 12px; }
+.vm-more-b { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 12px; }
+.vm-more-c { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.vm-more-c > * { margin: 0; }
+.vm-more-c > .tablebox { display: grid; flex: 1; }   /* on a laptop its rows share the height of the pitch beside it */
+
+@media (min-width: 1101px) {
+  .vm-more-b:has(.lu) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+}
+
+@media (max-width: 480px) {
+  .vm-board .j-tbl :is(th, td) { padding-inline: 6px; }
+  .vm-board .j-tbl :is(th, td):is(:first-child, :last-child) { white-space: normal; }   /* long row names and moves take two lines, so no column is cut off */
+}
+
+@media (max-width: 380px) {
+  .vm-more-c .lu { margin-inline: -12px; }   /* the same trim as the weekly pitches (FL-202) */
 }
 
 /* ---------- You vs the model: streak card (F1e) ---------- */

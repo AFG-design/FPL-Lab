@@ -1350,6 +1350,31 @@ def main(path):
                 warnings.append(f"Pre-deadline snapshot for GW{g}: start chance above the flag or the model's own for {', '.join(wrong[:5])}")
             if none_:
                 warnings.append(f"Pre-deadline snapshot for GW{g}: no start chance for {len(none_)} players with xP (first ids {', '.join(none_[:5])})")
+    # the model's own team (FL-388): totals that don't add up, or a team for the week to come that isn't a legal 15, are errors
+    fo = D.get("follow")
+    if fo:
+        for k_ in ("model", "you", "avg"):
+            if fo["total"][k_] != sum(w[k_] for w in fo["weeks"]):
+                errors.append(f"Model's own team: total {k_} {fo['total'][k_]} isn't the sum of its weeks")
+        you_ = {w["gw"]: w["you_net"] for w in (D.get("vs_model") or {}).get("weeks", [])}
+        for w in fo["weeks"]:
+            if w["you"] != you_.get(w["gw"]):
+                errors.append(f"Model's own team GW{w['gw']}: your {w['you']} points aren't You vs the model's {you_.get(w['gw'])}")
+            if not 0 <= w["model"] <= 250 or not 0 < w["avg"] <= 200:
+                errors.append(f"Model's own team GW{w['gw']}: impossible score ({w['model']}, average {w['avg']})")
+            if w["source"] == "carried":
+                warnings.append(f"Model's own team GW{w['gw']}: nothing was saved before the deadline, so it made no moves")
+        if fo["skipped"]:
+            warnings.append(f"Model's own team: GW{', GW'.join(map(str, fo['skipped']))} left out (your points or FPL's average missing)")
+        nx_ = fo.get("next")
+        if nx_:
+            where_ = {p["id"]: p["pos"] for p in D["players"]}
+            ids_ = nx_["xi"] + nx_["bench"]
+            n_ = [sum(where_.get(i) == k for i in ids_) for k in ("GKP", "DEF", "MID", "FWD")]
+            if len(nx_["xi"]) != 11 or len(set(ids_)) != 15 or n_ != [2, 5, 5, 3] or nx_["captain"] not in nx_["xi"]:
+                errors.append(f"Model's own team GW{nx_['gw']}: not a legal 15 ({n_})")
+            if nx_["bank"] < 0:
+                errors.append(f"Model's own team GW{nx_['gw']}: overspent, £{nx_['bank']}m in the bank")
     # you vs the model (F1): impossible teams or results are errors; your score not matching FPL's is a warning (it
     # would mean the scoring rules missed something, so the head-to-head can't be trusted that week)
     vm = D.get("vs_model")

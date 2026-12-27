@@ -118,6 +118,11 @@ The best plan built around one swap you choose, set against the model's pick, wi
 makes. It answers "what does he cost me?". Nothing in your plan changes until you use it.
 _Avoid_: simulate, what-if
 
+**The model's own team**:
+One squad that started as your 15 before GW10 and has made every move the model suggested since, with no chips. Its total shows
+whether obeying the model pays off. The weekly comparison is different: it starts again from your squad each gameweek.
+_Avoid_: the model's team (that is the weekly suggestion, for your squad)
+
 **Season review**:
 How your past decisions turned out, gameweek by gameweek: transfers, captains, chips and lineups, against what was known
 before each deadline and against the model.

@@ -54,6 +54,7 @@ More: [light mode](docs/screenshots/dashboard-desktop-light.png), [player explor
 | `fpl_score.py` | Scores a gameweek team the way FPL does (automatic substitutions, captain and vice, Bench Boost and Triple Captain). Used for You vs the model |
 | `season_review.py` | Judges your past gameweeks: the weekly review, chip ledger, template tracker, You vs the model and the decision journal. Never goes online or writes a file; `build.py` passes in the FPL data |
 | `decision_journal.py` | Builds the decision journal: one entry per gameweek with a deadline snapshot (GW10 on), what you did next to what the model suggested, from files saved before the deadline |
+| `follow_model.py` | The model's own team for the scoreboard on You vs the model: one squad that makes every move the model suggests, carried forward each gameweek (`history/follow_gw*.json`; the weeks before it existed are in `follow_seed.json`, made by `tools/follow_rebuild.py`) |
 | `afg.py` | The AFG suggestion: venue, opponent and home/away records since 2019/20 (summarised weekly into `afg/records.json`), the nudges on top of the model, the week's picks and the scoreboard (`history/afg_gw*.json`). `python3 afg.py backtest` re-runs it on 2025/26. Hand-edited inputs (new managers, extra derbies) go in `afg_manual.json` |
 | `make_priors.py` | Downloads every player's previous seasons into `priors.json` (weekly workflow) |
 | `build.py` | Fetches the FPL API, runs everything and writes `site/data.json` |
