@@ -1,15 +1,16 @@
 // Planner page: two tabs (FL-368: Build, a second pitch with its own way of making transfers, is now part of My team).
 //   My team   the squad you own on FPL (FL-365, core/plan.js teamFirst), with one Optimise button that finds the best plan
 //             and puts it there; a switch goes back to your FPL team, or to a plan saved on an earlier visit
-//             (views/planner.js optimiseTeam). Its options, other move counts, suggestions, captains and drafts are folds,
-//             and the full Squad rating (components/rating.js; Home shows it in one line) is at the foot.
+//             (views/planner.js optimiseTeam). The decision comes first (views/planner-decision.js: wait, or 1 to 4 moves),
+//             then the pitch, the captain, and folds for the options, suggestions and the full Squad rating
+//             (components/rating.js; Home shows it in one line).
 //             Take a player out or swap him and it becomes a draft of that gameweek's squad (planner.js plannerDraft):
 //             gaps to fill yourself or with the optimiser, and nothing changes in your plan until you save it.
-//   Compare   every path (Hold, the build's plan, your saved paths) in one table (views/tpaths.js)
+//   Compare   every plan (no transfers, the build's, your saved ones) in one table (views/tpaths.js)
 // S.pview keeps "edit" (My team) or "compare"; every older value opens My team (pvView).
 //
 // Missing or ambiguous data, and what each tab does about it:
-//   - No plans from the build: Optimise solves in the browser instead, and Other plans says there are none.
+//   - No plans from the build: Optimise solves in the browser instead, and the decision panel says so.
 //   - A plan move naming a player no longer in data.json: Optimise solves again without him; the scores here drop it.
 //   - Projections resting on assumptions (no return date, no chance given): the pitch marks them as before
 //     (dotted xP, "Assumed — no official data").
@@ -110,13 +111,10 @@ function pvTabs() {
   return `<div class="seg pviews" role="tablist" aria-label="Planner views">${PVIEWS.map(([k, l]) => {
     let tag = "";
     if (k === "edit" && rbDirty()) tag = "<small>unsaved</small>";
-    else if (k === "edit" && !TEAM.on) { const x = sandboxSummary().gain; tag = `<small class="${x > 0.05 ? "up" : x < -0.05 ? "down" : ""}" title="vs no transfers over ${PG.length} GWs, ${GAIN_NOTE()}">${sgn(x)}</small>`; }
+    else if (k === "compare" && getDrafts().length) tag = `<small>${getDrafts().length} saved</small>`;
     // FL-124: tabs say which is selected with aria-selected only (aria-pressed is for toggle buttons), as Home's do
     return `<button type="button" role="tab" id="pvtab-${k}" data-pview="${k}" aria-selected="${pv === k}" aria-controls="pvpanel" tabindex="${pv === k ? 0 : -1}">${l}${tag}</button>`;
   }).join("")}</div>`;
-}
-function pvMissing() {
-  return `<p class="note" style="margin:0">This build has no ready-made plans. Optimise my team still works one out here in your browser.</p>`;
 }
 // one plan variant scored the way pvStrat scores the open one (planScore, vs no transfers with banked FTs counted)
 function pvKeyScore(key) {
@@ -130,8 +128,8 @@ function pvKeyScore(key) {
 function pvCompare() {
   const base = pvBase(), sample = fieldSample(), eo = sample?.data.eo;
   const baseTraits = withMode("balanced", () => planTraits(base));
-  const cols = [{ name: "My team", view: "plan", sc: base, gain: 0, moves: [], traits: baseTraits, hits: 0 },
-    ...PV_MODES.map(m => { const r = pvStrat(m); return r.key ? { name: MODES[m], view: m, ...r } : { name: MODES[m], view: m, missing: true }; })];
+  const cols = [{ name: "No transfers", view: "plan", sc: base, gain: 0, moves: [], traits: baseTraits, hits: 0 },
+    ...PV_MODES.map(m => { const r = pvStrat(m); return r.key ? { name: "Model's pick", view: m, ...r } : { name: "Model's pick", view: m, missing: true }; })];
   if (SB.moves.length) {
     const sc = scoreMoves(SB.moves);
     cols.push({ name: "Your plan", view: "edit", sc, gain: gainVsNone(sc, base), moves: SB.moves, conf: verdict(gainVsNone(sc, base), 3, 1), traits: planTraits(sc), hits: sc.weeks.reduce((a, w) => a + w.hits, 0) });
@@ -191,10 +189,5 @@ function bindPlannerViews() {
     if (j < 0) return;
     e.preventDefault(); tabs[j].click(); document.getElementById(tabs[j].id)?.focus();
   });
-  // Other plans: make one of the build's plans yours. The solve's result line belongs to the plan it made, so it goes.
-  on("[data-pvuse]", b => {
-    const k = b.dataset.pvuse.split(":")[1], r = pvKeyScore(k);
-    activatePlan({ moves: r.moves, mode: "balanced", solved: solvedFrom(r.sc) }, "plan:" + k);
-    render(); toast(`${PV_VAR_LABEL[k.split("_").pop()]} is now your plan: ${sgn(r.gain)} vs no transfers over ${PG.length} GWs. Undo is under Your moves.`);
-  });
+  bindDecision();
 }

@@ -95,12 +95,11 @@ def main():
                     assert f'No player projections for GW{unprojected}' in page.locator('#app').inner_text()
                 else:   # the last weeks of the season: every week left has a projection, so this state can't occur
                     print('not checked: the missing-projection message (every remaining gameweek is projected)', flush=True)
-                # Review an alternative via the normal Planner Drafts button.
+                # A saved plan that has changed says so in Compare (FL-385: the Drafts fold and its dialog are gone).
                 page.goto(url + '#planner')
                 page.wait_for_selector('.view-planner')
-                page.locator('[data-pview="edit"]').click()
-                page.locator('#pt-drafts summary').click()   # My team's tools are folds, not sub-tabs
-                page.wait_for_selector('[data-plan-review]')
+                page.locator('[data-pview="compare"]').click()
+                page.wait_for_selector('[data-tprow^="d:"]')
                 # Price change makes this saved plan unaffordable, without changing unrelated players.
                 page.evaluate('''() => {
                     const ds=getDrafts(), d=ds[0], m=d.moves[0];
@@ -108,13 +107,13 @@ def main():
                     d.review=planReviewSnapshot(d); setDrafts(ds);
                     P[m.in].price += 10; D.meta.built=new Date().toISOString();
                 }''')
-                page.locator('[data-plan-review]').first.click()
-                assert 'unaffordable' in page.locator('#dlgBody').inner_text()
+                page.locator('[data-tpcell^="d:"]').first.click()   # what changed is in the strip under a chosen gameweek
+                assert 'unaffordable' in page.locator('.tp-review-box').inner_text()
                 page.screenshot(path=str(out / f'review-{width}-{theme}.png'), full_page=False)
                 old = page.evaluate('JSON.stringify([...PLAN_REVIEWS.values()])')
-                page.evaluate('openPlanReview(0)')
+                page.evaluate('render()')   # looking again doesn't count as having reviewed it
                 assert page.evaluate('JSON.stringify([...PLAN_REVIEWS.values()])') == old
-                assert 'unaffordable' in page.locator('#dlgBody').inner_text()
+                assert 'unaffordable' in page.locator('.tp-review-box').inner_text()
                 assert not errors, errors
                 assert page.evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1')
                 print(f'PASS decision flows {width}px {theme}', flush=True)

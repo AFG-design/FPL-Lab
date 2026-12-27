@@ -37,7 +37,7 @@ test("every screen renders exactly one h1, with Planner's header.page-title on e
   for (const f of [
     "core/state.js", "core/model.js", "components/ui.js", "components/tags.js", "components/badge.js",
     "components/pitch.js", "core/plan.js", "views/scores.js", "views/live.js", "views/week.js",
-    "views/home.js", "views/afg.js", "views/planner.js", "views/planner-views.js", "views/tpaths.js",
+    "views/home.js", "views/afg.js", "views/planner-decision.js", "views/planner.js", "views/planner-views.js", "views/tpaths.js",
     "views/decisions.js", "views/rivals.js", "views/rivals-hof.js", "views/fixtures.js", "views/players.js", "views/stats.js",
     "views/stats-more.js", "views/xptable.js", "views/chips.js", "views/review.js", "views/vsmodel.js",
     "views/model.js", "views/health.js", "views/school.js", "views/quiz.js", "components/explain.js", "components/watchlist.js",

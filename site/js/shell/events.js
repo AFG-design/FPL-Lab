@@ -1,8 +1,8 @@
 // Event binding after each render.
 /* ---------- events ---------- */
-// one-off highlight on the move just added in "Your moves" (the flash is CSS and is off for reduced motion)
+// one-off highlight on the move just added in the decision panel's list (the flash is CSS and is off for reduced motion)
 function flashMove(g, inId) {
-  const row = $(`#app .move[data-mv="${g}:${inId}"]`); if (!row) return;
+  const row = $(`#app [data-mv="${g}:${inId}"]`); if (!row) return;
   row.classList.add("flash"); setTimeout(() => row.classList.remove("flash"), 1000);
 }
 // One column: a player or gap you tapped opens its list as a sheet over the foot of the page (views.css). The page gets
@@ -66,20 +66,13 @@ function bind() {
     render();
   });
   on("[data-draftsave]", () => {
-    const ds = getDrafts(); if (ds.length >= 3) return;
-    const name = ($("#draftName")?.value || "").trim() || `Draft ${ds.length + 1}`;
+    const ds = getDrafts(); if (ds.length >= 3) return toast("3 plans are saved already. Delete one in Compare first.");
+    const name = `Plan ${[1, 2, 3].find(n => !ds.some(d => d.name === `Plan ${n}`)) || ds.length + 1}`;
     ds.push(tpStamp({ id: tpId(), name, ...completePlan(), saved: Date.now(), from: "Your plan" }));
-    setDrafts(ds); render();
+    setDrafts(ds); render(); $("#decH")?.focus({ preventScroll: true });
+    toast(`Saved as “${name}”. Rename it, or set it against other plans, in Compare.`);
   });
-  on("[data-plan-review]", b => openPlanReview(+b.dataset.planReview));
   on("[data-plan-reviewed]", b => { acknowledgePlanReview(b.dataset.planReviewed); render(); });
-  on("[data-draftload]", b => {
-    const d = getDrafts()[+b.dataset.draftload]; if (!d) return;
-    activatePlan(d, "custom", d.id || "i" + b.dataset.draftload); render(); openPlanReview(+b.dataset.draftload);
-    // the toast reads the name as text (textContent), so a saved name can't inject markup
-    toast(`“${d.name || "Saved plan"}” is now your active plan. Undo is next to Active plan.`);
-  });
-  on("[data-draftdel]", b => { const ds = getDrafts(); ds.splice(+b.dataset.draftdel, 1); setDrafts(ds); render(); });
   on("[data-sugg]", b => {
     const [o, n] = b.dataset.sugg.split(":").map(Number), g = SB.gw;
     const gainTxt = (b.closest(".sugg")?.querySelector(".sg-gain")?.textContent || "").trim();
@@ -147,13 +140,12 @@ function bind() {
     if (r && (r.top < 60 || r.bottom > innerHeight - (innerWidth < 900 ? 80 : 0))) $("#candPanel")?.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "start" });
     head?.focus({ preventScroll: true });
   });
-  on("[data-pecap]", () => { SB.sel = null; S.ptab = "captains"; PT.captains = true; render(); $("#pt-captains")?.scrollIntoView({ block: "start" }); $("#pt-captains summary")?.focus({ preventScroll: true }); });
   // FL-341: folded panels; a chart inside is sized when it's first shown
   document.querySelectorAll("[data-pfold]").forEach(d => { d.ontoggle = () => { FOLDS[d.dataset.pfold] = d.open; if (d.open) fitCharts(); }; });
   on("[data-plmore]", () => { const n = S.plShow || PL_PAGE; S.plShow = n + PL_PAGE; render(); document.querySelectorAll(".explorer tbody .pname")[n]?.focus({ preventScroll: true }); });
   document.querySelectorAll("[data-pefold]").forEach(d => { d.ontoggle = () => { PE[d.dataset.pefold] = d.open; }; });
   // the editor's tool folds: remember which are open this visit, and the last one opened
-  document.querySelectorAll("[data-ptool]").forEach(d => { d.ontoggle = () => { const k = d.dataset.ptool; if (d.dataset.auto && d.open) { delete d.dataset.auto; return; } PT[k] = d.open; if (d.open) { S.ptab = k; } }; });
+  document.querySelectorAll("[data-ptool]").forEach(d => { d.ontoggle = () => { const k = d.dataset.ptool; PT[k] = d.open; if (d.open) { S.ptab = k; } }; });
   on("[data-missgw]", b => { S.missGw = +b.dataset.missgw; render(); });
   on("[data-rateplan]", b => { const [o, i] = b.dataset.rateplan.split(":").map(Number); makeTransfer(D.meta.next_gw, o, i); toast(`${P[o].name} → ${P[i].name} added to your GW${D.meta.next_gw} plan.`); render(); });
   on("[data-revgw]", b => { S.revGw = +b.dataset.revgw; render(); });
@@ -178,7 +170,7 @@ function bind() {
   const rbSwapTo = (o, i) => { const why = rbSwap(o, i); if (why) return toast(why); SB.sel = null; rbFresh(); render(); $(`[data-sbp="${i}"]`)?.focus({ preventScroll: true }); };
   const rbSave = () => {
     const g = SB.gw, had = new Set(SB.moves.map(m => `${m.gw}:${m.in}`)), n = rbConfirm();
-    if (n !== false) toast(`Saved to your plan: ${n || "no"} transfer${n === 1 ? "" : "s"} in GW${g}. Undo is under Your moves.`);
+    if (n !== false) toast(`Saved to your plan: ${n || "no"} transfer${n === 1 ? "" : "s"} in GW${g}. Undo is under your plan.`);
     return n === false ? [] : SB.moves.filter(m => !had.has(`${m.gw}:${m.in}`));
   };
   on("[data-rbview]", b => { RB.view = b.dataset.rbview === "real" ? "real" : "draft"; SB.sel = null; RB.sel = null; render(); $(`[data-rbview="${RB.view}"]`)?.focus({ preventScroll: true }); });

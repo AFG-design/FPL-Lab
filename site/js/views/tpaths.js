@@ -1,32 +1,33 @@
-// Planner → Transfer paths: every path over the same horizon in one table, from the same starting squad and forecast.
-//   Rows     Hold (no transfers, the baseline), each model strategy the build has, your saved paths (the Drafts in
-//            Your plan: same storage, same limit of 3, same sync) and, if it isn't one of those, your active plan.
+// Planner → Compare (this file kept its older name, "transfer paths"): every plan over the same horizon in one table, from the same starting squad and forecast.
+//   Rows     No transfers (no transfers, the baseline), each model strategy the build has, your saved plans (up to 3, synced;
+//            My team's Save plan adds one) and, if it isn't one of those, your active plan. The build's plan isn't marked in use until you use
+//            it or change it (SB.auto): until then nothing here is yours yet.
 //   Cells    projected team points for the gameweek, before transfer penalties, with the moves and any hit under it.
-//   Net xP   the path's total after hits (scoreMoves' tot: the sum of the cells minus 4 per hit, taken once).
-//   vs Hold  Net xP minus Hold's Net xP.
+//   Net xP   the plan's total after hits (scoreMoves' tot: the sum of the cells minus 4 per hit, taken once).
+//   vs none  Net xP minus No transfers's Net xP.
 // Each row is scored the way it is scored once it's your plan (plan.js scoreMoves), so Use plan shows the same total in
-// Your plan and Home's suggestions: Hold and the model rows with Balanced's lineup rule (or the optimiser's own lineups
-// for the model rows), a saved path with the strategy, lineup and captain choices it was saved with.
+// Your plan and Home's suggestions: No transfers and the model rows with Balanced's lineup rule (or the optimiser's own lineups
+// for the model rows), a saved plan with the strategy, lineup and captain choices it was saved with.
 //
 // Missing, late or ambiguous data:
 //   - A strategy the build has no plan for: its row says so, no numbers. Weeks past the optimiser's plan (a 6-GW view of
 //     a 5-GW plan) are marked * and filled with no transfers and the best XI (planner-views.js planScore).
-//   - Forecasts: every row is recalculated on the current data.json, so all totals share one forecast. A saved path
+//   - Forecasts: every row is recalculated on the current data.json, so all totals share one forecast. A saved plan
 //     remembers its Net xP when it was saved (net, over h gameweeks); if the forecast has since moved it by 0.5 or more
-//     over the same horizon, the row says so with the old figure. Paths saved before this was recorded show no flag.
-//   - Plan expiry (D4): a saved path also remembers, for the players it relies on (everyone it brings in and every
+//     over the same horizon, the row says so with the old figure. Plans saved before this was recorded show no flag.
+//   - Plan expiry (D4): a saved plan also remembers, for the players it relies on (everyone it brings in and every
 //     captain it picks), their FPL status, chance of playing, club and number of matches in each gameweek it covers.
 //     If any of these has since got worse or changed (fit -> doubtful or out, a lower chance, a blank or a moved
 //     fixture, a new club), the row shows "Review" with each change listed. Improvements (a player back to fit, a new
-//     double) are listed too but don't trigger the flag on their own. Saving the path again clears it. Paths saved
+//     double) are listed too but don't trigger the flag on their own. Saving the plan again clears it. Plans saved
 //     before this was recorded show no flag; a player no longer in the data is already shown as dropped.
-//   - Squad changes (a new gameweek, a Free Hit restore): saved paths are stored per squad, so paths made for your
+//   - Squad changes (a new gameweek, a Free Hit restore): saved plans are stored per squad, so plans made for your
 //     previous squad show as "needs recalculating" with no totals until you recalculate (moves that no longer apply are
 //     dropped, and the row says how many) or discard them.
-//   - A saved move naming a player no longer in the data is dropped and the row says so. A path over budget or over the
+//   - A saved move naming a player no longer in the data is dropped and the row says so. A plan over budget or over the
 //     club limit in any week is flagged on its row and in the detail strip; its numbers are shown but marked invalid.
 //   - Money: bank after moves uses your real selling prices for players you own now and today's prices for players
-//     bought in the path (plan.js bankAt). Squad value is market value at today's prices, without cash. Price changes
+//     bought in the plan (plan.js bankAt). Squad value is market value at today's prices, without cash. Price changes
 //     before a future gameweek aren't forecast, and the strip says so.
 
 const TP = { sel: store.get("fpl.tpsel") || "hold", gw: null, form: false, settings: false, busy: false, msg: "", undo: null, del: null };
@@ -43,17 +44,17 @@ function solvedFrom(sc) {
   sc.weeks.forEach(w => { out[w.gw] = { sq: w.sq.slice(), xi: w.team.xi.slice(), cap: w.team.cap, vice: w.team.vice, bench: w.team.bench.slice() }; });
   return out;
 }
-// vs Hold from the two Net figures as shown (to 0.1), so the row always adds up on screen
+// vs none from the two Net figures as shown (to 0.1), so the row always adds up on screen
 const r1 = x => Math.round(x * 10) / 10;
 const tpGain = (r, hold) => r1(r1(r.sc.tot) - r1(hold.sc.tot));
-// a saved path's Net xP now, so a later forecast change can be shown against it; and what it relies on (tpDeps)
+// a saved plan's Net xP now, so a later forecast change can be shown against it; and what it relies on (tpDeps)
 function tpStamp(d) {
   PLAN_REVIEWS.delete(planReviewKey(d));
   const moves = cleanMoves(d.moves.filter(m => P[m.in] && P[m.out] && GWS.includes(m.gw)));
   const sc = withDraft(d, () => scoreMoves(moves, d.solved || null));
   return { ...d, net: r1(sc.tot), h: PG.length, built: D.meta.built, deps: tpDeps(moves, sc), review: planReviewSnapshot(d) };
 }
-// the players a path relies on (signings and captains), as they stood: [status, chance, club, {gw: matches}]
+// the players a plan relies on (signings and captains), as they stood: [status, chance, club, {gw: matches}]
 function tpDeps(moves, sc) {
   const ids = new Set([...moves.map(m => m.in), ...sc.weeks.map(w => w.team.cap)].filter(i => P[i]));
   const out = {};
@@ -62,7 +63,7 @@ function tpDeps(moves, sc) {
 }
 const chanceOf = (st, ch) => st === "a" && ch == null ? 100 : ch == null ? (["i", "s", "n", "u"].includes(st) ? 0 : 50) : ch;
 const fxWord = n => n === 0 ? "a blank" : n === 1 ? "one match" : n === 2 ? "a double" : `${n} matches`;
-// what has changed for those players since the path was saved: { worse: [text], better: [text] } or null (no record)
+// what has changed for those players since the plan was saved: { worse: [text], better: [text] } or null (no record)
 function tpChanges(d) {
   if (!d.deps) return null;
   const worse = [], better = [];
@@ -84,15 +85,15 @@ function tpChanges(d) {
   }
   return { worse, better };
 }
-const MOVED = 0.5;   // Net xP change, after a forecast update, worth flagging on a saved path
+const MOVED = 0.5;   // Net xP change, after a forecast update, worth flagging on a saved plan
 const tpProblems = sc => sc.weeks.filter(w => w.bank < 0 || w.over.length).map(w => `GW${w.gw}: ${w.bank < 0 ? `over budget by ${money(-w.bank)}` : `more than 3 from ${w.over.join(", ")}`}`);
 
 /* ---------- rows ---------- */
 function tpRows() {
-  const rows = [{ key: "hold", name: "Hold / no transfers", sub: "Baseline", kind: "hold", sc: pvBase(), moves: [], ov: {}, mode: "balanced" }];
+  const rows = [{ key: "hold", name: "No transfers", sub: "Baseline", kind: "hold", sc: pvBase(), moves: [], ov: {}, mode: "balanced" }];
   const r = pvStrat("balanced");
-  if (!r.key) rows.push({ key: "m:balanced", name: "Model suggestion", kind: "model", mode: "balanced", missing: "The optimiser made no plans in this build." });
-  else rows.push({ key: "m:balanced", name: "Model suggestion", sub: `Model · ${PV_VAR_LABEL[r.key.split("_").pop()]}`, kind: "model", mode: "balanced", pk: r.key,
+  if (!r.key) rows.push({ key: "m:balanced", name: "Model's pick", kind: "model", mode: "balanced", missing: "The optimiser made no plans in this build." });
+  else rows.push({ key: "m:balanced", name: "Model's pick", sub: "What Optimise picks with no options set", kind: "model", mode: "balanced", pk: r.key,
     sc: r.sc, moves: r.moves, ov: {}, filled: r.filled, dropped: r.dropped, solved: solvedFrom(r.sc) });
   getDrafts().forEach((d, k) => {
     const valid = d.moves.filter(m => P[m.in] && P[m.out] && GWS.includes(m.gw));
@@ -100,7 +101,7 @@ function tpRows() {
     const sc = withDraft(d, () => scoreMoves(moves, d.solved || null));
     const hasOverrides = Object.values(d.ov || {}).some(o => o && (o.cap || o.vice || o.start?.length || o.bench?.length || o.order?.length));
     const overrideNote = hasOverrides ? ` · Saved overrides: ${sgn(sc.tot - withDraft({ ...d, ov: {} }, () => scoreMoves(moves, d.solved || null)).tot)} xP` : "";
-    rows.push({ key: "d:" + (d.id || "i" + k), idx: k, name: d.name || `Path ${k + 1}`, kind: "draft", d, mode: "balanced",
+    rows.push({ key: "d:" + (d.id || "i" + k), idx: k, name: d.name || `Plan ${k + 1}`, kind: "draft", d, mode: "balanced",
       sub: `Saved${d.from ? ` · from ${d.from}` : ""}${overrideNote}`, sc, moves, ov: d.ov || {}, dropped, solved: d.solved || null,
       moved: d.net != null && d.h === PG.length && Math.abs(r1(sc.tot) - d.net) >= MOVED ? d : null, problems: tpProblems(sc),
       changes: tpChanges(d) });
@@ -110,13 +111,14 @@ function tpRows() {
   const current = completePlan();
   const matches = live.filter(r => samePath(completePlan(r), current));
   const hit = matches.find(r => r.kind === "draft" && r.key === "d:" + tpEditing()) || matches[0];
-  if (hit) hit.active = true;
-  else rows.push({ key: "active", name: "Your plan", sub: "Active · not saved as a path", kind: "active", active: true, sc: act, moves: SB.moves.slice(),
+  if (SB.auto) { /* still the build's own plan, not yet yours */ }
+  else if (hit) hit.active = true;
+  else rows.push({ key: "active", name: "Your plan", sub: "Active, not saved", kind: "active", active: true, sc: act, moves: SB.moves.slice(),
     ov: SB.ov, mode: "balanced", solved: SB.solved, problems: tpProblems(act) });
-  tpOldDrafts().forEach((o, n) => rows.push({ key: "old:" + n, kind: "old", o, name: o.d.name || "Saved path", sub: `Made for your squad at the GW${o.gw} deadline` }));
+  tpOldDrafts().forEach((o, n) => rows.push({ key: "old:" + n, kind: "old", o, name: o.d.name || "Saved plan", sub: `Made for your squad at the GW${o.gw} deadline` }));
   return rows;
 }
-// paths saved for a squad you no longer have (keys are per squad, see plan.js sbKey): this gameweek's and the last one's
+// plans saved for a squad you no longer have (keys are per squad, see plan.js sbKey): this gameweek's and the last one's
 function tpOldDrafts() {
   const pre = `fpl.sb.${D.meta.team_id}.`, cur = draftKey(), out = [];
   try {
@@ -139,24 +141,24 @@ function vTpaths() {
   const sel = rows.find(r => r.key === TP.sel) || hold;
   const g = TP.gw && PG.includes(TP.gw) ? TP.gw : null;
   const nDrafts = getDrafts().length, full = nDrafts >= 3;
-  // heat: each gameweek column shaded from its lowest to its highest projected score among the paths
+  // heat: each gameweek column shaded from its lowest to its highest projected score among the plans
   const heat = Object.fromEntries(PG.map(gw => {
     const v = valid.map(r => r.sc.weeks.find(w => w.gw === gw)?.team.pts ?? 0);
     return [gw, { lo: Math.min(...v), hi: Math.max(...v) }];
   }));
   const lvl = (gw, x) => { const h = heat[gw]; return h.hi - h.lo < 0.05 ? 1 : Math.round(1 + 4 * (x - h.lo) / (h.hi - h.lo)); };
 
-  const optWhat = sel.kind === "draft" ? `Re-optimise “${sel.name}” (replaces its moves; Undo is offered)` : full ? "Optimising makes a new path, and 3 are already saved: delete one first" : `Optimise into a new path, starting from your confirmed squad`;
+  const optWhat = sel.kind === "draft" ? `Re-optimise “${sel.name}” (replaces its moves; Undo is offered)` : full ? "Optimising makes a new plan, and 3 are already saved: delete one first" : `Optimise into a new plan, starting from your confirmed squad`;
   const bar = `<div class="tp-bar">
-      <h2>Transfer paths</h2>
-      <button class="btn primary sm" data-tpopt="1" ${TP.busy || SOLVE.busy || (sel.kind !== "draft" && full) ? "disabled" : ""} title="${esc(optWhat)}">${TP.busy ? "Optimising…" : sel.kind === "draft" ? `Optimise “${esc(sel.name.length > 14 ? sel.name.slice(0, 13) + "…" : sel.name)}”` : "Optimise → new path"}</button>
-      <button class="btn sm" data-tpnew="1" aria-expanded="${TP.form}" ${full ? `disabled title="3 paths saved: delete one to add another"` : ""}>+ New path</button>
+      <h2>Compare plans</h2>
+      <button class="btn primary sm" data-tpopt="1" ${TP.busy || SOLVE.busy || (sel.kind !== "draft" && full) ? "disabled" : ""} title="${esc(optWhat)}">${TP.busy ? "Optimising…" : sel.kind === "draft" ? `Optimise “${esc(sel.name.length > 14 ? sel.name.slice(0, 13) + "…" : sel.name)}”` : "Optimise a new plan"}</button>
+      <button class="btn sm" data-tpnew="1" aria-expanded="${TP.form}" ${full ? `disabled title="3 plans saved: delete one to add another"` : ""}>+ New plan</button>
       <div class="seg" role="group" aria-label="Plan length">${[3, 5, 6].filter(h => h <= GWS.length).map(h => `<button data-horizon="${h}" aria-pressed="${S.horizon === h}">${h} GWs</button>`).join("")}</div>
       <span class="tp-bar-r"><button class="btn sm" data-tpset="1" aria-expanded="${TP.settings}" aria-controls="tpSettings">Settings</button>
       <button class="btn sm" data-v-go="chips">Chips ↗</button></span>
     </div>
-    <p class="tp-lead">Same squad, same forecast, GW${PG[0]}–GW${PG[PG.length - 1]}. Cells are projected points before hits; Net xP is after hits. ${nDrafts}/3 saved paths <span class="muted">(shared with Drafts in My team)</span>.</p>
-    <p class="tp-msg" role="status" aria-live="polite">${TP.msg ? esc(TP.msg) : sel.kind === "draft" || full ? "" : `Optimise acts on the selected path: ${esc(sel.name)}.`}
+    <p class="tp-lead">Same squad, same forecast, GW${PG[0]}–GW${PG[PG.length - 1]}. Cells are projected points before hits; Net xP is after hits. ${nDrafts}/3 saved plans.</p>
+    <p class="tp-msg" role="status" aria-live="polite">${TP.msg ? esc(TP.msg) : sel.kind === "draft" || full ? "" : `Optimise acts on the selected plan: ${esc(sel.name)}.`}
       ${TP.undo ? ` <button class="linkish" data-tpundo="1">Undo</button>` : ""}${SB.prev ? ` <button class="linkish" data-undoplan="1">Undo plan change</button>` : ""}</p>`;
 
   const settings = TP.settings ? `<div class="tp-panel" id="tpSettings">
@@ -165,13 +167,13 @@ function vTpaths() {
         <span class="lbl">Never pick</span><div>${SB.rules.banned.length ? SB.rules.banned.map(i => `<button class="btn sm" data-unrule="banned:${i}" aria-label="Remove ${esc(P[i]?.name)}">${esc(P[i]?.name || "?")} ✕</button>`).join(" ") : '<span class="muted">none: ban a player from his info panel</span>'}</div>
         <span class="lbl">Hits</span><div><select id="hitsSel" aria-label="Hits allowed" class="sel">${[["", "Only a necessary hit"], ["0", "No hits"]].map(([v, l]) => `<option value="${v}" ${String(SB.rules.maxHits ?? "") === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
       </div>
-      <p class="note">Locks, bans and the hit limit are the ones under Optimise → Options in My team. Captains you fixed in a path are kept when it's optimised.</p></div>` : "";
+      <p class="note">Locks, bans and the hit limit are the ones in My team's Options. Captains you fixed in a plan are kept when it's optimised.</p></div>` : "";
 
   const form = TP.form ? `<form class="tp-panel tp-form" id="tpForm">
-      <label>Name <input id="tpName" maxlength="24" required value="${esc(`Path ${nDrafts + 1}`)}"></label>
+      <label>Name <input id="tpName" maxlength="24" required value="${esc(`Plan ${nDrafts + 1}`)}"></label>
       <label>Start from <select id="tpFrom">${rows.filter(r => r.sc).map(r => `<option value="${esc(r.key)}" ${r.key === sel.key && sel.sc ? "selected" : ""}>${esc(r.name)}</option>`).join("")}</select></label>
       <button class="btn primary sm" type="submit">Create</button><button class="btn sm" type="button" data-tpnew="0">Cancel</button>
-      <p class="note">Copies that path's moves and captain choices into a new saved path. Change it in My team.</p></form>` : "";
+      <p class="note">Copies that plan's moves and captain choices into a new saved plan. Change it in My team.</p></form>` : "";
 
   const cell = (r, w) => {
     const on = r.key === sel.key && w.gw === g, filled = r.filled?.includes(w.gw);
@@ -183,56 +185,56 @@ function vTpaths() {
   const body = rows.map(r => {
     const isSel = r.key === sel.key;
     const ch = r.changes, rv = ch?.worse.length ? ch : null;
-    const review = rv ? `<span class="pill warn tp-review" title="${esc(`Since this path was saved: ${[...rv.worse, ...rv.better].join("; ")}. Save the path again to clear this.`)}">Review · ${rv.worse.length} change${rv.worse.length === 1 ? "" : "s"}</span>` : "";
-    // flags stack: an invalid path can also have gone stale, and both are worth knowing
+    const review = rv ? `<span class="pill warn tp-review" title="${esc(`Since this plan was saved: ${[...rv.worse, ...rv.better].join("; ")}. Save the plan again to clear this.`)}">Review · ${rv.worse.length} change${rv.worse.length === 1 ? "" : "s"}</span>` : "";
+    // flags stack: an invalid plan can also have gone stale, and both are worth knowing
     const flag = [r.problems?.length ? `<span class="pill bad">Invalid</span>` : "", review,
       r.moved ? `<span class="pill warn" title="Net xP was ${f1(r.moved.net)} when saved${r.moved.saved ? ` (${whenTxt(new Date(r.moved.saved).toISOString())})` : ""}; the forecast has changed since">Forecast moved · was ${f1(r.moved.net)}</span>` : "",
       r.dropped ? `<span class="pill warn">${r.dropped} dropped</span>` : ""].filter(Boolean).join(" ");
     const name = `<th scope="row" class="sticky-col tp-n"><button type="button" data-tprow="${esc(r.key)}" aria-pressed="${isSel}">
         <span class="tp-nm">${esc(r.name)}${r.active ? ' <span class="pill mut">Active plan</span>' : ""} ${flag}</span><small>${esc(r.sub || "")}</small>
-        ${r.sc ? `<small class="tp-mob">Net ${f1(r.sc.tot)} · ${r.kind === "hold" ? "baseline" : sgn(tpGain(r, hold)) + " vs Hold"}</small>` : ""}</button></th>`;
+        ${r.sc ? `<small class="tp-mob">Net ${f1(r.sc.tot)} · ${r.kind === "hold" ? "baseline" : sgn(tpGain(r, hold)) + " vs none"}</small>` : ""}</button></th>`;
     if (!r.sc) {
-      const act = r.kind === "old" ? `<button class="btn sm" data-tprecalc="${r.key}" ${full ? 'disabled title="3 paths saved: delete one first"' : ""}>Recalculate</button> <button class="btn sm" data-tpdiscard="${r.key}">Discard</button>` : "";
+      const act = r.kind === "old" ? `<button class="btn sm" data-tprecalc="${r.key}" ${full ? 'disabled title="3 plans saved: delete one first"' : ""}>Recalculate</button> <button class="btn sm" data-tpdiscard="${r.key}">Discard</button>` : "";
       return `<tr class="tp-row tp-none${isSel ? " tp-sel" : ""}">${name}<td colspan="${PG.length + 2}" class="tp-why">${r.kind === "old" ? "Needs recalculating for your current squad: no totals until then, so nothing incomparable is shown." : esc(r.missing)}</td><td class="tp-act">${act}</td></tr>`;
     }
     const gain = tpGain(r, hold);
     const nMv = SB.moves.length;
     const act = r.active ? `<span class="tp-actv">In use</span>`
-      : r.kind === "hold" ? `<button class="btn sm${TP.armHold ? " tp-arm" : ""}" data-tpuse="hold" aria-label="${TP.armHold ? `Confirm: clear all ${nMv} moves from your plan` : "Clear my plan: no transfers"}">${TP.armHold ? `Clear ${nMv} move${nMv === 1 ? "" : "s"}?` : "Clear my plan"}</button>`
+      : r.kind === "hold" ? SB.auto ? "" : `<button class="btn sm${TP.armHold ? " tp-arm" : ""}" data-tpuse="hold" aria-label="${TP.armHold ? `Confirm: clear all ${nMv} moves from your plan` : "Clear my plan: no transfers"}">${TP.armHold ? `Clear ${nMv} move${nMv === 1 ? "" : "s"}?` : "Clear my plan"}</button>`
       : `<button class="btn sm" data-tpuse="${esc(r.key)}" aria-label="Use ${esc(r.name)} as your plan">Use plan</button>`;
     return `<tr class="tp-row${isSel ? " tp-sel" : ""}">${name}${r.sc.weeks.map(w => cell(r, w)).join("")}
       <td class="n tp-net">${f1(r.sc.tot)}</td><td class="n tp-gain ${r.kind === "hold" ? "" : gain > 0.05 ? "up" : gain < -0.05 ? "down" : ""}">${r.kind === "hold" ? "–" : sgn(gain)}</td><td class="tp-act">${act}</td></tr>`;
   }).join("");
-  const table = `<div class="tablebox tpbox"><table class="tp"><caption class="sr">Transfer paths: projected points per gameweek before hits, net after hits, gain over holding</caption>
-    <thead><tr><th class="sticky-col" scope="col">Path</th>${PG.map(gw => `<th class="n" scope="col">GW${gw}</th>`).join("")}<th class="n" scope="col">Net xP</th><th class="n" scope="col">vs Hold</th><th scope="col"><span class="sr">Action</span></th></tr></thead>
+  const table = `<div class="tablebox tpbox"><table class="tp"><caption class="sr">Plans: projected points per gameweek before hits, net after hits, gain over no transfers</caption>
+    <thead><tr><th class="sticky-col" scope="col">Plan</th>${PG.map(gw => `<th class="n" scope="col">GW${gw}</th>`).join("")}<th class="n" scope="col">Net xP</th><th class="n" scope="col">vs none</th><th scope="col"><span class="sr">Action</span></th></tr></thead>
     <tbody>${body}</tbody></table></div>`;
 
-  return `<section class="panel tp-wrap" aria-label="Transfer paths">${bar}${settings}${form}${table}${g && sel.sc ? tpStrip(sel, g, rows) : ""}
+  return `<section class="panel tp-wrap" aria-label="Compare plans">${bar}${settings}${form}${table}${g && sel.sc ? tpStrip(sel, g, rows) : ""}
     <div class="tp-foot"><span class="note">Cell values before hits · totals after hits${valid.some(r => r.filled?.length) ? " · * past the optimiser's plan: no transfers, best XI" : ""}</span>
       <details class="tp-calc"><summary>Calculation</summary>${tpCalc(valid, hold)}</details></div>
   </section>
-  <p class="note">Select a gameweek to inspect its moves. Use plan makes a path your active plan, which Home's suggestions, Chips and My team all use. Home's team and Rivals change once you lock it in. Saving or using a plan never sends transfers to FPL.</p>
+  <p class="note">Select a gameweek to inspect its moves. Use plan makes it your active plan, which Home's suggestions, Chips and My team all use. Home's team and Rivals change once you lock it in. Saving or using a plan never sends transfers to FPL.</p>
   <details class="panel tp-more"><summary>Strategy details: field ownership, haul chance, free transfers left</summary>${pvCompare()}</details>`;
 }
 function tpCalc(rows, hold) {
   const sc = ftScale();
-  return `<p class="note">For each path: <b>cells</b> are the best XI's projected points that week with the captain doubled, before hits. <b>Net xP</b> = the sum of the cells − 4 × hits (each hit counted once). <b>vs Hold</b> = Net xP − Hold's ${f1(hold.sc.tot)}, both as shown to one decimal. Every row uses the same starting squad, bank, free transfers and forecast (updated ${whenTxt(D.meta.built)}). Hold keeps your 15 and still picks the best XI and captain each week. Model rows use the optimiser's own lineups; saved paths keep the strategy and captain choices they were saved with.</p>
+  return `<p class="note">For each plan: <b>cells</b> are the best XI's projected points that week with the captain doubled, before hits. <b>Net xP</b> = the sum of the cells − 4 × hits (each hit counted once). <b>vs none</b> = Net xP − No transfers' ${f1(hold.sc.tot)}, both as shown to one decimal. Every row uses the same starting squad, bank, free transfers and forecast (updated ${whenTxt(D.meta.built)}). No transfers keeps your 15 and still picks the best XI and captain each week. Model rows use the optimiser's own lineups; saved plans keep the strategy and captain choices they were saved with.</p>
     <p class="note">${sc ? `The optimiser and the verdicts elsewhere also value banked free transfers left at the end on a falling scale (${sc.map(f1).join("/")} for the 2nd–5th; 0 for the 1st)` : `The optimiser and the verdicts elsewhere also give each free transfer still banked at the end an assumed value of ${f1(ftValue())} points`}. That is a planning assumption, not projected points, so it is shown here and kept out of Net xP.</p>
-    <div class="tablebox"><table><thead><tr><th>Path</th><th class="n">Sum of cells</th><th class="n">Hits</th><th class="n">Net xP</th><th class="n">FT left at end</th><th class="n">Banked FT value (assumed)</th></tr></thead>
+    <div class="tablebox"><table><thead><tr><th>Plan</th><th class="n">Sum of cells</th><th class="n">Hits</th><th class="n">Net xP</th><th class="n">FT left at end</th><th class="n">Banked FT value (assumed)</th></tr></thead>
     <tbody>${rows.map(r => { const sum = r.sc.weeks.reduce((a, w) => a + w.team.pts, 0), h = r.sc.weeks.reduce((a, w) => a + w.hits, 0);
       return `<tr><td>${esc(r.name)}</td><td class="n">${f1(sum)}</td><td class="n">${h ? "−" + 4 * h : "0"}</td><td class="n"><b>${f1(r.sc.tot)}</b></td><td class="n">${r.sc.ftLeft}</td><td class="n muted">${f1(ftBonus(r.sc.ftLeft))}</td></tr>`; }).join("")}</tbody></table></div>`;
 }
-// the selected path and gameweek, in one strip under the table
+// the selected plan and gameweek, in one strip under the table
 function tpStrip(r, g, rows) {
   const w = r.sc.weeks.find(x => x.gw === g), mv = r.moves.filter(m => m.gw === g);
   const tv = squadValue(w.sq), owned = new Set(D.squad.map(s => s.id));
   const editTxt = r.active ? "Open in My team ↗" : "Use and open in My team ↗";
   const extra = r.kind === "draft" ? `<div class="tp-tools">
       <label class="tp-ren">Rename <input id="tpRename" maxlength="24" value="${esc(r.name)}"></label><button class="btn sm" data-tpren="${esc(r.key)}">Save name</button>
-      <button class="btn sm" data-tpdup="${esc(r.key)}" ${getDrafts().length >= 3 ? 'disabled title="3 paths saved"' : ""}>Duplicate</button>
-      ${!r.active && rows.some(x => x.kind === "active") ? `<button class="btn sm" data-tpover="${esc(r.key)}" title="Replace this path with your active plan">Save Your plan over it</button>` : ""}
+      <button class="btn sm" data-tpdup="${esc(r.key)}" ${getDrafts().length >= 3 ? 'disabled title="3 plans saved"' : ""}>Duplicate</button>
+      ${!r.active && rows.some(x => x.kind === "active") ? `<button class="btn sm" data-tpover="${esc(r.key)}" title="Replace this plan with your active plan">Save Your plan over it</button>` : ""}
       <button class="btn sm tp-del" data-tpdel="${esc(r.key)}">Delete</button></div>` : "";
-  // plan expiry (D4): what changed for the players this saved path relies on, readable on a phone (not only a tooltip)
+  // plan expiry (D4): what changed for the players this saved plan relies on, readable on a phone (not only a tooltip)
   const review = r.kind === "draft" ? planReviewHTML(r.d) : "";
   return `<section class="tp-strip" aria-label="${esc(r.name)}, GW${g}">${review}
     <div class="tp-strip-h"><button type="button" class="tp-x" data-tpclose="1" aria-expanded="true" aria-label="Close GW${g} details">▾</button><h3>GW${g} · ${esc(r.name)}</h3>
@@ -248,7 +250,7 @@ function tpStrip(r, g, rows) {
       <div><dt>Projected</dt><dd>${f1(w.team.pts)} xP${w.hits ? ` (${f1(w.team.pts - 4 * w.hits)} after hit)` : ""}</dd></div>
     </dl>
     ${r.problems?.length ? `<p class="verdict tp-bad">Not a valid plan: ${esc(r.problems.join("; "))}. Fix it in My team before using it.</p>` : ""}
-    <p class="note">Bank uses your real selling prices for players you own and today's prices for players bought in the path; squad value is market value at today's prices, without the bank. Price changes before GW${g} aren't forecast.${r.active ? "" : " Editing makes this path your active plan (Undo is offered); changes there aren't saved back to this path unless you save them over it."}</p>
+    <p class="note">Bank uses your real selling prices for players you own and today's prices for players bought in the plan; squad value is market value at today's prices, without the bank. Price changes before GW${g} aren't forecast.${r.active ? "" : " Editing makes this plan your active plan (Undo is offered); changes there aren't saved back to this plan unless you save them over it."}</p>
     ${extra}</section>`;
 }
 
@@ -259,19 +261,19 @@ function tpActivate(r) {
   const editing = r.kind === "draft" ? r.d.id || r.key.slice(2) : null;
   activatePlan(r, r.kind === "model" ? "plan:" + r.pk : "custom", editing);
 }
-// a saved path from any row: its moves, strategy, captain choices and (for model rows) the optimiser's lineups
+// a saved plan from any row: its moves, strategy, captain choices and (for model rows) the optimiser's lineups
 function tpNewDraftRaw(r, name) {
   return { id: tpId(), name: name.slice(0, 24), ...completePlan(r), saved: Date.now(), built: D.meta.built, from: r.name };
 }
 function tpNewDraft(r, name) {
   return tpStamp(tpNewDraftRaw(r, name));
 }
-// give old drafts an id the first time a path is changed, so selection follows the path rather than its position
+// give old drafts an id the first time a plan is changed, so selection follows the plan rather than its position
 const tpIds = ds => ds.map((d, k) => d.id ? d : { ...d, id: "i" + k });
 async function tpOptimise() {
   if (TP.busy || SOLVE.busy) return;
   const r = tpFind(TP.sel) || tpFind("hold"), mode = tpMode(), ds = tpIds(getDrafts()), scope = sbKey();
-  if (r.kind !== "draft" && ds.length >= 3) { TP.msg = "3 paths are saved, so there's no room for an optimised one. Delete a path first."; render(); return; }
+  if (r.kind !== "draft" && ds.length >= 3) { TP.msg = "3 plans are saved, so there's no room for an optimised one. Delete a plan first."; render(); return; }
   TP.busy = true; SOLVE.busy = true; TP.undo = null; TP.msg = "Loading the optimiser…"; render();
   try {
     const t0 = performance.now();
@@ -283,15 +285,15 @@ async function tpOptimise() {
       const k = now.findIndex(d => d.id === r.key.slice(2)), prev = now[k];
       now[k] = tpStamp({ ...prev, moves: res.moves, solved: res.solved, mode, saved: Date.now() });
       setDrafts(now); TP.undo = { list: ds };
-      TP.msg = `“${prev.name}” optimised in ${secs}s: ${res.moves.length} move${res.moves.length === 1 ? "" : "s"}. Other paths and Hold are unchanged.`;
+      TP.msg = `“${prev.name}” optimised in ${secs}s: ${res.moves.length} move${res.moves.length === 1 ? "" : "s"}. Your other plans are unchanged.`;
     } else {
       const d = tpNewDraft({ ...r, moves: res.moves, solved: res.solved, mode }, "Optimised");
       d.from = `${r.name}, optimised`;
       setDrafts([...now, d]); TP.sel = "d:" + d.id; store.set("fpl.tpsel", TP.sel); TP.undo = { list: ds };
-      TP.msg = `New path “${d.name}” in ${secs}s: ${res.moves.length} move${res.moves.length === 1 ? "" : "s"}. ${r.name} is unchanged.`;
+      TP.msg = `New plan “${d.name}” in ${secs}s: ${res.moves.length} move${res.moves.length === 1 ? "" : "s"}. ${r.name} is unchanged.`;
     }
   } catch (e) {
-    TP.msg = `Optimise failed: ${e.message || e}. No path was changed.`;
+    TP.msg = `Optimise failed: ${e.message || e}. No plan was changed.`;
   }
   TP.busy = false; SOLVE.busy = false; render();
 }
@@ -311,7 +313,7 @@ function bindTpaths() {
   if (f) f.onsubmit = e => {
     e.preventDefault();
     const r = tpFind($("#tpFrom").value), ds = tpIds(getDrafts()); if (!r || !r.sc || ds.length >= 3) return;
-    const d = tpNewDraft(r, ($("#tpName").value || "").trim() || `Path ${ds.length + 1}`);
+    const d = tpNewDraft(r, ($("#tpName").value || "").trim() || `Plan ${ds.length + 1}`);
     setDrafts([...ds, d]); pick("d:" + d.id); TP.form = false; TP.undo = { list: ds };
     TP.msg = `“${d.name}” created from ${r.name}. Select a gameweek to inspect it, or change it in My team.`; render();
   };
@@ -326,14 +328,14 @@ function bindTpaths() {
   });
   on("[data-tpedit]", b => {
     const [key, gw] = b.dataset.tpedit.split("|"), r = tpFind(key); if (!r) return;
-    if (!r.active) { tpActivate(r); toast(`${r.name} is now your active plan. Undo is in Your moves.`); }
+    if (!r.active) { tpActivate(r); toast(`${r.name} is now your active plan. Undo is under your plan.`); }
     TEAM.on = false; SB.gw = +gw; SB.sel = null; S.pview = "edit"; store.set("fpl.pview", "edit"); render(); window.scrollTo({ top: 0 });
   });
   on("[data-tpren]", () => {
     const k = tpDraftIdx(TP.sel), v = ($("#tpRename")?.value || "").trim(); if (k < 0 || !v) return;
     const ds = tpIds(getDrafts()); ds[k] = { ...ds[k], name: v.slice(0, 24) }; setDrafts(ds); pick("d:" + ds[k].id); TP.msg = `Renamed to “${v.slice(0, 24)}”.`; render();
   });
-  // keep the path as it is but record today's status, chances and fixtures, so the Review flag clears
+  // keep the plan as it is but record today's status, chances and fixtures, so the Review flag clears
   on("[data-tpreviewed]", () => {
     const k = tpDraftIdx(TP.sel); if (k < 0) return;
     const ds = tpIds(getDrafts()); ds[k] = tpStamp({ ...ds[k] }); setDrafts(ds); pick("d:" + ds[k].id); TP.msg = "Marked as reviewed."; render();
@@ -374,9 +376,9 @@ function bindTpaths() {
   });
 }
 
-/* ---------- editing a saved path in Your plan ---------- */
-// The active plan remembers which saved path it was taken from (per squad, like the plan itself), so Your plan can
-// offer to save changes back to it. Missing path (deleted, or from another squad): no bar.
+/* ---------- editing a saved plan in Your plan ---------- */
+// The active plan remembers which saved plan it was taken from (per squad, like the plan itself), so Your plan can
+// offer to save changes back to it. Missing plan (deleted, or from another squad): no bar.
 const tpEditKey = () => sbKey() + ".editing";
 function tpEditing(id) { if (id === undefined) return store.get(tpEditKey()); store.set(tpEditKey(), id || null); }
 function samePath(a, b) {
@@ -393,8 +395,8 @@ function tpEditInfo() {
 }
 function tpEditBar() {
   const e = tpEditInfo(); if (!e) return "";
-  return `<div class="tp-editbar" role="status"><span>Editing saved path <b>“${esc(e.d.name)}”</b>${e.same ? " · no unsaved changes" : " · <span class=\"warn-t\">unsaved changes</span>"}</span>
-    ${e.same ? "" : `<button class="btn primary sm" data-tpesave="1">Save changes to path</button><button class="btn sm" data-tpediscard="1">Discard changes</button>`}
+  return `<div class="tp-editbar" role="status"><span>Editing saved plan <b>“${esc(e.d.name)}”</b>${e.same ? " · no unsaved changes" : " · <span class=\"warn-t\">unsaved changes</span>"}</span>
+    ${e.same ? "" : `<button class="btn primary sm" data-tpesave="1">Save changes to plan</button><button class="btn sm" data-tpediscard="1">Discard changes</button>`}
     <button class="btn sm" data-tpestop="1">Stop editing</button></div>`;
 }
 function bindTpEdit() {
@@ -407,12 +409,12 @@ function bindTpEdit() {
   on("[data-tpediscard]", () => {
     const e = tpEditInfo(); if (!e) return;
     activatePlan(e.d, "custom", tpEditing());
-    render(); toast(`Back to “${e.d.name}” as saved. Undo is in Your moves.`);
+    render(); toast(`Back to “${e.d.name}” as saved. Undo is under your plan.`);
   });
   on("[data-tpestop]", () => { tpEditing(null); render(); });
 }
 
-// Last-reviewed facts belong to one saved path. A review session retains its previous baseline through re-renders
+// Last-reviewed facts belong to one saved plan. A review session retains its previous baseline through re-renders
 // and background refreshes. First open records only the snapshot actually shown; Mark as reviewed acknowledges a
 // newer refresh explicitly. Older drafts establish a baseline, never invent a past price or availability.
 const PLAN_REVIEWS = new Map();
@@ -490,12 +492,4 @@ function acknowledgePlanReview(key) {
   const now = planReviewSnapshot(d); if (now.missing.length) { toast('Missing data: your previous review baseline is kept.'); return; }
   const ds = getDrafts(), k = ds.findIndex(x => planReviewKey(x) === key);
   ds[k] = tpStamp(d); setDrafts(ds); PLAN_REVIEWS.set(key, now);
-}
-function openPlanReview(index) {
-  const d = getDrafts()[index]; if (!d) return;
-  const dlg = $('#dlg');
-  $('#dlgBody').innerHTML = `<button class="x" id="reviewClose" aria-label="Close review">×</button><h2 id="reviewTitle">${esc(d.name || 'Saved plan')}</h2>${planReviewHTML(d)}`;
-  dlg.setAttribute('aria-labelledby', 'reviewTitle'); if (!dlg.open) dlg.showModal();
-  $('#reviewClose').onclick = () => dlg.close();
-  $('[data-plan-reviewed]').onclick = b => { acknowledgePlanReview(b.currentTarget.dataset.planReviewed); openPlanReview(index); };
 }

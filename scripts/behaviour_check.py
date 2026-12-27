@@ -36,9 +36,10 @@ Starts its own static server and a headless Chromium, then runs each check again
   - Planner redesign: swapping a player in My team is a draft (no change until Save); the gain shown is the real change
     in the plan's gain; My FPL team marks who the draft sells; another gameweek asks first and another page keeps the
     draft; over budget can't be saved and offers fixes; Cancel changes and Undo restore the plan; a captain chosen for one gameweek changes that week only and Back to auto clears it; saving a
-    draft (with a name that looks like HTML), making another plan active, then Make active on the draft switches the
-    plan and its strategy, This week and Rivals follow it, Undo restores the previous plan, and a reload keeps both
-    the plan and the draft; Suggested says it is a preview and only Make this my active plan changes the plan.
+    plan (with a name that looks like HTML), clearing the moves, then Use plan on it in Compare brings it back, This week
+    follows it, Undo restores the previous plan, and a reload keeps both the plan and the saved one.
+  - The decision (FL-385): each choice in My team's row puts its plan on the pitch; its figure is that plan's gain minus
+    the waiting plan's; one choice is marked as the model's pick.
   - Service worker: a 500 for data.json must not replace the good offline copy, and the page gets that copy back.
 
 Missing input fails loudly: no site/data.json or site/data-extra.json exits 2 before any check runs. If the data has no
@@ -1109,8 +1110,8 @@ PLANNER_FLOWS = r"""async () => {
     planIs("Cancel changes");
   }
   // 2. a captain for one week only
-  SB.sel = null; S.ptab = "captains"; render();
-  const caps0 = scoreMoves(SB.moves).weeks.map(w => w.team.cap), g2 = PG[1];
+  const g2 = PG[1]; SB.sel = null; SB.gw = g2; render();   // the captain panel is for the gameweek you're looking at
+  const caps0 = scoreMoves(SB.moves).weeks.map(w => w.team.cap);
   const btn = document.querySelector(`[data-setcap^="${g2}:"]:not([data-setcap="${g2}:0"])`);
   const pick = +btn.dataset.setcap.split(":")[1]; btn.click();
   const caps1 = scoreMoves(SB.moves).weeks.map(w => w.team.cap);
@@ -1125,16 +1126,20 @@ PLANNER_FLOWS = r"""async () => {
   const o = sq.find(i => P[i].pos === "MID"), cc = clubCounts(sq.filter(i => i !== o));
   const n = D.players.filter(p => p.pos === "MID" && !sq.includes(p.id) && p.ok !== false && p.price <= bankAt(g) + sellPrice(o) && (cc[p.team] || 0) < 3).sort((a, b) => xpFrom(b.id, g, 5) - xpFrom(a.id, g, 5))[0];
   makeTransfer(g, o, n.id); saveSandbox();
-  S.ptab = "drafts"; render();
-  document.querySelector("#draftName").value = nasty;
+  SB.gw = g; render();
   document.querySelector("[data-draftsave]").click();
-  if (window.__xss) out.push("a draft name ran as HTML");
-  if (!document.querySelector(".dr-on")) out.push("the saved draft matching the active plan isn't marked Active");
+  if (getDrafts().map(d => d.name).join() !== "Plan 1") out.push("Save plan didn't save the plan as Plan 1");
+  if (document.querySelector("[data-draftsave]")) out.push("a plan that's already saved still offers Save plan");
+  setDrafts(getDrafts().map(d => ({ ...d, name: nasty })));
+  S.pview = "compare"; render();
+  if (window.__xss) out.push("a saved plan's name ran as HTML");
+  const dk = tpRows().find(r => r.kind === "draft");
+  if (!dk.active) out.push("the saved plan matching the active one isn't marked active in Compare");
   setPlan([], "custom"); saveSandbox(); SB.prev = null; render();
-  const mk = document.querySelector('[data-draftload="0"]');
-  if (!mk || mk.textContent !== "Make active") out.push(`draft action reads "${mk?.textContent}", expected Make active`);
+  const mk = document.querySelector(`[data-tpuse="${dk.key}"]`);
+  if (!mk || mk.textContent.trim() !== "Use plan") out.push(`saved plan's action reads "${mk?.textContent}", expected Use plan`);
   mk.click();
-  if (!SB.moves.some(x => x.in === n.id)) out.push("Make active didn't apply the draft");
+  if (!SB.moves.some(x => x.in === n.id)) out.push("Use plan didn't apply the saved plan");
   if (!myTeam().xi.concat(myTeam().bench).includes(n.id)) out.push("This week doesn't follow the activated draft");
   // FL-374: Rivals compares the team Home shows, so a draft reaches it only once it's locked in
   if (n.id in recTeam().mult) out.push("Rivals uses a draft that isn't locked in");
@@ -1144,19 +1149,35 @@ PLANNER_FLOWS = r"""async () => {
   unlockPlan();
   // FL-240: during a live matchday Home opens on Current GW; switch to Next GW to verify the draft signing.
   S.home = "next"; setView("week"); if (!document.querySelector("#app").innerText.includes(P[n.id].name)) out.push("This week page doesn't show the activated draft's signing");
-  setView("planner");
-  if (!document.querySelector(".pe-active [data-undoplan]")) out.push("no Undo next to the active plan after Make active");
-  document.querySelector(".pe-active [data-undoplan]").click();
-  if (SB.moves.length) out.push("Undo after Make active didn't restore the previous plan");
+  S.pview = "edit"; setView("planner");
+  if (!document.querySelector(".dec [data-undoplan]")) out.push("no Undo under the plan after Use plan");
+  document.querySelector(".dec [data-undoplan]").click();
+  if (SB.moves.length) out.push("Undo after Use plan didn't restore the previous plan");
   if (myTeam().xi.concat(myTeam().bench).includes(n.id)) out.push("This week still shows the draft after Undo");
   if (n.id in recTeam().mult) out.push("Rivals still uses the draft after unlocking and Undo");
-  // 4. My team (which old "suggest" links open) says which plan is active; browsing its weeks changes nothing
+  // 4. My team (which old "suggest" links open) says whose plan it shows; browsing its weeks changes nothing
   const keep = JSON.stringify(completePlan());
   S.pview = "suggest"; render();
   PG.forEach(g => document.querySelector(`[data-sbgw="${g}"]`).click());
   if (JSON.stringify(completePlan()) !== keep) out.push("browsing the gameweeks changed the plan");
-  if (!/active plan/.test(document.querySelector("#pvpanel").innerText)) out.push("My team doesn't say which plan is active");
-  if (!document.querySelector("[data-pvuse]")?.textContent.includes("active")) out.push("Other plans' action doesn't say it makes the plan active");
+  // 5. the decision panel (FL-385): each choice puts its plan on the pitch, and its figure is that plan's gain minus waiting's
+  const dec = () => document.querySelector(".dec"), row = () => [...document.querySelectorAll(".dec-row [data-choice]")];
+  if (!/^(Your plan|Model's pick)/.test(dec().querySelector(".dec-lbl").textContent)) out.push("My team doesn't say whose plan it shows");
+  if (!Object.keys(D.plans || {}).length) { if (row().length) out.push("choices shown without any plans in the build"); }
+  else {
+    const wait = planChoices().list.find(x => !x.n), names = row().map(b => b.dataset.choice);
+    if (names.length < 2) out.push("the build has plans but the panel offers no choices");
+    if (row().filter(b => b.classList.contains("rec")).length !== 1) out.push("the row doesn't mark exactly one model's pick");
+    for (const k of names) {
+      const b = row().find(x => x.dataset.choice === k), shown = num(b.querySelector("b").textContent), label = b.querySelector("span").textContent;
+      b.click();
+      const now = SB.moves.filter(m => m.gw === PG[0]).length, real = r1(r1(sandboxSummary().gain) - r1(wait ? wait.gain : 0));   // as shown, to one decimal
+      if (!near(real, shown)) out.push(`${label}: the row says ${shown}, the plan gains ${real.toFixed(2)}`);
+      if (label !== (now ? `${now} move${now === 1 ? "" : "s"}` : "Wait")) out.push(`${label}: the plan makes ${now} moves this gameweek`);
+      if (row().find(x => x.dataset.choice === k).getAttribute("aria-pressed") !== "true") out.push(`${label}: not shown as chosen`);
+      if (document.activeElement?.dataset.choice !== k) out.push(`${label}: focus left the row`);
+    }
+  }
   window.__flow = { draft: n.id, name: nasty };
   return out;
 }"""
@@ -1171,14 +1192,16 @@ def check_planner_flows(browser, url):
     page.wait_for_selector(".view-planner", timeout=20000)
     try:
         out = page.evaluate(PLANNER_FLOWS)
-        # the activated-then-undone plan and the saved draft both survive a reload
-        state = page.evaluate("() => ({ moves: JSON.stringify(SB.moves), mode: S.mode, drafts: getDrafts().map(d => d.name) })")
+        # the plan (fullPlan: the pitch opens on your FPL team) and the saved one both survive a reload
+        state = page.evaluate("() => ({ moves: JSON.stringify(fullPlan().moves), mode: S.mode, drafts: getDrafts().map(d => d.name) })")
         page.reload()
         page.wait_for_selector(".view-planner", timeout=20000)
-        after = page.evaluate("() => ({ moves: JSON.stringify(SB.moves), mode: S.mode, drafts: getDrafts().map(d => d.name) })")
+        after = page.evaluate("() => ({ moves: JSON.stringify(fullPlan().moves), mode: S.mode, drafts: getDrafts().map(d => d.name) })")
         if after != state:
             out.append(f"reload lost the plan or drafts: {state} -> {after}")
-        page.evaluate("() => { S.pview = 'edit'; S.ptab = 'drafts'; setView('planner'); }")
+        if not page.locator(".dec [data-teamview='plan']").count():
+            out.append("after a reload the panel doesn't offer your saved plan back")
+        page.evaluate("() => { S.pview = 'compare'; setView('planner'); }")
         if page.evaluate("() => !!window.__xss"):
             out.append("a draft name ran as HTML after reload")
         page.evaluate("() => { setDrafts([]); setPlan([], 'custom'); }")

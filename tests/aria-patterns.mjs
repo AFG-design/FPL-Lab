@@ -16,7 +16,7 @@ function app() {
     localStorage: { getItem: k => local.get(k) ?? null, setItem: (k, v) => local.set(k, v) },
     document: { querySelectorAll: () => [], querySelector: () => null, addEventListener: () => {}, getElementById: () => null } });
   for (const f of ["core/state", "core/model", "core/plan", "components/ui", "components/explain", "views/tpaths",
-    "views/planner", "views/planner-views", "views/afg"]) {
+    "views/planner-decision", "views/planner", "views/planner-views", "views/afg"]) {
     vm.runInContext(readFileSync(new URL("../site/js/" + f + ".js", import.meta.url), "utf8"), ctx);
   }
   vm.runInContext(`

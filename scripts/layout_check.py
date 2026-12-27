@@ -32,6 +32,8 @@ WIDTHS = {"phone": (390, 844), "desktop": (1280, 900), "wide": (1440, 900)}  # w
 VARIANTS = [("week", "current", "fpl.home", "current"), ("planner", "paths", "fpl.pview", "compare")]
 # FL-368: My team while you edit it, opened by code because a draft is never saved: as VARIANTS, then the JavaScript
 DRAFT_VARIANTS = [
+    # FL-385: a choice from the decision panel's row on the pitch, with Details open (no row without plans: the plain panel)
+    ("planner", "chosen", "fpl.pview", "edit", """document.querySelector('.dec-row [data-choice]:last-of-type')?.click(); document.querySelector('.dec-det')?.setAttribute('open', '')"""),
     ("planner", "tapped", "fpl.pview", "edit", """document.querySelectorAll('[data-sbp]')[4].click()"""),
     ("planner", "gap", "fpl.pview", "edit", """document.querySelectorAll('[data-sbp]')[4].click(); document.querySelector('[data-rbout]').click();
         document.querySelector('.rb-empty').click(); document.querySelector('.rb-empty.on') || document.querySelector('.rb-empty').click()"""),
@@ -41,6 +43,7 @@ DRAFT_VARIANTS = [
         && !rbIds().includes(p.id) && p.price <= P[i].price - 0.5); return n && !rbSwap(i, n.id); }); render()"""),
 ]
 DRAFT_STATE = {
+    "chosen": "!TEAM.on && !!document.querySelector('.dec-det[open]') && (!planChoices() || !!document.querySelector('.dec-row [aria-pressed=\"true\"]'))",
     "tapped": "!!SB.sel && !!document.querySelector('.rb-sheet .rb-row')",
     "gap": "rbDiff().empty === 1 && !!document.querySelector('.rb-sheet .rb-row')",
     "over-budget": "rbDiff().bank < 0 && !!document.querySelector('.rb-fix')",
