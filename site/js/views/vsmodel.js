@@ -273,6 +273,46 @@ function vmStreak(V) {
       </div></div>`;
 }
 
+// The model scoreboard (FL-388): the model's own team, which has made every move it suggested since GW10, against you and FPL's
+// average over the same finished gameweeks. Data: build.py's follow block (follow_model.py has the rules).
+// Missing / ambiguous: no follow block -> a line saying so; weeks left out of the totals (skipped), rebuilt afterwards or
+// carried over with nothing saved are named under Details; a chip with no fair points figure (Wildcard) isn't taken off
+// your score, and the row says which chips were.
+const vmLead = n => `<b class="${n > 0 ? "up" : n < 0 ? "down" : ""}">${n > 0 ? "+" : n < 0 ? "−" : "±"}${Math.abs(n)}</b>`;
+function vmScoreboard(F) {
+  if (!F) return '<div class="panel vm-board"><h2>Is the model any good?</h2><p class="note">The scoreboard isn\'t in this data update. It comes back on the next refresh.</p></div>';
+  const W = F.weeks, n = W.length, t = F.total;
+  if (!n) return `<div class="panel vm-board"><h2>Is the model any good?</h2><p class="note">The scoreboard starts once GW${F.from_gw} has finished.</p></div>`;
+  const lead = t.model - t.avg, gap = t.model - t.you, pts = x => `${Math.abs(x)} point${Math.abs(x) === 1 ? "" : "s"}`;
+  const against = (d, who) => d ? `${pts(d)} ${d > 0 ? "ahead of" : "behind"} ${who}` : `level with ${who}`;
+  const chips = W.filter(w => w.chip_pts != null);
+  const row = (label, small, total, cls = "") => `<tr${cls}><th scope="row">${label}${small ? `<small class="muted">${small}</small>` : ""}</th><td class="n"><b>${total}</b></td><td class="n">${f1(total / n)}</td><td class="n">${total === t.avg ? "–" : vmLead(total - t.avg)}</td></tr>`;
+  const list = gs => gs.length && gs[gs.length - 1] - gs[0] === gs.length - 1 ? jGws(gs) : gs.map(g => `GW${g}`).join(", ");   // "GW10–16" when none is missing
+  const gws = src => list(W.filter(w => w.source === src).map(w => w.gw));
+  const N = F.next, rebuilt = gws("rebuilt"), carried = gws("carried");
+  const team = N ? vmModelItems({ xi: N.xi, bench: N.bench, cap: N.captain, vice: N.vice }, i => xpg(i, N.gw), new Set([...N.xi, ...N.bench].filter(i => !N.in.includes(i))), 2) : null;
+  const moves = w => w.out.length ? w.out.map((o, k) => `${vmNm(o)} → ${vmNm(w.in[k])}`).join("<br>") : "None";
+  return `<div class="panel vm-board"><div class="bar"><h2>Is the model any good?</h2><span class="tag">GW${W[0].gw}${n > 1 ? `–${W[n - 1].gw}` : ""}</span></div>
+      <p class="vm-sumline">A team that has made every move the model suggested is <b>${against(lead, "the average manager")}</b> and <b>${against(gap, "you")}</b>. It beat the average in ${F.beat_avg} of ${n} gameweek${n === 1 ? "" : "s"}.</p>
+      <div class="tablebox"><table class="j-tbl"><caption class="sr">Actual points since GW${F.from_gw}</caption><thead><tr><th scope="col">Actual points</th><th scope="col" class="n">Total</th><th scope="col" class="n">Per GW</th><th scope="col" class="n">v average</th></tr></thead><tbody>
+        ${row("The model's own team", "No chips", t.model)}
+        ${row("You", chips.length ? "Chips included" : "", t.you)}
+        ${chips.length ? row("You without chip points", chips.map(w => `${esc(CHIP_NAME[w.chip] || w.chip)} GW${w.gw}: ${w.chip_pts}`).join(", "), t.you - t.chip_pts) : ""}
+        ${row("Average manager", "FPL's average", t.avg)}
+      </tbody></table></div>
+      <details class="vm-more" data-pfold="follow"${FOLDS.follow ? " open" : ""}><summary>Details</summary><div class="vm-more-b"><div class="vm-more-c">
+        <div class="tablebox"><table class="j-tbl"><caption class="sr">Week by week</caption><thead><tr><th scope="col">GW</th><th scope="col" class="n">Model</th><th scope="col" class="n">You</th><th scope="col" class="n">Average</th><th scope="col">Its moves</th></tr></thead><tbody>
+          ${W.slice().reverse().map(w => `<tr><th scope="row">${w.gw}</th><td class="n"><b>${w.model}</b></td><td class="n">${w.you}</td><td class="n">${w.avg}</td><td>${moves(w)}</td></tr>`).join("")}</tbody></table></div>
+        <p class="note">It started with your 15 before GW${F.from_gw}, then went its own way: every move, line-up and captain is the model's, with no chips. The weekly comparison below is different: it starts again from your squad each week.</p>
+        ${rebuilt ? `<p class="note">${rebuilt}: worked out afterwards, from the forecasts saved before each deadline and today's planner rules. Later weeks are saved before the deadline.</p>` : ""}
+        ${carried ? `<p class="note">${carried}: nothing was saved before the deadline, so it made no moves.</p>` : ""}
+        ${F.skipped.length ? `<p class="note">${list(F.skipped)} left out of every total: your points or the average couldn't be fetched this update.</p>` : ""}
+      </div>
+        ${team ? `<div class="vm-more-c"><h3>Its team for GW${N.gw}</h3>${luPitch(team.xi, team.bench, { label: `The model's own team for GW${N.gw}` })}
+          <p class="note">Moves: ${N.out.length ? moves(N).replaceAll("<br>", ", ") : "none"}. Big number: projected points for GW${N.gw}. This is its squad, not advice for yours: that's in My team.</p></div>` : ""}
+      </div></details></div>`;
+}
+
 function vVsModel() {
   const V = D.vs_model;
   const head = `<header class="page-title"><h1>You vs the model</h1><p>Your actual points after hits against the model's pre-deadline recommendation each gameweek.</p></header>`;
@@ -283,7 +323,7 @@ function vVsModel() {
   const opts = [...(n?.gw ? [[`n${n.gw}`, `GW${n.gw}`]] : []), ...weeks.map(w => [String(w.gw), `GW${w.gw}`])];
   if (!opts.some(([k]) => k === S.vmgw)) S.vmgw = String(weeks[0].gw);
   const w = weeks.find(x => String(x.gw) === S.vmgw);
-  return `${head}${vmStreak(V)}<div class="panel vm-intro"><h2 style="margin-bottom:8px">Gameweek comparison</h2>
+  return `${head}${vmScoreboard(D.follow)}${vmStreak(V)}<div class="panel vm-intro"><h2 style="margin-bottom:8px">Gameweek comparison</h2>
       <p>Each gameweek your actual points, after hits, against what the model's team actually scored: the plan it recommended before the deadline (Balanced), after its hits, with its bench and FPL's auto-subs. Beat it to win the week.</p>${skipTxt ? `<ul class="alerts"><li class="warn"><span>${skipTxt}</span></li></ul>` : ""}
       <div class="seg vm-gws" role="group" aria-label="Gameweek">${opts.map(([k, l]) => `<button type="button" data-vmgw="${k}" aria-pressed="${k === S.vmgw}">${l}${k[0] === "n" ? " · to play" : ` · ${vmRes[V.weeks.find(x => String(x.gw) === k).res][0]}`}</button>`).join("")}</div></div>
     ${w ? vmWeek(w) : vmNext(n)}

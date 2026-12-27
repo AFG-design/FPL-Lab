@@ -19,6 +19,7 @@ from backtest import evaluate, baseline, evaluate_horizons, band, head_to_head
 import chip_coach
 import optimise
 import squad_state
+import follow_model
 import fpl_score
 import league_sim
 import season_review
@@ -539,9 +540,10 @@ def build_player_stats():
 
 def make_plans():
     """Optimiser plans for each strategy, the recommended plan, and the lineup for the current squad."""
-    global d, g, i, k, lineup, mult, n, opt_players, p, pl, plan_notes, plans, r, recommended, rk, scenarios_out, sell, v, w0, wk
+    global d, g, i, k, lineup, mult, n, opt_players, p, pl, plan_notes, plans, r, recommended, rk, scenarios_out, sell, solver_scenarios, v, w0, wk
     # ---------------------------------------------------------------- optimiser plans
     plans, plan_notes, scenarios_out = {}, [], []
+    opt_players, solver_scenarios = {}, None
     sell = {i: selling_price(i) / 10 for i in squad_ids}
     if squad_ids and proj_gws:
         opt_players = {i: {"pos": p["pos"], "team": p["team"], "price": p["price"], "xp": p["xp"], "ok": p["ok"],
@@ -552,7 +554,6 @@ def make_plans():
         gws = proj_gws[:PLAN_GWS]
         # FL-217: optional weighted fixture scenarios (scenarios.json). Absent or empty list -> single-scenario unchanged.
         # Invalid JSON, probabilities not summing to 1.0, or finished fixtures fail loudly (no silent defaults).
-        solver_scenarios = None
         sc_path = os.path.join(HERE, "scenarios.json")
         if os.path.exists(sc_path):
             sc_raw = json.load(open(sc_path))
@@ -701,6 +702,25 @@ def log_weekly_accuracy():
             co, mo = corr_mae(ours); cf, mf = corr_mae(fplp)
             row["live"] = {"n": len(ours), "corr": co, "mae": mo, "fpl_corr": cf, "fpl_mae": mf}
         acc_weeks.append(row)
+
+
+def plan_follow_team():
+    """The model's own team (follow_model.py, FL-388): its moves for the next gameweek, saved in history/ until the deadline.
+    Any failure is a Data health warning; the last file saved before the deadline stands."""
+    global follow_weeks
+    follow_weeks = {}
+    try:
+        follow_weeks = follow_model.load(os.path.join(HERE, "follow_seed.json"), HIST)
+        now = dt.datetime.now(dt.timezone.utc)
+        if (opt_players and next_ev and next_gw > follow_model.START_GW
+                and now < dt.datetime.fromisoformat(next_ev["deadline_time"].replace("Z", "+00:00"))):
+            before = follow_model.fill({g_: w_ for g_, w_ in follow_weeks.items() if g_ < next_gw}, next_gw - 1)
+            week_ = follow_model.plan_week(next_gw, proj_gws[:PLAN_GWS], opt_players, before[next_gw - 1], "live",
+                                           now.isoformat(timespec="seconds"), scenarios=solver_scenarios)
+            follow_model.save(HIST, week_)
+            follow_weeks[next_gw] = week_
+    except (OSError, ValueError, KeyError, TypeError) as ex_:
+        record_build_warning("Model's own team", ex_)
 
 
 def score_head_to_head():
@@ -1280,6 +1300,19 @@ def review_season():
     vs_model, journal = sections["vs_model"], sections["journal"]
 
 
+def score_follow_team():
+    """data.json "follow": the model's own team against you and FPL's average, on finished gameweeks (follow_model.section)."""
+    global follow
+    follow = None
+    if not follow_weeks:
+        return   # already a warning from plan_follow_team
+    try:
+        follow = follow_model.section(follow_weeks, live, finished_gws, events, (vs_model or {}).get("weeks", []), chip_ledger,
+                                      {i_: POS[e_["element_type"]] for i_, e_ in elements.items()}, next_gw)
+    except (ValueError, KeyError, TypeError) as ex_:
+        record_build_warning("Model's own team", ex_)
+
+
 def track_set_pieces():
     """Set-piece takers, with change history."""
     global e, field, key, row, setpieces, sp_changes, sp_now, tid
@@ -1418,6 +1451,8 @@ def build_afg_suggestion():
     keep |= {int(i) for t_ in [w["target"] for w in (vs_model or {}).get("weeks", [])] + [((vs_model or {}).get("next") or {}).get("target") or {}]
              for i in t_.get("xi", []) + t_.get("in", []) + t_.get("out", [])}
     keep |= {int(i) for w in (vs_model or {}).get("weeks", []) for i in w["xp"]}
+    keep |= {i for w in (follow or {}).get("weeks", []) + [(follow or {}).get("next") or {}]
+             for i in w.get("xi", []) + w.get("bench", []) + w.get("in", []) + w.get("out", []) + [w.get("captain"), w.get("armband")] if i}
     keep |= {int(i) for w in (journal or {}).get("weeks", []) for i in w["players"]}
     keep |= {x[0] for t in template for k in ("missing", "diffs") for x in t[k]}
     keep |= {
@@ -1696,7 +1731,7 @@ def assemble_output():
                        # FL-075: the browser's planner reads these instead of keeping its own copies
                        **optimise.planner_settings(len(proj_gws[:PLAN_GWS]))},
         "accuracy": accuracy,
-        "crowd": crowd_out, "watch": watch_out, "prices": price_out, "rating": rating, "template": template, "news": news_feed, "review": review, "vs_model": vs_model, "journal": journal, "setpieces": setpieces,
+        "crowd": crowd_out, "watch": watch_out, "prices": price_out, "rating": rating, "template": template, "news": news_feed, "review": review, "vs_model": vs_model, "follow": follow, "journal": journal, "setpieces": setpieces,
         "chips": chips, "chip_ledger": chip_ledger, "gw_info": gw_info, "season_gws": season_gws, "cup_blanks": CB, "chip_coach": chip_advice, "live": live_gw, "teams": team_out, "afg": afg_out,
         "players": [players[i] for i in sorted(keep, key=lambda i: -players[i]["xp5"])],
     }
@@ -1999,9 +2034,9 @@ def write_output():
 
 
 STEPS = (fetch_fpl, load_sources, prepare_context, project_players, read_squad, build_player_stats, make_plans,
-         measure_accuracy, log_weekly_accuracy, score_head_to_head, check_absence_rule, find_biggest_misses,
+         measure_accuracy, log_weekly_accuracy, plan_follow_team, score_head_to_head, check_absence_rule, find_biggest_misses,
          list_chips_and_gameweeks, coach_chips, build_live_gameweek, build_field_and_leagues, build_league_odds, fill_live_xp_column,
-         fetch_past_picks, define_log_helpers, save_template_sample, review_season, track_set_pieces, build_team_trends, build_afg_suggestion,
+         fetch_past_picks, define_log_helpers, save_template_sample, review_season, score_follow_team, track_set_pieces, build_team_trends, build_afg_suggestion,
          log_news_history, keep_returners, track_prices, rate_squad, fetch_watch_teams, assemble_output,
          fetch_badges, write_shot_maps, write_role_shifts, write_styles, build_this_week, read_source_stamps, build_model_track, build_fpl_school,
          build_source_health, publish_league_awards, write_output)

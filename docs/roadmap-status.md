@@ -8,6 +8,13 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 27 Dec 2026: FL-388, a scoreboard for the model
+- **Built:** the model gets its own team. It started as the owner's 15 before GW10 and has made every move the model suggested since, so its
+  total shows whether obeying the model pays off. It is set against the owner and FPL's average manager.
+- **Kept:** the weekly comparison. It answers a different question (was this week's advice good for your team?).
+- **Left out:** chips for the model's team, so the owner's score is also shown without chip points. GW1-9 can't be scored: no forecast was
+  saved early enough.
+
 ## 27 Dec 2026: FL-386, try a move, and chips beside the pitch
 - **Built:** tap a player and try a replacement: the best plan around that swap, against the model's pick. A chip can be set
   from the pitch, and the plan is worked out again with it.
