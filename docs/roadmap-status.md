@@ -8,6 +8,11 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 27 Dec 2026: FL-321, predicted line-ups get one fair test, then live or dropped
+Two versions (25% and 50% line-up) are judged on GW18 to GW23, with one more look after GW29 only if that is unclear. A pass changes next
+gameweek's start chances only. A fail means we stop collecting line-ups and drop the idea. No predicted line-ups page either way (FL-001
+stays turned down). Rules: `docs/model-log.md`.
+
 ## 26 Dec 2026: FL-377, the Planner keeps planning 5 gameweeks ahead
 - **Tested and dropped:** plans of 6 and 8 gameweeks. Over two past seasons and five starting squads, 6 averaged 45 points
   a pair of seasons worse than 5, and 8 averaged 9 worse. Both are within luck, but the agreed mark was a gain on two sets

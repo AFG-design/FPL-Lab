@@ -20,6 +20,18 @@ The 0.15 points taken off an **xP** of 2 to 3.5 a match, fading to nothing at 1.
 scored less than projected. Unlike the **squash** it leaves top players alone.
 _Avoid_: squash, bend
 
+**Start chance**:
+How likely a player is to be in his club's starting eleven for one match.
+_Avoid_: xMins, chance of playing (that includes coming on as a sub)
+
+**Predicted line-up**:
+The eleven an outside source expects a club to start, before the club has announced its team.
+_Avoid_: likely XI, confirmed line-up
+
+**Likely XI**:
+The eleven our own **start chances** make most likely for a club.
+_Avoid_: predicted line-up, best XI
+
 ## Judging a change
 
 **5-GW picks**:
