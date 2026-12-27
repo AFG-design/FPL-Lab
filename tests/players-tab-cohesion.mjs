@@ -34,6 +34,14 @@ test('the shared cell: name, club, position, and "Yours" only for a squad player
   assert.match(run('playerCell(players[0], { hide: ["team", "pos"] })'), /pcell-club"><span class="pcell-yours">Yours/, 'no dot with nothing before it');
 });
 
+test('no shirts in the tables, except the ranked top ten (Points leaders)', () => {
+  const run = load([player(1)]);
+  assert.doesNotMatch(run('playerCell(players[0])'), /<img/);
+  assert.doesNotMatch(run('statTable({ rows: players, cols: [] })'), /<img/);
+  assert.match(run('statTable({ rows: players, cols: [], rank: true })'), /<img class="shirt"/);
+  for (const f of ['players', 'xptable']) assert.doesNotMatch(read(`js/views/${f}.js`), /shirt: true/, f);
+});
+
 test('a Stats table sorts by the picked column, high to low, with a missing value last', () => {
   const run = load([player(1, { v: 2 }), player(2, { v: null }), player(3, { v: 9 })]);
   const html = run('S.t1 = "v"; statTable({ key: "t1", rows: players, cols: [{ id: "o", label: "Other", by: p => p.id }, { id: "v", label: "Val", by: p => p.v }] })');

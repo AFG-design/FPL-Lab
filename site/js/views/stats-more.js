@@ -34,7 +34,7 @@ function statTable({ key = "", cols, rows, limit = Infinity, rank = false, empty
   const th = c => `<th class="${c.left ? "" : "n"}${c.by && key ? " sort" : ""}"${c.by && key ? ` data-ssort="${key}:${c.id}"` : ""}${c === on ? ' aria-sort="descending"' : ""}${c.tip ? ` title="${esc(c.tip)}"` : ""}>${c.label}${c === on ? " ↓" : ""}</th>`;
   const td = (c, r) => `<td class="${c.left ? "" : "n"}${c === on ? " on" : ""} ${c.cls ? c.cls(r) : ""}">${(c.v || c.by)(r)}</td>`;
   return `<div class="tablebox stt-table"><table><thead><tr><th class="sticky-col">Player</th><th class="n">£m</th>${cols.map(th).join("")}</tr></thead>
-    <tbody>${list.map((r, i) => `<tr class="${MINE.has(pl(r).id) ? "mine" : ""}"><td class="sticky-col">${playerCell(pl(r), rank ? { before: `<span class="stt-rank">${i + 1}</span>` } : {})}</td><td class="n">${pl(r).price.toFixed(1)}</td>${cols.map(c => td(c, r)).join("")}</tr>`).join("")}</tbody></table></div>`;
+    <tbody>${list.map((r, i) => `<tr class="${MINE.has(pl(r).id) ? "mine" : ""}"><td class="sticky-col">${playerCell(pl(r), rank ? { before: `<span class="stt-rank">${i + 1}</span>`, shirt: true } : {})}</td><td class="n">${pl(r).price.toFixed(1)}</td>${cols.map(c => td(c, r)).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
 // xP over the forecast period picked on Players or the xP table, so a player's number is the same on all three
 const xpCol = (bold = false) => ({ id: "xp", label: `xP ${fcLabel()}`, by: p => fcTot(p).sum, v: p => fcTxt(p, bold) });
