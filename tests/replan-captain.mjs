@@ -18,7 +18,7 @@ function planner() {
   }));
   const ctx = vm.createContext({ location: { hash: "" }, setTimeout,
     window: { FPLSolver: solver }, highs, players, RULES });
-  for (const file of ["core/state", "core/model", "core/plan", "views/planner", "views/planner-views"]) {
+  for (const file of ["core/state", "core/model", "core/plan", "views/planner-decision", "views/planner", "views/planner-views"]) {
     vm.runInContext(readFileSync(new URL("../site/js/" + file + ".js", import.meta.url), "utf8"), ctx);
   }
   vm.runInContext(`

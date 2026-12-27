@@ -14,7 +14,7 @@ function planner(x16, rules) {
   const players = positions.map((pos, i) => ({ id: i + 1, pos, team: i + 1, price: 5, ok: true,
     xp: Object.fromEntries([10, 11, 12].map(g => [g, i === 15 ? x16 : i === 7 ? 8 : 4])) }));
   const ctx = vm.createContext({ location: { hash: "" }, setTimeout, window: { FPLSolver: solver }, highs, players, rules });
-  for (const file of ["core/state", "core/model", "core/plan", "views/planner", "views/planner-views"]) {
+  for (const file of ["core/state", "core/model", "core/plan", "views/planner-decision", "views/planner", "views/planner-views"]) {
     vm.runInContext(readFileSync(new URL("../site/js/" + file + ".js", import.meta.url), "utf8"), ctx);
   }
   vm.runInContext(`

@@ -18,7 +18,7 @@ function app(rules) {
   const ctx = vm.createContext({ location: { hash: "" }, setTimeout, players, rules,
     localStorage: { getItem: k => local.get(k) ?? null, setItem: (k, v) => local.set(k, v) },
     document: { querySelectorAll: () => [], querySelector: () => null } });
-  for (const file of ["core/state", "core/model", "core/plan", "views/tpaths", "components/moves-summary", "views/planner", "views/planner-views"]) {
+  for (const file of ["core/state", "core/model", "core/plan", "views/tpaths", "components/moves-summary", "views/planner-decision", "views/planner", "views/planner-views"]) {
     vm.runInContext(readFileSync(new URL("../site/js/" + file + ".js", import.meta.url), "utf8"), ctx);
   }
   vm.runInContext(`
@@ -37,7 +37,7 @@ function app(rules) {
 }
 
 for (const ftv of [1.5, 2]) {
-  test(`strategy tab, Compare, drafts and Your plan show the same vs_none figure (ft_value ${ftv})`, () => {
+  test(`the model's pick, Compare and the decision panel show the same vs_none figure (ft_value ${ftv})`, () => {
     const run = app({ ft_value: ftv, tie: 0.1, min_profit: 1, strategy: {} });
     const r = JSON.parse(run(`(() => { const r = pvStrat("balanced"), b = pvBase();
       return JSON.stringify({ key: r.key, gain: r.gain, pts: r.sc.tot - b.tot, ft: r.sc.ftLeft, bft: b.ftLeft }); })()`));
@@ -46,20 +46,18 @@ for (const ftv of [1.5, 2]) {
     // 16 starts and captains: (7 - 4) x 2 = 6 a week over two weeks, less one banked FT
     assert.ok(Math.abs(r.pts - 12) < 1e-9, `points gain ${r.pts}`);
     assert.ok(Math.abs(r.gain - (12 - ftv)) < 1e-9, `shown gain ${r.gain}`);
-    // the same plan, made Your plan: KPI, drafts and the Your moves card agree with the tab
-    run(`useModelPlan("one", "balanced")`);
-    const s = JSON.parse(run(`JSON.stringify({ sum: sandboxSummary().gain,
-      draft: draftSummary({ name: "x", moves: SB.moves, ov: SB.ov, mode: S.mode, solved: SB.solved }).gain })`));
+    // the same plan, made Your plan: the summary, Compare's row and the decision panel's Details agree with it
+    run(`useModelPlan("one", "balanced"); TEAM.on = false`);
+    const s = JSON.parse(run(`JSON.stringify({ sum: sandboxSummary().gain, row: gainVsNone(tpRows().find(x => x.key === "m:balanced").sc, pvBase()) })`));
     assert.ok(Math.abs(s.sum - r.gain) < 1e-9, `sandbox ${s.sum}`);
-    assert.ok(Math.abs(s.draft - r.gain) < 1e-9, `draft ${s.draft}`);
+    assert.ok(Math.abs(s.row - r.gain) < 1e-9, `Compare's row ${s.row}`);
     run(`whyIn = whyOut = () => ""`);   // the written reasons need player details this fixture doesn't have
-    assert.match(run("planCard(sandboxSummary())"), new RegExp(`pvc-gain up">\\+${(12 - ftv).toFixed(1)}</b><small>vs no transfers`));
+    // here waiting makes no later moves either, so the gain over waiting is the same figure
+    assert.match(run("moveDecision(sandboxSummary())"), new RegExp(`<b class="up">\\+${(12 - ftv).toFixed(1)}</b><small>projected points<br>vs waiting a week`));
   });
 }
 
-test("the My team tab is labelled as vs no transfers", () => {
+test("Planner tabs carry no gain: it's in the decision panel, which says what it's measured against", () => {
   const run = app({ ft_value: 1.5, tie: 0.1, min_profit: 1 });
-  assert.doesNotMatch(run("pvTabs()"), /vs no transfers/, "no gain beside your FPL team, which has no moves (FL-365)");
-  const html = run("TEAM.on = false; pvTabs()");
-  assert.match(html, /title="vs no transfers over 2 GWs, after hits, with each free transfer banked at the end worth 1\.5">\+10\.5</);
+  for (const on of [true, false]) assert.doesNotMatch(run(`TEAM.on = ${on}; pvTabs()`), /vs no transfers|\+\d/);
 });

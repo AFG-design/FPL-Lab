@@ -3,7 +3,7 @@ import vm from 'node:vm';
 export function fixture(extra = []) {
   const mem = {};
   const ctx = vm.createContext({ location: { hash: '' }, localStorage: { getItem: k => mem[k] || null, setItem: (k,v) => mem[k] = v } });
-  for (const f of ['core/state', 'core/model', 'core/plan', 'views/planner', 'views/planner-views', 'views/tpaths', ...extra]) {
+  for (const f of ['core/state', 'core/model', 'core/plan', 'views/planner-decision', 'views/planner', 'views/planner-views', 'views/tpaths', ...extra]) {
     vm.runInContext(readFileSync(`site/js/${f}.js`, 'utf8'), ctx);
   }
   vm.runInContext(`

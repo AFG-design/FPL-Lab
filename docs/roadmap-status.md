@@ -8,6 +8,11 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 27 Dec 2026: FL-385, the Planner answers "should I move?" first
+Built in two parts. Part one: one panel with waiting and each number of moves side by side, measured against waiting a week rather than
+against never making a transfer; the drafts fold goes and saved plans live in Compare. Part two, only when the owner says so: the gameweek
+row, chips and trying a single move. The model, the optimiser and which plan is the pick don't change.
+
 ## 27 Dec 2026: FL-321, predicted line-ups get one fair test, then live or dropped
 Two versions (25% and 50% line-up) are judged on GW18 to GW23, with one more look after GW29 only if that is unclear. A pass changes next
 gameweek's start chances only. A fail means we stop collecting line-ups and drop the idea. No predicted line-ups page either way (FL-001

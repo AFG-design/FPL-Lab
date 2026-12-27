@@ -108,6 +108,11 @@ Put the plan into the team Home shows and Rivals compares, with its lineups and 
 until you lock in again, unlock, or the gameweek's deadline passes. Nothing is sent to FPL.
 _Avoid_: save (that changes the plan, not Home's team), confirm
 
+**Gain over waiting**:
+What a plan is projected to score above the best plan that makes no move this gameweek. The waiting plan still makes its moves
+later, so this is smaller than the gain over never making a transfer, which Compare shows as "vs none".
+_Avoid_: gain on its own, profit
+
 **Season review**:
 How your past decisions turned out, gameweek by gameweek: transfers, captains, chips and lineups, against what was known
 before each deadline and against the model.

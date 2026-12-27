@@ -457,10 +457,11 @@ function bindHome() {
     S.pview = v; store.set("fpl.pview", v);
     if (t) { S.ptab = t; PT[t] = true; TEAM.on = false; }   // a tool opens on the plan this page was showing
     setView("planner");
+    const el = t && $(t === "captains" ? "#planCaptain" : `#pt-${t}`); if (el) { el.scrollIntoView({ block: "start" }); (el.querySelector("summary") && t !== "captains" ? el.querySelector("summary") : el).focus({ preventScroll: true }); }
   });
   on("[data-sqrgo]", () => {
-    S.pview = "edit"; store.set("fpl.pview", "edit"); setView("planner");
-    const el = $("#squad-rating"); if (el) { el.scrollIntoView({ block: "start" }); el.querySelector("h3")?.setAttribute("tabindex", "-1"); el.querySelector("h3")?.focus({ preventScroll: true }); }
+    S.pview = "edit"; store.set("fpl.pview", "edit"); PT.rating = true; setView("planner");
+    const el = $("#pt-rating"); if (el) { el.scrollIntoView({ block: "start" }); el.querySelector("summary").focus({ preventScroll: true }); }
   });
   on("[data-scrollto]", b => { const el = $("#" + b.dataset.scrollto); if (el) { el.scrollIntoView({ behavior: calm() ? "auto" : "smooth", block: "start" }); el.focus({ preventScroll: true }); } });
   // Current GW's scores: goals and red cards show on request

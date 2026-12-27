@@ -19,7 +19,7 @@ function planner({ small = 0, worker } = {}) {
   const ctx = vm.createContext({ location: { hash: "" }, setTimeout, clearTimeout, performance, navigator: { hardwareConcurrency: 4 }, window: { FPLSolver: solver }, highs, players, RULES,
     localStorage: { getItem: k => local.get(k) ?? null, setItem: (k, v) => local.set(k, v) },
     document: { querySelector: () => null, querySelectorAll: () => [] }, ...(worker ? { Worker: worker } : {}) });
-  for (const file of ["core/state", "core/model", "core/plan", "components/rating", "views/tpaths", "views/planner", "views/planner-views"]) {
+  for (const file of ["core/state", "core/model", "core/plan", "components/rating", "views/tpaths", "views/planner-decision", "views/planner", "views/planner-views"]) {
     vm.runInContext(readFileSync(new URL("../site/js/" + file + ".js", import.meta.url), "utf8"), ctx);
   }
   vm.runInContext(`
@@ -167,7 +167,7 @@ test("Optimise from your FPL team makes it the plan; Undo shows your FPL team ag
   await run("optimiseTeam()"); run("teamFirst()");
   assert.equal(run("mvKey(SB.moves)"), "10:9>16");
   assert.equal(run("TEAM.on"), false);
-  assert.match(run("optSay(0)"), /on keeping your team as it is/);
+  assert.equal(run("optSay()"), "", "a new plan needs no message: the decision panel shows it");
   run("undoPlan(); teamFirst()");
   assert.equal(run("SB.moves.length"), 0);
   assert.equal(run("store.get(sbKey()).auto"), true);
@@ -194,7 +194,7 @@ test("optimising to no moves still replaces a saved plan, and Undo brings it bac
   const run = opened({ moves: [{ gw: 11, out: 3, in: 17 }], source: "custom", ov: {}, updated: 5 });
   run("SB.rules.banned = [16, 17]"); go(run, "planner");
   await run("runReplan()");
-  assert.match(run("optSay(0)"), /Keep your team/);
+  assert.match(run("optSay()"), /Keep your team/);
   go(run, "week"); assert.equal(run("SB.moves.length"), 0);
   run("undoPlan()"); assert.equal(run("mvKey(SB.moves)"), "11:3>17");
 });
