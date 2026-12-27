@@ -51,8 +51,10 @@ const sameMoves = (a, b) => mvKey(a) === mvKey(b);
 // (planSpan, "GW12–GW15"). A player's xP for a move in gameweek g covers these weeks only. xpFrom(id, g, PG.length) used
 // to count PG.length weeks from g, so a GW12 move in a GW11–GW15 plan also counted GW16, past the plan, while its label
 // said "over 5 GWs". A g outside the plan's weeks has none left: planLeft is 0 and the figure is 0, never a guess.
-const planLeft = g => PG.filter(x => x >= g).length;
-const planSpan = g => { const w = PG.filter(x => x >= g); return w.length > 1 ? `GW${w[0]}–GW${w[w.length - 1]}` : w.length ? `GW${w[0]}` : "no weeks"; };
+// A Free Hit's players leave after its gameweek, so that week's moves cover it alone (FL-387).
+const moveWeeks = g => PG.filter(x => typeof SB !== "undefined" && SB?.chips?.freehit === g ? x === g : x >= g);
+const planLeft = g => moveWeeks(g).length;
+const planSpan = g => { const w = moveWeeks(g); return w.length > 1 ? `GW${w[0]}–GW${w[w.length - 1]}` : w.length ? `GW${w[0]}` : "no weeks"; };
 
 /* ---------- your plan: one source of truth for every tab ---------- */
 function sbKey() { return `fpl.sb.${D.meta.team_id}.${D.meta.next_gw}.${D.squad.map(s => s.id).join("-")}`; }
@@ -242,6 +244,10 @@ function cleanChips(chips) {
   return out;
 }
 const chipAt = (g, chips = SB.chips) => Object.keys(chips || {}).find(k => chips[k] === g) || null;
+// The Chip Coach's call for gameweek g (chip_coach.py): the chip it says to play, or null when it says hold, has no advice, or
+// its advice is for another gameweek. coachPin: the chips to set for it, as a data-chipplan button takes them.
+const coachPlay = g => D.chip_coach?.gw === g ? D.chip_coach.rows.find(r => r.state === "play") || null : null;
+const coachPin = (r, g) => `${r.key}:${g}${r.bb_gw ? `,bboost:${r.bb_gw}` : ""}`;
 // a move that counts in gameweek gw: all earlier moves, except a Free Hit week's (those last that week only)
 const movesFor = (gw, moves, chips) => moves.filter(m => m.gw <= gw && !(chips?.freehit === m.gw && gw > m.gw));
 const chipsFor = moves => (moves === SB?.moves ? SB.chips : {}) || {};

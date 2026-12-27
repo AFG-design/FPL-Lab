@@ -13,7 +13,7 @@ function setup(crowd) {
     verdict: () => ({t:'Strong', c:'good'}), CUT_WEEK: [2, 1.5], threats: () => [], vPill: () => '',
     term: (_, label) => label, MODES: {balanced:'Balanced'}, ftValue: () => 1.5, ftBonus: n => 1.5 * n, spreadVsField: () => null,
     priceRising: () => false, priceFalling: () => false,
-    planLeft: () => 1, planSpan: g => `GW${g}`});   // plan.js is stubbed here (a 1-GW plan); no player has a price projection
+    coachPlay: () => null, planLeft: () => 1, planSpan: g => `GW${g}`});   // plan.js is stubbed here (a 1-GW plan); no player has a price projection
   for (const file of ['core/state', 'core/model', 'views/week', 'views/planner']) {
     vm.runInContext(readFileSync(new URL(`../site/js/${file}.js`, import.meta.url), 'utf8'), ctx);
   }

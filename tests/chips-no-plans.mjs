@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 
-const source = readFileSync(new URL('../site/js/views/chips.js', import.meta.url), 'utf8');
+const read = f => readFileSync(new URL(`../site/js/${f}.js`, import.meta.url), 'utf8');
+const source = read('core/plan').match(/^const coach(Play|Pin) = .*$/gm).join('\n') + '\n' + read('views/chips');
 function render(gwInfo, { doubles=false, used=false }={}) {
   const D={meta:{next_gw:11},chip_coach:{gw:11,play:null,rows:[],missing:gwInfo?.length?null:'no plan for this gameweek'},plans:gwInfo?.length?{roll:{weeks:gwInfo}}:{},gw_info:gwInfo,
     chips:[{key:'3xc',name:'Triple Captain',from:1,to:19,available:!used,used:used?9:null},

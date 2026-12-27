@@ -32,3 +32,19 @@ for (const tc of [false,true]) test(`captain comparison fixes all XIs and moves,
   assert.equal(run('JSON.stringify(DECISION.a.moves)'),run('JSON.stringify(DECISION.b.moves)'));
   assert.ok(run('Math.abs(decisionScore(DECISION.a).tot-decisionScore(DECISION.b).tot-(xpg(DECISION.cap,11)-xpg(DECISION.selected,11))*(SB.chips["3xc"]===11?2:1))<1e-8'));
 });
+
+test("a Triple Captain or Bench Boost isn't counted as the transfers' gain, and the pitch marks the captain ×3", () => {
+  const run = fixture(['components/ui', 'components/pitch', 'views/week']);
+  run(`GWS=PG=[11]; D.plans={}; D.lineup={current_xi:[]}; threats=()=>[]; fieldSample=()=>null;
+    D.plans={roll:{weeks:[{gw:11,in:[],out:[]}]}}; SB.moves=[{gw:11,out:8,in:16}]; gain=c=>{SB.chips=c; _base=null; return weekCalls().ptsVsRoll};
+    plain=gain({}); capUp=xpg(16,11)-xpg(15,11);`);
+  assert.ok(run('plain') > 0);
+  // the new captain is worth more under the chip; the chip itself (15 xP again) is in both sides
+  assert.ok(Math.abs(run("gain({'3xc':11})") - run('plain') - run('capUp')) < 1e-8);
+  // under a Bench Boost all 15 score, so the gain is the swap itself plus the better captain, not the bench's points
+  assert.ok(Math.abs(run("gain({bboost:11})") - run('xpg(16,11)-xpg(8,11)+capUp')) < 1e-8);
+  run('T[20]={short:"OPP",name:"Opponent",fx:{}}; T[16].name="Club"');
+  assert.equal(run("projItem(16,11,{cap:16}).c.x2"), '×2');
+  assert.equal(run("projItem(16,11,{cap:16,tc:true}).c.x2"), '×3');
+  assert.match(run("projItem(16,11,{cap:16,tc:true}).label"), /48\.0 with Triple Captain/);
+});
