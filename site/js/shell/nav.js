@@ -147,7 +147,7 @@ function render() {
 function updatePhoneTableHeaders() {
   const phone = matchMedia("(max-width: 600px)").matches;
   const top = Math.max(0, document.querySelector(".topbar")?.getBoundingClientRect().bottom || 0);
-  document.querySelectorAll(".explorer > .tablebox, .xptable > .tablebox").forEach(box => {
+  document.querySelectorAll(".explorer > .tablebox, .xptable > .tablebox, .stt-panel .tablebox").forEach(box => {
     const head = box.querySelector("thead");
     if (!head) return;
     const rect = box.getBoundingClientRect();

@@ -1,7 +1,8 @@
 // Player explorer.
 /* ---------- Players ---------- */
-// [key, header, numeric, shown by default]
-const COLS = [["team", "Team", 0, 1], ["pos", "Pos", 0, 1], ["price", "£m", 1, 1], ["form", "Form", 1, 1], ["pts", "Pts", 1, 1],
+// [key, header, numeric, shown by default]. Club and position sit under the name (playerCell), so their columns start off;
+// turn one on (to sort by it) and it leaves the name's second line.
+const COLS = [["team", "Team", 0, 0], ["pos", "Pos", 0, 0], ["price", "£m", 1, 1], ["form", "Form", 1, 1], ["pts", "Pts", 1, 1],
   ["xg", "xG", 1, 0], ["xa", "xA", 1, 0], ["xgi90_4", "xGI/90 L4", 1, 1], ["own", "Own %", 1, 1], ["t10k", "Top 10k", 1, 0],
   ["nailed", "Nailed", 1, 1], ["xmin", "xMins", 1, 0], ["xp1", "xP next", 1, 1], ["xp5", "xP 5", 1, 1], ["val", "xP5/£m", 1, 0], ["pc", "Price %", 1, 1]];
 // the columns shown, in the order shown (FL-156: you can reorder them). "fpl.cols" was always a list of keys, so the
@@ -77,7 +78,7 @@ function pvBar() {
       ${cur ? `<details class="pv-manage"><summary>Manage</summary><div class="pv-menu" role="group" aria-label="Manage ${esc(cur.name)}">
         <button class="btn" type="button" data-pvact="new">Save as new view</button><button class="btn" type="button" data-pvact="rename">Rename</button><button class="btn" type="button" data-pvact="delete">Delete</button></div></details>`
         : `<button class="btn" type="button" data-pvact="new">Save view</button>`}`;
-  return `<div class="filters pv-bar">
+  return `<div class="pv-bar">
       <label class="pv-lbl" for="pvSel">My views</label><select id="pvSel">${opts}</select>
       ${changed ? `<span class="pill mut" title="The table differs from ${cur ? `"${esc(cur.name)}" as saved` : "the default"}">Changed</span>` : ""}
       ${acts}${edit}
@@ -206,8 +207,8 @@ function nailedPill(p) {
 }
 const COLTERM = { xgi90_4: "xgi", nailed: "nailed", xmin: "xmins", xp1: "xp", xp5: "xp" };
 // FL-156: the "xp5" and "val" columns follow the forecast period (S.xh); their keys stay the same so saved column
-// choices (fpl.cols) and sort keep working. "xP next" stays the next gameweek, whatever the period.
-const colLabel = (k, l) => k === "xp5" ? `xP ${fcLabel()}` : k === "val" ? `xP ${fcLabel()}/£m` : l;
+// choices (fpl.cols) and sort keep working. "xp1" stays the next gameweek, whatever the period, and is named by it.
+const colLabel = (k, l) => k === "xp1" ? `xP GW${D.meta.next_gw}` : k === "xp5" ? `xP ${fcLabel()}` : k === "val" ? `xP ${fcLabel()}/£m` : l;
 function priceCell(p) {
   const v = p.price_proj?.[0]; if (v == null) return "–";
   const tip = `${Math.abs(v).toFixed(0)}% of the way towards a £0.1m ${v < 0 ? "drop" : "rise"} tonight`;
@@ -267,7 +268,9 @@ function vPlayers() {
   const val = p => S.sort === "t10k" ? t10(p) : S.sort === "val" ? fcTot(p).sum / p.price : S.sort === "xp5" ? fcTot(p).sum : S.sort === "team" ? T[p.team].short
     : S.sort === "pc" ? (p.price_proj?.[0] ?? 0) : ["name", "pos"].includes(S.sort) ? p[S.sort] : +p[S.sort] || 0;
   rows.sort((a, b) => { const x = val(a), y = val(b); return (x > y ? 1 : x < y ? -1 : 0) * S.dir; });
-  const shown = rows.slice(0, S.plShow || PL_PAGE), on = new Set(colsOn()), cols = colsOn().map(k => COLS.find(c => c[0] === k));
+  const shown = rows.slice(0, S.plShow || PL_PAGE), on = new Set(colsOn()), 
+    // with the period on "Next GW" the two xP columns are the same number: show it once
+    cols = colsOn().filter((k, _, a) => k !== "xp1" || fcGws().length > 1 || !a.includes("xp5")).map(k => COLS.find(c => c[0] === k));
   // The xP-over-the-period cell carries a strip of one square per gameweek, shaded by that gameweek's xP, so a player's
   // run shows at a glance (the xP table has the numbers). The scale is the xP table's: between the 5th and 95th
   // percentile of the gameweek figures on screen, so one player can't flatten it. A blank gameweek (no fixture) is an
@@ -306,15 +309,17 @@ function vPlayers() {
   if (S.side && !P[S.side]) S.side = null;
   const side = S.side && sideWide();
   const body = shown.map(p => `<tr class="${[MINE.has(p.id) ? "mine" : "", side && S.side === p.id ? "sel" : ""].join(" ").trim()}">
-      <td class="sticky-col"><span class="pcell"><label class="cmp-hit"><input type="checkbox" data-cmp="${p.id}" ${S.cmp.includes(p.id) ? "checked" : ""} aria-label="Compare ${esc(p.name)}"></label>
-        <button data-pside="${p.id}" ${S.side === p.id && side ? 'aria-expanded="true" ' : ""}class="pname linkish">${esc(p.name)}</button>${MINE.has(p.id) ? '<span class="sr">In your squad</span>' : ""}${p.status !== "a" ? `<span class="pill ${p.status === "d" ? "warn" : "bad"}" title="${esc(p.news)}">${fplChance(p.chance)}</span>` : ""}<span class="ptags" data-tags-pid="${p.id}">${listTags(p)}</span>${S.sedge && p.pos !== "GKP" && D.meta.next_gw ? `<span data-sty-pid="${p.id}" data-sty-gw="${D.meta.next_gw}"></span>` : ""}</span></td>
+      <td class="sticky-col">${playerCell(p, {
+        before: `<label class="cmp-hit"><input type="checkbox" data-cmp="${p.id}" ${S.cmp.includes(p.id) ? "checked" : ""} aria-label="Compare ${esc(p.name)}"></label>`,
+        open: `data-pside="${p.id}"${S.side === p.id && side ? ' aria-expanded="true"' : ""}`,
+        hide: cols.map(c => c[0]),
+        under: `<span class="ptags" data-tags-pid="${p.id}">${listTags(p)}</span>${S.sedge && p.pos !== "GKP" && D.meta.next_gw ? `<span data-sty-pid="${p.id}" data-sty-gw="${D.meta.next_gw}"></span>` : ""}` })}</td>
       ${cols.map(([k, , n]) => `<td class="${n ? "n" : ""}">${cell[k](p)}</td>`).join("")}</tr>`).join("");
   const headBar = `<header class="page-title"><h1>Players</h1><p>Filter, sort and compare every player.</p></header>`;
   const main = `<div class="panel explorer${S.pdens === "comfy" ? " dens-comfy" : ""}">
-    <div class="bar"><h2>All players</h2><span class="muted" aria-live="polite">${rows.length} player${rows.length === 1 ? "" : "s"}${rows.length > shown.length ? `, top ${shown.length} shown` : ""}</span></div>
-    ${pvBar()}
+    <div class="bar"><h2>All players</h2><span class="muted" aria-live="polite">${rows.length} player${rows.length === 1 ? "" : "s"}${rows.length > shown.length ? `, top ${shown.length} shown` : ""}</span>${pvBar()}</div>
     <div class="filters pl-tools">
-      <input type="search" id="q" placeholder="Search" value="${esc(S.q)}" aria-label="Search players">
+      <input type="search" id="q" placeholder="Search players" value="${esc(S.q)}" aria-label="Search players">
       <div class="seg" role="group" aria-label="Forecast period">${fcButtons()}</div>
       <div class="seg" role="group" aria-label="Position">${["ALL", "GKP", "DEF", "MID", "FWD"].map(x => `<button data-fpos="${x}" aria-pressed="${S.pos === x}">${x === "ALL" ? "All" : x}</button>`).join("")}</div>
       <button class="btn pl-tact" type="button" data-ftoggle="mineOnly" aria-pressed="${!!S.mineOnly}" title="Show only players in your squad or watchlist">My squad &amp; watchlist</button>
@@ -351,7 +356,8 @@ function vPlayers() {
     ${compareHTML()}
     ${shown.length ? `<div class="tablebox"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>${rows.length > shown.length ? `<button class="btn pl-more" type="button" data-plmore="1">Show ${Math.min(PL_PAGE, rows.length - shown.length)} more</button>` : ""}`
       : stateView({ title: "No players match", body: "Loosen a filter, or clear them all to see every player.", action: `<button class="btn" data-fclear="1">Clear filters</button>` })}
-    <p class="note">Yellow edge = in your squad. Tick players to compare them side by side. Nailed = how sure a player is to start and play most of the game (0–100). xGI/90 L4 = expected goal involvement per 90 over the last 4 gameweeks. xP ${fcLabel()} = projected points over the forecast period you pick above (blank gameweeks count 0; * = some gameweeks have no projection yet, left out); xP next = GW${D.meta.next_gw} only. <span class="asm">Grey italic</span> xP = assumed (no official return date or chance from FPL). Price change = progress towards a change at the next update${nextPriceUpdate() ? ` (${priceUpdateTxt(nextPriceUpdate())})` : ""}.</p></div>`;
+    <p class="note">Yellow edge = yours. Tick players to compare them side by side. xP = projected FPL points; * = some gameweeks have no projection yet and are left out; <span class="asm">grey italic</span> = assumed (no official return date or chance from FPL). Price % = progress towards a change at the next update${nextPriceUpdate() ? ` (${priceUpdateTxt(nextPriceUpdate())})` : ""}.
+      <button type="button" class="btn ghost sm" data-statlabels="players" aria-haspopup="dialog">What the labels mean</button></p></div>`;
   return headBar + (side ? `<div class="pl-split">${main}${playerSide(S.side)}</div>` : main);
 }
 // FL-341: rows drawn at a time; "Show more" adds another page (kept until the app is reloaded)

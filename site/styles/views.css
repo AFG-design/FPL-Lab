@@ -110,9 +110,18 @@ th.sticky-col { z-index: 3; background: var(--raised); }
 @media (hover: hover) and (pointer: fine) { tbody tr:hover .sticky-col { background: var(--raised); } }
 tr.mine td.sticky-col { box-shadow: inset 3px 0 0 var(--hi-mark); }
 
-/* Stats on phones: tags, club and position go under the name, so the numbers the table is about fit beside it */
-@media (max-width: 640px) { .view-stats td.sticky-col > .pname { display: block; } .view-stats td.sticky-col > .muted { font-size: var(--fs-xs); } .view-stats .tablebox :is(th, td) { padding-inline: 6px; } }
+/* FL-384: the player cell every Players, Stats and xP table row starts with (playerCell, components/tags.js): shirt, name,
+   then club and position. Phones drop the shirt so the numbers fit. */
 .pcell { display: flex; align-items: center; gap: 8px; }
+.pcell .shirt { width: 26px; height: auto; flex: none; }
+.pcell-who { display: grid; gap: 1px; min-width: 0; }
+.pcell-top { display: flex; align-items: center; gap: 6px; }
+.pcell .pname { font-weight: 600; }
+.pcell-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font-size: var(--fs-xs); }
+.pcell-club { white-space: nowrap; }
+.pcell-meta .ptags { margin-left: 0; }
+.pcell-price { display: none; }
+td.sticky-col:has(.pcell) { padding-block: 6px; }
 .pcell input { accent-color: var(--faint); width: 15px; height: 15px; margin: 0; }
 
 /* FL-197: the compare checkbox's <label> is a 24 x 24px click area (WCAG 2.5.8). The negative margins give back the
@@ -140,12 +149,14 @@ tr.mine td.sticky-col { box-shadow: inset 3px 0 0 var(--hi-mark); }
 .cp-row label { flex: 1; min-width: 0; }
 .cp-mv { display: inline-flex; gap: 2px; }
 .cp-mv .btn { margin: 0; padding: 2px 8px; min-width: 30px; }
-.pv-bar { align-items: center; }
+.pv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+.pv-bar select { background: var(--sunk); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 6px 12px; font-size: var(--fs-sm); }
+.pv-bar :is(.btn, summary) { padding-block: 6px; font-size: var(--fs-sm); }
 .pv-lbl { font-size: var(--fs-sm); font-weight: 600; color: var(--muted); }
 .pv-form { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .pv-form input { width: 180px; max-width: 100%; }
-.pv-dens { margin-left: auto; display: none; }
-.pv-msg { margin: 0 0 6px; }
+.pv-dens { display: none; }
+.pv-msg { flex-basis: 100%; margin: 0; }
 
 /* presets: buttons from 641px, one menu on phones (inside the Filters panel) */
 .preset-sel { display: none; }
@@ -156,8 +167,10 @@ tr.mine td.sticky-col { box-shadow: inset 3px 0 0 var(--hi-mark); }
   .preset-sel { display: inline-flex; flex: 1 1 160px; }
 }
 
-/* the one toolbar row, the Filters panel, and the chips that show filters while the panel is shut */
+/* the one toolbar row (the same on Players, every Stats section and the xP table: search, period, position, then the
+   rest), the Filters panel, and the chips that show filters while the panel is shut */
 .pl-tools { gap: 6px; }
+.pl-tools select { padding-block: 6px; }
 .pl-tools input[type="search"] { flex: 1 1 110px; max-width: 170px; }
 .pl-tact-mob { display: none; }
 .nailed-pill.good { background: var(--sunk); color: var(--muted); border: 1px solid var(--line); }
@@ -165,7 +178,7 @@ tr.mine td.sticky-col { box-shadow: inset 3px 0 0 var(--hi-mark); }
 @media (max-width: 1440px) and (min-width: 641px) {
   .pl-tools { gap: 4px; }
   .pl-tools input[type="search"] { flex: 1 1 96px; max-width: 120px; padding: 5px 8px; font-size: var(--fs-xs); }
-  .pl-tools .btn, .pl-tools .seg button, .pl-tools .colpick summary { padding: 5px 8px; font-size: var(--fs-xs); }
+  .pl-tools .btn, .pl-tools .seg button, .pl-tools .colpick summary, .pl-tools select { padding: 5px 8px; font-size: var(--fs-xs); }
   .explorer .pcell .ptags > :nth-child(n+2):not(.t-more-mid) { display: none; }
   .explorer .pcell .ptags > .t-more-mid { display: inline; }
 }
@@ -173,6 +186,7 @@ tr.mine td.sticky-col { box-shadow: inset 3px 0 0 var(--hi-mark); }
 @media (max-width: 1320px) and (min-width: 1100px) {
   /* a small laptop: the default columns and the whole toolbar fit without a sideways scroll or a stray second row (FL-346) */
   .explorer:not(.xptable) :is(th, td) { padding-inline: 8px; }
+  .stt-table :is(th, td) { padding-inline: 7px; }
   .pl-tools .btn, .pl-tools .seg button, .pl-tools .colpick summary { padding-inline: 6px; }
 }
 .pl-fbtn { display: inline-flex; align-items: center; gap: 6px; }
@@ -234,10 +248,10 @@ tr.sel td.sticky-col { background: color-mix(in srgb, var(--fg) 8%, var(--surfac
 
 @media (max-width: 640px) {
   .explorer .filters select { flex: 1 1 140px; }
-  .explorer .pv-bar { display: none; }
+  .pv-bar { display: none; }
   .pl-tools > .pl-tact { display: none; }
   .pl-tact-mob { display: flex; }
-  .pl-tools input[type="search"] { max-width: none; flex: 1 1 100%; }
+  .pl-tools input[type="search"] { order: -2; max-width: none; flex: 1 1 120px; }
 
   /* Phones: the Columns button can sit anywhere along a wrapped filter row, so a 220px popover hung off the button ran
      off the right edge and made the whole page scroll sideways. Hang it off the filter row instead, full width. */
@@ -247,16 +261,24 @@ tr.sel td.sticky-col { background: color-mix(in srgb, var(--fg) 8%, var(--surfac
   .colpick-body .btn { grid-column: 1 / -1; }
   .explorer { padding: 16px; }
 
-  /* The fixed Player column must leave room for the stats beside it. Its tags (Pens, Hot, a flag) used to widen it to
-     the whole table box at 320px (257px in a 256px box), so scrolling sideways showed no stat at all and the column
-     couldn't stay pinned. Cap it at about half the screen and let the tags wrap under the name. */
-  .explorer td.sticky-col { white-space: normal; }
-  .explorer .pcell { position: relative; flex-wrap: wrap; row-gap: 4px; max-width: min(200px, 52vw); }
+  /* The fixed Player column must leave room for the stats beside it: at 320px it once took the whole table box, so
+     scrolling sideways showed no stat at all. The shirt goes, the column is capped at about half the screen, and the
+     tags wrap under the club line. */
+  .pcell .shirt { display: none; }
+  td.sticky-col:has(.pcell) { white-space: normal; padding-inline: 8px 6px; }
+  .pcell { position: relative; max-width: min(200px, 46vw); }
+  .pcell-top { flex-wrap: wrap; gap: 2px 6px; }
+  .stt-table .pcell { min-width: max-content; }
+  .pcell-yours { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .stt-panel td:not(.sticky-col) { position: relative; }   /* holds that hidden word, so it can't widen the page */
+  .pl-tools .pl-fbtn { order: -1; }
+  .stt-panel .pl-tools select { padding-inline: 8px 4px; }
+  .stt-table :is(th, td) { padding-inline: 8px; }
 
   /* the tick box sits in the name's own left padding, so a long name can never wrap below it */
-  .explorer .pcell .pname { padding-left: 24px; }
-  .explorer .pcell .ptags { margin-left: 0; }
-  .explorer .pcell .cmp-hit { position: absolute; left: 0; top: 0; z-index: 1; }   /* its 40px touch area overhangs the wrapped tags (not tappable) */
+  .explorer .pcell-who { padding-left: 24px; }
+  .xptable .pcell-who { padding-left: 0; }
+  .explorer .pcell .cmp-hit { position: absolute; left: 2px; top: 0; z-index: 1; }   /* its 40px touch area overhangs the club line (not tappable) */
 }
 
 /* ---------- fixtures ---------- */
@@ -389,12 +411,6 @@ tr.is-rival td { background: var(--sel-bg); }
 @media (pointer: coarse) {
   .xptable th .btn.xs { min-width: 40px; min-height: 40px; padding: 0 8px; margin-left: 2px; }
 }
-.xptable .xplayer { display: flex; align-items: center; gap: 8px; }
-.xptable .xplayer .shirt { width: 26px; height: auto; flex: none; }
-.xptable .xwho { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.xptable .xname { display: flex; align-items: center; gap: 6px; }
-.xptable .xmeta { font-size: var(--fs-xs); }
-.xptable .xpos { border: 1px solid var(--line-strong); border-radius: 4px; padding: 0 4px; font-size: 11px; font-weight: 600; }
 .xptable .xstar { background: none; border: 0; padding: 0 2px; color: var(--muted); font-size: 15px; line-height: 1; cursor: pointer; }
 .xptable .xstar[aria-pressed="true"] { color: var(--hi-mark); }
 .xptable td.xc { padding: 5px 8px; text-align: center; min-width: 66px; }
@@ -418,38 +434,36 @@ tr.is-rival td { background: var(--sel-bg); }
 .xptable td.xlive .xlive-pts { display: block; color: var(--fg); font-weight: 600; }
 .xptable th.xlive-off, .xptable td.xlive-off { padding: 0 4px; background: var(--sunk); }
 .xptable td.xsum { white-space: nowrap; }
-.xptable .xprice, .xptable .xp-fbtn { display: none; }
-.xp-key { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 8px; font-size: var(--fs-xs); color: var(--muted); }
-.xp-yours { display: none; }
+.xptable .xp-fbtn { display: none; }
+.xp-key { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-left: auto; font-size: var(--fs-xs); color: var(--muted); }
 .xptable .xbar { display: inline-block; height: 4px; border-radius: 2px; background: var(--accent); vertical-align: middle; margin-right: 8px; }
 
 @media (max-width: 639px) {
   /* FL-193: keep the sticky Player column compact below 640px so ~4 GW columns fit on phones; 640px+ unchanged */
   .xptable td.sticky-col, .xptable th.sticky-col { padding-left: 8px; padding-right: 6px; }
-  .xptable .xwho { max-width: 114px; }
+  .xp-key { margin-left: 0; }
+  .xptable .pcell { max-width: 122px; }
 
   /* FL-348: the star sits beside the name; its 40px touch area overhangs the cell padding instead of taking a line */
-  .xptable .xname { position: relative; gap: 2px; flex-wrap: wrap; padding-right: 20px; }   /* the star's space; only a flag pill wraps */
+  .xptable .pcell-who { flex: 1; }
+  .xptable .pcell-top { position: relative; gap: 2px; padding-right: 20px; }   /* the star's space; only a flag pill wraps */
   .xptable .xstar { position: absolute; right: -6px; top: 50%; transform: translateY(-50%); width: 40px; padding: 0 4px; text-align: right; }
-  .xptable .xname .pname { white-space: normal; overflow-wrap: break-word; }   /* breaks inside a name only when it is wider than the column; "anywhere" let the column shrink and split "B.Fernandes" (FL-346) */
+  .xptable .pcell .pname { white-space: normal; overflow-wrap: break-word; }   /* breaks inside a name only when it is wider than the column; "anywhere" let the column shrink and split "B.Fernandes" (FL-346) */
 }
 
 @media (max-width: 560px) {
   /* phones: price moves under the name; £ and xP/£m columns hidden so the gameweeks get the width */
-  .xptable .xplayer .shirt, .xptable .xpos, .xptable .xwide { display: none; }
-  .xptable .xprice { display: inline; }
+  .xptable .xwide { display: none; }
+  .xptable .pcell-price { display: inline; }
   .xptable th.xlive-off, .xptable td.xlive-off { padding: 0 2px; }
   .xptable td.xc { min-width: 50px; padding: 4px 3px; }
   .xptable td.xc .xv { font-size: var(--fs-sm); }
   .xptable .xbar { display: none; }
 
-  /* FL-348: search and Filters on one row, the period under them, the rest folded until Filters is open. The "Yours"
-     tag made squad rows a line taller: the coloured edge says it (named in the key), and screen readers still hear the tag. */
+  /* FL-348: search and Filters on one row, the period under them, the rest folded until Filters is open. */
   .xptable .xp-fbtn { display: inline-flex; }
   .xptable:not(.xf-open) .xp-f { display: none; }
-  .xptable .filters input[type="search"] { flex: 1 1 0; }
-  .xptable .xp-yours { display: inline; border-left: 3px solid var(--hi-mark); padding-left: 6px; }
-  .xptable .xmeta .pill { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .xptable .pl-tools input[type="search"] { flex: 1 1 0; }
 }
 
 /* ---------- Planner view tabs (views/planner-views.js) ---------- */
@@ -491,7 +505,7 @@ tr.is-rival td { background: var(--sel-bg); }
 .pvstratseg button small.down { color: var(--bad); }
 
 /* ---------- Stats: Goals & assists bars (actual bar, expected tick) ---------- */
-.gabars { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-width: 760px; }
+.gabars { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .gabars li { display: grid; grid-template-columns: minmax(96px, 168px) minmax(0, 1fr) 64px; gap: 12px; align-items: center; padding: 3px 6px; border-radius: var(--r-sm); }
 
 @media (hover: hover) and (pointer: fine) { .gabars li:hover { background: var(--raised); } }
@@ -505,20 +519,48 @@ tr.is-rival td { background: var(--sel-bg); }
 .ga-legend .ga-key-act { background: var(--accent); height: 8px; }
 .ga-legend .ga-key-exp { background: var(--fg); width: 2px; height: 12px; }
 
-/* ---------- Stats: Points leaders (matchday ranking) ---------- */
-.leaders td { padding-top: 8px; padding-bottom: 8px; vertical-align: middle; }
-.ld-player { display: grid; grid-template-columns: 30px 4px minmax(0, 1fr); gap: 12px; align-items: center; min-width: 190px; }
-.ld-rank { font-family: var(--display); font-weight: 700; font-size: 26px; line-height: 1; text-align: right; color: var(--faint); font-variant-numeric: tabular-nums; }
-.ld-rank.first { color: var(--gold-fg); }
-.ld-edge { align-self: stretch; min-height: 34px; background: var(--club); border-radius: 0; }
-.ld-nm { display: grid; gap: 2px; line-height: 1.25; min-width: 0; }
-.ld-nm > * { overflow: hidden; text-overflow: ellipsis; }
-.ld-nm .pill { padding: 0 6px; font-size: 11px; margin-left: 2px; }
-.leaders td.ld-pts { font-family: var(--display); font-weight: 700; font-size: 26px; line-height: 1; color: var(--fg); }
+/* ---------- Stats: the table and panel every section shares (views/stats-more.js) ---------- */
+.stt-note { margin: 0 0 12px; text-wrap: pretty; }
+:is(.explorer, .stt-panel) > .bar { justify-content: flex-start; }
+:is(.explorer, .stt-panel) > .bar > .muted { font-size: var(--fs-sm); }
+.stt-panel h3 { margin: 16px 0 8px; font-size: 16px; }
+.stt-table td.on { color: var(--fg); font-weight: 700; }
+.stt-table td.on .muted { font-weight: 400; }
+.stt-rank { flex: none; width: 24px; text-align: right; font-family: var(--display); font-weight: 700; font-size: 20px; line-height: 1; color: var(--faint); font-variant-numeric: tabular-nums; }
+.stt-table tr:first-child .stt-rank { color: var(--gold-fg); }
 .ld-val { display: inline-grid; justify-items: end; gap: 4px; min-width: 40px; font-variant-numeric: tabular-nums; }
 .ld-val i { display: block; height: 3px; border-radius: 2px; background: var(--accent); justify-self: end; }
-.leaders td.on { color: var(--fg); font-weight: 600; }
-.leaders td:not(.on) .ld-val i { opacity: .55; }
+.stt-table td:not(.on) .ld-val i { opacity: .55; }
+.stt-pair :is(th, td) { padding-inline: 8px; }
+.stt-two { display: grid; gap: 2px; }
+.stt-log { margin-bottom: 12px; }
+.stt-more { margin-bottom: 12px; }
+.stt-more summary { cursor: pointer; font-size: var(--fs-sm); color: var(--muted); }
+.stt-more .stt-log { margin: 8px 0 0; }
+.stt-chart-add input[type="search"] { max-width: 340px; }
+.pl-tools .legend { margin: 0 0 0 8px; }
+
+/* two panels side by side that end level: the shorter one's table stretches rather than leaving a gap */
+.stt-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.stt-quad { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 20px; }
+.stt-quad h3 { margin-top: 8px; }
+.stt-last { grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); }
+.stt-teams { max-height: none; }
+
+/* two tables side by side: room for two-line headings in both, so their rows line up */
+@media (min-width: 1400px) { .stt-teams th { height: 46px; white-space: normal; vertical-align: bottom; } }
+
+/* titles, notes and tables of a pair line up even when one note runs to a second line */
+@media (min-width: 1400px) {
+  .stt-pair { grid-template-rows: auto auto 1fr; row-gap: 0; }
+  .stt-pair > .panel { display: grid; grid-template: subgrid / minmax(0, 1fr); grid-row: span 3; align-content: start; }
+  .stt-pair .tablebox { align-self: start; margin-top: 0; }
+}
+
+@media (max-width: 1399px) { .stt-pair, .stt-quad { grid-template-columns: minmax(0, 1fr); } }
+
+/* these two tables need about 400px each */
+@media (max-width: 1100px) { .view-stats .statgrid { grid-template-columns: minmax(0, 1fr); } }
 
 /* FL-122: any option strip on Fixtures or Stats that is wider than its box fades at the edge that has more to swipe
    to (classes set by scrollStrips, components/ui.js). The Planner's strips are not included (FL-090). */
@@ -528,28 +570,15 @@ tr.is-rival td { background: var(--sel-bg); }
 :is(.view-fixtures, .view-stats, .view-review, .view-vsmodel) .seg.more-l.more-r { mask-image: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent); }
 
 .st-mob-sel { display: none; }
-.st-charts-empty { padding: 12px 16px; }
-.st-ce-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
-.st-ce-row h3 { margin: 0; font-size: 18px; }
-.st-ce-row input[type="search"] { flex: 1 1 240px; max-width: 340px; padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--sunk); color: var(--fg); font: inherit; font-size: var(--fs-sm); }
-.st-ce-row .muted { margin-left: auto; font-size: var(--fs-xs); }
 
 @media (max-width: 720px) {
-  /* Stats tabs: one row to swipe on tablets; below 640px a native select lists all 10 sections */
-  .stats-nav .ptabs { flex-wrap: nowrap; overflow-x: auto; scroll-snap-type: x proximity; overscroll-behavior-x: contain; }
-  .stats-nav .ptabs button { scroll-snap-align: center; }
-
-  /* phones: smaller rank and points so the first stat columns fit beside the player */
-  .leaders th, .leaders td { padding-left: 8px; padding-right: 8px; }
-  .ld-player { grid-template-columns: 20px 3px minmax(0, 1fr); gap: 8px; min-width: 112px; }
-  .ld-extra { display: none; }
-  .ld-rank, .leaders td.ld-pts { font-size: 21px; }
   .gabars li { grid-template-columns: minmax(84px, 120px) minmax(0, 1fr) 54px; gap: 8px; }
 }
 
-@media (max-width: 640px) {
+/* Stats sections: where all 10 don't fit on one row beside the labels button, a native select lists them */
+@media (max-width: 1200px) {
   .stats-nav .ptabs { display: none; }
-  .st-mob-sel { display: inline-flex; flex: 1 1 160px; }
+  .st-mob-sel { display: inline-flex; flex: 1 1 160px; max-width: 260px; }
 }
 
 /* ---------- Home: Next deadline / Current GW ---------- */
@@ -1414,6 +1443,7 @@ tr.is-rival td { background: var(--sel-bg); }
     content: ""; position: absolute; left: 0; right: 0; top: 50%; height: max(100%, 40px); transform: translateY(-50%);
   }
   th, td { padding-top: 10px; padding-bottom: 10px; }
+  td.sticky-col:has(.pcell) { padding-block: 10px; }   /* the first row's name keeps its 40px clear of the headings */
   .pcell { gap: 12px; }
   .cmp-hit { display: grid; flex: none; place-items: center; width: 40px; height: 40px; margin: -10px -2px -10px -10px; cursor: pointer; }
 }
@@ -2051,8 +2081,8 @@ h4.rv-h { font-size: 18px; }
 
   .opt-ks { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
   .opt-k b { font-size: 20px; }
-  .explorer > .tablebox, .xptable > .tablebox { max-height: none; }
-  .explorer > .tablebox th, .xptable > .tablebox th { transform: translateY(var(--phone-head-offset, 0)); }
+  .explorer > .tablebox, .xptable > .tablebox, .stt-panel .tablebox { max-height: none; }
+  .explorer > .tablebox th, .xptable > .tablebox th, .stt-panel .tablebox th { transform: translateY(var(--phone-head-offset, 0)); }
 }
 
 /* the narrowest phones: the Team page's tables and strips still show every figure */
@@ -2079,7 +2109,7 @@ h4.rv-h { font-size: 18px; }
   .tm-split .tm-bhead { min-height: 40px; align-items: center; margin-bottom: 0; }
   .pl-del { min-width: 40px; min-height: 40px; }
   .rb-aff { min-height: 40px; }
-  .filters select, .filters input, .sel, .search-box input, .st-ce-row input[type="search"], input:not([type="checkbox"], [type="radio"]), select, textarea { font-size: 16px; }
+  .filters select, .filters input, .sel, .search-box input, input:not([type="checkbox"], [type="radio"]), select, textarea { font-size: 16px; }
 }
 
 /* Press feedback: a control shrinks slightly while pressed, so a tap visibly lands. No transition, so it never lags a

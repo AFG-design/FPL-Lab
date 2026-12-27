@@ -1,7 +1,7 @@
 // App state, constants and small formatting helpers.
 const REPO = "AFG-design/FPL-Lab";
 const S = { view: "week", plan: null, fxMode: "att", sort: "xp5", dir: -1, pos: "ALL", team: "ALL", maxp: "", q: "", cmp: [],
-  stSort: "xgi90_4", stPos: "ATT", trendTeam: null, pitch: "plan", club: null, teamForm: null, teamSlot: null, teamRole: null, teamWin: "last5" };
+  trendTeam: null, pitch: "plan", club: null, teamForm: null, teamSlot: null, teamRole: null, teamWin: "last5" };
 let D, P, T, GWS, PG, MINE, SB;
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
