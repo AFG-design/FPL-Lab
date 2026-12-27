@@ -158,7 +158,7 @@ function bind() {
   on("[data-rateplan]", b => { const [o, i] = b.dataset.rateplan.split(":").map(Number); makeTransfer(D.meta.next_gw, o, i); toast(`${P[o].name} → ${P[i].name} added to your GW${D.meta.next_gw} plan.`); render(); });
   on("[data-revgw]", b => { S.revGw = +b.dataset.revgw; render(); });
   on("[data-rotpos]", b => { S.rotPos = b.dataset.rotpos; S.rotCap = null; render(); });
-  on("[data-rotcap]", b => { S.rotCap = +b.dataset.rotcap; render(); });
+  { const rc = $("#rotCap"); if (rc) rc.onchange = () => { S.rotCap = +rc.value; render(); $("#rotCap")?.focus(); }; }
   on("[data-ics]", () => deadlinesICS());
   on("[data-statlabels]", b => openStatLabels(b.dataset.statlabels));
   // "home": the team Home shows (locked in), not a plan you've changed since
@@ -216,13 +216,9 @@ function bind() {
   const rbs = $("#rbsort"); if (rbs) rbs.onchange = () => { RB.sort = rbs.value; render(); $("#rbsort")?.focus({ preventScroll: true }); };
   const rba = $("#rbaff"); if (rba) rba.onchange = () => { RB.aff = rba.checked; render(); $("#rbaff")?.focus({ preventScroll: true }); };
   on("th[data-sort]", th => { const k = th.dataset.sort; if (S.sort === k) S.dir *= -1; else { S.sort = k; S.dir = ["name", "team", "pos"].includes(k) ? 1 : -1; } render(); });
-  on("[data-stsort]", th => { S.stSort = th.dataset.stsort; render(); });
   on("[data-stab]", b => { S.stab = b.dataset.stab; store.set("fpl.stab", S.stab); render(); });
   on("[data-stab-sel]", s => { S.stab = s.value; store.set("fpl.stab", S.stab); render(); }, "onchange");
   on("[data-posseg]", b => { const [k, v] = b.dataset.posseg.split(":"); S[k] = v; render(); });
-  on("[data-shsort]", th => { S.shSort = th.dataset.shsort; render(); });
-  on("[data-bosort]", th => { S.boSort = th.dataset.bosort; render(); });
-  on("[data-stpos]", b => { S.stPos = b.dataset.stpos; render(); });
   on("[data-cmp]", c => { const id = +c.dataset.cmp; if (c.checked) { if (S.cmp.length >= 4) S.cmp.shift(); S.cmp.push(id); } else S.cmp = S.cmp.filter(x => x !== id); render(); }, "onchange");
   on("[data-uncmp]", b => { S.cmp = S.cmp.filter(x => x !== +b.dataset.uncmp); render(); });
   const tsel = $("#trendTeam"); if (tsel) tsel.onchange = e => { S.trendTeam = +e.target.value; render(); };

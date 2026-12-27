@@ -10,7 +10,7 @@ function setup() {
   const ctx = vm.createContext({ location: { hash: '' }, matchMedia: () => ({ matches: false }),
     localStorage: { getItem: k => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = v; } },
     document: { querySelector: () => null, querySelectorAll: () => [] } });
-  for (const file of ['core/state', 'core/model', 'core/plan', 'components/ui', 'components/tags', 'views/fixtures', 'views/players']) {
+  for (const file of ['core/state', 'core/model', 'core/plan', 'components/ui', 'components/pitch', 'components/tags', 'views/fixtures', 'views/players']) {
     vm.runInContext(readFileSync(new URL(`../site/js/${file}.js`, import.meta.url), 'utf8'), ctx);
   }
   // club 1: easy attack (xgf 3), hard defence (xga 3); club 2: the reverse; club 3: middling; club 4: blank in GW11

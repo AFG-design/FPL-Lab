@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 
-const src = readFileSync(new URL('../site/js/views/players.js', import.meta.url), 'utf8');
+const read = f => readFileSync(new URL(`../site/js/${f}`, import.meta.url), 'utf8');
+const src = read('views/players.js'), cell = read('components/tags.js').match(/function flagPill[\s\S]*/)[0];   // the shared player cell
 
 function makeCtx({ roleShifts, styles, state = {} } = {}) {
   let renderCalls = 0;
@@ -44,7 +45,7 @@ function makeCtx({ roleShifts, styles, state = {} } = {}) {
     fcButtons: () => '',
     fxFor: () => [{ opp: 2, h: true }],
     xpCell: (id, g) => String(P[id]?.xp?.[g] ?? '–'),
-    squadBadge: () => '',
+    shirtURL: () => '',
     fplChance: c => `${c}%`,
     playerTags: () => '',
     listTags: () => '',
@@ -54,7 +55,7 @@ function makeCtx({ roleShifts, styles, state = {} } = {}) {
     nextPriceUpdate: () => null,
     priceUpdateTxt: () => '',
   });
-  vm.runInContext(src, ctx);
+  vm.runInContext(cell + src, ctx);
   return { ctx, getCounts: () => ({ renderCalls, rsLoads, styLoads }) };
 }
 

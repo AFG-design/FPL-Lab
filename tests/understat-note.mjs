@@ -39,3 +39,7 @@ test('PitchAPI source labels itself as PitchAPI', () => {
   const t = note({ built, finished_fixtures: 159, understat: { source: 'pitchapi', matches: 159, built: '2026-11-10T19:38:00Z' } });
   assert.equal(t, 'Data from PitchAPI (159 of 159 finished matches, last updated 10 Nov).');
 });
+test('shot data ahead of FPL\'s finished count gives the matches it covers, never "167 of 160" (FL-384)', () => {
+  const t = note({ built, finished_fixtures: 160, understat: { source: 'pitchapi', matches: 167, built: '2026-11-10T19:38:00Z' } });
+  assert.equal(t, 'Data from PitchAPI (167 matches, last updated 10 Nov).');
+});

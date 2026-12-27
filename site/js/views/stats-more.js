@@ -1,43 +1,70 @@
-// Stats: Goals & assists leaders, the DefCon table and the Points leaders table.
-// All three read per-player detail from data-extra.json (us, dcs, ga6, s_pts). When a player's detail is missing
+// Stats: the panel, filters and table every section uses, then Goals & assists, Defence and Points leaders.
+// Those three read per-player detail from data-extra.json (us, dcs, ga6, s_pts). When a player's detail is missing
 // (the file didn't load, or he isn't in it) he is left out and the panel says how many were left out: never a 0.
 
-/* ---------- small shared controls ---------- */
-// max-price filter: "" = any price
+/* ---------- shared by every Stats section (FL-384) ----------
+   One panel: title and how many players are in it, then the filters in the same order as Players and the xP table
+   (period, position, max price), a note of a line or two (the detail is under "What the labels mean"), then the table. */
+// max-price filter: "" = no limit; worded as on Players and the xP table
 const PRICE_CAPS = ["", 4.5, 5.0, 5.5, 6.0, 7.0, 8.0, 10.0];
-function priceSel(key, label = "Max price") {
+function priceSel(key) {
   const v = S[key] ?? "";
-  return `<select class="sel" data-sset="${key}" aria-label="${label}">${PRICE_CAPS.map(c => `<option value="${c}" ${String(v) === String(c) ? "selected" : ""}>${c === "" ? "Any price" : `≤ £${c.toFixed(1)}m`}</option>`).join("")}</select>`;
+  return `<select data-sset="${key}" aria-label="Max price">${PRICE_CAPS.map(c => `<option value="${c}" ${String(v) === String(c) ? "selected" : ""}>${c === "" ? "Max price" : `Up to £${c.toFixed(1)}m`}</option>`).join("")}</select>`;
 }
-const underCap = (p, key) => S[key] === "" || S[key] == null || p.price <= +S[key];
-// sortable header; the column sorts high to low
-function sortTh(key, col, label, title = "", cls = "") {
-  const on = (S[key] || "") === col;
-  return `<th class="sort n ${cls}" data-ssort="${key}:${col}" ${on ? 'aria-sort="descending"' : ""} ${title ? `title="${esc(title)}"` : ""}>${label}${on ? " ↓" : ""}</th>`;
+// a row of choices kept in S[key]; the first is on until one is picked
+function segCtl(key, label, opts) {
+  return `<div class="seg" role="group" aria-label="${label}">${opts.map(([v, l]) => `<button data-posseg="${key}:${v}" aria-pressed="${(S[key] || opts[0][0]) === v}">${l}</button>`).join("")}</div>`;
 }
+const posSeg = (key, list) => segCtl(key, "Position", list.map(x => [x, x === "ALL" ? "All" : x]));
+const periodSeg = () => `<div class="seg" role="group" aria-label="Forecast period">${fcButtons()}</div>`;
+// the players a section's position and price filters leave: "st" reads S.stPos and S.stMax, and so on
+const statPool = k => D.players.filter(p => ((S[k + "Pos"] || "ALL") === "ALL" || p.pos === S[k + "Pos"]) && (!S[k + "Max"] || p.price <= +S[k + "Max"]));
+function statPanel({ title, n = null, limit = Infinity, tools = null, note = "", body }) {
+  return `<div class="panel stt-panel"><div class="bar"><h2>${title}</h2>${n == null ? "" : `<span class="muted" aria-live="polite">${n} player${n === 1 ? "" : "s"}${n > limit ? `, top ${limit} shown` : ""}</span>`}</div>
+    ${tools ? `<div class="filters pl-tools">${tools.join("")}</div>` : ""}${note ? `<p class="note stt-note">${note}</p>` : ""}${body}</div>`;
+}
+/* One player table: name, £m, then cols [{ id, label, tip, by, v, cls, left }]. A column with `by` sorts high to low when
+   its heading is pressed; the one sorted by is kept in S[key] and its figures are the bold ones. No key: rows stay in the
+   order given. A row is a player, or an object with the player in .p. */
+function statTable({ key = "", cols, rows, limit = Infinity, rank = false, empty = "No players match these filters." }) {
+  const on = key ? cols.find(c => c.by && c.id === S[key]) || cols.find(c => c.by) : null;
+  const pl = r => r.p || r;
+  const list = (on ? rows.slice().sort((a, b) => (on.by(b) ?? -Infinity) - (on.by(a) ?? -Infinity) || pl(b).pts - pl(a).pts) : rows).slice(0, limit);
+  if (!list.length) return `<p class="muted">${empty}</p>`;
+  const th = c => `<th class="${c.left ? "" : "n"}${c.by && key ? " sort" : ""}"${c.by && key ? ` data-ssort="${key}:${c.id}"` : ""}${c === on ? ' aria-sort="descending"' : ""}${c.tip ? ` title="${esc(c.tip)}"` : ""}>${c.label}${c === on ? " ↓" : ""}</th>`;
+  const td = (c, r) => `<td class="${c.left ? "" : "n"}${c === on ? " on" : ""} ${c.cls ? c.cls(r) : ""}">${(c.v || c.by)(r)}</td>`;
+  return `<div class="tablebox stt-table"><table><thead><tr><th class="sticky-col">Player</th><th class="n">£m</th>${cols.map(th).join("")}</tr></thead>
+    <tbody>${list.map((r, i) => `<tr class="${MINE.has(pl(r).id) ? "mine" : ""}"><td class="sticky-col">${playerCell(pl(r), rank ? { before: `<span class="stt-rank">${i + 1}</span>` } : {})}</td><td class="n">${pl(r).price.toFixed(1)}</td>${cols.map(c => td(c, r)).join("")}</tr>`).join("")}</tbody></table></div>`;
+}
+// xP over the forecast period picked on Players or the xP table, so a player's number is the same on all three
+const xpCol = (bold = false) => ({ id: "xp", label: `xP ${fcLabel()}`, by: p => fcTot(p).sum, v: p => fcTxt(p, bold) });
+
 // Filter and sort choices are remembered on this device. A saved value that isn't one of the current options (an
 // older build, a renamed column) is dropped, so the tab falls back to its normal default rather than a broken view.
+const POS5 = ["ALL", "GKP", "DEF", "MID", "FWD"], POS4 = ["ALL", "DEF", "MID", "FWD"], CAPS = PRICE_CAPS.map(String);
 const STATS_PREFS = {
-  gaWin: ["season", "l6"], gaPos: ["ALL", "DEF", "MID", "FWD"], gaMetric: ["gi", "g", "a"],
-  gaSort: ["mins", "g", "xg", "a", "xa", "gi", "xgi", "diff", "gi90"],
-  dcPos: ["DEF", "MID", "FWD"], dcSort: ["next", "per90", "rate", "pts", "l6", "mins", "nailed", "xp"],
-  ldPos: ["ALL", "GKP", "DEF", "MID", "FWD"], ldSort: ["starts", "mins", "own", "pts", "goals", "assists", "gi", "dd", "bonus"],
-  gaMax: PRICE_CAPS.map(String), dcMax: PRICE_CAPS.map(String), ldMax: PRICE_CAPS.map(String),
+  stPos: POS4, stMax: CAPS, stSort: ["xgi90_4", "mins4", "xgi90_6", "xgi90", "delta", "pts4", "dc_rate"],
+  shSort: ["sib90_4", "shots90", "sib90", "bc90", "bc_4", "bc_scored", "cc90", "bcc90"],
+  spPos: ["DEF", "ALL", "MID", "FWD"], spMax: CAPS, spSort: ["sp_xg90", "sp_shots", "sp_headers", "op_xg90", "pen_xg"],
+  boPos: POS5, boMax: CAPS, boSort: ["bps90", "top3", "bonus6", "season"],
+  gaWin: ["season", "l6"], gaPos: POS4, gaMetric: ["gi", "g", "a"], gaMax: CAPS,
+  gaSort: ["gi", "mins", "g", "xg", "a", "xa", "xgi", "diff", "gi90"],
+  dcPos: ["DEF", "MID", "FWD"], dcMax: CAPS, dcSort: ["next", "per90", "rate", "pts", "l6", "mins", "nailed", "xp"],
+  ldPos: POS5, ldMax: CAPS, ldSort: ["pts", "starts", "mins", "own", "goals", "assists", "gi", "dd", "bonus"],
 };
+// the first value of each list is the default (no price limit, "" , for the caps)
 { const saved = store.get("fpl.statsf") || {};
-  for (const [k, ok] of Object.entries(STATS_PREFS)) if (saved[k] != null && ok.includes(String(saved[k]))) S[k] = String(saved[k]); }
+  for (const [k, ok] of Object.entries(STATS_PREFS)) S[k] = saved[k] != null && ok.includes(String(saved[k])) ? String(saved[k]) : ok[0]; }
 function saveStatsPrefs() {
-  const o = {}; for (const k of Object.keys(STATS_PREFS)) if (S[k] != null) o[k] = S[k];
-  store.set("fpl.statsf", o);
+  store.set("fpl.statsf", Object.fromEntries(Object.keys(STATS_PREFS).map(k => [k, S[k]])));
 }
-const pcell = p => `<td class="sticky-col"><button data-p="${p.id}" class="pname linkish">${esc(p.name)}</button>${squadBadge(p.id)}${p.status !== "a" ? ` <span class="pill ${p.status === "d" ? "warn" : "bad"}" title="${esc(p.news || "Flagged")}">${fplChance(p.chance)}</span>` : ""} <span class="muted">${T[p.team].short} ${p.pos}</span></td>`;
 const leftOut = (n, what) => n ? `<p class="note">${n} player${n === 1 ? "" : "s"} left out: no ${what} in this build.</p>` : "";
 
 /* ---------- Goals & assists ---------- */
 // window: whole season (FPL totals, include live matches) or the last 6 gameweeks (ga6, finished matches only)
 function gaRows() {
   const l6 = S.gaWin === "l6";
-  const pool = D.players.filter(p => posMatch(p, S.gaPos || "ALL") && p.pos !== "GKP" && underCap(p, "gaMax"));
+  const pool = statPool("ga").filter(p => p.pos !== "GKP");
   let missing = 0;
   const rows = pool.map(p => {
     if (l6 && !p.ga6) { missing++; return null; }
@@ -63,104 +90,74 @@ function gaBars(rows, metric) {
     <ol class="gabars" aria-label="${lab[0]} leaders, actual against expected">${top.map(r => {
       const d = val(r) - exp(r);
       return `<li class="${MINE.has(r.p.id) ? "mine" : ""}" title="${esc(`${r.p.name}: ${val(r)} ${lab[0]}, ${exp(r).toFixed(1)} ${lab[1]} (${d >= 0 ? "+" : "−"}${Math.abs(d).toFixed(1)})`)}">
-        <button data-p="${r.p.id}" class="ga-name linkish">${esc(r.p.name)}${squadBadge(r.p.id)} <span class="muted">${T[r.p.team].short}</span></button>
+        <button data-p="${r.p.id}" class="ga-name linkish">${esc(r.p.name)} <span class="muted">${T[r.p.team].short}${yoursTxt(r.p.id)}</span></button>
         <span class="ga-track"><span class="ga-act" style="width:${pc(val(r))}"></span><span class="ga-exp" style="left:${pc(exp(r))}"></span></span>
         <span class="ga-val"><b>${val(r)}</b> <span class="muted">${exp(r).toFixed(1)}</span></span></li>`;
     }).join("")}</ol>`;
 }
 function gaHTML() {
-  if (!S.gaWin) S.gaWin = "season";
-  if (!S.gaMetric) S.gaMetric = "gi";
-  if (!S.gaSort) S.gaSort = "gi";
-  const { rows, missing } = gaRows();
-  const l6 = S.gaWin === "l6", minM = l6 ? 180 : 270;
-  const k = S.gaSort;
-  const v = r => k === "gi90" ? (r.mins >= minM ? r.gi / r.mins * 90 : -1) : k === "diff" ? r.gi - r.xgi : r[k];
-  const tbl = rows.slice().sort((a, b) => v(b) - v(a) || b.xgi - a.xgi).slice(0, 25);
-  const num = (x, dp = 0) => dp ? x.toFixed(dp) : x;
-  return `<div class="panel"><div class="bar"><h3>Goals and assists</h3>
-      <div class="fx-controls">${posSeg("gaWin", [["season", "Season"], ["l6", "Last 6 GWs"]])}${posSeg("gaPos", [["ALL", "All"], ["DEF", "DEF"], ["MID", "MID"], ["FWD", "FWD"]])}${priceSel("gaMax")}</div></div>
-    <p class="note" style="margin-top:0">${gaWindowText()}. Bars are what he actually scored or set up; the tick is what his chances were worth. A bar well past its tick is finishing above the chances, which rarely lasts. xG and xA are FPL's own expected stats (from Opta).</p>
-    <div class="bar" style="margin-bottom:8px">${posSeg("gaMetric", [["gi", "G+A"], ["g", "Goals"], ["a", "Assists"]])}</div>
-    ${gaBars(rows, S.gaMetric)}
-    ${leftOut(missing, "last-6 data")}</div>
-  <div class="panel"><h3>Leaders table</h3>
-    <p class="note" style="margin-top:0">${gaWindowText()}. Tap a column to sort. Per 90 only counts players with ${minM}+ minutes in the window. +/− is goals plus assists minus xGI.</p>
-    <div class="tablebox"><table><thead><tr><th class="sticky-col">Player</th><th class="n">£m</th>${sortTh("gaSort", "mins", "Mins")}${sortTh("gaSort", "g", "G")}${sortTh("gaSort", "xg", "xG")}${sortTh("gaSort", "a", "A")}${sortTh("gaSort", "xa", "xA")}${sortTh("gaSort", "gi", "G+A")}${sortTh("gaSort", "xgi", "xGI")}${sortTh("gaSort", "diff", "+/−")}${sortTh("gaSort", "gi90", "G+A/90")}</tr></thead>
-    <tbody>${tbl.map(r => { const d = r.gi - r.xgi; return `<tr class="${MINE.has(r.p.id) ? "mine" : ""}">${pcell(r.p)}<td class="n">${r.p.price.toFixed(1)}</td><td class="n">${rankFmt(r.mins)}</td><td class="n">${r.g}</td><td class="n">${num(r.xg, 1)}</td><td class="n">${r.a}</td><td class="n">${num(r.xa, 1)}</td><td class="n"><b>${r.gi}</b></td><td class="n">${num(r.xgi, 1)}</td><td class="n ${d > 0.5 ? "up" : d < -0.5 ? "down" : ""}">${d >= 0 ? "+" : "−"}${Math.abs(d).toFixed(1)}</td><td class="n">${r.mins >= minM ? (r.gi / r.mins * 90).toFixed(2) : '<span class="muted" title="Fewer than ' + minM + ' minutes">–</span>'}</td></tr>`; }).join("") || '<tr><td colspan="11" class="muted">No players match these filters.</td></tr>'}</tbody></table></div></div>`;
+  const { rows, missing } = gaRows(), l6 = S.gaWin === "l6", minM = l6 ? 180 : 270;
+  const diff = r => r.gi - r.xgi, per90 = r => (r.mins >= minM ? r.gi / r.mins * 90 : -1), num = k => ({ id: k, by: r => r[k] }), dec = k => ({ id: k, by: r => r[k], v: r => r[k].toFixed(1) });
+  return statPanel({ title: "Goals and assists",
+    tools: [segCtl("gaWin", "Period", [["season", "Season"], ["l6", "Last 6 GWs"]]), posSeg("gaPos", ["ALL", "DEF", "MID", "FWD"]), priceSel("gaMax"),
+      segCtl("gaMetric", "Show", [["gi", "G+A"], ["g", "Goals"], ["a", "Assists"]])],
+    note: `${gaWindowText()}. The bar is what he got, the tick what his chances were worth. A bar well past its tick rarely lasts.`,
+    body: gaBars(rows, S.gaMetric) + leftOut(missing, "last-6 data") })
+  + statPanel({ title: "Goals and assists table", n: rows.length, limit: 25, note: `${gaWindowText()}. The filters above apply here too. G+A/90 needs ${minM}+ minutes.`,
+    body: statTable({ key: "gaSort", rows, limit: 25, cols: [
+      { ...num("mins"), label: "Mins", v: r => rankFmt(r.mins) }, { ...num("g"), label: "Goals" }, { ...dec("xg"), label: "xG" }, { ...num("a"), label: "Assists" }, { ...dec("xa"), label: "xA" },
+      { ...num("gi"), label: "G+A" }, { ...dec("xgi"), label: "xGI" },
+      { id: "diff", label: "vs xGI", tip: "Goals plus assists, minus xGI", by: diff, v: r => sgn(diff(r)), cls: r => (diff(r) > 1 ? "warn-t" : diff(r) < -1 ? "up" : "") },
+      { id: "gi90", label: "G+A/90", by: per90, v: r => (r.mins >= minM ? per90(r).toFixed(2) : `<span class="muted" title="Fewer than ${minM} minutes">–</span>`) }] }) });
 }
 
 /* ---------- Defensive contributions (DefCon) ---------- */
 function dcHTML() {
-  const f = S.dcPos || "DEF";
-  const thr = f === "DEF" ? 10 : 12;
-  if (!S.dcSort) S.dcSort = "next";
   // expected DC points next game: the model's (shrunk) chance of hitting the threshold x how nailed he is
-  const exp = p => p.dc_rate * Math.min(1, p.nailed / 100);
-  const pool = D.players.filter(p => posMatch(p, f) && p.pos !== "GKP" && underCap(p, "dcMax"));
-  const missing = pool.filter(p => !p.dcs).length;
-  const k = S.dcSort;
-  const val = {
-    next: exp, per90: p => p.dcs.per90, rate: p => p.dcs.hits / p.dcs.apps, pts: p => p.dcs.pts ?? -1,
-    l6: p => p.dc6 ? p.dc6.hits / Math.max(1, p.dc6.apps) : -1, mins: p => p.dcs.mins ?? p.mins, nailed: p => p.nailed,
-    xp: p => xpFrom(p.id, PG[0], PG.length),
-  }[k] || exp;
-  const rows = pool.filter(p => p.dcs && p.dcs.apps >= 4).sort((a, b) => val(b) - val(a) || exp(b) - exp(a)).slice(0, 25);
-  const ptsCell = p => p.dcs.pts == null ? '<span class="muted" title="Not in this build">–</span>' : p.dcs.pts;
-  return `<div class="panel"><div class="bar"><h3>Defensive contribution leaders</h3><div class="fx-controls">${posSeg("dcPos", [["DEF", "DEF"], ["MID", "MID"], ["FWD", "FWD"]])}${priceSel("dcMax")}</div></div>
-    <p class="note" style="margin-top:0">A ${term("dc", "defensive contribution")} is worth 2 points: ${f === "DEF" ? "10 clearances, blocks, interceptions and tackles" : "12 clearances, blocks, interceptions, tackles and recoveries"} in a match. Hit rate = how often he reached it in games of 60+ minutes. Chance next = the model's estimate for his next game, allowing for small samples and how likely he is to start. DC points = what FPL actually gave him, including hits in shorter games. At least 4 games of 60+ minutes; tap a column to sort.</p>
-    <div class="tablebox"><table><thead><tr><th class="sticky-col">Player</th><th class="n">£m</th>${sortTh("dcSort", "mins", "Mins")}${sortTh("dcSort", "per90", `Per 90 (need ${thr})`)}${sortTh("dcSort", "rate", "Hit rate")}${sortTh("dcSort", "next", "Chance next")}${sortTh("dcSort", "pts", "DC points")}${sortTh("dcSort", "l6", "Last 6")}${sortTh("dcSort", "nailed", term("nailed", "Nailed"))}${sortTh("dcSort", "xp", `xP ${PG.length} GWs`)}</tr></thead>
-    <tbody>${rows.map(p => `<tr class="${MINE.has(p.id) ? "mine" : ""}">${pcell(p)}<td class="n">${p.price.toFixed(1)}</td><td class="n">${rankFmt(p.dcs.mins ?? p.mins)}</td><td class="n">${p.dcs.per90.toFixed(1)}</td><td class="n">${Math.round(100 * p.dcs.hits / p.dcs.apps)}% <span class="muted">(${p.dcs.hits}/${p.dcs.apps})</span></td><td class="n"><b>${Math.round(100 * exp(p))}%</b></td><td class="n">${ptsCell(p)}</td><td class="n">${p.dc6 ? `${p.dc6.hits}/${p.dc6.apps}` : "–"}</td><td class="n">${nailedPill(p)}</td><td class="n">${f1(xpFrom(p.id, PG[0], PG.length))}</td></tr>`).join("") || '<tr><td colspan="10" class="muted">No players with 4+ games of 60 minutes match these filters.</td></tr>'}</tbody></table></div>
-    ${leftOut(missing, "defensive record")}</div>`;
+  const next = p => p.dc_rate * Math.min(1, p.nailed / 100);
+  const def = S.dcPos === "DEF", pool = statPool("dc"), missing = pool.filter(p => !p.dcs).length;
+  const rows = pool.filter(p => p.dcs && p.dcs.apps >= 4), gone = '<span class="muted" title="Not in this build">–</span>';
+  return statPanel({ title: "Defensive contributions", n: rows.length, limit: 25, tools: [periodSeg(), posSeg("dcPos", ["DEF", "MID", "FWD"]), priceSel("dcMax")],
+    note: `2 points for ${def ? "10+ clearances, blocks, interceptions and tackles" : "12+ clearances, blocks, interceptions, tackles and recoveries"} in a match. Players with 4+ games of 60 minutes.`,
+    body: statTable({ key: "dcSort", rows, limit: 25, empty: "No players with 4+ games of 60 minutes match these filters.", cols: [
+      { id: "mins", label: "Mins", by: p => p.dcs.mins ?? p.mins, v: p => rankFmt(p.dcs.mins ?? p.mins) },
+      { id: "per90", label: "DC/90", tip: `Needs ${def ? 10 : 12} in a match`, by: p => p.dcs.per90, v: p => p.dcs.per90.toFixed(1) },
+      { id: "rate", label: "Hit rate", by: p => p.dcs.hits / p.dcs.apps, v: p => `${Math.round(100 * p.dcs.hits / p.dcs.apps)}% <span class="muted">(${p.dcs.hits}/${p.dcs.apps})</span>` },
+      { id: "next", label: "Chance next", by: next, v: p => `${Math.round(100 * next(p))}%` },
+      { id: "pts", label: "DC points", by: p => p.dcs.pts ?? null, v: p => p.dcs.pts ?? gone },
+      { id: "l6", label: "Last 6", by: p => (p.dc6 ? p.dc6.hits / Math.max(1, p.dc6.apps) : null), v: p => (p.dc6 ? `${p.dc6.hits}/${p.dc6.apps}` : "–") },
+      { id: "nailed", label: "Nailed", by: p => p.nailed, v: nailedPill }, xpCol()] }) + leftOut(missing, "defensive record") });
 }
 
-/* ---------- Points leaders: top 10 for any column, styled as a matchday ranking ---------- */
-// Season totals from FPL (they include matches being played now), apart from DD hauls, which count gameweeks of 10+
+/* ---------- Points leaders: top 10 for any column ---------- */
+// Season totals from FPL (they include matches being played now), apart from 10+ hauls, which count gameweeks of 10+
 // points from s_pts (finished matches only, so a live gameweek can still add one). Starts comes from FPL's season
-// figure; a build without it shows "–" in that column, never 0. A player with no s_pts shows "–" for DD hauls and
+// figure; a build without it shows "–" in that column, never 0. A player with no s_pts shows "–" for hauls and
 // sorts last on it.
-// [key, header, value, bar under the number]
+// [key, header, value]
 const LEAD_COLS = [
-  ["pts", "Pts", p => p.pts, false],
-  ["gi", "G+A", p => p.goals + p.assists, true],
-  ["dd", "DD hauls", p => Array.isArray(p.s_pts) ? p.s_pts.filter(v => v >= 10).length : null, true],
-  ["bonus", "Bonus", p => p.bonus, true],
-  ["goals", "Gls", p => p.goals, true], ["assists", "Ast", p => p.assists, true],
-  ["mins", "Mins", p => p.mins, true], ["own", "Own %", p => p.own, true],
-  ["starts", "Starts", p => p.starts ?? null, false],
+  ["pts", "Points", p => p.pts], ["goals", "Goals", p => p.goals], ["assists", "Assists", p => p.assists], ["gi", "G+A", p => p.goals + p.assists],
+  ["bonus", "Bonus", p => p.bonus], ["dd", "10+ hauls", p => (Array.isArray(p.s_pts) ? p.s_pts.filter(v => v >= 10).length : null)],
+  ["mins", "Mins", p => p.mins], ["starts", "Starts", p => p.starts ?? null], ["own", "Own %", p => p.own],
 ];
 function leadersHTML() {
-  if (!S.ldSort || !LEAD_COLS.some(c => c[0] === S.ldSort)) S.ldSort = "pts";
-  const col = LEAD_COLS.find(c => c[0] === S.ldSort), val = col[2];
-  const pts = LEAD_COLS[0][2];
-  const pool = D.players.filter(p => posMatch(p, S.ldPos || "ALL") && underCap(p, "ldMax"));
-  const rows = pool.slice().sort((a, b) => (val(b) ?? -1) - (val(a) ?? -1) || pts(b) - pts(a) || b.mins - a.mins).slice(0, 10);
-  // bar length: each column against its own best among the ten shown
-  const top = Object.fromEntries(LEAD_COLS.map(([k, , f]) => [k, Math.max(0, ...rows.map(p => f(p) ?? 0))]));
-  const fmt = (k, v) => v == null ? '<span class="muted" title="Not in this build">–</span>' : k === "own" ? v.toFixed(1) : rankFmt(v);
-  const td = (p, [k, , f, bar]) => {
-    const v = f(p), on = k === S.ldSort ? " on" : "";
-    if (k === "pts") return `<td class="n ld-pts${on}">${v}</td>`;
-    if (!bar || v == null) return `<td class="n${on}">${fmt(k, v)}</td>`;
-    const w = top[k] > 0 ? Math.round(100 * v / top[k]) : 0;
-    return `<td class="n${on}"><span class="ld-val">${fmt(k, v)}<i style="width:${w}%"></i></span></td>`;
-  };
-  const live = !D.meta.cur_finished;
-  const posTxt = { ALL: "players", GKP: "goalkeepers", DEF: "defenders", MID: "midfielders", FWD: "forwards" }[S.ldPos || "ALL"];
-  return `<div class="panel"><div class="bar"><h3>Points leaders</h3><div class="fx-controls">${posSeg("ldPos", [["ALL", "All"], ["GKP", "GKP"], ["DEF", "DEF"], ["MID", "MID"], ["FWD", "FWD"]])}${priceSel("ldMax")}</div></div>
-    <p class="note" style="margin-top:0">Top 10 ${posTxt} by ${col[1] === "Pts" ? "FPL points" : col[1]} this season. Tap any column to rank by it. Bars compare each column within the ten shown. DD hauls = gameweeks of 10+ points${live ? `; GW${D.meta.cur_gw} counts finished matches only so far` : ""}.</p>
-    <div class="tablebox leaders"><table><thead><tr><th class="sticky-col">Player</th>${LEAD_COLS.map(([k, l]) => sortTh("ldSort", k, l)).join("")}</tr></thead>
-    <tbody>${rows.map((p, i) => `<tr class="${MINE.has(p.id) ? "mine" : ""}"><td class="sticky-col"><div class="ld-player" style="--club:${clubCol(p)}">
-      <span class="ld-rank${i === 0 ? " first" : ""}">${i + 1}</span><span class="ld-edge" aria-hidden="true"></span>
-      <span class="ld-nm"><button data-p="${p.id}" class="pname linkish">${esc(p.name)}</button><span class="muted">${T[p.team].short} · ${p.pos}<span class="ld-extra"> · ${money(p.price)}</span>${squadBadge(p.id)}</span></span></div></td>${LEAD_COLS.map(c => td(p, c)).join("")}</tr>`).join("") || `<tr><td colspan="${LEAD_COLS.length + 1}" class="muted">No players match these filters.</td></tr>`}</tbody></table></div></div>`;
+  const pool = statPool("ld"), val = (LEAD_COLS.find(c => c[0] === S.ldSort) || LEAD_COLS[0])[2];
+  const rows = pool.slice().sort((a, b) => (val(b) ?? -1) - (val(a) ?? -1) || b.pts - a.pts || b.mins - a.mins).slice(0, 10);
+  // the bar under each number: that column against its own best among the ten shown
+  const cols = LEAD_COLS.map(([id, label, by]) => {
+    const top = Math.max(0, ...rows.map(p => by(p) ?? 0));
+    return { id, label, by, v: p => { const x = by(p);
+      return x == null ? '<span class="muted" title="Not in this build">–</span>'
+        : `<span class="ld-val">${id === "own" ? x.toFixed(1) + "%" : rankFmt(x)}<i style="width:${top > 0 ? Math.round(100 * x / top) : 0}%"></i></span>`; } };
+  });
+  return statPanel({ title: "Points leaders", n: pool.length, limit: 10, tools: [posSeg("ldPos", ["ALL", "GKP", "DEF", "MID", "FWD"]), priceSel("ldMax")],
+    note: `This season. Tap a column to rank by it; bars compare the ten shown.${D.meta.cur_finished ? "" : ` 10+ hauls count finished GW${D.meta.cur_gw} matches only so far.`}`,
+    body: statTable({ key: "ldSort", rows, cols, rank: true }) });
 }
 
 /* ---------- controls shared by these tabs ---------- */
 function bindStatsMore() {
   if (S.view === "stats") saveStatsPrefs();
-  document.querySelectorAll("#app [data-ssort]").forEach(th => th.onclick = e => {
-    if (e.target.closest(".term")) return;   // the "Nailed" header's explainer, not a sort
-    const [k, v] = th.dataset.ssort.split(":"); S[k] = v; render();
-  });
+  document.querySelectorAll("#app [data-ssort]").forEach(th => th.onclick = () => { const [k, v] = th.dataset.ssort.split(":"); S[k] = v; render(); });
   document.querySelectorAll("#app [data-sset]").forEach(el => el.onchange = () => { S[el.dataset.sset] = el.value; render(); });
 }

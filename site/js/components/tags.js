@@ -65,3 +65,20 @@ function listTags(p, max = 2) {
 function squadBadge(id) {
   return MINE.has(id) ? ' <span class="pill mut">Yours</span>' : "";
 }
+
+/* FL-384: one way to draw a player in every table on the Players tab (Players, Stats, xP table): his shirt, his name with
+   FPL's flag, then club, position and "Yours" underneath. Phones drop the shirt (views.css) so the numbers fit.
+   Options: before (a tick box or a rank), open (what the name button does), beside (after the name: the watchlist star),
+   under (after the club line: tags), hide (parts a column already shows: "team", "pos"), price (phones only, xP table).
+   Missing: a club with no shirt picture shows none; a flag with no chance from FPL shows "!" (fplChance). */
+function flagPill(p) {
+  return p && p.status !== "a" ? `<span class="pill ${p.status === "d" ? "warn" : "bad"}" title="${esc(p.news || "Flagged")}">${fplChance(p.chance)}</span>` : "";
+}
+// "Yours" beside the club line, plain text with the row's yellow edge; phones show the edge alone and read out the word
+const yoursTxt = (id, dot = true) => MINE.has(id) ? `<span class="pcell-yours">${dot ? " · " : ""}Yours</span>` : "";
+function playerCell(p, { before = "", open = `data-p="${p.id}"`, beside = "", under = "", hide = [], price = false } = {}) {
+  const club = [hide.includes("team") ? "" : T[p.team].short, hide.includes("pos") ? "" : p.pos].filter(Boolean).join(" · ");
+  return `<span class="pcell">${before}<img class="shirt" src="${shirtURL(p)}" alt="" loading="lazy" onerror="this.remove()">
+    <span class="pcell-who"><span class="pcell-top"><button ${open} title="${esc(p.full || p.name)}" class="pname linkish">${esc(p.name)}</button>${beside}${flagPill(p)}</span>
+      <span class="pcell-meta muted"><span class="pcell-club">${club}${price ? `<span class="pcell-price"> · ${money(p.price)}</span>` : ""}${yoursTxt(p.id, !!club)}</span>${under}</span></span></span>`;
+}

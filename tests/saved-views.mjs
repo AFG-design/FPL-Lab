@@ -10,7 +10,7 @@ function setup(saved = {}) {
   const ctx = vm.createContext({ location: { hash: '' }, matchMedia: () => ({ matches: false }),
     localStorage: { getItem: k => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = v; } },
     document: { querySelector: () => null, querySelectorAll: () => [] } });
-  for (const file of ['core/state', 'core/model', 'core/plan', 'components/ui', 'components/tags', 'views/players']) {
+  for (const file of ['core/state', 'core/model', 'core/plan', 'components/ui', 'components/pitch', 'components/tags', 'views/players']) {
     vm.runInContext(readFileSync(new URL(`../site/js/${file}.js`, import.meta.url), 'utf8'), ctx);
   }
   vm.runInContext(`

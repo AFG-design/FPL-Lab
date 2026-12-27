@@ -67,7 +67,7 @@ function vXpTable() {
       ? `<th class="sort n xlive" data-xsort="live"${sortAttr("live")}>GW${lg}${arrow("live")}<small>Live</small><button type="button" class="btn ghost xs" data-xlive="0" aria-label="Hide the GW${lg} live column">Hide</button></th>`
       : `<th class="n xlive-off"><button type="button" class="btn ghost xs" data-xlive="1" aria-label="Show the GW${lg} live column">GW${lg}</button></th>`) : ""}
     ${gws.map(g => `<th class="sort n xg${g === next ? " xnext" : ""}${hz.includes(g) ? "" : " xout"}" data-xsort="g${g}"${sortAttr("g" + g)}>GW${g}${arrow("g" + g)}${g === next ? "<small>Next</small>" : ""}</th>`).join("")}
-    <th class="sort n xsum" data-xsort="sum"${sortAttr("sum")}>Total xP${arrow("sum")}<small>GW${hz[0]}–${hz[hz.length - 1]}</small></th>`;
+    <th class="sort n xsum" data-xsort="sum"${sortAttr("sum")}>xP ${fcLabel()}${arrow("sum")}${hz.length > 1 ? `<small>GW${hz[0]}–${hz[hz.length - 1]}</small>` : ""}</th>`;
 
   const body = shown.map(p => {
     const t = tot.get(p.id), part = t.n < t.of;
@@ -83,12 +83,8 @@ function vXpTable() {
       return `<td class="n xc h${heat(x)}${g === next ? " xnext" : ""}${out}"><span class="xfx">${chips}${dgw}</span><b class="xv${asm ? " asm" : ""}"${asm ? ` title="${ASM_TIP}"` : ""}>${f1(x)}</b></td>`;
     }).join("");
     return `<tr class="${MINE.has(p.id) ? "mine" : ""}">
-      <td class="sticky-col"><span class="xplayer">
-        <img class="shirt" src="${shirtURL(p)}" alt="" loading="lazy" onerror="this.remove()">
-        <span class="xwho"><span class="xname"><button data-p="${p.id}" class="pname linkish" title="${esc(p.full || p.name)}">${esc(p.name)}</button>
-          <button type="button" class="xstar" data-xstar="${p.id}" aria-pressed="${star}" aria-label="${star ? "Remove" : "Add"} ${esc(p.name)} ${star ? "from" : "to"} your watchlist">${star ? "★" : "☆"}</button>
-          ${p.status !== "a" ? `<span class="pill ${p.status === "d" ? "warn" : "bad"}" title="${esc(p.news || "Flagged")}">${fplChance(p.chance)}</span>` : ""}</span>
-          <span class="muted xmeta">${T[p.team].short}${squadBadge(p.id)} <span class="xpos">${p.pos}</span><span class="xprice"> · ${money(p.price)}</span></span></span></span></td>
+      <td class="sticky-col">${playerCell(p, { price: true,
+        beside: `<button type="button" class="xstar" data-xstar="${p.id}" aria-pressed="${star}" aria-label="${star ? "Remove" : "Add"} ${esc(p.name)} ${star ? "from" : "to"} your watchlist">${star ? "★" : "☆"}</button>` })}</td>
       <td class="n xwide">${p.price.toFixed(1)}</td>
       <td class="n xwide">${(t.sum / p.price).toFixed(1)}${part ? "*" : ""}</td>
       ${showLive ? xLiveCell(p, lg) : lg ? `<td class="xlive-off"></td>` : ""}
@@ -105,26 +101,22 @@ function vXpTable() {
   const nFold = active - (S.q ? 1 : 0);   // the search box is never folded
   return `<header class="page-title"><h1>xP table</h1><p>Projected points for the next ${gws.length} gameweeks.</p></header>
   <div class="panel explorer xptable${fOpen ? " xf-open" : ""}">
-    <div class="bar"><h2>xP by gameweek</h2><span class="muted" aria-live="polite">${rows.length} player${rows.length === 1 ? "" : "s"}${rows.length > 150 ? ", top 150 shown" : ""}</span></div>
-    <div class="filters">
+    <div class="bar"><h2>xP by gameweek</h2><span class="muted" aria-live="polite">${rows.length} player${rows.length === 1 ? "" : "s"}${rows.length > 150 ? ", top 150 shown" : ""}</span>
+      <div class="xp-key">${fdrKey()}</div></div>
+    <div class="filters pl-tools">
       <input type="search" id="q" placeholder="Search players" value="${esc(S.q)}" aria-label="Search players">
       <button class="btn xp-fbtn" type="button" data-xfilt="1" aria-expanded="${fOpen}">${icon("filter")}Filters${nFold ? ` (${nFold})` : ""}</button>
+      <div class="seg" role="group" aria-label="Forecast period">${fcButtons(gws)}</div>
       <div class="seg xp-f" role="group" aria-label="Position">${["ALL", "GKP", "DEF", "MID", "FWD"].map(x => `<button data-fpos="${x}" aria-pressed="${S.pos === x}">${x === "ALL" ? "All" : x}</button>`).join("")}</div>
-      <div class="seg xp-f" role="group" aria-label="Show">${[["all", "All"], ["mine", "My squad"], ["star", "Watchlist"], ["mine_star", "My squad &amp; watchlist"]].map(([k, l]) => `<button data-xquick="${k}" aria-pressed="${S.xquick === k}">${l}</button>`).join("")}</div>
-    </div>
-    <div class="filters">
+      <select class="xp-f" id="fshow" aria-label="Show">${[["all", "All players"], ["mine", "My squad"], ["star", "Watchlist"], ["mine_star", "My squad &amp; watchlist"]].map(([k, l]) => `<option value="${k}" ${S.xquick === k ? "selected" : ""}>${l}</option>`).join("")}</select>
       <select class="xp-f" id="fteam" aria-label="Team"><option value="ALL">All teams</option>${teamOpts}</select>
       <select class="xp-f" id="fmax" aria-label="Max price"><option value="">Max price</option>${prices.map(x => `<option ${+S.maxp === x ? "selected" : ""} value="${x}">Up to £${x.toFixed(1)}m</option>`).join("")}</select>
-      <div class="seg" role="group" aria-label="Gameweeks counted">${fcButtons(gws)}</div>
       ${active ? `<button class="btn ghost sm" data-xclear="1">Clear filters (${active})</button>` : ""}
     </div>
-    <div class="xp-key">${fdrKey()}${shown.some(p => MINE.has(p.id)) ? `<span class="xp-yours">Edge = yours</span>` : ""}</div>
     ${shown.length ? `<div class="tablebox"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`
       : stateView({ title: "No players match", body: S.xquick === "star" ? "Your watchlist is empty: tap ☆ next to a name to add him." : "Loosen a filter, or clear them all to see every player.", action: `<button class="btn" data-xclear="1">Clear filters</button>` })}
-    <p class="note">${term("xp", "xP")} = projected FPL points for that gameweek from FPL Lab's model (minutes, goals, assists, clean sheets, bonus).
-      ${lg ? `Greyed column: projection made before the GW${lg} deadline, with live points. ` : ""}Flagged players' xP already includes their chance of playing.
-      Total xP and xP/£m count the next ${hz.length} gameweeks (GW${hz[0]}–${hz[hz.length - 1]}); faded columns are outside that.
-      Blank gameweeks count as 0. * = some gameweeks have no projection and are left out. Shading compares the numbers on screen.</p>
+    <p class="note">Yellow edge = yours. xP = projected FPL points. xP ${fcLabel()} and xP/£m count GW${hz[0]}${hz.length > 1 ? `–${hz[hz.length - 1]}` : ""}; hatched columns are outside that. * = some gameweeks have no projection yet and are left out. Shading compares the numbers on screen.${lg ? ` Greyed column: the projection made before the GW${lg} deadline, with live points.` : ""}
+      <button type="button" class="btn ghost sm" data-statlabels="xptable" aria-haspopup="dialog">What the labels mean</button></p>
   </div>`;
 }
 function bindXp() {
@@ -135,7 +127,7 @@ function bindXp() {
     if (S.xsort === k) S.xdir *= -1; else { S.xsort = k; S.xdir = k === "name" || k === "price" ? 1 : -1; }
     store.set("fpl.xsort", S.xsort); store.set("fpl.xdir", S.xdir); render();
   });
-  document.querySelectorAll("[data-xquick]").forEach(b => b.onclick = () => set("xquick", b.dataset.xquick, "fpl.xquick"));
+  const show = $("#fshow"); if (show) show.onchange = () => { set("xquick", show.value, "fpl.xquick"); $("#fshow")?.focus(); };
   document.querySelectorAll("[data-xfilt]").forEach(b => b.onclick = () => { S.xfOpen = !S.xfOpen; render(); $(".xp-fbtn")?.focus(); });
   document.querySelectorAll("[data-xlive]").forEach(b => b.onclick = () => { store.set("fpl.xlive", b.dataset.xlive === "1"); render(); });
   document.querySelectorAll("[data-xstar]").forEach(b => b.onclick = () => { toggleStar(+b.dataset.xstar); render(); });

@@ -10,7 +10,7 @@ function setup(wide) {
   const ctx = vm.createContext({ location: { hash: '' }, matchMedia: q => ({ matches: /min-width: 1280px/.test(q) ? wide : false }),
     localStorage: { getItem: k => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = v; } },
     document: { querySelector: () => null, querySelectorAll: () => [] } });
-  for (const file of ['core/state', 'core/model', 'core/plan', 'components/ui', 'components/tags', 'components/watchlist', 'views/players']) {
+  for (const file of ['core/state', 'core/model', 'core/plan', 'components/ui', 'components/pitch', 'components/tags', 'components/watchlist', 'views/players']) {
     vm.runInContext(readFileSync(new URL(`../site/js/${file}.js`, import.meta.url), 'utf8'), ctx);
   }
   vm.runInContext(`
