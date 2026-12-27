@@ -83,6 +83,7 @@ function runDots(p, g, n) {
   const lbl = gws.map(gw => { const fx = fxFor(p.team, gw); return fx.length ? fx.map(x => `${T[x.opp].short} ${x.home ? "home" : "away"} (${Math.min(5, Math.max(1, x.fdr || 3))})`).join(" and ") : "no match"; }).join(", ");
   return { html: `<span class="lu-run" aria-hidden="true" title="Next ${gws.length}: ${esc(lbl)}">${gws.map(dot).join("")}</span>`, lbl: `next ${gws.length}: ${lbl}`, n: gws.length };
 }
+// o.tc: a Triple Captain is on, so the armband counts three times
 function projItem(id, g, o) {
   const p = P[id]; if (!p) return null;
   const role = o.cap === id ? "cap" : o.vice === id ? "vice" : "";
@@ -90,19 +91,19 @@ function projItem(id, g, o) {
   const run = o.run ? runDots(p, g, o.run) : null;
   const owned = D.squad.some(s => s.id === id);
   const price = o.price ? (owned ? `selling price ${money(sellPrice(id))}` : `costs ${money(p.price)}`) : null;
-  const label = `${p.name}, ${T[p.team].name}, ${f1(x)} projected points in GW${g}${role === "cap" ? `, captain: ${f1(2 * x)} with the armband` : role === "vice" ? ", vice-captain" : ""}${asm ? " (assumed, no official data)" : ""}, ${fx.lbl}${run?.lbl ? `, ${run.lbl}` : ""}${price ? `, ${price}` : ""}${fresh ? ", new signing in your plan" : ""}${p.status !== "a" ? `, ${p.news || "flagged"}${p.chance != null ? `, ${fplChance(p.chance)} chance of playing` : ", no chance given"}` : ""}. Opens player details`;
+  const label = `${p.name}, ${T[p.team].name}, ${f1(x)} projected points in GW${g}${role === "cap" ? `, captain: ${f1((o.tc ? 3 : 2) * x)} with ${o.tc ? "Triple Captain" : "the armband"}` : role === "vice" ? ", vice-captain" : ""}${asm ? " (assumed, no official data)" : ""}, ${fx.lbl}${run?.lbl ? `, ${run.lbl}` : ""}${price ? `, ${price}` : ""}${fresh ? ", new signing in your plan" : ""}${p.status !== "a" ? `, ${p.news || "flagged"}${p.chance != null ? `, ${fplChance(p.chance)} chance of playing` : ", no chance given"}` : ""}. Opens player details`;
   // the footer: the run with its words, and the price saying which one it is (your selling price, never market value)
   const foot = [];
   if (run?.html) foot.push(`<span class="lu-fk">Next ${run.n}</span>${run.html}`);
   if (price) foot.push(owned ? `<span class="lu-price sell">Sell ${money(sellPrice(id))}</span>` : `<span class="lu-price buy">Buy ${money(p.price)}</span>`);
   return { id, big: f1(x), bigCls: asm ? "asm" : "", subHtml: fxChipsGw(p, g), role, act: o.act, sel: o.sel === id, fresh, label,
-    c: { unit: "xP", x2: role === "cap" ? "×2" : "", asm, foot } };
+    c: { unit: "xP", x2: role === "cap" ? (o.tc ? "×3" : "×2") : "", asm, foot } };
 }
 function pitch(xi, bench, g, o = {}) {
   const it = id => projItem(id, g, o);
   return luPitch(xi.map(it).filter(Boolean), bench.map(it).filter(Boolean), {
     keyFold: !!o.keyFold,
-    key: `<span>Big number: projected points for GW${g}; the captain's ×2 is marked, not added</span><span>Assumed: no official return date or chance, so the projection rests on our defaults</span><span>C captain · V vice · % chance of playing · IN new signing</span>${o.run ? `<span>Dots: the next ${o.run} gameweeks' difficulty (split = double, hollow = blank)</span>` : ""}${o.price ? "<span>Price: your selling price for players you own, the buying price for signings</span>" : ""}${fdrKey()}`,
+    key: `<span>Big number: projected points for GW${g}; the captain's ${o.tc ? "×3" : "×2"} is marked, not added</span><span>Assumed: no official return date or chance, so the projection rests on our defaults</span><span>C captain · V vice · % chance of playing · IN new signing</span>${o.run ? `<span>Dots: the next ${o.run} gameweeks' difficulty (split = double, hollow = blank)</span>` : ""}${o.price ? "<span>Price: your selling price for players you own, the buying price for signings</span>" : ""}${fdrKey()}`,
   });
 }
 

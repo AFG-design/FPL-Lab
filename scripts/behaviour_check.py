@@ -21,6 +21,7 @@ Starts its own static server and a headless Chromium, then runs each check again
     the row active; 3 and 6 GW horizons; selecting cells never changes saved paths; paths from an older squad show no
     totals until recalculated; a missing strategy shows no numbers; Optimise makes a new path without touching the
     others, and an impossible one fails with a reason and changes nothing.
+  - Decision panel (Planner): nothing runs past its border at ten widths, whichever plan is chosen (FL-387).
   - Lineup cards: drawn as Cards with no style switch, also with the retired Kits style saved (FL-382) and when storage
     is blocked; the bench reads GK, 1, 2, 3; in Current GW the captain's
     actual points carry the armband once (never doubled again); one difficulty chip per fixture (two in a double, "No
@@ -1184,6 +1185,39 @@ PLANNER_FLOWS = r"""async () => {
 }"""
 
 
+def check_panel_fits(browser, url):
+    """FL-387: the Planner's decision panel keeps everything inside its border at every width, for each choice, a long
+    title and the Chip Coach's line. Its heading once pushed the whole panel up to 35px past it between 1001 and 1350px."""
+    out = []
+    ctx = browser.new_context(service_workers="block")
+    page = ctx.new_page()
+    page.goto(f"{url}#planner")
+    page.wait_for_selector(".view-planner .dec", timeout=20000)
+    for w in (320, 390, 768, 1001, 1100, 1280, 1400, 1440, 1920, 2560):
+        page.set_viewport_size({"width": w, "height": 900})
+        out += page.evaluate("""w => {
+          const out = [], keep = D.chip_coach;
+          const past = label => {
+            const d = document.querySelector(".dec"), cs = getComputedStyle(d), edge = d.getBoundingClientRect().right - parseFloat(cs.paddingRight) - parseFloat(cs.borderRightWidth);
+            d.querySelector(".dec-det")?.setAttribute("open", "");
+            const by = Math.max(0, ...[...d.querySelectorAll("*")].filter(e => e.checkVisibility() && !e.closest(".tablebox table")).map(e => e.getBoundingClientRect().right - edge));
+            if (by > 1) out.push(`${w}px, ${label}: ${by.toFixed(1)}px past the panel's edge`);
+          };
+          past("as it opens");
+          const n = document.querySelectorAll(".dec-row [data-choice]").length;
+          for (let i = 0; i < n; i++) { const b = document.querySelectorAll(".dec-row [data-choice]")[i], l = b.querySelector("span").textContent; b.click(); past(l); }
+          D.chip_coach = { gw: PG[0], play: "3xc", rows: [{ key: "3xc", state: "play", gain: 12.1, from: PG[0], to: 38 }] };
+          render();
+          document.querySelector("#decH").textContent = "Make 12 moves now";
+          if (!document.querySelector(".dec-coach")) out.push(`${w}px: no Chip Coach line`);
+          past("12 moves and a chip to play");
+          D.chip_coach = keep; useChoice(planChoices()?.rec || ""); render();
+          return out;
+        }""", w)
+    ctx.close()
+    return out
+
+
 def check_planner_flows(browser, url):
     ctx = browser.new_context(service_workers="block")
     page = ctx.new_page()
@@ -1252,6 +1286,9 @@ def main():
         got = check_lineup(browser, url)
         failures += got
         print(("✗ " if got else "✓ ") + "lineup styles")
+        got = check_panel_fits(browser, url)
+        failures += got
+        print(("✗ " if got else "✓ ") + "decision panel fits")
         got = check_planner_flows(browser, url)
         failures += got
         print(("✗ " if got else "✓ ") + "planner flows")

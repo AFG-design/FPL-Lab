@@ -1480,10 +1480,10 @@ tr.is-rival td { background: var(--sel-bg); }
 .plan-tip { margin: 0 0 0 auto; }
 
 /* the decision: headline and gain, the row of choices, the moves, one button */
-.dec { display: grid; gap: 12px; border-color: var(--line-strong); }
+.dec { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; border-color: var(--line-strong); }
 .dec p { margin: 0; }
 .dec-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
-.dec-top h3 { margin: 0; font-size: 34px; line-height: 1; white-space: nowrap; }
+.dec-top h3 { margin: 0; min-width: 0; font-size: 34px; line-height: 1; }   /* a long title wraps rather than push the panel past its border (FL-387) */
 .dec .dec-lbl { margin-bottom: 4px; font-size: var(--fs-sm); color: var(--muted); }
 .dec-gain { display: flex; align-items: center; gap: 10px; }
 .dec-gain b { font-family: var(--display); font-size: 40px; font-weight: 700; line-height: 1; }
@@ -1499,6 +1499,8 @@ tr.is-rival td { background: var(--sel-bg); }
 .dec-why, .dec-flag { font-size: var(--fs-sm); }
 .dec-flag { padding: 8px 12px; border-left: 3px solid var(--warn); border-radius: 0 var(--r-sm) var(--r-sm) 0; background: var(--sunk); }
 .dec-flag.bad { border-left-color: var(--bad); }
+.dec .dec-coach { max-width: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; border-left-color: var(--info); }
+.dec-coach > span { flex: 1 1 220px; }
 .dec-det > summary { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; cursor: pointer; list-style: none; }
 .dec-det > summary::before, .dec-det > summary::-webkit-details-marker { display: none; }
 .dec-det > summary .note { margin: 0; }
@@ -1579,6 +1581,8 @@ tr.is-rival td { background: var(--sel-bg); }
 
 @media (min-width: 1001px) and (max-width: 1400px) {
   .dec-top { align-items: center; }
+  .dec-top h3 { font-size: 28px; }
+  .dec-gain b { font-size: 34px; }
   .dec-gain { display: grid; gap: 2px; text-align: right; }
 }
 

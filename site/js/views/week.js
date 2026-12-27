@@ -12,7 +12,7 @@ function weekCalls() {
   if (!PG.length || !g) return null;
   const me = myTeam(), w0 = me.week, ft = D.manager.free_transfers;
   const moves0 = me.moves0, later = me.later;
-  const roll = pl[mk("roll")] ? scoreMoves(planMoves(pl[mk("roll")])) : baseScore();
+  const roll = pl[mk("roll")] ? scoreMoves(planMoves(pl[mk("roll")]), null, baseChips()) : baseScore();   // rolling plays your Bench Boost or Triple Captain too, so the gain is the moves' alone
   // projected points and the assumed value of banked transfers, kept apart so neither hides in the other
   // banked free transfers at the build's value (plan_rules.ft_scale / ft_value via ftBonus(), FL-075, FL-165)
   const ptsVsRoll = me.score.tot - roll.tot, ftBank = ftBonus(me.score.ftLeft) - ftBonus(roll.ftLeft);
@@ -37,7 +37,7 @@ function weekCalls() {
   const cV = { ...verdict(capGap, ...CUT_WEEK), tag: capEO != null && capEO >= 50 ? "Field's pick" : null };
   // chip
   // the Chip Coach's pick for this gameweek (FL-364, build.py coach_chips); null: hold, or no advice this update
-  const chipPlay = D.chip_coach?.gw === g ? D.chip_coach.rows.find(r => r.state === "play") || null : null;
+  const chipPlay = coachPlay(g);
   // risks: [class, html], worst first as found
   const risks = [];
   w0.sq.forEach(i => {

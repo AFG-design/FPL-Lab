@@ -815,7 +815,7 @@ function plannerEditor() {
       <div class="gwsel" role="group" aria-label="Gameweek">${plGwButtons(g)}</div>
       <div class="bar lu-bar">${head}<span class="note plan-tip">Tap a player to try a swap</span>${chipControl(g)}</div>
       ${lineupBehindNote(g, wk.sq)}
-      ${pitch(t.xi, t.bench, g, { cap: t.cap, vice: t.vice, act: "sbp", sel: SB.sel, fresh, run: 3, keyFold: true })}
+      ${pitch(t.xi, t.bench, g, { cap: t.cap, vice: t.vice, tc: chipAt(g, SB.chips) === "3xc", act: "sbp", sel: SB.sel, fresh, run: 3, keyFold: true })}
     </div>
     <div class="plan-more">
       <section class="panel capn" id="planCaptain" tabindex="-1" aria-label="Captain">${captainsHTML(g, screenW() > 1000 && shownMoves().length < 4 ? 6 : 4)}</section>
@@ -915,7 +915,8 @@ function chipPinsHTML() {
 }
 function setChipPin(k, g, also = {}) {   // also: more chips to pin in the same step ({key: gw}), so Undo takes them back together
   rememberPlan();
-  const c = { ...(SB.chips || {}), ...also };
+  const c = { ...(SB.chips || {}), ...also }, weeks = [+g, ...Object.values(also)];
+  if (g) Object.keys(SB.chips || {}).forEach(x => { if (!(x in also) && weeks.includes(c[x])) delete c[x]; });   // one chip a gameweek: the new one replaces it
   if (g) c[k] = +g; else delete c[k];
   SB.chips = cleanChips(c); SB.solved = null; SB.source = SB.moves.length ? "custom" : SB.source;
   sanitize(); saveSandbox();
