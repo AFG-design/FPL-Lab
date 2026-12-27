@@ -1522,6 +1522,21 @@ tr.is-rival td { background: var(--sel-bg); }
 .mv-later > summary { padding: 8px 0; font-size: var(--fs-sm); font-weight: 600; color: var(--fg); }
 .pick-hint { margin: 12px 0 0; }
 
+/* trying a swap, in a tapped player's panel */
+.try { display: grid; gap: 10px; margin: 12px 0 0; padding: 12px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--sunk); outline: 0; }
+.try p { margin: 0; }
+.try-h { display: flex; align-items: center; gap: 12px; }
+.try-h > b { font-family: var(--display); font-size: 34px; font-weight: 700; line-height: 1; white-space: nowrap; }
+.try-h strong { display: block; font-size: var(--fs-md); }
+.try-h small { display: block; font-size: var(--fs-xs); line-height: 1.35; color: var(--muted); }
+.try .opt-spin { display: inline-block; width: 14px; height: 14px; margin-right: 4px; border-width: 2px; vertical-align: -2px; }
+
+/* the chip for the gameweek on the pitch */
+.chip-ctl { flex: 0 0 auto; margin: 0; }
+.plan-pitch .gwsel button { position: relative; }
+.plan-pitch .gwsel .tag { position: absolute; top: -7px; right: -4px; padding: 0 5px; background: var(--accent); color: var(--accent-fg); line-height: 16px; }
+.plan-pitch .lu-bar { align-items: center; gap: 8px 12px; }
+
 /* the captain: a few starters with their projected points as bars, then the two small folds at the foot */
 .capn { display: flex; flex: 1 0 auto; flex-direction: column; }
 .capn .bar { margin: 0 0 4px; }
@@ -1556,7 +1571,11 @@ tr.is-rival td { background: var(--sel-bg); }
 .plan-folds .rating { padding: 0; border: 0; background: none; box-shadow: none; }
 .plan-folds .rating > .bar { display: none; }   /* the fold's own heading says it */
 
-@media (min-width: 1001px) { .plan-sel :is(.plan-dec, .plan-more) { display: none; } }   /* a tapped player's panel takes their place */
+@media (min-width: 1001px) {
+  .plan-sel :is(.plan-dec, .plan-more) { display: none; }   /* a tapped player's panel takes their place */
+  .plan-pitch { display: flex; flex-direction: column; }
+  .plan-pitch > :last-child { flex: 1 0 auto; }   /* a long plan beside it: the pitch's panel still ends level */
+}
 
 @media (min-width: 1001px) and (max-width: 1400px) {
   .dec-top { align-items: center; }
@@ -2095,6 +2114,11 @@ h4.rv-h { font-size: 18px; }
   .rb-sheet { position: fixed; z-index: 40; right: 0; bottom: 0; left: 0; height: min(58dvh, 560px); padding: 14px 16px 0; border-width: 1px 0 0; border-radius: var(--r-lg) var(--r-lg) 0 0; background: var(--surface); box-shadow: 0 -8px 32px rgb(0 0 0 / 45%); }
   .rb-sheet .rb-list { flex: 1 1 0; min-height: 0; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
   .rb-sheet .rb-h4 { margin: 12px 0 8px; }
+
+  /* FL-386: a tried swap's answer takes most of the sheet, so the sheet scrolls as one instead of a sliver of list */
+  .rb-sheet:has(.try) { overflow-y: auto; overscroll-behavior: contain; }
+  .rb-sheet:has(.try) > * { flex-shrink: 0; }
+  .rb-sheet:has(.try) .rb-list { flex: 0 0 auto; overflow: visible; }
   .rb-bar { position: fixed; z-index: 19; right: 0; bottom: 0; left: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 16px; border-top: 1px solid var(--line-strong); background: var(--surface); font-size: var(--fs-sm); }
   .rb-bar .opt-ks { flex: 0 1 auto; grid-template-columns: repeat(4, auto); gap: 4px 16px; padding: 0; border: 0; }
   .rb-bar .opt-k:nth-child(4), .rb-bar.rb-hid { display: none; }

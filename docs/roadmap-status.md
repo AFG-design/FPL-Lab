@@ -8,6 +8,12 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 27 Dec 2026: FL-386, try a move, and chips beside the pitch
+- **Built:** tap a player and try a replacement: the best plan around that swap, against the model's pick. A chip can be set
+  from the pitch, and the plan is worked out again with it.
+- **Left out for now:** the gameweek timeline from the mock-up. It's tidier but won't change many decisions; look again once
+  the new page has had a week or two of use.
+
 ## 27 Dec 2026: FL-385, the Planner answers "should I move?" first
 Built in two parts. Part one: one panel with waiting and each number of moves side by side, measured against waiting a week rather than
 against never making a transfer; the drafts fold goes and saved plans live in Compare. Part two, only when the owner says so: the gameweek

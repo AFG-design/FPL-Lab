@@ -1056,15 +1056,16 @@ PLANNER_FLOWS = r"""async () => {
   // 1. swap a player: a draft first (the plan unchanged), the gain shown is the plan's real change, Save, Undo
   const g = PG[0], sq = squadAt(g), all = s => [...document.querySelectorAll(s)], seen = s => all(s).find(e => e.offsetWidth);
   const before = JSON.stringify(SB.moves), gain0 = sandboxSummary().gain;
+  const swapNow = row => { row.querySelector("[data-try]").click(); document.querySelector("#tryCard [data-rbswap]").click(); if (SWAP.busy) out.push("swapping by hand left the try running"); };   // FL-386: Try first, or just swap him in
   const planIs = what => { if (JSON.stringify(SB.moves) !== before) out.push(`${what} changed the plan`); };
   let done = false;
   for (const id of sq) {
     document.querySelector(`[data-sbp="${id}"]`).click();
     if (document.activeElement !== document.querySelector("#selHead")) { out.push("focus didn't move to the player's panel"); break; }
-    const row = all(".rb-row[data-cand]").find(r => !/short/.test(r.textContent) && r.querySelector("[data-rbswap]:not([disabled])") && r.querySelector(".rb-n .up"));
+    const row = all(".rb-row[data-cand]").find(r => !/short/.test(r.textContent) && r.querySelector("[data-try]:not([disabled])") && r.querySelector(".rb-n .up"));
     if (!row) { document.querySelector("[data-cancel]").click(); continue; }
     const inn = +row.dataset.cand;
-    row.querySelector("[data-rbswap]").click();
+    swapNow(row);
     planIs("a swap that isn't saved");
     if (!/Not saved yet/.test(document.querySelector(".opt-say")?.textContent || "")) out.push("an unsaved swap doesn't say it isn't saved");
     if (!/unsaved/.test(document.querySelector("#pvtab-edit").textContent)) out.push("the My team tab doesn't say unsaved");
@@ -1095,13 +1096,13 @@ PLANNER_FLOWS = r"""async () => {
   let dear = null;
   for (const id of sq) {
     document.querySelector(`[data-sbp="${id}"]`).click();
-    dear = all(".rb-row[data-cand]").find(r => /short/.test(r.textContent) && r.querySelector("[data-rbswap]:not([disabled])"));
+    dear = all(".rb-row[data-cand]").find(r => /short/.test(r.textContent) && r.querySelector("[data-try]:not([disabled])"));
     if (dear) break;
     document.querySelector("[data-cancel]").click();
   }
   if (!dear) out.push("no player was out of reach to test going over budget with");
   else {
-    dear.querySelector("[data-rbswap]").click();
+    swapNow(dear);
     if (!/over budget/.test(document.querySelector(".opt-say").textContent)) out.push("an unaffordable swap doesn't say over budget");
     if (all("[data-rbconfirm]").some(b => !b.disabled)) out.push("a draft over budget can be saved");
     if (!/affordable/.test(document.querySelector(".rb-review")?.textContent || "")) out.push("over budget offers no way to fix it");
