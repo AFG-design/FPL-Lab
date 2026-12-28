@@ -8,6 +8,11 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 28 Dec 2026: FL-390, a shorter Chips page
+- **Removed:** "Compare two Bench Boost weeks" and "If you roll this week". The Chip Coach already says when to play each chip, and the
+  Planner works out the plan with a chip in any week it covers.
+- **Kept:** blanks and doubles, now one panel: what FPL's fixture list has, then our forecast of the likely ones.
+
 ## 28 Dec 2026: FL-389, the substitute chance
 - **Not built:** correcting the model's sub chance in place of the mid-range cut (FL-371). The chance itself comes out right, but xP gets
   no closer to real points, even with goals and assists re-fitted. The cut stays.

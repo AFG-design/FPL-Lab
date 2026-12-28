@@ -13,7 +13,7 @@ function render(gwInfo, { doubles=false, used=false }={}) {
     season_gws:[{gw:12,doubles:doubles?['ARS']:[],blanks:[]}]};
   const ctx=vm.createContext({D,P:{1:{name:'Salah'},2:{name:'Haaland'}},esc:String,f1:n=>n.toFixed(1)});
   vm.runInContext(source,ctx);
-  return vm.runInContext('benchBoostCompare = () => ""; vChips()',ctx);
+  return vm.runInContext('vChips()',ctx);
 }
 for(const [name,info,options] of [
   ['empty projections',[],{}],['missing projections',undefined,{}],['null projections',null,{}],
@@ -30,12 +30,9 @@ for(const [name,info,options] of [
 });
 const weeks=[{gw:11,squad_playing:15,bench_xp:8,tc_player:1,tc_xp:5},
   {gw:12,squad_playing:14,bench_xp:7,tc_player:2,tc_xp:7}];
-test('Chips with projections keeps the squad table',()=>{
+// FL-390: the Coach and the Planner's chip picker answer these; the page used to answer them again in two more panels
+test('Chips with projections: no roll table and no Bench Boost comparison',()=>{
   const html=render(weeks);
-  assert.match(html,/next 2 gameweeks/);
-  assert.match(html,/15\/15/);
-  assert.match(html,/14\/15/);
-  assert.match(html,/>15.0<\/td>/);
-  assert.match(html,/>21.0<\/td>/);
-  assert.doesNotMatch(html,/No projection/);
+  assert.match(html,/Blank and double gameweeks/);
+  assert.doesNotMatch(html,/If you roll this week|Compare two Bench Boost weeks|No projection|undefined|NaN/);
 });

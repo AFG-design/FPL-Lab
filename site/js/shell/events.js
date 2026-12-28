@@ -48,7 +48,6 @@ function bind() {
   on("[data-tslot]", b => { const row = b.matches("[data-tsrow]") ? "[data-tsrow]" : ""; S.teamSlot = b.dataset.tslot; S.teamRole = null; render(); $(`${row}[data-tslot="${CSS.escape(S.teamSlot)}"]`)?.focus({ preventScroll: true }); });   // focus stays where you tapped: the pitch or the list
   on("[data-field]", b => { S.field = b.dataset.field; render(); });
   on("[data-sync]", () => openSync());
-  on("[data-bbweek]", b => { BB_COMPARE[b.dataset.bbweek] = +b.value; render(); document.querySelector(`[data-bbweek="${b.dataset.bbweek}"]`)?.focus(); }, "onchange");
   bindBookedTransfers();
   on("[data-optimise]", () => optimiseTeam());
   on("[data-optstop]", () => stopSolve());

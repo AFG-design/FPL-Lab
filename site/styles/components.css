@@ -47,7 +47,6 @@ p.note, .panel > p { max-width: 75ch; }   /* readable line length on wide screen
 .panel .kpis { gap: 0 16px; }
 .panel .kpi { background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 12px 0; }
 .panel .kpis.kpis-3 .kpi { padding: 12px 0; }
-.chips-panel .grid2 > .panel { background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 12px 0 0; }
 
 /* FL-341: a panel folded behind its heading */
 .pfold { margin-top: 0; }
@@ -346,6 +345,7 @@ tr.mine td:first-child { box-shadow: inset 3px 0 0 var(--hi-mark); } /* FL-181: 
 }
 
 .coach-team { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+td.chip-name { white-space: normal; }   /* Chips played: the small line wraps on a phone, so Earned stays in view */
 .chips-panel td.cup-match { white-space: normal; }   /* a long "Your players" list wraps, so the chance stays in view */
 
 /* FL-143: the GW20 renewal between first- and second-half chips */

@@ -80,21 +80,6 @@ def main():
                 page.goto(url + '#week')
                 page.locator('[data-home="current"]').click()
                 assert 'overall standings' in page.locator('#homepanel').inner_text()
-                # Bench comparison: actual chip state (used this half), then future missing projection.
-                page.goto(url + '#chips')
-                page.wait_for_selector('[data-bbweek="a"]')
-                # Weeks come from the page (FL-347): fixed gameweeks drop out of the menu as the season moves on.
-                projected, unprojected = page.evaluate('[GWS[Math.min(2, GWS.length - 1)], GWS.at(-1) < 38 ? GWS.at(-1) + 1 : null]')
-                page.locator('[data-bbweek="b"]').select_option(str(projected))
-                assert page.locator('[data-bbweek="b"]').input_value() == str(projected)
-                assert 'bench-total estimates' in page.locator('#app').inner_text()
-                assert f'No player projections for GW{projected}' not in page.locator('#app').inner_text()
-                page.screenshot(path=str(out / f'bench-{width}-{theme}.png'), full_page=False)
-                if unprojected:
-                    page.locator('[data-bbweek="b"]').select_option(str(unprojected))
-                    assert f'No player projections for GW{unprojected}' in page.locator('#app').inner_text()
-                else:   # the last weeks of the season: every week left has a projection, so this state can't occur
-                    print('not checked: the missing-projection message (every remaining gameweek is projected)', flush=True)
                 # A saved plan that has changed says so in Compare (FL-385: the Drafts fold and its dialog are gone).
                 page.goto(url + '#planner')
                 page.wait_for_selector('.view-planner')
