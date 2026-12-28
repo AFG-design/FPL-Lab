@@ -40,7 +40,8 @@ function upcomingFixtures(p, id) {
 // real starts in his club's last 5 gameweeks (st5 = [starts, games]), not the model's start chance
 function startsText(p) {
   const [n, of] = p.st5 || [];
-  return of ? `He started ${n} of his club's last ${of} games.` : "";
+  // FL-389: p.sb5 is real appearances off the bench in those games, never the model's sub chance; missing (older data): not said
+  return of ? `He started ${n} of his club's last ${of} games${p.sb5 ? ` and came off the bench in ${p.sb5}` : ""}.` : "";
 }
 
 /* ---------- why this projection: the xP for next gameweek explained in plain English ---------- */
@@ -63,7 +64,7 @@ function whyXP(p, g) {
     if (p.status === "a" && !p.news) mins.push("He didn't play in his club's last game with no injury news, which the model reads as a sign he may have lost his place.");
     else mins.push(`He missed his club's last game (FPL news since: ${p.news ? esc(p.news) : p.chance == null ? "flagged, no chance given" : `flagged at ${fplChance(p.chance)}`}).`);
   }
-  else if (p.p_start < 0.6 && played) mins.push(`${startsText(p)}${p.psub > 0.15 ? " He often comes off the bench." : ""} The model gives him a ${Math.round(p.p_start * 100)}% chance to start next game, weighting the latest games most.`);
+  else if (p.p_start < 0.6 && played) mins.push(`${startsText(p)} The model gives him a ${Math.round(p.p_start * 100)}% chance to start next game, weighting the latest games most.`);
   else if (p.p_start >= 0.85) mins.push(`A regular starter: minutes in his last ${last.length} were ${last.join(", ")}.`);
   if (fx.some(x => x.eu)) mins.push(`${T[p.team].short} also play ${esc(fx.find(x => x.eu).eu)}, so some rotation is allowed for.`);
   out.push(["Minutes", mins.join(" "), v("mins")]);

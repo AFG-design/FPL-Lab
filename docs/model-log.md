@@ -5,7 +5,8 @@ Re-run each with `bench.py` at the stated time, candidate = the old value agains
 - **mid_cut 0.15 (FL-371)** (proposed 25 Dec 2026, entry below). Accuracy change. Re-check at season end against
   `{"mid_cut": 0.0}`: pooled squared miss `−0.0142 [−0.0213, −0.0068]`, and this season alone (not one of the two it was
   shaped on) `−0.0070 [−0.0207, +0.0073]`. Revert if the gain has gone, or if this season as a whole shows none. Also
-  drop it if the sub chance behind part of it is fixed: the two would take the same points off twice.
+  drop it if the sub chance behind part of it is fixed: the two would take the same points off twice. Tried on 28 Dec
+  (FL-389, entry below): fixing the sub chance instead of this cut, with goals and assists re-fitted, was no better.
 - **xi_w (FL-352)** (adopted 24 Dec 2026, entry below). Accuracy change. Re-check at season end against `{"xi_w": 0.0}`: pooled
   squared miss `−0.0103 [−0.0153, −0.0053]`, and this season with the status log, start-chance Brier
   `−0.00118 [−0.00186, −0.00051]`. Revert if the squared-miss gain has gone.
@@ -98,7 +99,10 @@ this list and the log for the parameter or part; quote the earlier result in the
   (FL-371) gets about twice the gain and leaves top players alone.
 - **Sub chance as `(1 − start chance) × xc` on its own (FL-371 V1)** (25 Dec 2026): a real error (22% projected against 12% real
   for players on 2–4 xP), but fixing only it gave no squared-miss gain (`−0.0016 [−0.0083, +0.0061]`), pushed forwards on
-  2–3 xP too low and tripped the no-harm check. Needs the rest of the xP re-fitted with it.
+  2–3 xP too low and tripped the no-harm check. Needs the rest of the xP re-fitted with it: tried in FL-389, next line.
+- **Correct sub chance in place of `mid_cut`, with goals, assists and bonus re-fitted (FL-389)** (28 Dec 2026): the sub chance
+  comes out right (18% v 17% real), but xP doesn't: squared miss against the live model `+0.0126 [+0.0057, +0.0197]` alone,
+  `+0.0084 [+0.0023, +0.0146]` with parts up 4%, `+0.0021 [−0.0038, +0.0080]` with goals and assists up 12% and a small cut.
 - **Planner on the old xP scale, raw xP on the page** (23 Dec, FL-338): fresh seeds 5–9 `−15.4 [−186, +155]`, Balanced
   `−31.6`; FL-333's clear harm on seeds 0–4 didn't repeat.
 - **Final calibration `cal_slope` / `cal_int`** (replay, 2 Dec FL-291: V3 `0.95/0.04` passes squared miss but fails the
@@ -171,6 +175,30 @@ this list and the log for the parameter or part; quote the earlier result in the
 What has been tested on the projection model, with results, so ideas aren't re-tried blindly.
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
+
+## 28 Dec 2026 — FL-389: correct sub chance, with the rest of the xP re-fitted (accuracy change, Don't adopt)
+
+- **Log check:** searched for `p_sub`, `cameo`, `sub chance`, `mid_cut`, `goal_mult`, `assist_mult`, `re-fit`. FL-371 V1 (25 Dec) tested the formula alone: "Needs the rest of the xP re-fitted with it." FL-236 (20 Nov) had it inside a minutes rebuild that failed. `goal_mult` 0.93 (24 Nov) and `assist_mult` 1.28 (21 Nov, "all 3 variants fail `Top 30 projected`") weren't adopted on their own.
+- **Kind and package:** accuracy change. `p_sub = (1 − xs) × xc` instead of `min(xc, 1 − xs)`, in place of `mid_cut` (they take off the same points), with the parts that shrink with his minutes scaled back up. Sized on 2023/24 and this season only; the three variants were written in the backlog sheet before any run on 2024/25 or 2025/26. (The minutes model was trained on 2023/24, so its minutes look better there than they should.)
+  - V1: `mid_cut 0`. V2: V1 + 4% on goals, assists and bonus (`goal_mult 0.929, assist_mult 1.25, fwd_assist_mult 1.875, bonus_scale 0.99`), which undoes the minutes the fix removes. V3: `mid_cut 0.05` + 12% on goals and assists (`goal_mult 1.021, assist_mult 1.344, fwd_assist_mult 2.016`), the best fit on 2023/24 of those tried.
+
+  | | V1 | V2 | V3 |
+  |---|---|---|---|
+  | Pooled 5-GW picks | +0.007 [−0.100, +0.110] | +0.029 [−0.081, +0.133] | +0.051 [−0.056, +0.157] |
+  | **Pooled squared miss (deciding)** | **+0.0126 [+0.0057, +0.0197] worse** | **+0.0084 [+0.0023, +0.0146] worse** | **+0.0021 [−0.0038, +0.0080]** |
+  | Pooled part scores | Assists +0.00046 [+0.00012, +0.00079] worse | none clear | Goals +0.00043 [+0.00002, +0.00087] worse |
+  | 5-GW picks 2024/25 · 2025/26 · now | +0.01 · +0.00 · +0.08 | +0.05 · +0.00 · +0.10 | +0.08 · +0.02 · +0.11 |
+  | 1-GW picks 2024/25 · 2025/26 · now | +0.01 · +0.02 · −0.01 | +0.01 · −0.01 · +0.00 | +0.01 · +0.00 · +0.03 |
+  | No-harm failures | 2024/25 correlation −0.00214 [−0.00352, −0.00065] | 2024/25 correlation −0.00132 [−0.00252, −0.00001] | none |
+  | `--compare` flags (now / now+log / past) | none / none / none | none / none / none | none / none / 3 (MID 5+ both seasons, FWD 5+ 2025/26) |
+  | Planner replay | not run | not run | not run |
+
+  The replay was left out because it couldn't change the answer: it is the last bar for a change whose squared miss is clearly better, and none is.
+- **The sub chance itself does come out right.** Projected against real, all pool players: 2023/24 27% → 18% v 17%; this season (no status log) 25% → 17% v 20%. For players on 2–2.5 xP in 2023/24, 31% v 17% becomes 14% v 13%.
+- **Why xP gets no closer:** the extra sub points were hiding shortfalls elsewhere. Without them, players on under 2 xP, about right today, go too low (this season 1–2 xP: −0.05 → −0.22). Scaling goals and assists back up helps 2023/24, where both were short (real over projected 1.23 and 1.30), but not this season, where goals were already right (0.99). No one scale suits both.
+- **What did change:** the player sheet said "He often comes off the bench" from this sub chance. On 28 Dec's data it was on 37 player pages, 20 of them for players with two or fewer sub appearances in GW7–16 (Saliba, Amenda and J.Cuenca: none). It now gives the real count (`sb5`, build.py `bench_record`). `psub` and `sub_next` stay in the data as the model's own figures, too high as above.
+- **If revisited:** only with a new minutes model, or when goals and assists are re-fitted for their own sake. Another scale on top of this one is a re-run.
+- **Decision row:** V1, V2: a no-harm failure → **Don't adopt.** V3: segments flagged, and squared miss isn't wholly below zero → **Don't adopt.**
 
 ## 27 Dec 2026 — FL-321: predicted line-ups, the test agreed before the data (accuracy change, pre-registered; judged after GW23)
 Rules agreed with the owner on 27 Dec, before GW18's deadline. Nothing live changes until this passes.

@@ -42,6 +42,19 @@ class ClubStillToPlay(unittest.TestCase):
         # someone who started every one of those games now shows 5 of 5, not 4 of 5
         self.assertTrue(any(p["st5"][0] == p["st5"][1] and p["st5"][1] >= 5 for p in self.mine))
 
+    def test_bench_record_is_real_appearances_in_the_same_games(self):
+        # FL-389. Clubs with one match a week here, so a week with minutes and no start is one appearance off the bench
+        live, seen = self.got["live"], 0
+        for p in self.mine:
+            t = p["team"]
+            weeks = sorted(g for g in range(1, self.got["cur"]) if self.got["games"][(t, g)])[-5:]
+            self.assertTrue(all(self.got["games"][(t, g)] == 1 for g in weeks), t)
+            rows = [live[g].get(p["id"], {}) for g in weeks]
+            real = sum(1 for s in rows if s.get("minutes", 0) > 0 and not s.get("starts"))
+            self.assertEqual(p["sb5"], real, p["name"])
+            seen += real
+        self.assertGreater(seen, 0)
+
     def test_last_four_is_the_clubs_last_four_finished_weeks(self):
         live, cur = self.got["live"], self.got["cur"]
         for p in self.mine:
