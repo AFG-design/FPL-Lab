@@ -89,6 +89,8 @@ Re-run each with `bench.py` at the stated time, candidate = the old value agains
 One line per lever: what was tried and where the entry is (search the date heading). Before proposing a test, search
 this list and the log for the parameter or part; quote the earlier result in the proposal. Add a line here with every
 "Don't adopt" entry.
+- **Home advantage 1.12 / 1.20, `goal_mult` 1.0 (FL-166) and `goal_cap` 1.0 (FL-246), re-run for FL-200** (28 Dec 2026): pooled 5-GW
+  picks `−0.004`, `+0.087 [−0.026, +0.206]`, `−0.048`, `−0.039`; the early-season gains that parked them had gone by GW17.
 - **Planning 6 or 8 gameweeks ahead instead of 5 (FL-377)** (26 Dec 2026): Balanced, chips off, seeds 0–4: 6 weeks
   `−44.6 [−91.8, +21.6]`, 8 weeks `−8.8 [−65.8, +48.2]`. Neither averaged above zero, so 5 stays.
 - **Attackers below outside models (FPL Review, Pundit, Solio)**: asked twice. GW8 Haaland (23 Oct, "Haaland
@@ -176,7 +178,7 @@ What has been tested on the projection model, with results, so ideas aren't re-t
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
 
-## 28 Dec 2026 — FL-200: the GW20 re-check list trimmed, and four parked settings settled early (tweaks, RESULT_TBD)
+## 28 Dec 2026 — FL-200: the GW20 re-check list trimmed, and four parked settings settled early (tweaks, Don't adopt)
 The list was written on 18–25 November and the model has changed a lot since (FL-248, FL-333, FL-352, FL-371). It was sorted by one
 question: can this season's GW1–20 change the decision? Under `docs/model-changes.md` this season is reported but doesn't decide a
 tweak, so for those waiting until GW20 adds nothing.
@@ -204,6 +206,18 @@ tweak, so for those waiting until GW20 adds nothing.
 - V1 `{"home": 1.12}`, V2 `{"home": 1.20}`, V3 `{"goal_mult": 1.0}`; and FL-246's best version, `{"goal_cap": 1.0}`.
 - **Pass mark:** pooled 5-GW picks interval wholly above zero and no no-harm failure. A pass isn't adopted here: with four tries one can
   pass by luck, so it would get its own item and the full steps. Anything else: don't adopt, and off the GW20 list.
+
+**Results** (candidate minus live, GW1–17 of this season; none passes, live settings unchanged):
+
+| | home 1.12 | home 1.20 | goal_mult 1.0 | goal_cap 1.0 |
+|---|---|---|---|---|
+| **Pooled 5-GW picks (deciding)** | `−0.004 [−0.069, +0.060]` | `+0.087 [−0.026, +0.206]` | `−0.048 [−0.107, +0.006]` | `−0.039 [−0.074, −0.010]` |
+| Pooled squared miss | `+0.0015 [−0.0009, +0.0038]` | `+0.0034 [−0.0016, +0.0081]` | `−0.0018 [−0.0064, +0.0022]` | `+0.0007 [−0.0007, +0.0021]` |
+| 5-GW picks this season (11 origins) | `+0.07 [−0.08, +0.25]` | `−0.12 [−0.32, +0.07]` | `−0.03 [−0.18, +0.09]` | `+0.04 [−0.09, +0.19]` |
+| No-harm failures | none | 1-GW picks both past seasons, top-5 2025/26 | top-5 2025/26 | 5-GW picks 2025/26 and pooled |
+
+- The gains this season that got them parked (`+0.19`, `+0.25`, `+0.34`, `+0.46` from 4 origins) have gone with 11 origins.
+- **Decision:** tweaks whose pooled interval isn't above zero: don't adopt. Off the GW20 list; no further re-check planned.
 
 ## 28 Dec 2026 — FL-389: correct sub chance, with the rest of the xP re-fitted (accuracy change, Don't adopt)
 
