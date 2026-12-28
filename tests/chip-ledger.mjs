@@ -46,6 +46,6 @@ test('best-week table is projected and picks the best week of an open Bench Boos
 test('chip cards split by the GW20 divider', () => {
   const ctx = setup(D);
   ctx.chipLedger = () => '';
-  const html = vm.runInContext('benchBoostCompare = () => ""; vChips()', ctx);
+  const html = vm.runInContext('vChips()', ctx);
   assert.match(html, /Triple Captain[\s\S]*Chips renew at GW20[\s\S]*GW20–38/);
 });

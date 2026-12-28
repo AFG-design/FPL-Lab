@@ -33,7 +33,7 @@ const chips = (g, list) => {
   const D = { meta: { next_gw: g }, plans: {}, gw_info: [], season_gws: [], chips: list };
   const ctx = vm.createContext({ D, P: {}, esc: String, f1: n => n.toFixed(1) });
   vm.runInContext(read('views/chips.js'), ctx);
-  return vm.runInContext('benchBoostCompare = () => ""; vChips()', ctx);
+  return vm.runInContext('vChips()', ctx);
 };
 const c1 = { key: 'wildcard', name: 'Wildcard', from: 2, to: 19, used: 4, available: false };
 const c2 = { key: 'wildcard', name: 'Wildcard', from: 20, to: 38, used: null, available: true };
