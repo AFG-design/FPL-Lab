@@ -8,6 +8,11 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 28 Dec 2026: FL-389, the substitute chance
+- **Not built:** correcting the model's sub chance in place of the mid-range cut (FL-371). The chance itself comes out right, but xP gets
+  no closer to real points, even with goals and assists re-fitted. The cut stays.
+- **Built:** player pages give real appearances off the bench instead of "often", which came from that too-high chance.
+
 ## 27 Dec 2026: FL-388, a scoreboard for the model
 - **Built:** the model gets its own team. It started as the owner's 15 before GW10 and has made every move the model suggested since, so its
   total shows whether obeying the model pays off. It is set against the owner and FPL's average manager.

@@ -324,6 +324,16 @@ def build_player_stats():
         return [min(games, sum(s[g]["starts"] for g in gws if g in s)), games]
 
 
+    def bench_record(pid, e, n=5):
+        """Real appearances off the bench in the same games starts_record counts, for the player sheet (FL-389: it used
+    to say "often comes off the bench" from the model's sub chance, which runs about double what happens). Counted per
+    fixture from FPL's match rows (ctx dc_fx: minutes, DC, started), so a double can hold a start and a sub appearance.
+    No row for a week (not in the squad list, or his club still to play): no appearance."""
+        pending = ctx["pending_team_gws"]
+        gws = sorted({x[0] for x in ctx["team_fix"].get(e["team"], []) if x[0] and x[0] <= cur_gw and (e["team"], x[0]) not in pending})[-n:]
+        return sum(1 for g in gws for mins_, _dc, started in ctx["dc_fx"].get(pid, {}).get(g, ()) if mins_ > 0 and not started)
+
+
     def rolling(pid, n):
         gws = done_gws(pid, n)
         s = pstats.get(pid, {})
@@ -514,7 +524,7 @@ def build_player_stats():
             "xmin": round(r["xmin"]), "status": e["status"], "news": e["news"], "chance": e["chance_of_playing_next_round"],
             "ret": cur_gw in ctx.get("out", {}).get(pid, ()),   # missed his club's last game through injury or a ban
             "yc": e["yellow_cards"], "rc": e["red_cards"], "upos": (US.get("players", {}).get(str(pid)) or {}).get("upos", ""),
-            "psub": round(r.get("p_sub", 0), 2), "st5": starts_record(pid, e),
+            "psub": round(r.get("p_sub", 0), 2), "st5": starts_record(pid, e), "sb5": bench_record(pid, e),
             "xp": xp, "assumed": r.get("assumed") or [],   # gameweeks whose xP rests on our defaults, not FPL data
             "xp1": round(sum(vals[:1]), 2), "xp3": round(sum(vals[:3]), 2),
             "xp5": round(sum(vals[:5]), 2), "xp6": round(sum(vals[:6]), 2),

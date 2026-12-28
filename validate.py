@@ -1280,6 +1280,9 @@ def main(path):
         st5 = p.get("st5")
         if st5 is not None and not (len(st5) == 2 and 0 <= st5[0] <= st5[1]):
             errors.append(f"{name(p)}: st5 = {st5} (starts must be between 0 and games)")
+        sb5 = p.get("sb5")   # FL-389: appearances off the bench in those same games
+        if st5 is not None and sb5 is not None and not 0 <= sb5 <= st5[1] - st5[0]:
+            errors.append(f"{name(p)}: sb5 = {sb5} with st5 = {st5} (sub appearances must fit in the games he didn't start)")
         mins = p.get("mins") or 0
         if mins >= 300 and str(p["id"]) not in us and p["id"] not in ov.values():
             warnings.append(f"{name(p)}: {mins} minutes but no Understat match (add to understat_overrides.json)")
