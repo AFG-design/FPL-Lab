@@ -176,6 +176,35 @@ What has been tested on the projection model, with results, so ideas aren't re-t
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
 
+## 28 Dec 2026 — FL-200: the GW20 re-check list trimmed, and four parked settings settled early (tweaks, RESULT_TBD)
+The list was written on 18–25 November and the model has changed a lot since (FL-248, FL-333, FL-352, FL-371). It was sorted by one
+question: can this season's GW1–20 change the decision? Under `docs/model-changes.md` this season is reported but doesn't decide a
+tweak, so for those waiting until GW20 adds nothing.
+
+**Still due at GW20 (probation, or this season is the evidence), in this order:**
+1. `cred_recency` 0.9 for xG and DC, against `{"cred_recency": null}`.
+2. `xmins_fit_div` 0.96, against `{"xmins_fit_div": 1.0}`. Past seasons have no flags, so only this season can test it.
+3. xmins v2 (35 features), against the old 21-feature boosters (in git before #299, commit `04688505`).
+4. `dc_fixture` (FL-080), against `{"dc_fixture": false}`. Its first result was `−0.13 [−0.38, 0.00]` from 4 origins, this season only.
+
+**Settled today, on past seasons (runs below):** home advantage and `goal_mult` (FL-166), team goal cap (FL-246).
+
+**Moved to season end:**
+- Injury rules one at a time (FL-031) and returning team-mates / `xmins_skip_out` (FL-094): the archive has no flags, so nothing can
+  be adopted until this season is complete. FL-174 set its own returners re-check for then too.
+
+**Dropped, already answered:**
+- Top-end under-projection (FL-129): FL-333 took the squash off and FL-370 tested putting it back.
+- Assist calibration (FL-247): FL-248 set forwards to 1.8 and FL-324 tested 2.1 (not adopted).
+- Priors from the last two seasons (13 Nov entry, "around GW20"): past seasons already use the rule and it fixed a known error, so
+  there is no old value worth going back to.
+
+**Runs, listed before running.** Kind: tweak, no package. **Log check:** searched `home`, `goal_mult`, `goal_cap`. FL-114 (13 Nov): home
+1.12 / 1.20 and `goal_mult` 1.0 better this season only. FL-246 (24 Nov): `goal_cap` 1.0 pooled `+0.029 [−0.034, +0.096]`.
+- V1 `{"home": 1.12}`, V2 `{"home": 1.20}`, V3 `{"goal_mult": 1.0}`; and FL-246's best version, `{"goal_cap": 1.0}`.
+- **Pass mark:** pooled 5-GW picks interval wholly above zero and no no-harm failure. A pass isn't adopted here: with four tries one can
+  pass by luck, so it would get its own item and the full steps. Anything else: don't adopt, and off the GW20 list.
+
 ## 28 Dec 2026 — FL-389: correct sub chance, with the rest of the xP re-fitted (accuracy change, Don't adopt)
 
 - **Log check:** searched for `p_sub`, `cameo`, `sub chance`, `mid_cut`, `goal_mult`, `assist_mult`, `re-fit`. FL-371 V1 (25 Dec) tested the formula alone: "Needs the rest of the xP re-fitted with it." FL-236 (20 Nov) had it inside a minutes rebuild that failed. `goal_mult` 0.93 (24 Nov) and `assist_mult` 1.28 (21 Nov, "all 3 variants fail `Top 30 projected`") weren't adopted on their own.
