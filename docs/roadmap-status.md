@@ -8,6 +8,12 @@ A PR that settles a roadmap decision adds a dated line here (CLAUDE.md, How to w
 file also carried status lists ("done", "still open"); they were removed on 2 Dec (FL-289) because they duplicated the
 sheet and went stale. Git history has them.
 
+## 28 Dec 2026: FL-285 dropped, and other sites' xP figures taken out of the public docs
+FL-285 (free Gemini reading the team news) is in Won't do: Google's terms say apps offered to UK users must use the paid
+service, and only about 10 to 20 headlines a gameweek are saved, mostly match reports. Check the same terms before FL-233.
+The model log, ADR 0004 and this file no longer quote other sites' projections (owner: keep the comparison private). Our
+own numbers, the test results and the decisions are unchanged. The OpenFPL paper's published error figures stay.
+
 ## 28 Dec 2026: FL-390, a shorter Chips page
 - **Removed:** "Compare two Bench Boost weeks" and "If you roll this week". The Chip Coach already says when to play each chip, and the
   Planner works out the plan with a chip in any week it covers.
@@ -247,7 +253,7 @@ and Breakout MSE (`+0.0263` / `+0.0129`) by overreacting to early-season hot str
 ## 21 Dec 2026: FL-331, 22-player match BPS contest simulator for Bonus not adopted
 Built a vectorised 22-player match BPS contest simulator (`N = 500` draws/fixture: shared scorelines, causal
 baseline non-event `bps/90`, real FPL BPS rules → top 3 win `3/2/1`). It closely reproduced Solio's GW17 Bonus
-(`Palmer 0.76 vs 0.75`, `Haaland 0.96 vs 1.08`, `B.Fernandes 0.69 vs 0.74`) and lowered Bonus MSE in all 3 seasons
+and lowered Bonus MSE in all 3 seasons
 (`50%` blend: `−0.00204 / −0.00364 / −0.00035`), **but** worsened total xP MSE and correlation in `2024/25`
 (`+0.00483`, `corr −0.00084`) and `2026/27` (`+0.00818`, `corr −0.00090`). `fplmodel.py` unchanged.
 

@@ -2,9 +2,8 @@
 
 Under FL-294 (3 Dec 2026) and ADR 0003, FPL Lab applied a final linear squash (`cal_slope = 0.95`, `cal_int = 0.04`)
 to pull the top end of raw xP closer to realised average points (`FWD 5+` bias `+0.04`). Comparing GW17 2026/27
-projections against public FPL models (Solio Analytics, FPL Copilot, OddAlerts) showed every rival sits `~0.5–1.3`
-points higher on top attackers (`Haaland 6.26–6.8` vs our `5.35`; `B.Fernandes 6.2–6.6` vs `5.13`; `Palmer 5.56–6.2`
-vs `4.77`).
+projections against public FPL models (Solio Analytics, FPL Copilot, OddAlerts) showed every rival sits higher on
+top attackers (our own numbers: Haaland `5.35`, B.Fernandes `5.13`, Palmer `4.77`).
 
 ## Decision
 

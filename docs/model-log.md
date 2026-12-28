@@ -89,11 +89,13 @@ Re-run each with `bench.py` at the stated time, candidate = the old value agains
 One line per lever: what was tried and where the entry is (search the date heading). Before proposing a test, search
 this list and the log for the parameter or part; quote the earlier result in the proposal. Add a line here with every
 "Don't adopt" entry.
+- **Home advantage 1.12 / 1.20, `goal_mult` 1.0 (FL-166) and `goal_cap` 1.0 (FL-246), re-run for FL-200** (28 Dec 2026): pooled 5-GW
+  picks `−0.004`, `+0.087 [−0.026, +0.206]`, `−0.048`, `−0.039`; the early-season gains that parked them had gone by GW17.
 - **Planning 6 or 8 gameweeks ahead instead of 5 (FL-377)** (26 Dec 2026): Balanced, chips off, seeds 0–4: 6 weeks
   `−44.6 [−91.8, +21.6]`, 8 weeks `−8.8 [−65.8, +48.2]`. Neither averaged above zero, so 5 stays.
 - **Attackers below outside models (FPL Review, Pundit, Solio)**: asked twice. GW8 Haaland (23 Oct, "Haaland
   under-projection"): a Haaland effect, not a top-end one; global fixes all hurt captain picks. GW14 forwards
-  (2 Dec, "Less top-end squash"): ~0.35 of the ~0.9 gap is calibration, rest goals and minutes; nothing adopted.
+  (2 Dec, "Less top-end squash"): over a third of the gap is calibration, rest goals and minutes; nothing adopted.
 - **Back to the old xP scale (`cal_slope 0.95 / cal_int 0.04`, FL-370)** (25 Dec 2026): pooled squared miss `−0.0072 [−0.0136,
   −0.0000]`, but it sets 5+ xP players about 0.25 too low (10 segments flagged) and the replay showed clear harm. `mid_cut`
   (FL-371) gets about twice the gain and leaves top players alone.
@@ -168,13 +170,54 @@ this list and the log for the parameter or part; quote the earlier result in the
 - **Shot Volume vs Shot Quality & Open-Play vs Set-Piece xG split (FL-328)** (21 Dec 2026): tested on PitchAPI `2025/26` (380 matches, 8,595 shots) and `2026/27` (150 matches). Split-half confirmed `shots/90` stabilises 4× faster (~182 mins) than `xG/shot` (~846 mins) and `sp_xg/90` (~982 mins), and standalone decomposition beat plain PitchAPI `xG/90` on both seasons, **but** inside the full `fplmodel.py` (which already anchors xG with `priors.json` + `goal_share_w`), `decomp_q20` crossed zero on Goals dev. (`−0.00013` / `−0.00002`) and split direction on xP MSE (`−0.00148` / `+0.00232`), while heavy set-piece shrinkage (`op_sp`) was strictly worse on xP MSE in both seasons (`+0.01206`, `+0.01716`). Don't adopt.
 - **Next Man Up teammate injury redistribution (`next_man_up_w = 0.25 / 0.40 / 0.55`, FL-329)** (21 Dec 2026): redistributed `25% / 40% / 55%` of an absent star attacker's (`xg90 ≥ 0.30` or `xa90 ≥ 0.22`, `m < 25`) missing `eg`/`ea` proportionally to starting `MID`/`FWD` teammates (`m ≥ 45`). `w = 0.25` was strictly better on `2025/26` Goals dev. (`−0.00027 [−0.00051, −0.00003]`) and corr (`+0.00030`) and leaned positive on every pooled metric (`5-GW picks +0.011`, `squared miss −0.0012 [−0.0025, +0.0002]`, `Goals −0.00009`, `Assists −0.00005`), **but** every pooled 95% CI crossed zero (archive seasons lack pre-deadline injury flags, missing week 1 of each absence). Don't adopt; worth revisiting once full-season pre-deadline flags/predicted lineups exist.
 - **Baseline-BPS, excess-BPS & GKP/DEF-only event-linked Bonus (`bonus_event_def_w = 0.50`, FL-330)** (21 Dec 2026): follow-up to FL-327. Replacing `bo90` with causal excess `bps` (`max(0, bps − 15/20/24)`) worsened xP MSE (`+0.0025` to `+0.0088`) and corr in `2024/25` and `2026/27` (no `priors.json` anchor for `bps`). Restricting event-linked Bonus to `GKP/DEF` only (`bonus_event_def_w = 0.50`) fixed 5-GW picks (`−0.000 [−0.084, +0.077]`) and kept a strong pooled Bonus sq. err win (`−0.00113 [−0.00152, −0.00077]`), **but** tripped the No-Harm rule on `2026/27` corr (`−0.00053 [−0.00099, −0.00005]`) and slightly worsened pooled xP squared miss (`+0.0006`). Don't adopt.
-- **22-player match BPS contest simulator (FL-331)** (21 Dec 2026): simulated all 22 players per fixture (`N = 500` draws) with shared scorelines, causal baseline non-event `bps/90`, and real FPL BPS rules (`+24/+18/+12` goals, `+9` assists, `+12` CS, `−4` GC, `+2` saves → top 3 win `3/2/1`). Reproduced Solio's GW17 Bonus closely (`Palmer 0.76 vs 0.75`, `Haaland 0.96 vs 1.08`, `B.Fernandes 0.69 vs 0.74`) and cut Bonus MSE across all 3 seasons (`50%` blend: `−0.00204 / −0.00364 / −0.00035`), **but** worsened total xP MSE and corr in `2024/25` (`+0.00483`, `corr −0.00084`) and `2026/27` (`+0.00818`, `corr −0.00090`). Don't adopt.
+- **22-player match BPS contest simulator (FL-331)** (21 Dec 2026): simulated all 22 players per fixture (`N = 500` draws) with shared scorelines, causal baseline non-event `bps/90`, and real FPL BPS rules (`+24/+18/+12` goals, `+9` assists, `+12` CS, `−4` GC, `+2` saves → top 3 win `3/2/1`). Reproduced Solio's GW17 Bonus closely and cut Bonus MSE across all 3 seasons (`50%` blend: `−0.00204 / −0.00364 / −0.00035`), **but** worsened total xP MSE and corr in `2024/25` (`+0.00483`, `corr −0.00084`) and `2026/27` (`+0.00818`, `corr −0.00090`). Don't adopt.
 - **Faster breakout-starter role trust (`w_pos = 150 / 250` for breakout MID/FWD, FL-332)** (21 Dec 2026): Solio-inspired test lowering positional shrinkage (`w_pos` from `450` to `150` or `250`) strictly for breakout `MID`/`FWD` starters (`pr_mins < 900`, `cur_mins ≥ 270`, `≥ 3` starts in last 5 GWs) across `2026/27`, `2025/26`, and `2024/25`. Helped `2026/27` Goals dev. (`−0.00114 [−0.00184, −0.00032]` at `150`, `−0.00066` at `250`, Breakout MSE `−0.0216` / `−0.0137`) and was flat in `2024/25` (`Breakout MSE −0.0070`), **but** was strictly worse on `2025/26` Assists (`+0.00164 [+0.00083, +0.00255]` at `150`, `+0.00082 [+0.00039, +0.00130]` at `250`) and worsened `2025/26` Goals (`+0.00030` / `+0.00011`) and Breakout MSE (`+0.0263` / `+0.0129`). Don't adopt.
 - **Last-season baseline BPS + light match-sim Bonus blend (`bonus_sim_w = 0.2 / 0.3`, FL-335)** (22 Dec 2026): FL-331's 22-player contest rebuilt (`tools/bonus_sim_eval.py`) with a rule-change-proof last-season BPS anchor. Pooled Bonus sq. error better (`−0.00153` / `−0.00212`, CIs below zero) and 5-GW picks flat (`+0.000` / `+0.005`), **but** `2024/25` corr strictly worse (`−0.00037 [−0.00065, −0.00004]` / `−0.00058 [−0.00100, −0.00009]`) and pooled squared miss leaned worse (`+0.0010` / `+0.0016`, `~0`). The anchor added nothing over the same blend without it. Don't adopt; don't retry blends of a simulated Bonus.
 
 What has been tested on the projection model, with results, so ideas aren't re-tried blindly.
 Test bench: `bench.py` (rolling-origin backtest on this season, 2025/26 and 2024/25; past seasons carry betting odds
 from odds/archive/ since PR #24, 31 Oct 2026).
+
+## 28 Dec 2026 — FL-200: the GW20 re-check list trimmed, and four parked settings settled early (tweaks, Don't adopt)
+The list was written on 18–25 November and the model has changed a lot since (FL-248, FL-333, FL-352, FL-371). It was sorted by one
+question: can this season's GW1–20 change the decision? Under `docs/model-changes.md` this season is reported but doesn't decide a
+tweak, so for those waiting until GW20 adds nothing.
+
+**Still due at GW20 (probation, or this season is the evidence), in this order:**
+1. `cred_recency` 0.9 for xG and DC, against `{"cred_recency": null}`.
+2. `xmins_fit_div` 0.96, against `{"xmins_fit_div": 1.0}`. Past seasons have no flags, so only this season can test it.
+3. xmins v2 (35 features), against the old 21-feature boosters (in git before #299, commit `04688505`).
+4. `dc_fixture` (FL-080), against `{"dc_fixture": false}`. Its first result was `−0.13 [−0.38, 0.00]` from 4 origins, this season only.
+
+**Settled today, on past seasons (runs below):** home advantage and `goal_mult` (FL-166), team goal cap (FL-246).
+
+**Moved to season end:**
+- Injury rules one at a time (FL-031) and returning team-mates / `xmins_skip_out` (FL-094): the archive has no flags, so nothing can
+  be adopted until this season is complete. FL-174 set its own returners re-check for then too.
+
+**Dropped, already answered:**
+- Top-end under-projection (FL-129): FL-333 took the squash off and FL-370 tested putting it back.
+- Assist calibration (FL-247): FL-248 set forwards to 1.8 and FL-324 tested 2.1 (not adopted).
+- Priors from the last two seasons (13 Nov entry, "around GW20"): past seasons already use the rule and it fixed a known error, so
+  there is no old value worth going back to.
+
+**Runs, listed before running.** Kind: tweak, no package. **Log check:** searched `home`, `goal_mult`, `goal_cap`. FL-114 (13 Nov): home
+1.12 / 1.20 and `goal_mult` 1.0 better this season only. FL-246 (24 Nov): `goal_cap` 1.0 pooled `+0.029 [−0.034, +0.096]`.
+- V1 `{"home": 1.12}`, V2 `{"home": 1.20}`, V3 `{"goal_mult": 1.0}`; and FL-246's best version, `{"goal_cap": 1.0}`.
+- **Pass mark:** pooled 5-GW picks interval wholly above zero and no no-harm failure. A pass isn't adopted here: with four tries one can
+  pass by luck, so it would get its own item and the full steps. Anything else: don't adopt, and off the GW20 list.
+
+**Results** (candidate minus live, GW1–17 of this season; none passes, live settings unchanged):
+
+| | home 1.12 | home 1.20 | goal_mult 1.0 | goal_cap 1.0 |
+|---|---|---|---|---|
+| **Pooled 5-GW picks (deciding)** | `−0.004 [−0.069, +0.060]` | `+0.087 [−0.026, +0.206]` | `−0.048 [−0.107, +0.006]` | `−0.039 [−0.074, −0.010]` |
+| Pooled squared miss | `+0.0015 [−0.0009, +0.0038]` | `+0.0034 [−0.0016, +0.0081]` | `−0.0018 [−0.0064, +0.0022]` | `+0.0007 [−0.0007, +0.0021]` |
+| 5-GW picks this season (11 origins) | `+0.07 [−0.08, +0.25]` | `−0.12 [−0.32, +0.07]` | `−0.03 [−0.18, +0.09]` | `+0.04 [−0.09, +0.19]` |
+| No-harm failures | none | 1-GW picks both past seasons, top-5 2025/26 | top-5 2025/26 | 5-GW picks 2025/26 and pooled |
+
+- The gains this season that got them parked (`+0.19`, `+0.25`, `+0.34`, `+0.46` from 4 origins) have gone with 11 origins.
+- **Decision:** tweaks whose pooled interval isn't above zero: don't adopt. Off the GW20 list; no further re-check planned.
 
 ## 28 Dec 2026 — FL-389: correct sub chance, with the rest of the xP re-fitted (accuracy change, Don't adopt)
 
@@ -554,7 +597,7 @@ Your points minus the rival's over the 10 weeks (mean, spread): Balanced `+2.1` 
 
 ## 21 Dec 2026 — FL-333: Remove 0.95× final calibration squash (`cal_slope = 1.0`, `cal_int = 0.0`) (Adopted — owner product decision, ADR 0004)
 
-- **Why:** GW17 comparison against Solio Analytics, FPL Copilot, and OddAlerts showed every public FPL solver sitting `~0.5–1.3` pts higher on top attackers (`Haaland 6.26–6.8` vs our `5.35`, `B.Fernandes 6.2–6.6` vs `5.13`, `Palmer 5.56–6.2` vs `4.77`). Owner product decision (`docs/adr/0004-un-squashed-raw-xp.md`) to display un-squashed raw xP (`cal_slope = 1.0, cal_int = 0.0`) rather than distorting underlying parts (bonus sim FL-331, breakout shrinkage FL-332).
+- **Why:** GW17 comparison against Solio Analytics, FPL Copilot, and OddAlerts showed every public FPL solver sitting higher on top attackers (our own numbers: `Haaland 5.35`, `B.Fernandes 5.13`, `Palmer 4.77`). Owner product decision (`docs/adr/0004-un-squashed-raw-xp.md`) to display un-squashed raw xP (`cal_slope = 1.0, cal_int = 0.0`) rather than distorting underlying parts (bonus sim FL-331, breakout shrinkage FL-332).
 - **Prior 3-season `bench.py` evidence (2 Dec 2026, V2 `1.00 / 0.00`):**
   - **Pick & captain order:** Unchanged (`pooled 5-GW picks −0.012 [−0.055, +0.030] ~0`, identical captain and top-5 every week).
   - **1-GW correlation:** Slightly higher (`+0.00066 [+0.00008, +0.00124]` in `2024/25`, `+0.00033 ~0` in `2025/26`).
@@ -615,7 +658,7 @@ stopped by the clock. Real points, new minus old:
 
 ## 21 Dec 2026 — FL-332: Faster breakout-starter role trust (`w_pos = 150 / 250` on breakout MID/FWD) (Don't adopt)
 
-- **Log check:** Searched `docs/model-log.md` for `w_pos`, `breakout`, and `prior`. Global `w_pos = 250/200/150/100` and minute-fading `w_pos` were previously rejected (23 Oct, 24 Nov: split seasons / worse). Targeted lower `w_pos` applied **only** to low-prior breakout `MID`/`FWD` starters (new transfers / promoted starters who won a nailed role this season, e.g. Barry, Rogers — where Solio projected `+0.8` to `+1.4` higher than us in GW17) had not been tested.
+- **Log check:** Searched `docs/model-log.md` for `w_pos`, `breakout`, and `prior`. Global `w_pos = 250/200/150/100` and minute-fading `w_pos` were previously rejected (23 Oct, 24 Nov: split seasons / worse). Targeted lower `w_pos` applied **only** to low-prior breakout `MID`/`FWD` starters (new transfers / promoted starters who won a nailed role this season, e.g. Barry, Rogers — where Solio projected higher than us in GW17) had not been tested.
 - **Design:** Keep `w_pos = 450` for all established players, and reduce `w_pos` to `150` or `250` strictly for `MID`/`FWD` players with `pr_mins < 900`, `cur_mins ≥ 270`, and `≥ 3` starts in the last 5 GWs. Evaluated with paired GW-cluster bootstrap across `2026/27` (`n = 284` breakout rows), `2025/26` (`n = 1,106`), and `2024/25` (`n = 1,028`).
 - **Results:**
   - **`2026/27` (`n = 284` breakout rows):**
@@ -631,9 +674,9 @@ stopped by the clock. Real points, new minus old:
 
 ## 21 Dec 2026 — FL-331: 22-player match BPS contest simulator for Bonus (Don't adopt)
 
-- **Log check:** Follow-up to **FL-327** and **FL-330** plus GW17 reverse-engineering against Solio Analytics (`fpl.solioanalytics.com/api/data/latest`), which showed Solio's `0.20–0.35` higher Bonus on top attackers (`Haaland 1.08`, `Palmer 0.75`, `Thiago 0.90`, `B.Fernandes 0.74`) comes from a BPS-derived match contest.
+- **Log check:** Follow-up to **FL-327** and **FL-330** plus GW17 reverse-engineering against Solio Analytics (`fpl.solioanalytics.com/api/data/latest`), which showed Solio's higher Bonus on top attackers comes from a BPS-derived match contest.
 - **Design:** Vectorised `N = 500` match simulator per fixture across `2024/25`, `2025/26`, and `2026/27`: shared Poisson match scoreline (`mu_h`, `mu_a`, `cs_k = 0.9`), player appearances/minutes, team-coupled goals/assists/CS/GC/saves, plus causal baseline non-event `bps/90` (`w = 450` positional prior) → top 3 BPS scores per draw win `3 / 2 / 1` Bonus points.
-- **GW17 sanity check vs Solio:** `Haaland 0.82 → 0.96` (Solio `1.08`), `Palmer 0.40 → 0.76` (Solio `0.75`), `B.Fernandes 0.70 → 0.69` (Solio `0.74`), `Calvert-Lewin 0.53 → 0.64` (Solio `0.59`), `Thiago 0.62 → 0.70` (Solio `0.90`).
+- **GW17 sanity check (our Bonus, before → after; four of the five moved closer to Solio):** `Haaland 0.82 → 0.96`, `Palmer 0.40 → 0.76`, `B.Fernandes 0.70 → 0.69`, `Calvert-Lewin 0.53 → 0.64`, `Thiago 0.62 → 0.70`.
 - **3-season accuracy results (`50%` blend / `100%` replacement vs current `fplmodel.py`):**
   - **`2024/25` (`n = 13,003`):** `50%` Bonus `ΔMSE −0.00204`, **but** xP `ΔMSE +0.00483`, `Δcorr −0.00084`; `100%` xP `ΔMSE +0.01307`, `Δcorr −0.00215`.
   - **`2025/26` (`n = 12,847`):** `50%` Bonus `ΔMSE −0.00364`, xP `ΔMSE −0.00133`, `Δcorr +0.00020`; `100%` Bonus `−0.00351`, xP `+0.00076`.
@@ -1281,9 +1324,9 @@ seeds 5–9 because it was designed after seeing these results.
 
 ## 2 Dec 2026 — Less top-end squash (`cal_slope` 0.95 / 1.00) re-run after FL-248 (Don't adopt)
 
-- **Why:** Owner compared GW14 xP with two outside models. Defenders and keepers agreed (±0.15), but our forwards
-  were ~0.9 lower (Haaland 5.25, N. Jackson 4.38, Calvert-Lewin 4.82) and attacking midfielders 0.6–0.9 lower.
-  Parts split: the final calibration takes ~0.3–0.4 of that (Haaland raw 5.63 → 5.25), the rest is goals (shrunk xG/90)
+- **Why:** Owner compared GW14 xP with two outside models. Defenders and keepers agreed closely, but our forwards
+  were clearly lower (ours: Haaland 5.25, N. Jackson 4.38, Calvert-Lewin 4.82) and so were attacking midfielders.
+  Parts split: the final calibration takes ~0.3–0.4 points of that (Haaland raw 5.63 → 5.25), the rest is goals (shrunk xG/90)
   and minutes (Jackson 73', Calvert-Lewin 78'). Past seasons agree the top end is a little low: projected 4–5 xP came
   in `−0.19 / −0.25` low (2024/25, 2025/26) and `−0.47` this season, and FWD in the 3–4 xP band `−0.48 / −0.29`;
   FWD at 5+ xP was not low (`+0.44 / +0.04`, n=49/36). FL-172 tested `1.00 / 0.00` before FL-248, `goal_share_w` and
@@ -3551,7 +3594,7 @@ Bench now covers 2026/27 (GW3-8, with odds), 2025/26 and 2024/25 (GW4-38, no odd
   predicted line-ups) and a live log of rival projections to learn from.
 
 ## 23 Oct 2026 — checked, no change: Haaland under-projection (models disagree on GW8)
-- GW8 Haaland: FPL Lab 4.71, FPL Review 5.7, Fantasy Football Pundit 6.4, FPL ep_next 9.5 (form only).
+- GW8 Haaland: FPL Lab 4.71, FPL ep_next 9.5 (form only); FPL Review and Fantasy Football Pundit were in between.
   Breakdown (calibrated): minutes 1.64, goals 1.89, assists 0.22, bonus 0.70. Model xG/90 0.72 vs his
   real 0.83 this season and 0.76 last; bonus/90 real 1.74 vs ~0.9 in the model; xmin 82 (UCL Wed).
 - Backtest, Haaland only: 2026/27 GW3-7 pred 5.54 vs actual 8.60 (5 GWs); 2025/26 GW4-38 pred 4.96 vs
