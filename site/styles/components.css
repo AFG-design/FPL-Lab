@@ -114,6 +114,7 @@ a.btn { text-decoration: none; }
 
 /* ---------- pills, tags, badges ---------- */
 .pill { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-xs); font-weight: 600; border-radius: 999px; padding: 2px 8px; background: var(--sunk); color: var(--muted); white-space: nowrap; }
+
 /* tinted on the card colour, not see-through: straight on the light page (AFG's steps) green fell to 4.42:1, red to 4.25:1 */
 .pill.good { background: color-mix(in srgb, var(--good) 15%, var(--surface)); color: var(--good); }
 .pill.warn { background: color-mix(in srgb, var(--warn) 15%, var(--surface)); color: var(--warn); }
