@@ -271,19 +271,42 @@ function vPlayers() {
   const shown = rows.slice(0, S.plShow || PL_PAGE), on = new Set(colsOn()), 
     // with the period on "Next GW" the two xP columns are the same number: show it once
     cols = colsOn().filter((k, _, a) => k !== "xp1" || fcGws().length > 1 || !a.includes("xp5")).map(k => COLS.find(c => c[0] === k));
-  // The xP-over-the-period cell carries a strip of one square per gameweek, shaded by that gameweek's xP, so a player's
-  // run shows at a glance (the xP table has the numbers). The scale is the xP table's: between the 5th and 95th
-  // percentile of the gameweek figures on screen, so one player can't flatten it. A blank gameweek (no fixture) is an
-  // empty square and a fixture with no projection a dashed one, both said in the tooltip; never shaded as a number.
-  // One-gameweek period: no strip, the total is that gameweek.
-  const gws = fcGws(), hv = shown.flatMap(p => gws.map(g => p.xp?.[g]).filter(v => v != null)).sort((a, b) => a - b);
-  const qv = f => hv.length ? hv[Math.min(hv.length - 1, Math.floor(f * hv.length))] : 0, lo = qv(0.05), hi = qv(0.95);
-  const heat = v => hi > lo ? Math.max(0, Math.min(5, Math.round((v - lo) / (hi - lo) * 5))) : 0;
+  // FL-393: the xP-over-the-period cell carries a compact SVG sparkline of each gameweek's xP, scaled to the player's
+  // own run with a minimum 2.0 xP vertical span so tiny wiggles stay visually flat. Blanks and missing projections break
+  // the line (never drawn as zero) and are named in the tooltip; a blank GW draws a hollow marker on the baseline.
+  // One-gameweek period: no sparkline, the total is that gameweek.
+  const gws = fcGws();
   const xpRun = p => {
     if (gws.length < 2) return fcTxt(p, true);
-    const sq = gws.map(g => { const v = p.xp?.[g], blank = !fxFor(p.team, g).length;
-      return { cls: v != null ? `h${heat(v)}` : blank ? "hb" : "hn", tip: `GW${g}: ${v != null ? `${f1(v)} xP` : blank ? "no fixture" : "no projection"}` }; });
-    return `<span class="xrun" title="${sq.map(x => x.tip).join(" · ")}"><span class="xrun-sq" aria-hidden="true">${sq.map(x => `<i class="${x.cls}"></i>`).join("")}</span>${fcTxt(p, true)}</span>`;
+    const pts = gws.map((g, i) => {
+      const v = p.xp?.[g] ?? null, blank = !fxFor(p.team, g).length;
+      return { g, i, v, blank, tip: `GW${g}: ${v != null ? `${f1(v)} xP` : blank ? "no fixture" : "no projection"}` };
+    });
+    const nums = pts.filter(x => x.v != null).map(x => x.v);
+    const tip = pts.map(x => x.tip).join(" · ");
+    if (nums.length < 2) return `<span class="xrun" title="${tip}">${fcTxt(p, true)}</span>`;
+    const W = 48, H = 18, padX = 3, padY = 3;
+    const lo = Math.min(...nums), hi = Math.max(...nums), span = Math.max(2, hi - lo), mid = (lo + hi) / 2;
+    const y0 = mid - span / 2;
+    const xOf = i => +(padX + (i / (gws.length - 1)) * (W - padX * 2)).toFixed(1);
+    const yOf = v => +(H - padY - ((v - y0) / span) * (H - padY * 2)).toFixed(1);
+    const segs = [];
+    let cur = [];
+    for (const pt of pts) {
+      if (pt.v != null) cur.push(`${xOf(pt.i)},${yOf(pt.v)}`);
+      else { if (cur.length) { segs.push(cur); cur = []; } }
+    }
+    if (cur.length) segs.push(cur);
+    const lines = segs.map(s => s.length > 1
+      ? `<polyline points="${s.join(" ")}"/>`
+      : `<circle class="xrun-end" cx="${s[0].split(",")[0]}" cy="${s[0].split(",")[1]}" r="1.8"/>`).join("");
+    const blanks = pts.filter(x => x.v == null && x.blank)
+      .map(x => `<circle class="xrun-blank" cx="${xOf(x.i)}" cy="${H - padY}" r="1.8"/>`).join("");
+    const last = [...pts].reverse().find(x => x.v != null);
+    const diff = nums[nums.length - 1] - nums[0];
+    const dir = diff >= 0.5 ? "up" : diff <= -0.5 ? "down" : "flat";
+    const endDot = last ? `<circle class="xrun-end" cx="${xOf(last.i)}" cy="${yOf(last.v)}" r="2"/>` : "";
+    return `<span class="xrun" title="${tip}"><svg class="xrun-spark ${dir}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">${lines}${blanks}${endDot}</svg>${fcTxt(p, true)}</span>`;
   };
   const neg = v => String(v).replace("-", "−");   // a proper minus, as the other columns have
   const cell = {
