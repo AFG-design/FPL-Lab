@@ -738,8 +738,22 @@ tr.is-rival td { background: var(--sel-bg); }
 }
 
 @media (max-width: 640px) {
+  .homeswitch { gap: 4px 12px; }
+  .home-hint { font-size: var(--fs-xs); }
+  .hub, .hub-top { gap: 12px; }
+  .hub .hscore { padding: 14px 16px; gap: 4px; }
+  .hub .hscore h1 { font-size: 40px; }
+  .hub .hscore h1 small { font-size: 20px; }
+  .hub .hscore .hero-acts { margin-top: 4px; }
+  .hub .gwtiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .hub .gwtiles .dash-tile { padding: 10px; gap: 4px; align-content: start; }
+  .hub .gwtiles .dash-big b { font-size: 22px; line-height: 1.1; overflow-wrap: anywhere; }
+  .hub .gwtiles .dash-big span { font-size: var(--fs-xs); }
+  .hub .gwtiles .dash-sub { font-size: var(--fs-xs); line-height: 1.3; }
+}
+
+@media (max-width: 350px) {
   .hub .gwtiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .hub .gwtiles .dash-tile { align-content: start; }
   .hub .gwtiles .dash-tile:last-child { grid-column: 1 / -1; }
 }
 
