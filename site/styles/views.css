@@ -1451,6 +1451,11 @@ tr.is-rival td { background: var(--sel-bg); }
    Details and How often wrap so the table fits its box and the Status pills (2nd column) stay in view. The min-width
    keeps a wrapped cell from going one word per line on phones; there the table still scrolls inside its own box. */
 .srctable td.wrap { white-space: normal; min-width: 14em; }
+.hl-ok { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-xs); font-weight: 500; color: var(--muted); white-space: nowrap; }
+.hl-ok i { width: 6px; height: 6px; border-radius: 50%; background: var(--good); flex: none; }
+.srctable tr.hl-warn td { background: color-mix(in srgb, var(--warn) 8%, transparent); }
+.srctable tr.hl-bad td { background: color-mix(in srgb, var(--bad) 10%, transparent); }
+.hl-abs :is(th, td) { padding: 6px; font-size: var(--fs-xs); }
 
 @media (max-width: 640px) { .srctable td.wrap { min-width: 24em; } }   /* off to the side on phones: wider cells keep the rows short (FL-348) */
 
