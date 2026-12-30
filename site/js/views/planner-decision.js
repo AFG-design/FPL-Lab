@@ -105,9 +105,30 @@ function decisionWhy(c, pick, wait, cur, total, on) {
   return `${why}${w0.next > w0.ft && PG[1] ? ` Wait and you'll have ${w0.next} free transfers in GW${PG[1]}.` : ""}`;
 }
 const flagged = p => !!p && (noChance(p) || (p.chance != null && p.chance < 75));
+// FL-394: find the highest-xP legal unflagged bench replacement for a flagged starter in week g.
+// Missing/ambiguous: no team or no legal fit sub -> returns null (no swap button shown).
+function flagBenchSwap(team, g, outId) {
+  if (!team?.xi?.includes(outId) || !team.bench?.length) return null;
+  const outP = P[outId]; if (!outP) return null;
+  const valid = ids => {
+    const c = { GKP: 0, DEF: 0, MID: 0, FWD: 0 };
+    ids.forEach(i => { if (P[i]) c[P[i].pos]++; });
+    return c.GKP === 1 && c.DEF >= 3 && c.MID >= 2 && c.FWD >= 1;
+  };
+  const cands = team.bench.filter(b => {
+    const bp = P[b];
+    if (!bp || flagged(bp)) return false;
+    if ((outP.pos === "GKP") !== (bp.pos === "GKP")) return false;
+    return valid(team.xi.filter(i => i !== outId).concat(b));
+  }).sort((a, b) => xpg(b, g) - xpg(a, g));
+  if (!cands.length) return null;
+  const inId = cands[0], gain = xpg(inId, g) - xpg(outId, g);
+  return { outId, inId, gain };
+}
 // Your own players with a flag that matters this gameweek (noChance, or a chance under 75% from FPL), and what the plan
-// does with them (moves null: there's no plan yet, so only the flag).
-function decisionFlags(moves) {
+// does with them (moves null: there's no plan yet, so only the flag). When a flagged player is in the GW0 starting XI
+// and isn't being sold now, offer a 1-click bench swap if a legal unflagged sub exists (FL-394).
+function decisionFlags(moves, team = null) {
   const g0 = PG[0], ps = D.squad.map(s => P[s.id]).filter(flagged);
   if (!ps.length) return "";
   const names = a => andList(a.map(p => esc(p.name))), when = p => moves?.find(m => m.out === p.id)?.gw;
@@ -115,7 +136,10 @@ function decisionFlags(moves) {
   const head = [out.length ? `${names(out)} ${out.length === 1 ? "has" : "have"} no chance of playing in GW${g0}.` : "", ...ps.filter(p => !noChance(p)).map(p => `${esc(p.name)} has a ${p.chance}% chance of playing in GW${g0}.`)].filter(Boolean).join(" ");
   const does = !moves ? "" : ps.length === 1 ? (now.length ? "This plan sells him now." : later.length ? `This plan sells him in GW${when(ps[0])}.` : "This plan keeps him.")
     : `This plan ${andList([now.length && `sells ${names(now)} now`, later.length && `sells ${names(later)} later`, stay.length && `keeps ${names(stay)}`].filter(Boolean))}.`;
-  return `<p class="dec-flag${out.length ? " bad" : ""}"><b>${head}</b> ${ps.length === 1 && ps[0].news ? `${esc(ps[0].news)}. ` : ""}${does}</p>`;
+  const starter = ps.find(p => when(p) !== g0 && team?.xi?.includes(p.id));
+  const swap = starter && !SOLVE.busy ? flagBenchSwap(team, g0, starter.id) : null;
+  const swapBtn = swap ? `<button type="button" class="btn sm" data-flagswap="${swap.outId}:${swap.inId}">Start ${esc(P[swap.inId].name)}${swap.gain > 0.05 ? ` (${sgn(swap.gain)} xP)` : ""}</button>` : "";
+  return `<p class="dec-flag${out.length ? " bad" : ""}${swapBtn ? " dec-act" : ""}"><span><b>${head}</b> ${ps.length === 1 && ps[0].news ? `${esc(ps[0].news)}. ` : ""}${does}</span>${swapBtn}</p>`;
 }
 
 // The Chip Coach says to play a chip this gameweek and your plan doesn't (FL-387): said here too, with the button that adds it.
@@ -286,7 +310,7 @@ function moveDecision(sum) {
     ${over ? `<p class="dec-flag bad"><b>${esc(over)}</b> FPL won't accept it until that's fixed.</p>` : why ? `<p class="dec-why">${why}</p>` : ""}
     ${mine?.length ? `<p class="dec-why">Your own plan (${nMoves(mine.length)}) is ${mineLocked ? "locked in" : "still saved"}.</p>` : ""}
     ${coachLine(g0)}
-    ${decisionFlags(on || pick ? moves : null)}
+    ${decisionFlags(on || pick ? moves : null, w0.team)}
     ${moves.length ? `<div class="mv-list">${movesHTML(moves, on && !SOLVE.busy)}</div>` : ""}
     ${on || pick ? decisionDetails({ c, pick, wait, on, moves, sc, w0, total, same }) : ""}
     <div class="dec-go">${main}${what ? `<p class="opt-say" role="status">${what}</p>` : `<p class="dec-say">${say}</p>`}</div>
@@ -318,6 +342,18 @@ function bindDecision() {
   on("[data-trystop]", () => { tryStop(); render(); $("#selHead")?.focus({ preventScroll: true }); });
   on("[data-tryclose]", () => { SWAP.out = null; render(); $("#selHead")?.focus({ preventScroll: true }); });
   on("[data-tryuse]", () => { tryUse(); render(); $("#decH")?.focus(); });
+  on("[data-flagswap]", b => {
+    const [outId, inId] = b.dataset.flagswap.split(":").map(Number), g0 = PG[0];
+    if (!P[outId] || !P[inId]) return;
+    rememberPlan();
+    if (TEAM.on) { TEAM.on = false; SB.auto = false; }
+    setOv(g0, o => {
+      o.start = [...new Set([...(o.start || []).filter(i => i !== outId), inId])];
+      o.bench = [...new Set([...(o.bench || []).filter(i => i !== inId), outId])];
+    });
+    render();
+    toast(`Benched ${P[outId].name}, started ${P[inId].name} for GW${g0}.`);
+  });
   on("[data-chipset]", () => playChip(null, SB.gw));
   document.querySelectorAll("[data-chippick]").forEach(el => { el.onchange = () => { if (el.value) playChip(el.value, SB.gw); }; });
   document.querySelectorAll(".mv-later").forEach(d => { d.ontoggle = () => { MOVES.later = d.open; }; });

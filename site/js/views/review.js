@@ -1,16 +1,31 @@
 // Season review.
 /* ---------- Season ---------- */
+// FL-394: overall rank line chart with pinned chip callouts (WC, FH, BB, TC) staggered across two rows when adjacent
+// gameweeks both used chips, so labels never collide. Missing chip field: plain point, no label.
 function rankChart(h) {
-  const W = 640, H = 220, pad = { l: 64, r: 16, t: 14, b: 28 };
+  const chips = h.filter(d => d.chip), hasChips = chips.length > 0;
+  const W = 640, H = hasChips ? 244 : 220, pad = { l: 64, r: 16, t: hasChips ? 46 : 14, b: 28 };
   const ranks = h.map(x => x.rank), lo = Math.log10(Math.min(...ranks)), hi = Math.log10(Math.max(...ranks)), span = Math.max(0.3, hi - lo);
   const y = r => pad.t + (Math.log10(r) - (lo - 0.05)) / (span + 0.1) * (H - pad.t - pad.b);
   const x = i => pad.l + (h.length === 1 ? 0 : i / (h.length - 1)) * (W - pad.l - pad.r);
   const ticks = [];
   for (let e = Math.floor(lo); e <= Math.ceil(hi); e++) [1, 2, 5].forEach(m => { const v = m * 10 ** e; if (Math.log10(v) >= lo - 0.05 && Math.log10(v) <= hi + 0.05) ticks.push(v); });
+  const pillW = 30, pillH = 18, rowRight = [-999, -999];
+  const callouts = h.map((d, i) => {
+    if (!d.chip) return "";
+    const cx = x(i), cy = y(d.rank), lbl = esc(CHIP_SHORT[d.chip] || d.chip);
+    const bx = Math.min(W - pad.r - pillW, Math.max(pad.l, cx - pillW / 2));
+    const row = bx >= rowRight[0] + 4 ? 0 : bx >= rowRight[1] + 4 ? 1 : rowRight[0] <= rowRight[1] ? 0 : 1;
+    rowRight[row] = bx + pillW;
+    const by = row === 0 ? 4 : 24;
+    const tip = `GW${d.gw}: ${esc(CHIP_NAME[d.chip] || d.chip)} · ${d.pts} pts · rank ${rankFmt(d.rank)}`;
+    return `<g class="rc-callout"><title>${tip}</title><line class="rc-stem" x1="${cx.toFixed(1)}" y1="${by + pillH}" x2="${cx.toFixed(1)}" y2="${(cy - 5).toFixed(1)}"/><rect class="rc-pill" x="${bx.toFixed(1)}" y="${by}" width="${pillW}" height="${pillH}" rx="4"/><text class="rc-lbl" x="${(bx + pillW / 2).toFixed(1)}" y="${by + 13}" text-anchor="middle">${lbl}</text></g>`;
+  }).join("");
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Overall rank by gameweek">
     ${ticks.map(t => `<line class="grid" x1="${pad.l}" x2="${W - pad.r}" y1="${y(t)}" y2="${y(t)}"/><text x="${pad.l - 8}" y="${y(t) + 4}" text-anchor="end">${t >= 1e6 ? t / 1e6 + "m" : t >= 1e3 ? t / 1e3 + "k" : t}</text>`).join("")}
     <polyline points="${h.map((d, i) => `${x(i)},${y(d.rank)}`).join(" ")}" fill="none" class="s1" stroke-width="2.5"/>
-    ${h.map((d, i) => `<circle cx="${x(i)}" cy="${y(d.rank)}" r="${i === h.length - 1 ? 5 : 3}" fill="${i === h.length - 1 ? "var(--armband)" : "var(--turf-2)"}"/><text x="${x(i)}" y="${H - 8}" text-anchor="middle">${d.gw}</text>`).join("")}</svg>`;
+    ${callouts}
+    ${h.map((d, i) => `<circle cx="${x(i)}" cy="${y(d.rank)}" r="${d.chip || i === h.length - 1 ? 4.5 : 3}" fill="${d.chip || i === h.length - 1 ? "var(--armband)" : "var(--turf-2)"}"/><text x="${x(i)}" y="${H - 8}" text-anchor="middle">${d.gw}</text>`).join("")}</svg>`;
 }
 // "GW1–7" for a run of gameweeks, "GW3, GW5" otherwise
 function revGwList(gs) {
@@ -86,7 +101,7 @@ function vReview() {
   ${foldPanel("revweeks", "Week by week", `${R.weeks.length} gameweek${R.weeks.length === 1 ? "" : "s"}`, `<div class="tablebox"><table><thead><tr><th>GW</th><th class="n">Pts</th><th class="n">Avg</th><th class="n">Rank</th><th>Captain</th><th class="n">Cap lost</th><th class="n">Bench</th><th class="n">Best possible</th><th class="n">Model XI</th><th>Chip</th></tr></thead>
     <tbody>${R.weeks.slice().reverse().map(x => `<tr><td>${x.gw}</td><td class="n"><b>${x.pts}</b>${x.hits ? ` <span class="down">−${x.hits}</span>` : ""}</td><td class="n">${x.avg ?? "–"}</td><td class="n">${rankFmt(x.rank)}</td><td>${nm(x.captain)} <span class="muted">${x.cap_pts}</span></td><td class="n ${x.cap_lost ? "down" : ""}">${x.cap_lost ? "−" + x.cap_lost : "0"}</td><td class="n">${x.bench_pts}</td><td class="n">${x.best_possible}</td><td class="n">${x.xi_proj != null ? `${f1(x.xi_proj)} → ${x.xi_actual}` : `<span class="muted" title="No forecast was saved before the GW${x.gw} deadline">No saved forecast</span>`}</td><td>${x.chip ? `<span class="tag">${esc(CHIP_SHORT[x.chip] || x.chip)}</span>` : ""}</td></tr>`).join("")}</tbody></table></div>`, { tag: "h3" })}
   ${foldPanel("revtx", "Best and worst transfers", best.length ? `Best: ${nm(best[0].out)} → ${nm(best[0].in)}, ${best[0].gain > 0 ? "+" : ""}${String(best[0].gain).replace("-", "−")}` : "None yet", `<div class="statgrid"><div><h4 style="margin-bottom:8px">Best</h4>${txl(best)}</div><div><h4 style="margin-bottom:8px">Worst</h4>${txl(worst)}</div></div>`, { tag: "h3" })}
-  <div class="grid2"><div class="panel"><h3>Overall rank</h3>${rankChart(h)}</div>
+  <div class="grid2"><div class="panel"><h3>Overall rank</h3>${rankChart(h)}${h.some(d => d.chip) ? `<p class="note">Pinned labels mark chip weeks (WC, FH, BB, TC). Higher on the chart is a better rank.</p>` : ""}</div>
     <div class="panel"><h3>Points per gameweek</h3><div class="gwbars">${h.map(x => `<div title="GW${x.gw}: ${x.pts} pts${x.chip ? ` · ${esc(CHIP_NAME[x.chip] || x.chip)}` : ""}"><span class="num" style="color:var(--fg);font-weight:600">${x.pts}</span><i style="height:${x.pts / mx * 60}px;${x.chip ? "background:var(--armband)" : ""}"></i><span>${x.gw}${x.chip ? ` · ${esc(CHIP_SHORT[x.chip] || x.chip)}` : ""}</span></div>`).join("")}</div>
     <p class="note">Chip weeks show WC (Wildcard), FH (Free Hit), BB (Bench Boost) or TC (Triple Captain).</p></div></div>`;
 }
