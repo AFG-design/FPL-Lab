@@ -50,9 +50,10 @@ function header() {
   const rLabel = REFRESH.busy ? ["Refreshing", "Refreshing"] : h ? ["Refresh now", "Refresh"] : ["Refresh data", "Refresh"];
   const sLabel = syncReady() ? ["Sync on", "Sync on"] : ["Sync plan", "Sync"];
   const lbl = ([full, short]) => full === short ? full : `<span class="lbl-full">${full}</span><span class="lbl-short">${short}</span>`;
+  const showNote = S.view === "week" || S.view === "planner";
   $("#meta").innerHTML = `${h ? healthBanner(h) : ""}
     <button type="button" class="st-when${h ? ` stale ${h.bad ? "bad" : "warn"}` : ""}" data-gohealth="1" title="Open Data health">${h ? `${icon("alert")}<span class="st-upd">Updated ${when}</span><span class="st-age">${h.short}</span>` : `<span class="live-dot" aria-hidden="true"></span>Updated ${when}`}</button>
-    <span class="st-note">Your GW${meta.picks_gw} squad. Transfers made on the FPL site appear after the deadline.</span>
+    <span class="st-note"${showNote ? "" : " hidden"}>Your GW${meta.picks_gw} squad. Transfers made on the FPL site appear after the deadline.</span>
     <span class="st-acts">
       <button class="btn ${h ? "" : "ghost "}sm" data-refresh="1" aria-label="${rLabel[0]}" ${REFRESH.busy ? "aria-busy=\"true\"" : ""}>${icon("refresh")}${lbl(rLabel)}</button>
       <button class="btn ghost sm" data-sync="1" aria-label="${sLabel[0]}">${icon("sync")}${lbl(sLabel)}</button>
@@ -62,6 +63,23 @@ function header() {
   const dl = $("#dlpill [data-godl]"); if (dl) dl.onclick = () => setView("deadlines");
   document.querySelectorAll("#meta [data-refresh]").forEach(rb => rb.onclick = () => { if (!REFRESH.busy) startRefresh(); });
   const sb2 = $("#meta [data-sync]"); if (sb2) sb2.onclick = () => openSync();
+  updateNavBadges(h);
+}
+// FL-396: glanceable counts in the desktop sidebar (flagged squad count on This week, free transfers on Planner,
+// subtle warning dot on Model when Data health warns or data is stale). Missing data: badge omitted cleanly.
+function updateNavBadges(stale) {
+  const nav = $("#sidenav"); if (!nav || !D) return;
+  const set = (v, html) => {
+    const b = nav.querySelector(`[data-v="${v}"]`); if (!b) return;
+    b.querySelector(".nav-badge, .nav-dot")?.remove();
+    if (html) b.insertAdjacentHTML("beforeend", html);
+  };
+  const flags = (D.squad || []).filter(s => { const p = P[s.id]; return p && p.status !== "a" && (p.chance == null || p.chance < 75); }).length;
+  set("week", flags ? `<span class="nav-badge warn" title="${flags} flagged player${flags === 1 ? "" : "s"} in your squad">${flags}</span>` : "");
+  const ft = D.manager?.free_transfers;
+  set("planner", ft != null ? `<span class="nav-badge" title="${ft} free transfer${ft === 1 ? "" : "s"}">${ft} FT</span>` : "");
+  const healthWarn = !!(stale || D.health?.warnings?.length);
+  set("model", healthWarn ? '<span class="nav-dot" title="Data health has a warning" aria-label="Data health warning"></span>' : "");
 }
 
 /* ---------- navigation: sidebar on desktop, bottom bar + sheet on phones ---------- */
@@ -112,6 +130,8 @@ function render() {
     const on = b.dataset.v === navV || (b.dataset.v === "more" && inMore);
     if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
   });
+  const note = $("#meta .st-note");
+  if (note) note.hidden = S.view !== "week" && S.view !== "planner";
   if (!D) return;
   if (NEEDS_EXTRA.includes(S.view) && !EXTRA.ready) {
     if (EXTRA.failed) {
