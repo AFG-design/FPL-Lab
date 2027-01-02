@@ -6,9 +6,9 @@
 footer { margin-top: auto; padding: 0 16px 32px; font-size: var(--fs-xs); color: var(--faint); max-width: 1920px; }
 
 /* wordmark: Match Engine mE mark (from tools/kits/logo.png) and the name */
-.wordmark { display: inline-flex; align-items: center; gap: 9px; font-weight: 650; font-size: 15px; }
+.wordmark { display: inline-flex; align-items: center; gap: 8px; font-weight: 650; font-size: 14px; white-space: nowrap; }
 .wm-mark {
-  width: 42px; height: 15px; flex: none;
+  width: 34px; height: 12px; flex: none;
   background: var(--accent-text);
   mask: url("../logo-me.png") center / contain no-repeat;
 }

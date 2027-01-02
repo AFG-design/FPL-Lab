@@ -1,6 +1,6 @@
 {
-  "name": "FPL LAB",
-  "short_name": "FPL LAB",
+  "name": "Match Engine Lab",
+  "short_name": "Match Engine Lab",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
