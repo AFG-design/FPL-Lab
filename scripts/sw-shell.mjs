@@ -6,7 +6,7 @@ const html = readFileSync("site/index.html", "utf8");
 // solver and its worker (planner.js). A file listed here that goes missing fails npm run check.
 const EXTRA_FONTS = ["vendor/fonts/barlow-condensed-700-latin-ext.woff2"], EXTRA_SCRIPTS = ["plan-solver.js", "plan-worker.js"];
 const files = [
-  "./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png",
+  "./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "logo-me.png",
   ...EXTRA_FONTS, ...[...html.matchAll(/<link rel="(?:stylesheet|preload)" href="([^":]+)"/g)].map(m => m[1]),
   ...[...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]), ...EXTRA_SCRIPTS,
 ];
