@@ -1,0 +1,1975 @@
+{
+ "gw": 20,
+ "deadline": "2027-01-05T18:00:00Z",
+ "snapshots": [
+  {
+   "checkpoint": "72h",
+   "collected_at": "2027-01-02T18:01:08.573993Z",
+   "hours_to_deadline": 71.98,
+   "sources": {
+    "fpl": {
+     "ok": true,
+     "count": 210
+    },
+    "bbc_rss": {
+     "ok": true,
+     "count": 2
+    },
+    "guardian_rss": {
+     "ok": true,
+     "count": 6
+    }
+   },
+   "fpl_news": [
+    {
+     "id": 7,
+     "name": "Lewis-Skelly",
+     "team": "ARS",
+     "status": "d",
+     "chance": 75,
+     "news": "Unspecified injury - 75% chance of playing",
+     "news_added": "2027-01-02T15:00:07.184746Z"
+    },
+    {
+     "id": 9,
+     "name": "Hincapie",
+     "team": "ARS",
+     "status": "d",
+     "chance": 75,
+     "news": "Foot injury - 75% chance of playing",
+     "news_added": "2027-01-02T15:00:07.201875Z"
+    },
+    {
+     "id": 18,
+     "name": "Martinelli",
+     "team": "ARS",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Al Hilal permanently",
+     "news_added": "2026-09-04T12:34:46.738449Z"
+    },
+    {
+     "id": 21,
+     "name": "Nørgaard",
+     "team": "EVE",
+     "status": "i",
+     "chance": 0,
+     "news": "Achilles injury - Unknown return date",
+     "news_added": "2026-12-01T14:30:05.394959Z"
+    },
+    {
+     "id": 22,
+     "name": "Nwaneri",
+     "team": "ARS",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Borussia Dortmund on loan for the rest of the season",
+     "news_added": "2026-09-02T16:01:07.058827Z"
+    },
+    {
+     "id": 23,
+     "name": "Fábio Vieira",
+     "team": "ARS",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Hamburger SV permanently",
+     "news_added": "2026-09-02T16:00:28.446370Z"
+    },
+    {
+     "id": 24,
+     "name": "Nelson",
+     "team": "ARS",
+     "status": "u",
+     "chance": 0,
+     "news": "has departed the club as a free agent.",
+     "news_added": "2026-08-29T00:33:08.556767Z"
+    },
+    {
+     "id": 27,
+     "name": "G.Jesus",
+     "team": "ARS",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined FC Barcelona permanently",
+     "news_added": "2026-09-02T16:00:28.475184Z"
+    },
+    {
+     "id": 30,
+     "name": "Digne",
+     "team": "AVL",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Paris Saint-Germain permanently",
+     "news_added": "2026-08-10T14:03:30.089007Z"
+    },
+    {
+     "id": 33,
+     "name": "Mings",
+     "team": "AVL",
+     "status": "s",
+     "chance": 0,
+     "news": "Suspended until 16 Jan",
+     "news_added": "2026-12-30T21:00:06.391617Z"
+    },
+    {
+     "id": 38,
+     "name": "A.García",
+     "team": "AVL",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Getafe on loan for the rest of the season",
+     "news_added": "2026-10-21T13:24:48.628998Z"
+    },
+    {
+     "id": 39,
+     "name": "Nedeljkovic",
+     "team": "AVL",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Rangers on loan for the rest of the season",
+     "news_added": "2026-08-19T13:56:46.385411Z"
+    },
+    {
+     "id": 43,
+     "name": "Tielemans",
+     "team": "MUN",
+     "status": "d",
+     "chance": 75,
+     "news": "Knee injury - 75% chance of playing",
+     "news_added": "2027-01-02T14:30:06.951504Z"
+    },
+    {
+     "id": 44,
+     "name": "Bailey",
+     "team": "AVL",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Olympiakos permanently",
+     "news_added": "2026-09-04T12:35:14.472260Z"
+    },
+    {
+     "id": 48,
+     "name": "Onana",
+     "team": "AVL",
+     "status": "i",
+     "chance": 0,
+     "news": "Knee injury - Unknown return date",
+     "news_added": "2026-07-23T12:01:23.352497Z"
+    },
+    {
+     "id": 49,
+     "name": "Iling Jr",
+     "team": "AVL",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Bolton Wanderers on loan for the rest of the season",
+     "news_added": "2026-08-17T13:52:28.532616Z"
+    },
+    {
+     "id": 55,
+     "name": "Watkins",
+     "team": "AVL",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Al Hilal permanently",
+     "news_added": "2026-09-01T13:15:16.698799Z"
+    },
+    {
+     "id": 59,
+     "name": "Dennis",
+     "team": "BOU",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined MK Dons permanently",
+     "news_added": "2026-08-27T14:53:48.692835Z"
+    },
+    {
+     "id": 72,
+     "name": "Gannon-Doak",
+     "team": "BOU",
+     "status": "i",
+     "chance": 0,
+     "news": "Concussion - Expected back 5 Jan",
+     "news_added": "2026-12-31T16:00:06.890055Z"
+    },
+    {
+     "id": 75,
+     "name": "Christie",
+     "team": "BOU",
+     "status": "s",
+     "chance": 0,
+     "news": "Suspended until 5 Jan",
+     "news_added": "2026-12-30T20:30:06.148546Z"
+    },
+    {
+     "id": 76,
+     "name": "Tóth.A",
+     "team": "BOU",
+     "status": "i",
+     "chance": 0,
+     "news": "Hamstring injury - Unknown return date",
+     "news_added": "2026-10-23T11:30:09.133819Z"
+    },
+    {
+     "id": 80,
+     "name": "Enes Ünal",
+     "team": "BOU",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Getafe permanently",
+     "news_added": "2026-08-14T14:14:21.881112Z"
+    },
+    {
+     "id": 84,
+     "name": "Collins",
+     "team": "BRE",
+     "status": "i",
+     "chance": 0,
+     "news": "Knee injury - Unknown return date",
+     "news_added": "2026-11-16T19:00:05.204970Z"
+    },
+    {
+     "id": 89,
+     "name": "Henry",
+     "team": "BRE",
+     "status": "i",
+     "chance": 0,
+     "news": "Hip injury - Unknown return date",
+     "news_added": "2026-10-27T16:30:09.444144Z"
+    },
+    {
+     "id": 90,
+     "name": "Hickey",
+     "team": "BRE",
+     "status": "i",
+     "chance": 0,
+     "news": "Hamstring injury - Unknown return date",
+     "news_added": "2026-11-17T11:00:05.107723Z"
+    },
+    {
+     "id": 93,
+     "name": "Schuster",
+     "team": "BRE",
+     "status": "i",
+     "chance": 0,
+     "news": "Ankle injury - Unknown return date",
+     "news_added": "2026-12-11T15:00:06.153300Z"
+    },
+    {
+     "id": 97,
+     "name": "Jensen",
+     "team": "BRE",
+     "status": "i",
+     "chance": 0,
+     "news": "Knock - Unknown return date",
+     "news_added": "2026-12-29T14:30:06.694813Z"
+    },
+    {
+     "id": 98,
+     "name": "Janelt",
+     "team": "BRE",
+     "status": "s",
+     "chance": 0,
+     "news": "Suspended until 18 Jan",
+     "news_added": "2027-01-02T17:30:06.379961Z"
+    },
+    {
+     "id": 108,
+     "name": "Wilson",
+     "team": "BRE",
+     "status": "i",
+     "chance": 0,
+     "news": "Hamstring injury - Unknown return date",
+     "news_added": "2026-11-28T16:30:05.448452Z"
+    },
+    {
+     "id": 116,
+     "name": "Dunk",
+     "team": "BHA",
+     "status": "i",
+     "chance": 0,
+     "news": "Hip injury - Unknown return date",
+     "news_added": "2026-11-29T14:30:05.705898Z"
+    },
+    {
+     "id": 118,
+     "name": "Igor",
+     "team": "BHA",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Burnley permanently",
+     "news_added": "2026-09-02T15:38:15.529699Z"
+    },
+    {
+     "id": 121,
+     "name": "Mitoma",
+     "team": "BHA",
+     "status": "i",
+     "chance": 0,
+     "news": "Hamstring injury - Unknown return date",
+     "news_added": "2026-07-24T18:30:10.661894Z"
+    },
+    {
+     "id": 128,
+     "name": "Buonanotte",
+     "team": "BHA",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Elche on loan for the rest of the season",
+     "news_added": "2026-08-10T14:03:07.561436Z"
+    },
+    {
+     "id": 131,
+     "name": "Baleba",
+     "team": "MUN",
+     "status": "i",
+     "chance": 0,
+     "news": "Hamstring injury - Expected back 1 Feb",
+     "news_added": "2026-11-03T22:00:07.995956Z"
+    },
+    {
+     "id": 132,
+     "name": "Howell",
+     "team": "BHA",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Leicester City on loan for the rest of the season",
+     "news_added": "2026-08-17T13:53:19.019938Z"
+    },
+    {
+     "id": 133,
+     "name": "Watson",
+     "team": "BHA",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Leicester City on loan for the rest of the season",
+     "news_added": "2026-08-03T14:05:44.459483Z"
+    },
+    {
+     "id": 135,
+     "name": "Yohanna",
+     "team": "BHA",
+     "status": "i",
+     "chance": 0,
+     "news": "Unspecified injury - Unknown return date",
+     "news_added": "2026-09-10T13:00:08.617941Z"
+    },
+    {
+     "id": 136,
+     "name": "Welbeck",
+     "team": "CHE",
+     "status": "d",
+     "chance": 75,
+     "news": "Unspecified injury - 75% chance of playing",
+     "news_added": "2026-12-30T23:30:06.123149Z"
+    },
+    {
+     "id": 137,
+     "name": "Tzimas",
+     "team": "BHA",
+     "status": "i",
+     "chance": 0,
+     "news": "Lack of match fitness - Expected back 5 Jan",
+     "news_added": "2026-07-23T12:01:23.432796Z"
+    },
+    {
+     "id": 139,
+     "name": "Ferguson",
+     "team": "BHA",
+     "status": "i",
+     "chance": 0,
+     "news": "Ankle injury - Unknown return date",
+     "news_added": "2026-07-23T12:01:23.448357Z"
+    },
+    {
+     "id": 140,
+     "name": "Sánchez",
+     "team": "CHE",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Como on loan for the rest of the season",
+     "news_added": "2026-09-02T16:20:41.841936Z"
+    },
+    {
+     "id": 141,
+     "name": "Jörgensen",
+     "team": "CHE",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined RC Strasbourg on loan for the rest of the season",
+     "news_added": "2026-08-12T14:07:02.607115Z"
+    },
+    {
+     "id": 142,
+     "name": "James",
+     "team": "CHE",
+     "status": "i",
+     "chance": 0,
+     "news": "Knee injury - Unknown return date",
+     "news_added": "2026-10-10T13:30:08.699019Z"
+    },
+    {
+     "id": 143,
+     "name": "Chalobah",
+     "team": "CHE",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Como permanently",
+     "news_added": "2026-08-10T14:03:50.769483Z"
+    },
+    {
+     "id": 146,
+     "name": "B.Badiashile",
+     "team": "CHE",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Napoli on loan for the rest of the season",
+     "news_added": "2026-08-25T14:03:47.079414Z"
+    },
+    {
+     "id": 147,
+     "name": "Tosin",
+     "team": "TOT",
+     "status": "i",
+     "chance": 0,
+     "news": "Calf injury - Expected back 6 Jan",
+     "news_added": "2026-12-14T21:30:06.083509Z"
+    },
+    {
+     "id": 148,
+     "name": "Hato",
+     "team": "CHE",
+     "status": "i",
+     "chance": 0,
+     "news": "Back injury - Unknown return date",
+     "news_added": "2026-10-29T22:00:09.909621Z"
+    },
+    {
+     "id": 150,
+     "name": "M.Sarr",
+     "team": "CHE",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Real Sociedad on loan for the rest of the season",
+     "news_added": "2026-08-29T00:34:23.077418Z"
+    },
+    {
+     "id": 152,
+     "name": "Palestra",
+     "team": "CHE",
+     "status": "i",
+     "chance": 0,
+     "news": "Unspecified injury - Unknown return date",
+     "news_added": "2026-12-29T14:00:06.433547Z"
+    },
+    {
+     "id": 153,
+     "name": "Disasi",
+     "team": "CRY",
+     "status": "n",
+     "chance": 0,
+     "news": "Ineligible to face parent club - Expected back 16 Jan",
+     "news_added": "2027-01-02T17:30:06.477758Z"
+    },
+    {
+     "id": 163,
+     "name": "D.Essugo",
+     "team": "CHE",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined RC Strasbourg on loan for the rest of the season",
+     "news_added": "2026-09-02T16:20:41.865225Z"
+    },
+    {
+     "id": 167,
+     "name": "Delap",
+     "team": "NFO",
+     "status": "s",
+     "chance": 0,
+     "news": "Suspended until 16 Jan",
+     "news_added": "2027-01-02T17:00:06.029684Z"
+    },
+    {
+     "id": 168,
+     "name": "Marc Guiu",
+     "team": "CHE",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined RB Leipzig permanently",
+     "news_added": "2026-09-01T13:24:48.857362Z"
+    },
+    {
+     "id": 170,
+     "name": "Emegha",
+     "team": "CHE",
+     "status": "i",
+     "chance": 0,
+     "news": "Hamstring injury - Unknown return date",
+     "news_added": "2026-12-12T18:00:05.679898Z"
+    },
+    {
+     "id": 171,
+     "name": "Dovin",
+     "team": "COV",
+     "status": "u",
+     "chance": 0,
+     "news": "not included in squad.",
+     "news_added": "2026-09-02T15:44:14.839336Z"
+    },
+    {
+     "id": 174,
+     "name": "Kitching",
+     "team": "COV",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Sheffield United on loan for the rest of the season",
+     "news_added": "2026-09-02T16:21:03.612394Z"
+    },
+    {
+     "id": 180,
+     "name": "Woolfenden",
+     "team": "COV",
+     "status": "i",
+     "chance": 0,
+     "news": "Knee injury - Unknown return date",
+     "news_added": "2026-08-27T14:56:28.718566Z"
+    },
+    {
+     "id": 181,
+     "name": "Brau",
+     "team": "COV",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Academico de Viseu on loan for the rest of the season",
+     "news_added": "2026-08-29T00:35:59.980316Z"
+    },
+    {
+     "id": 187,
+     "name": "Eccles",
+     "team": "COV",
+     "status": "i",
+     "chance": 0,
+     "news": "Ankle injury - Unknown return date",
+     "news_added": "2026-09-10T18:30:08.877110Z"
+    },
+    {
+     "id": 191,
+     "name": "Borges Rodrigues",
+     "team": "COV",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Burton Albion on loan for the rest of the season",
+     "news_added": "2026-09-02T15:44:14.868001Z"
+    },
+    {
+     "id": 192,
+     "name": "Andrews",
+     "team": "COV",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Oxford United on loan for the rest of the season",
+     "news_added": "2026-08-29T00:35:59.998520Z"
+    },
+    {
+     "id": 196,
+     "name": "Markelo",
+     "team": "COV",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Shabab Al-Ahli Dubai permanently",
+     "news_added": "2026-08-17T13:53:55.791223Z"
+    },
+    {
+     "id": 197,
+     "name": "Bassette",
+     "team": "COV",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined KVC Westerlo on loan for the rest of the season",
+     "news_added": "2026-07-28T12:58:50.001768Z"
+    },
+    {
+     "id": 205,
+     "name": "Sosa",
+     "team": "CRY",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined FC Cologne on loan for the rest of the season",
+     "news_added": "2026-09-02T16:03:25.710518Z"
+    },
+    {
+     "id": 206,
+     "name": "Chadi Riad",
+     "team": "CRY",
+     "status": "i",
+     "chance": 0,
+     "news": "Knee injury - Unknown return date",
+     "news_added": "2026-08-22T18:00:07.352049Z"
+    },
+    {
+     "id": 208,
+     "name": "Sarr",
+     "team": "CRY",
+     "status": "i",
+     "chance": 0,
+     "news": "Groin injury - Unknown return date",
+     "news_added": "2026-10-27T10:30:09.385934Z"
+    },
+    {
+     "id": 215,
+     "name": "Devenny",
+     "team": "CRY",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Stoke City permanently",
+     "news_added": "2026-09-02T15:41:07.346849Z"
+    },
+    {
+     "id": 216,
+     "name": "Esse",
+     "team": "CRY",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Millwall on loan for the rest of the season",
+     "news_added": "2026-09-02T15:41:07.376544Z"
+    },
+    {
+     "id": 217,
+     "name": "M.França",
+     "team": "CRY",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Alverca on loan for the rest of the season",
+     "news_added": "2026-09-11T14:42:19.322912Z"
+    },
+    {
+     "id": 218,
+     "name": "Doucouré",
+     "team": "CRY",
+     "status": "d",
+     "chance": 75,
+     "news": "Unspecified injury - 75% chance of playing",
+     "news_added": "2026-12-18T16:00:07.962804Z"
+    },
+    {
+     "id": 219,
+     "name": "J.Rak-Sakyi",
+     "team": "CRY",
+     "status": "u",
+     "chance": 0,
+     "news": "has joined  Kasimpasa on loan for the rest of the seaon.",
+     "news_added": "2026-09-10T09:12:47.224598Z"
+    },
+    {
+     "id": 220,
+     "name": "Cardines",
+     "team": "CRY",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Bristol City on loan for the rest of the season",
+     "news_added": "2026-08-12T14:08:46.501813Z"
+    },
+    {
+     "id": 223,
+     "name": "Mateta",
+     "team": "CRY",
+     "status": "i",
+     "chance": 0,
+     "news": "Hamstring injury - Unknown return date",
+     "news_added": "2026-12-20T16:00:07.049290Z"
+    },
+    {
+     "id": 225,
+     "name": "Uche",
+     "team": "CRY",
+     "status": "u",
+     "chance": 0,
+     "news": "has returned to Getafe CF",
+     "news_added": "2026-07-23T12:18:56.275922Z"
+    },
+    {
+     "id": 230,
+     "name": "Branthwaite",
+     "team": "EVE",
+     "status": "d",
+     "chance": 75,
+     "news": "Knee injury - 75% chance of playing",
+     "news_added": "2027-01-01T21:30:06.382611Z"
+    },
+    {
+     "id": 233,
+     "name": "Mykolenko",
+     "team": "EVE",
+     "status": "s",
+     "chance": 0,
+     "news": "Suspended until 16 Jan",
+     "news_added": "2027-01-01T21:30:06.390793Z"
+    },
+    {
+     "id": 234,
+     "name": "Patterson",
+     "team": "EVE",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Torino permanently",
+     "news_added": "2026-09-02T16:05:23.326971Z"
+    },
+    {
+     "id": 235,
+     "name": "Aznou",
+     "team": "EVE",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Malaga on loan for the rest of the season",
+     "news_added": "2026-09-01T13:23:16.934847Z"
+    },
+    {
+     "id": 240,
+     "name": "Iroegbunam",
+     "team": "HUL",
+     "status": "i",
+     "chance": 0,
+     "news": "Hamstring injury - Unknown return date",
+     "news_added": "2026-11-22T15:00:05.901794Z"
+    },
+    {
+     "id": 244,
+     "name": "Armstrong",
+     "team": "EVE",
+     "status": "s",
+     "chance": 0,
+     "news": "Suspended until 16 Jan",
+     "news_added": "2027-01-01T22:00:07.060722Z"
+    },
+    {
+     "id": 247,
+     "name": "Hackney",
+     "team": "EVE",
+     "status": "d",
+     "chance": 75,
+     "news": "Achilles injury - 75% chance of playing",
+     "news_added": "2027-01-01T22:00:07.074261Z"
+    },
+    {
+     "id": 248,
+     "name": "Beto",
+     "team": "EVE",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Fiorentina permanently",
+     "news_added": "2026-09-02T16:05:23.357221Z"
+    },
+    {
+     "id": 251,
+     "name": "Lecomte",
+     "team": "FUL",
+     "status": "i",
+     "chance": 0,
+     "news": "Achilles injury - Unknown return date",
+     "news_added": "2026-11-20T11:30:05.525769Z"
+    },
+    {
+     "id": 252,
+     "name": "McNally",
+     "team": "FUL",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined York City on loan for the rest of the season",
+     "news_added": "2026-09-01T13:25:11.231240Z"
+    },
+    {
+     "id": 264,
+     "name": "Bobb",
+     "team": "FUL",
+     "status": "i",
+     "chance": 0,
+     "news": "Groin injury - Expected back 16 Jan",
+     "news_added": "2026-11-28T23:00:06.007355Z"
+    },
+    {
+     "id": 267,
+     "name": "Lukić",
+     "team": "IPS",
+     "status": "d",
+     "chance": 50,
+     "news": "Hamstring injury - 50% chance of playing",
+     "news_added": "2026-12-30T22:00:06.659890Z"
+    },
+    {
+     "id": 268,
+     "name": "King",
+     "team": "FUL",
+     "status": "i",
+     "chance": 0,
+     "news": "Ankle injury - Expected back 16 Jan",
+     "news_added": "2026-12-06T17:00:06.555944Z"
+    },
+    {
+     "id": 269,
+     "name": "Sessegnon",
+     "team": "FUL",
+     "status": "i",
+     "chance": 0,
+     "news": "Thigh injury - Unknown return date",
+     "news_added": "2026-12-06T14:30:06.458086Z"
+    },
+    {
+     "id": 275,
+     "name": "Cartwright",
+     "team": "HUL",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Grimsby Town on loan for the rest of the season",
+     "news_added": "2026-07-29T13:00:27.959925Z"
+    },
+    {
+     "id": 276,
+     "name": "Lo-Tutala",
+     "team": "HUL",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Colchester United on loan for the rest of the season",
+     "news_added": "2026-08-17T13:50:27.125537Z"
+    },
+    {
+     "id": 281,
+     "name": "Drameh",
+     "team": "HUL",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Genoa permanently",
+     "news_added": "2026-09-02T16:09:06.479140Z"
+    },
+    {
+     "id": 283,
+     "name": "Jacob",
+     "team": "HUL",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Newport County on loan until January",
+     "news_added": "2026-08-02T09:00:11.038361Z"
+    },
+    {
+     "id": 287,
+     "name": "Millar",
+     "team": "HUL",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Birmingham on loan for the rest of the season",
+     "news_added": "2026-09-02T15:36:41.038103Z"
+    },
+    {
+     "id": 291,
+     "name": "Matazo",
+     "team": "HUL",
+     "status": "i",
+     "chance": 0,
+     "news": "Knee injury - Unknown return date",
+     "news_added": "2026-07-23T12:01:23.532635Z"
+    },
+    {
+     "id": 293,
+     "name": "Kamara",
+     "team": "HUL",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Portsmouth permanently",
+     "news_added": "2026-08-12T14:08:23.542043Z"
+    },
+    {
+     "id": 295,
+     "name": "McBurnie",
+     "team": "HUL",
+     "status": "i",
+     "chance": 0,
+     "news": "Thigh injury - Unknown return date",
+     "news_added": "2026-12-14T21:30:06.231567Z"
+    },
+    {
+     "id": 296,
+     "name": "Akintola",
+     "team": "HUL",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Omonoia FC permanently",
+     "news_added": "2026-09-11T14:42:38.120231Z"
+    },
+    {
+     "id": 298,
+     "name": "Destan",
+     "team": "HUL",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Konyaspor permanently",
+     "news_added": "2026-08-17T13:50:27.145733Z"
+    },
+    {
+     "id": 299,
+     "name": "Burstow",
+     "team": "HUL",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Sheffield Wednesday on loan for the rest of the season",
+     "news_added": "2026-08-03T14:05:20.234842Z"
+    },
+    {
+     "id": 307,
+     "name": "Johnson",
+     "team": "IPS",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Stoke City on loan for the rest of the season",
+     "news_added": "2026-09-04T12:36:56.236331Z"
+    },
+    {
+     "id": 308,
+     "name": "Furlong",
+     "team": "IPS",
+     "status": "i",
+     "chance": 0,
+     "news": "Knee injury - Unknown return date",
+     "news_added": "2026-12-04T14:30:06.267186Z"
+    },
+    {
+     "id": 309,
+     "name": "Núñez",
+     "team": "IPS",
+     "status": "d",
+     "chance": 75,
+     "news": "Illness - 75% chance of playing",
+     "news_added": "2027-01-02T17:30:06.660616Z"
+    },
+    {
+     "id": 311,
+     "name": "Burns",
+     "team": "IPS",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Leicester City permanently",
+     "news_added": "2026-08-10T14:02:47.597478Z"
+    },
+    {
+     "id": 314,
+     "name": "Ogbene",
+     "team": "IPS",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Lincoln City on loan until January",
+     "news_added": "2026-09-02T16:04:17.497385Z"
+    },
+    {
+     "id": 317,
+     "name": "Hirst",
+     "team": "IPS",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Stoke City permanently",
+     "news_added": "2026-08-21T13:06:08.606019Z"
+    },
+    {
+     "id": 319,
+     "name": "Szmodics",
+     "team": "IPS",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Derby County on loan for the rest of the season",
+     "news_added": "2026-08-17T13:51:41.713979Z"
+    },
+    {
+     "id": 322,
+     "name": "Al-Hamadi",
+     "team": "IPS",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Sheffield Wednesday on loan for the rest of the season",
+     "news_added": "2026-08-27T14:54:10.215357Z"
+    },
+    {
+     "id": 326,
+     "name": "Perri",
+     "team": "LEE",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Torino on loan for the rest of the season",
+     "news_added": "2026-09-01T13:12:39.210133Z"
+    },
+    {
+     "id": 333,
+     "name": "Bornauw",
+     "team": "LEE",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Hamburg SV on loan for the rest of the season",
+     "news_added": "2026-08-19T13:56:14.645970Z"
+    },
+    {
+     "id": 337,
+     "name": "Aaronson",
+     "team": "LEE",
+     "status": "i",
+     "chance": 0,
+     "news": "Foot injury - Unknown return date",
+     "news_added": "2026-12-11T13:30:06.410658Z"
+    },
+    {
+     "id": 341,
+     "name": "Gnonto",
+     "team": "LEE",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined ACF Fiorentina on loan for the rest of the season",
+     "news_added": "2026-09-02T16:04:47.189648Z"
+    },
+    {
+     "id": 342,
+     "name": "Harrison",
+     "team": "LEE",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined New England Revolution permanently",
+     "news_added": "2026-07-28T12:59:09.492431Z"
+    },
+    {
+     "id": 348,
+     "name": "Piroe",
+     "team": "LEE",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined West Ham United on loan for the rest of the season",
+     "news_added": "2026-08-19T13:56:14.666726Z"
+    },
+    {
+     "id": 349,
+     "name": "Mateo Joseph",
+     "team": "LEE",
+     "status": "i",
+     "chance": 0,
+     "news": "Knee injury - Unknown return date",
+     "news_added": "2026-07-29T18:00:10.338170Z"
+    },
+    {
+     "id": 353,
+     "name": "Pecsi",
+     "team": "LIV",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined TSV Hartberg on loan for the rest of the season",
+     "news_added": "2026-08-18T14:11:18.638344Z"
+    },
+    {
+     "id": 354,
+     "name": "Jaros",
+     "team": "LIV",
+     "status": "i",
+     "chance": 0,
+     "news": "Knee injury - Unknown return date",
+     "news_added": "2026-07-29T18:00:10.351066Z"
+    },
+    {
+     "id": 356,
+     "name": "Virgil",
+     "team": "LIV",
+     "status": "d",
+     "chance": 25,
+     "news": "Knee injury - 25% chance of playing",
+     "news_added": "2026-12-10T07:00:06.082425Z"
+    },
+    {
+     "id": 360,
+     "name": "Bradley",
+     "team": "LIV",
+     "status": "i",
+     "chance": 0,
+     "news": "Knee injury - Unknown return date",
+     "news_added": "2026-07-23T12:01:23.565711Z"
+    },
+    {
+     "id": 362,
+     "name": "Jacquet",
+     "team": "LIV",
+     "status": "d",
+     "chance": 75,
+     "news": "Hamstring injury - 75% chance of playing",
+     "news_added": "2027-01-02T17:30:06.709035Z"
+    },
+    {
+     "id": 365,
+     "name": "Ramsay",
+     "team": "LIV",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined St Mirren on loan for the rest of the season",
+     "news_added": "2026-08-26T14:05:26.748768Z"
+    },
+    {
+     "id": 367,
+     "name": "Gakpo",
+     "team": "LIV",
+     "status": "d",
+     "chance": 75,
+     "news": "Unspecified injury - 75% chance of playing",
+     "news_added": "2026-12-26T17:30:06.817852Z"
+    },
+    {
+     "id": 371,
+     "name": "Gravenberch",
+     "team": "LIV",
+     "status": "d",
+     "chance": 50,
+     "news": "Foot injury - 50% chance of playing",
+     "news_added": "2026-11-03T17:00:09.626695Z"
+    },
+    {
+     "id": 373,
+     "name": "C.Jones",
+     "team": "LIV",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Internazionale permanently",
+     "news_added": "2026-08-16T18:30:07.426408Z"
+    },
+    {
+     "id": 374,
+     "name": "Endo",
+     "team": "LIV",
+     "status": "i",
+     "chance": 0,
+     "news": "Muscular injury - Expected back 30 Jan",
+     "news_added": "2026-12-15T15:30:05.386794Z"
+    },
+    {
+     "id": 376,
+     "name": "Bajcetic",
+     "team": "LIV",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Celta Vigo permanently",
+     "news_added": "2026-07-23T12:01:23.628373Z"
+    },
+    {
+     "id": 380,
+     "name": "Ekitiké",
+     "team": "LIV",
+     "status": "i",
+     "chance": 0,
+     "news": "Achilles injury - Unknown return date",
+     "news_added": "2026-07-23T12:01:23.643771Z"
+    },
+    {
+     "id": 383,
+     "name": "Elliott",
+     "team": "LIV",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Valencia on loan for the rest of the season",
+     "news_added": "2026-09-02T16:05:49.104326Z"
+    },
+    {
+     "id": 394,
+     "name": "Alleyne",
+     "team": "MCI",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Burnley on loan for the rest of the season",
+     "news_added": "2026-08-18T14:11:56.324656Z"
+    },
+    {
+     "id": 401,
+     "name": "Marmoush",
+     "team": "TOT",
+     "status": "n",
+     "chance": 0,
+     "news": "Ineligible to face parent club - Expected back 6 Jan",
+     "news_added": "2026-12-29T22:00:07.320463Z"
+    },
+    {
+     "id": 402,
+     "name": "Rodrigo",
+     "team": "MCI",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Barcelona permanently",
+     "news_added": "2026-07-23T12:01:23.675537Z"
+    },
+    {
+     "id": 403,
+     "name": "Sávio",
+     "team": "TOT",
+     "status": "i",
+     "chance": 0,
+     "news": "Hamstring injury - Unknown return date",
+     "news_added": "2026-11-21T17:30:05.822258Z"
+    },
+    {
+     "id": 404,
+     "name": "Reijnders",
+     "team": "MCI",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Al Qadsiah permanently",
+     "news_added": "2026-08-20T14:02:58.154273Z"
+    },
+    {
+     "id": 406,
+     "name": "Kovačić",
+     "team": "MCI",
+     "status": "i",
+     "chance": 0,
+     "news": "Unspecified injury - Unknown return date",
+     "news_added": "2026-12-05T21:30:05.970410Z"
+    },
+    {
+     "id": 407,
+     "name": "Echeverri",
+     "team": "MCI",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Benfica on loan for the rest of the season",
+     "news_added": "2026-09-03T15:41:24.710479Z"
+    },
+    {
+     "id": 408,
+     "name": "Phillips",
+     "team": "MCI",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Sheffield United on loan for the rest of the season",
+     "news_added": "2026-08-18T14:11:56.348781Z"
+    },
+    {
+     "id": 409,
+     "name": "Mukasa",
+     "team": "MCI",
+     "status": "u",
+     "chance": 0,
+     "news": "has joined West Ham on loan for the rest of the seaon.",
+     "news_added": "2026-09-03T10:34:10.733520Z"
+    },
+    {
+     "id": 410,
+     "name": "Monga",
+     "team": "MCI",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Swansea City on loan for the rest of the season",
+     "news_added": "2026-09-02T16:02:01.136760Z"
+    },
+    {
+     "id": 413,
+     "name": "Bayindir",
+     "team": "MUN",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Celta Vigo on loan for the rest of the season",
+     "news_added": "2026-08-10T14:02:28.608415Z"
+    },
+    {
+     "id": 416,
+     "name": "De Ligt",
+     "team": "MUN",
+     "status": "d",
+     "chance": 25,
+     "news": "Unspecified injury - 25% chance of playing",
+     "news_added": "2026-12-13T19:00:06.276940Z"
+    },
+    {
+     "id": 420,
+     "name": "Yoro",
+     "team": "MUN",
+     "status": "i",
+     "chance": 0,
+     "news": "Hamstring injury - Unknown return date",
+     "news_added": "2026-12-05T17:00:06.700257Z"
+    },
+    {
+     "id": 421,
+     "name": "Heaven",
+     "team": "MUN",
+     "status": "d",
+     "chance": 75,
+     "news": "Illness - 75% chance of playing",
+     "news_added": "2027-01-02T12:30:07.425005Z"
+    },
+    {
+     "id": 423,
+     "name": "Shaw",
+     "team": "MUN",
+     "status": "d",
+     "chance": 75,
+     "news": "Illness - 75% chance of playing",
+     "news_added": "2027-01-02T12:30:07.440243Z"
+    },
+    {
+     "id": 425,
+     "name": "Fredricson",
+     "team": "MUN",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Lausanne-Sport permanently",
+     "news_added": "2026-08-18T14:12:31.904433Z"
+    },
+    {
+     "id": 428,
+     "name": "Cunha",
+     "team": "MUN",
+     "status": "d",
+     "chance": 50,
+     "news": "Unspecified injury - 50% chance of playing",
+     "news_added": "2026-12-27T16:30:06.882567Z"
+    },
+    {
+     "id": 430,
+     "name": "Mount",
+     "team": "MUN",
+     "status": "i",
+     "chance": 0,
+     "news": "Unspecified injury - Unknown return date",
+     "news_added": "2026-12-29T16:30:06.227838Z"
+    },
+    {
+     "id": 433,
+     "name": "Ugarte",
+     "team": "MUN",
+     "status": "i",
+     "chance": 0,
+     "news": "Knee injury - Unknown return date",
+     "news_added": "2026-07-23T12:01:23.706702Z"
+    },
+    {
+     "id": 436,
+     "name": "Collyer",
+     "team": "MUN",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined West Brom permanently",
+     "news_added": "2026-09-01T13:16:48.584385Z"
+    },
+    {
+     "id": 439,
+     "name": "Šeško",
+     "team": "MUN",
+     "status": "i",
+     "chance": 0,
+     "news": "Shin injury - Unknown return date",
+     "news_added": "2026-09-20T19:30:08.505755Z"
+    },
+    {
+     "id": 441,
+     "name": "Obi",
+     "team": "MUN",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Willem II on loan for the rest of the season",
+     "news_added": "2026-09-14T16:12:42.090874Z"
+    },
+    {
+     "id": 444,
+     "name": "Jaouen",
+     "team": "NEW",
+     "status": "i",
+     "chance": 0,
+     "news": "Hamstring injury - Unknown return date",
+     "news_added": "2026-09-10T16:00:09.127466Z"
+    },
+    {
+     "id": 448,
+     "name": "Burn",
+     "team": "NEW",
+     "status": "s",
+     "chance": 0,
+     "news": "Suspended until 16 Jan",
+     "news_added": "2026-12-30T21:30:06.388726Z"
+    },
+    {
+     "id": 450,
+     "name": "Livramento",
+     "team": "NEW",
+     "status": "i",
+     "chance": 0,
+     "news": "Hamstring injury - Unknown return date",
+     "news_added": "2026-12-06T14:30:06.617747Z"
+    },
+    {
+     "id": 451,
+     "name": "A.Murphy",
+     "team": "NEW",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined FC Kaiserslautern on loan for the rest of the season",
+     "news_added": "2026-08-12T14:05:29.224600Z"
+    },
+    {
+     "id": 463,
+     "name": "Woltemade",
+     "team": "NEW",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Juventus on loan for the rest of the season",
+     "news_added": "2026-09-02T16:07:16.549304Z"
+    },
+    {
+     "id": 466,
+     "name": "Neave",
+     "team": "NEW",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Wolves on loan for the rest of the season",
+     "news_added": "2026-09-04T12:37:43.515176Z"
+    },
+    {
+     "id": 470,
+     "name": "Morato",
+     "team": "NFO",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined West Ham on loan for the rest of the season",
+     "news_added": "2026-09-02T16:19:54.503286Z"
+    },
+    {
+     "id": 471,
+     "name": "Milenković",
+     "team": "NFO",
+     "status": "d",
+     "chance": 75,
+     "news": "Ankle injury - 75% chance of playing",
+     "news_added": "2026-12-31T15:30:07.132035Z"
+    },
+    {
+     "id": 475,
+     "name": "Savona",
+     "team": "NFO",
+     "status": "i",
+     "chance": 0,
+     "news": "Knee injury - Unknown return date",
+     "news_added": "2026-07-23T12:01:23.816304Z"
+    },
+    {
+     "id": 477,
+     "name": "Abbott",
+     "team": "NFO",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Southampton on loan for the rest of the season",
+     "news_added": "2026-09-02T16:19:54.536676Z"
+    },
+    {
+     "id": 479,
+     "name": "Bindon",
+     "team": "NFO",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Charlton Athletic on loan for the rest of the season",
+     "news_added": "2026-09-01T13:16:05.383880Z"
+    },
+    {
+     "id": 483,
+     "name": "Ndoye",
+     "team": "NFO",
+     "status": "d",
+     "chance": 25,
+     "news": "Hip injury - 25% chance of playing",
+     "news_added": "2026-12-30T20:00:07.158787Z"
+    },
+    {
+     "id": 484,
+     "name": "Hutchinson",
+     "team": "NFO",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined AC Milan on loan for the rest of the season",
+     "news_added": "2026-09-01T13:23:52.340206Z"
+    },
+    {
+     "id": 485,
+     "name": "Bakwa",
+     "team": "NFO",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Lille on loan for the rest of the season",
+     "news_added": "2026-08-27T14:53:03.381941Z"
+    },
+    {
+     "id": 492,
+     "name": "Awoniyi",
+     "team": "COV",
+     "status": "i",
+     "chance": 0,
+     "news": "Ankle injury - Unknown return date",
+     "news_added": "2026-11-21T16:30:05.778377Z"
+    },
+    {
+     "id": 494,
+     "name": "Vicario",
+     "team": "TOT",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Juventus on loan for the rest of the season",
+     "news_added": "2026-08-19T13:55:33.193962Z"
+    },
+    {
+     "id": 495,
+     "name": "Austin",
+     "team": "TOT",
+     "status": "i",
+     "chance": 0,
+     "news": "Calf injury - Unknown return date",
+     "news_added": "2026-12-29T16:30:06.346531Z"
+    },
+    {
+     "id": 497,
+     "name": "Dubravka",
+     "team": "TOT",
+     "status": "i",
+     "chance": 0,
+     "news": "Knee injury - Expected back 3 Jan",
+     "news_added": "2026-12-28T16:00:06.892853Z"
+    },
+    {
+     "id": 500,
+     "name": "Romero",
+     "team": "TOT",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Atletico Madrid permanently",
+     "news_added": "2026-08-17T13:49:05.465401Z"
+    },
+    {
+     "id": 505,
+     "name": "Spence",
+     "team": "TOT",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Internazionale permanently",
+     "news_added": "2026-08-18T14:13:08.454214Z"
+    },
+    {
+     "id": 507,
+     "name": "Phillips",
+     "team": "TOT",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Middlesbrough permanently",
+     "news_added": "2026-08-18T14:13:08.474144Z"
+    },
+    {
+     "id": 511,
+     "name": "Souza",
+     "team": "TOT",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined FC Porto on loan for the rest of the season",
+     "news_added": "2026-09-01T13:24:26.858636Z"
+    },
+    {
+     "id": 513,
+     "name": "Xavi",
+     "team": "TOT",
+     "status": "i",
+     "chance": 0,
+     "news": "Knee injury - Unknown return date",
+     "news_added": "2026-07-23T12:01:23.864304Z"
+    },
+    {
+     "id": 517,
+     "name": "Odobert",
+     "team": "TOT",
+     "status": "i",
+     "chance": 0,
+     "news": "Knee injury - Unknown return date",
+     "news_added": "2026-07-23T12:01:23.879434Z"
+    },
+    {
+     "id": 518,
+     "name": "P.M.Sarr",
+     "team": "TOT",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Juventus on loan for the rest of the season",
+     "news_added": "2026-09-02T16:02:43.386849Z"
+    },
+    {
+     "id": 523,
+     "name": "Moore",
+     "team": "TOT",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined FC Köln on loan for the rest of the season",
+     "news_added": "2026-09-04T12:39:48.098158Z"
+    },
+    {
+     "id": 527,
+     "name": "Richarlison",
+     "team": "TOT",
+     "status": "u",
+     "chance": 0,
+     "news": "not included in squad.",
+     "news_added": "2026-09-04T12:32:39.183614Z"
+    },
+    {
+     "id": 528,
+     "name": "Scarlett",
+     "team": "TOT",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Leyton Orient permanently",
+     "news_added": "2026-09-02T16:02:43.413625Z"
+    },
+    {
+     "id": 530,
+     "name": "Patterson",
+     "team": "SUN",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Wrexham permanently",
+     "news_added": "2026-08-12T14:08:03.064533Z"
+    },
+    {
+     "id": 535,
+     "name": "Alderete",
+     "team": "SUN",
+     "status": "d",
+     "chance": 75,
+     "news": "Illness - 75% chance of playing",
+     "news_added": "2026-11-30T18:00:06.452930Z"
+    },
+    {
+     "id": 537,
+     "name": "Seelt",
+     "team": "SUN",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Swansea City on loan for the rest of the season",
+     "news_added": "2026-08-29T00:34:52.425076Z"
+    },
+    {
+     "id": 538,
+     "name": "Hjelde",
+     "team": "SUN",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined KV Mechelen on loan for the rest of the season",
+     "news_added": "2026-08-12T14:08:03.081789Z"
+    },
+    {
+     "id": 539,
+     "name": "O'Nien",
+     "team": "SUN",
+     "status": "s",
+     "chance": 0,
+     "news": "Suspended until 16 Jan",
+     "news_added": "2027-01-02T17:00:06.388848Z"
+    },
+    {
+     "id": 540,
+     "name": "Masuaku",
+     "team": "SUN",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Konyaspor permanently",
+     "news_added": "2026-08-12T14:08:03.097784Z"
+    },
+    {
+     "id": 543,
+     "name": "Diarra",
+     "team": "SUN",
+     "status": "i",
+     "chance": 0,
+     "news": "Unspecified injury - Unknown return date",
+     "news_added": "2026-12-30T19:00:07.609742Z"
+    },
+    {
+     "id": 544,
+     "name": "Xhaka",
+     "team": "SUN",
+     "status": "i",
+     "chance": 0,
+     "news": "Calf injury - Unknown return date",
+     "news_added": "2026-11-08T14:30:09.504002Z"
+    },
+    {
+     "id": 546,
+     "name": "Adingra",
+     "team": "SUN",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Ajax on loan for the rest of the season",
+     "news_added": "2026-08-20T14:00:08.416985Z"
+    },
+    {
+     "id": 549,
+     "name": "Talbi",
+     "team": "SUN",
+     "status": "i",
+     "chance": 0,
+     "news": "Hamstring injury - Expected back 16 Jan",
+     "news_added": "2026-12-13T15:00:06.260755Z"
+    },
+    {
+     "id": 552,
+     "name": "Brobbey",
+     "team": "SUN",
+     "status": "i",
+     "chance": 0,
+     "news": "Unspecified injury - Unknown return date",
+     "news_added": "2026-12-20T13:30:07.153216Z"
+    },
+    {
+     "id": 554,
+     "name": "Van Oevelen",
+     "team": "IPS",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Valencia on loan for the rest of the season",
+     "news_added": "2026-08-25T14:04:09.529320Z"
+    },
+    {
+     "id": 556,
+     "name": "Targett",
+     "team": "HUL",
+     "status": "i",
+     "chance": 0,
+     "news": "Ankle injury - Unknown return date",
+     "news_added": "2026-09-17T14:00:26.419938Z"
+    },
+    {
+     "id": 561,
+     "name": "Anselmino",
+     "team": "CHE",
+     "status": "i",
+     "chance": 0,
+     "news": "Thigh injury - Unknown return date",
+     "news_added": "2026-12-01T14:30:05.580941Z"
+    },
+    {
+     "id": 563,
+     "name": "Morita",
+     "team": "HUL",
+     "status": "i",
+     "chance": 0,
+     "news": "Groin injury - Unknown return date",
+     "news_added": "2026-11-05T18:30:08.257672Z"
+    },
+    {
+     "id": 573,
+     "name": "Sanchez",
+     "team": "BOU",
+     "status": "i",
+     "chance": 0,
+     "news": "Ankle injury - Unknown return date",
+     "news_added": "2026-11-05T21:30:08.441541Z"
+    },
+    {
+     "id": 576,
+     "name": "Stroud",
+     "team": "HUL",
+     "status": "d",
+     "chance": 50,
+     "news": "Calf injury - 50% chance of playing",
+     "news_added": "2026-12-03T16:30:05.584185Z"
+    },
+    {
+     "id": 578,
+     "name": "Mudryk",
+     "team": "TOT",
+     "status": "i",
+     "chance": 0,
+     "news": "Ankle injury - Unknown return date",
+     "news_added": "2026-09-11T18:00:09.154412Z"
+    },
+    {
+     "id": 586,
+     "name": "Mendy",
+     "team": "HUL",
+     "status": "i",
+     "chance": 0,
+     "news": "Hamstring injury - Expected back 31 Jan",
+     "news_added": "2026-12-26T19:00:06.575674Z"
+    },
+    {
+     "id": 592,
+     "name": "Ouattara",
+     "team": "IPS",
+     "status": "d",
+     "chance": 75,
+     "news": "Groin injury - 75% chance of playing",
+     "news_added": "2027-01-02T17:30:07.012484Z"
+    },
+    {
+     "id": 602,
+     "name": "Humphreys",
+     "team": "IPS",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Huddersfield Town on loan for the rest of the season",
+     "news_added": "2026-09-02T16:04:17.524642Z"
+    },
+    {
+     "id": 605,
+     "name": "Yalcouyé",
+     "team": "BHA",
+     "status": "i",
+     "chance": 0,
+     "news": "Knee injury - Unknown return date",
+     "news_added": "2026-11-23T14:30:06.034940Z"
+    },
+    {
+     "id": 607,
+     "name": "Lynch",
+     "team": "AVL",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Oxford United on loan until January",
+     "news_added": "2026-09-04T12:35:39.820426Z"
+    },
+    {
+     "id": 609,
+     "name": "Shahar",
+     "team": "NEW",
+     "status": "u",
+     "chance": 0,
+     "news": "has joined Arouca on loan for the rest of the seaon.",
+     "news_added": "2026-09-11T14:41:57.406766Z"
+    },
+    {
+     "id": 610,
+     "name": "De Fougerolles",
+     "team": "FUL",
+     "status": "u",
+     "chance": 0,
+     "news": "has joined  Real Salt Lake on loan for the rest of the seaon.",
+     "news_added": "2026-08-28T11:30:08.336405Z"
+    },
+    {
+     "id": 612,
+     "name": "Methalie",
+     "team": "SUN",
+     "status": "d",
+     "chance": 50,
+     "news": "Unspecified injury - 50% chance of playing",
+     "news_added": "2026-12-30T23:30:06.572698Z"
+    },
+    {
+     "id": 618,
+     "name": "Goretzka",
+     "team": "AVL",
+     "status": "i",
+     "chance": 0,
+     "news": "Unspecified injury - Expected back 16 Jan",
+     "news_added": "2026-12-13T17:00:05.801147Z"
+    },
+    {
+     "id": 619,
+     "name": "Palacios",
+     "team": "IPS",
+     "status": "i",
+     "chance": 0,
+     "news": "Hamstring injury - Unknown return date",
+     "news_added": "2026-12-04T14:30:06.538624Z"
+    },
+    {
+     "id": 624,
+     "name": "Cozier-Duberry",
+     "team": "BHA",
+     "status": "u",
+     "chance": 0,
+     "news": "Has joined Middlesbrough on loan for the rest of the season",
+     "news_added": "2026-09-02T15:38:15.552951Z"
+    },
+    {
+     "id": 633,
+     "name": "Ahanor",
+     "team": "CRY",
+     "status": "i",
+     "chance": 0,
+     "news": "Hamstring injury - Expected back 6 Jan",
+     "news_added": "2026-12-18T15:00:06.993291Z"
+    },
+    {
+     "id": 643,
+     "name": "Chilwell",
+     "team": "CRY",
+     "status": "i",
+     "chance": 0,
+     "news": "Calf injury - Expected back 24 Jan",
+     "news_added": "2026-12-20T16:00:07.509779Z"
+    },
+    {
+     "id": 644,
+     "name": "Timber",
+     "team": "CRY",
+     "status": "d",
+     "chance": 50,
+     "news": "Ankle injury - 50% chance of playing",
+     "news_added": "2026-12-18T15:00:07.016936Z"
+    },
+    {
+     "id": 673,
+     "name": "Browne",
+     "team": "SUN",
+     "status": "i",
+     "chance": 0,
+     "news": "Ankle injury - Unknown return date",
+     "news_added": "2026-12-15T19:00:06.448648Z"
+    }
+   ],
+   "rss_items": [
+    {
+     "source": "bbc_rss",
+     "title": "New year but same defensive issues as Man Utd bring up a half century",
+     "summary": "Manchester United head coach Mauricio Pochettino says he needs new signings who can stay fit after losing three defenders to injury in the 24 hours before his side's 4-2 defeat at Brighton.",
+     "link": "https://www.bbc.co.uk/sport/football/articles/c50mmr7dnz99o?at_medium=RSS&at_campaign=rss",
+     "published": "Sat, 02 Jan 2027 16:45:54 GMT"
+    },
+    {
+     "source": "bbc_rss",
+     "title": "I had no doubt Hull would bounce back - Jakirovic",
+     "summary": "Hull City manager Sergej Jakirovic says he always had belief his side would bounce back from their thrashing at Leeds United, following a narrow away win at Sunderland in the Premier League.",
+     "link": "https://www.bbc.co.uk/sport/football/videos/cmn99d9vyvywo?at_medium=RSS&at_campaign=rss",
+     "published": "Sat, 02 Jan 2027 17:52:42 GMT"
+    },
+    {
+     "source": "guardian_rss",
+     "title": "Bournemouth v Aston Villa: Premier League – live",
+     "summary": "Premier League news from the 5.30pm GMT kick-off Live scores | Table | Follow us on Instagram | Mail Alex Marco Rose is asked about Eli Junior Kroupi’s absence on Sky. “I think it’s everywhere and always about the club and the team – and everyone has to understand it. Young players need sometimes a bit longer to understand these things.” So, probably not a knock keeping him out, then. Continue rea",
+     "link": "https://www.theguardian.com/football/live/2027/jan/02/bournemouth-v-aston-villa-premier-league-live",
+     "published": "Sat, 02 Jan 2027 17:59:37 GMT"
+    },
+    {
+     "source": "guardian_rss",
+     "title": "Disasi’s last-gasp equaliser saves Crystal Palace in dramatic 4-4 draw at Brentford",
+     "summary": "Defender scored deep into stoppage time to salvage a dramatic point having trailed 4-2 in the 87th minute New year, old haunts for Thomas Frank. Familiar failings, though just when the game was getting away from Crystal Palace, Axel Disasi, in the 99th minute scored an equaliser, redemption for a defensive performance where he was guilty for two Brentford goals. Frank returned to a club doing just",
+     "link": "https://www.theguardian.com/football/2027/jan/02/brentford-crystal-palace-premier-league-match-report",
+     "published": "Sat, 02 Jan 2027 17:11:19 GMT"
+    },
+    {
+     "source": "guardian_rss",
+     "title": "Hull return to winning ways after Ajayi header deflates struggling Sunderland",
+     "summary": "Sunderland 0-1 Hull City (Ajayi 50) Defender scores only goal at Stadium of Light Sunderland’s season is turning into an unwanted game of snakes and ladders. A Boxing Day win at Everton bolstered hopes of escaping a relegation skirmish but Wednesday’s defeat at Manchester United and this reverse have put them firmly back in their place. Hull are already a long way down the road to guaranteeing Pre",
+     "link": "https://www.theguardian.com/football/2027/jan/02/sunderland-hull-premier-league-match-report",
+     "published": "Sat, 02 Jan 2027 17:08:50 GMT"
+    },
+    {
+     "source": "guardian_rss",
+     "title": "Ødegaard double extends Arsenal lead with win over Ipswich as Benítez watches on",
+     "summary": "Arsenal 2-0 Ipswich (Ødegaard 54 83) Midfielder’s second goal was direct from a corner Arsenal might be seven points clear of Brighton at the top of the Premier League but not everything is rosy in Mikel Arteta’s garden. After being booed off at half-time following a lacklustre first-half performance against the Premier League’s bottom side – which saw them record only nine touches in the Ipswich ",
+     "link": "https://www.theguardian.com/football/2027/jan/02/arsenal-ipswich-premier-league-match-report",
+     "published": "Sat, 02 Jan 2027 17:06:46 GMT"
+    },
+    {
+     "source": "guardian_rss",
+     "title": "Calvert-Lewin haunts Everton to move Leeds up to fourth and boost European push",
+     "summary": "Leeds had a transformative year in 2026, but on the evidence of the opening night of the new year, 2027 is shaping up to be seismic. This time 12 months ago, surviving relegation was the target, but now the goals are much loftier and much more exciting. The glamour of European football under the lights at one of English football’s great amphitheatres has not been seen for more than two decades, bu",
+     "link": "https://www.theguardian.com/football/2027/jan/01/everton-leeds-premier-league-match-report",
+     "published": "Fri, 01 Jan 2027 23:20:45 GMT"
+    },
+    {
+     "source": "guardian_rss",
+     "title": "Premier League team news: predicted lineups for the weekend action",
+     "summary": "It’s top versus bottom as Arsenal host Ipswich while Manchester United bid for a third straight win at Brighton Saturday 12.30pm TNT Sports 1 Venue Amex Stadium Continue reading...",
+     "link": "https://www.theguardian.com/football/2027/jan/01/premier-league-team-news-predicted-lineups-for-the-weekend-action",
+     "published": "Fri, 01 Jan 2027 17:06:44 GMT"
+    }
+   ]
+  }
+ ]
+}
